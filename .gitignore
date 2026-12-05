@@ -10,3 +10,4 @@ test-results
 .fixture-build
 playwright-report
 public/docs
+public/readme-md

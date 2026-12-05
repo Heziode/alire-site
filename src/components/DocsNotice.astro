@@ -1,5 +1,6 @@
 ---
 // Visible, dated notice when the docs were built from a cached copy or without the alr builtins (never silent).
+import Time from './Time.astro';
 import docs from '../generated/docs.json';
 const notes = docs.degraded;
 ---
@@ -7,7 +8,7 @@ const notes = docs.degraded;
   <aside class="docs-notice mb-6 rounded-md border border-border bg-card px-4 py-3 text-sm" role="note" aria-label="Documentation build notice">
     <p class="font-semibold">These pages are not fully up to date</p>
     <ul class="mt-1 list-disc pl-5">
-      {notes.map((d) => <li><time datetime={d.since}>{d.since}</time>: {d.reason}</li>)}
+      {notes.map((d) => <li><Time iso={d.since} text={d.since} />: {d.reason}</li>)}
     </ul>
   </aside>
 )}

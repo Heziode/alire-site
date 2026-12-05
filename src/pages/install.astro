@@ -1,5 +1,6 @@
 ---
 // /install.html — alr downloads from the GitHub releases API (scripts/lib/install.mts: allowlisted URLs only).
+import Time from '../components/Time.astro';
 import Base from '../layouts/Base.astro';
 import install from '../generated/install.json';
 import { humanUtc } from '../lib/pending';
@@ -17,15 +18,15 @@ const [latest, ...older] = data.releases;
 <Base title="Install Alire — alr downloads" description="Download the latest stable release of alr, the Alire command-line tool.">
   <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Install Alire</h1>
   {data.status === 'unavailable' || !latest ? (
-    <p data-testid="install-unavailable">The list of alr releases is unavailable. Checked <time datetime={data.as_of ?? undefined}>{data.as_of}</time>. Download alr from the <a class={link} href="https://github.com/alire-project/alire/releases">releases page on GitHub ↗</a>.</p>
+    <p data-testid="install-unavailable">The list of alr releases is unavailable. Checked {data.as_of ? <Time iso={data.as_of} text={data.as_of} /> : <span>(time unknown)</span>}. Download alr from the <a class={link} href="https://github.com/alire-project/alire/releases">releases page on GitHub ↗</a>.</p>
   ) : (
     <Fragment>
-      {data.status === 'cached' && data.as_of && <p class="mb-4 rounded-md border border-border p-3" data-testid="install-cached">GitHub could not be reached during the last build. These releases are from <time datetime={data.as_of}>{humanUtc(data.as_of)}</time>.</p>}
-      <p class="mb-6">Latest stable release: <strong>alr {latest.version}</strong>, published <time datetime={latest.published_at}>{latest.published_at.slice(0, 10)}</time>.</p>
+      {data.status === 'cached' && data.as_of && <p class="mb-4 rounded-md border border-border p-3" data-testid="install-cached">GitHub could not be reached during the last build. These releases are from <Time iso={data.as_of} text={humanUtc(data.as_of)} />.</p>}
+      <p class="mb-6">Latest stable release: <strong>alr {latest.version}</strong>, published <Time iso={latest.published_at} />.</p>
       {[latest, ...older].map((rel, i) => (
         <section class="mb-8" aria-labelledby={`rel-${i}`}>
           <h2 id={`rel-${i}`} class="mb-2 text-xl font-bold">alr {rel.version}{i === 0 ? ' (latest)' : ''}</h2>
-          <p class="mb-2 text-sm text-muted-foreground">Published <time datetime={rel.published_at}>{rel.published_at.slice(0, 10)}</time></p>
+          <p class="mb-2 text-sm text-muted-foreground">Published <Time iso={rel.published_at} /></p>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <caption class="sr-only">Downloads for alr {rel.version}</caption>

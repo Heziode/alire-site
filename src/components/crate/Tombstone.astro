@@ -1,14 +1,16 @@
 ---
 // Tombstone body: HTTP 200 page for a crate that was removed from the index. No install command, no badge copy.
+import Breadcrumb from '../Breadcrumb.astro';
+import Time from '../Time.astro';
 interface Props { name: string; removedOn: string; reason: string | null; incidentUrl: string | null; incidentsUrl: string; removedVersions: string[]; rel: string }
 const { name, removedOn, reason, incidentUrl, incidentsUrl, removedVersions, rel } = Astro.props;
 const day = removedOn.slice(0, 10);
 const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 ---
 <article class="max-w-3xl" data-variant="tombstone">
-  <p class="text-sm text-muted-foreground">Crates / {name}</p>
+  <Breadcrumb items={[{ label: "Crates", href: `${rel}crates.html` }, { label: name }]} />
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">{name} <span class="text-lg font-semibold">(removed)</span></h1>
-  <p class="mt-4 text-lg">Removed by index maintainers on <time datetime={removedOn}>{day}</time>.</p>
+  <p class="mt-4 text-lg">Removed by index maintainers on <Time iso={removedOn} text={day} />.</p>
   {reason && <p class="mt-2" data-user-content>{reason}</p>}
   {removedVersions.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Removed releases: <span class="font-mono">{removedVersions.join(', ')}</span></p>}
   <section aria-labelledby="incident" class="mt-8">

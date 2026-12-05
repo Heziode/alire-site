@@ -28,3 +28,22 @@ export function releaseDate(addedOn: string | null): ReleaseDate {
   if (day < MIGRATION_CUTOFF) return { kind: 'migration', text: 'before Sep 2020 (index migration)', iso: addedOn };
   return { kind: 'date', text: day, iso: addedOn };
 }
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Tooltip (`title`) text of a <time datetime=v>: the absolute UTC instant, e.g. "2026-12-05 10:00:00 UTC" (seconds
+ * instants), or "2026-12-05 (UTC date)" for a bare day. Total: any other value gets no tooltip (null).
+ * The one source of every date tooltip (components/Time.astro); deterministic, no clock, no locale.
+ */
+export function utcTitle(v: string | null | undefined): string | null {
+  if (isIsoSeconds(v)) return `${v.slice(0, 10)} ${v.slice(11, 19)} UTC`;
+  if (typeof v === 'string' && DATE_ONLY.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v) return `${v} (UTC date)`;
+  return null;
+}
+
+/** The <time> attributes shared by every date on the site (datetime + absolute tooltip). */
+export function timeAttrs(iso: string): { datetime: string; title?: string } {
+  const title = utcTitle(iso);
+  return title === null ? { datetime: iso } : { datetime: iso, title };
+}

@@ -1,15 +1,15 @@
 - region "Index statistics":
   - list:
-    - listitem: /\d[\d,]* crates/
-    - listitem: /\d[\d,]* releases/
+    - listitem: /\d[\d,.]*[KMBT]?\+? crates/
+    - listitem: /\d[\d,.]*[KMBT]?\+? releases/
     - listitem:
       - link /\d+(\.\d)?% of crates declare SPARK \(\d[\d,]*\)/:
         - /url: ./search.html?q=is%3Aspark-declared
     - listitem:
-      - link /\d[\d,]* Embedded crates/:
+      - link /\d[\d,.]*[KMBT]?\+? Embedded crates/:
         - /url: ./search.html?q=is%3Aembedded
     - listitem:
-      - link /\d[\d,]* SPARK \+ Embedded crates/:
+      - link /\d[\d,.]*[KMBT]?\+? SPARK \+ Embedded crates/:
         - /url: ./crates.html?q=%23spark%20%23embedded
   - paragraph:
     - text: As of

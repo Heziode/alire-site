@@ -5,6 +5,7 @@
 // they are the footer's <time data-volatile> elements, the only wall-clock values a page may carry (D15, determinism
 // check); the same values are in /api/v1/meta.json. Ages are "age of the data when the build fetched it" (a difference
 // of two inputs), never "age now": a static page cannot know "now".
+import Time from '../components/Time.astro';
 import Base from '../layouts/Base.astro';
 import index from '../generated/index.json';
 import install from '../generated/install.json';
@@ -38,7 +39,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
       <dt class="font-semibold">Head commit</dt>
       <dd><a class={link} href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}><code>{index.index_commit.slice(0, 7)}</code> ↗</a></dd>
       <dt class="font-semibold">Head commit date</dt>
-      <dd><time datetime={index.generated_at}>{humanUtc(index.generated_at)}</time></dd>
+      <dd><Time iso={index.generated_at} text={humanUtc(index.generated_at)} /></dd>
       <dt class="font-semibold">Crates</dt>
       <dd>{index.crate_count}</dd>
     </dl>
@@ -63,7 +64,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
             <tr class="border-b border-border align-top">
               <th scope="row" class="py-2 pr-4 text-left font-normal">{row.name}</th>
               <td class="py-2 pr-4">{row.state}</td>
-              <td class="py-2 pr-4">{row.dataAt ? <time datetime={row.dataAt}>{humanUtc(row.dataAt)}</time> : 'none'}</td>
+              <td class="py-2 pr-4">{row.dataAt ? <Time iso={row.dataAt} text={humanUtc(row.dataAt)} /> : 'none'}</td>
               <td class="py-2">{row.age ?? 'not applicable'}</td>
             </tr>
           ))}
@@ -79,7 +80,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
       ? <p class="text-sm" data-testid="status-no-degraded">None: every feature used fresh data in the last build.</p>
       : (
         <ul class="list-disc pl-6 text-sm" data-testid="status-degraded">
-          {degraded.map((d) => <li><strong>{d.feature}</strong>: {d.reason} (since <time datetime={d.since}>{humanUtc(d.since)}</time>)</li>)}
+          {degraded.map((d) => <li><strong>{d.feature}</strong>: {d.reason} (since <Time iso={d.since} text={humanUtc(d.since)} />)</li>)}
         </ul>
       )}
   </section>

@@ -55,7 +55,7 @@ jobs:
       - name: Sync the alire-index (full history for merge dates)
         run: |
           branch=$(node scripts/ops/plan.mjs --print-branch --state work/state.json)
-          scripts/sync-index.sh work/index "$branch" 100000
+          scripts/sync-index.sh work/index "$branch"
       # Refuses while an incident is active (criterion 22); validates the index; follows an announced branch when safe.
       - name: Plan
         id: plan

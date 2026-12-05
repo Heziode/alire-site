@@ -1,6 +1,7 @@
 // T5-show: the home showcase and the SPARK-declared / embedded / per-OS facets. Run against the LIVE index (the cron
 // build): no literal count, no named crate, no assumed presence of a collection, tag or OS value (D-J14). Oracles are
 // recomputed from the published JSON (dist/api/v1/facets.json, meta.json) and from the generated home facts.
+import { compactCount } from '../../src/lib/format.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { SUB, hydrated, watch } from './helpers';
@@ -33,11 +34,16 @@ test.describe('no JavaScript', () => {
     expect(home.as_of).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     await expect(stats.getByTestId('home-as-of')).toContainText(`index commit ${meta.index_commit.slice(0, 7)}`);
     // figures vs an independent recount from facets.json
-    expect(num(await stats.locator('li').first().innerText())).toBe(facets.total);
+    // compact figure on the tile (StatsDisplay.vue rule), exact count in its tooltip
+    const crateTile = stats.locator('li').first().locator('span').first();
+    expect(num((await crateTile.getAttribute('title'))!)).toBe(facets.total);
+    expect(await crateTile.innerText()).toBe(compactCount(facets.total));
     const pct = num(await stats.locator('[data-stat="spark-declared"] span').first().innerText());
     expect(Math.abs(pct - (100 * flag('spark')) / facets.total)).toBeLessThanOrEqual(0.05 + 1e-9);
     expect(await stats.locator('[data-stat="spark-declared"]').innerText()).toContain(`(${flag('spark').toLocaleString('en-US')})`);
-    expect(num(await stats.locator('[data-stat="embedded"] span').first().innerText())).toBe(flag('embedded'));
+    const embTile = stats.locator('[data-stat="embedded"] span').first();
+    expect(num((await embTile.getAttribute('title'))!)).toBe(flag('embedded'));
+    expect(await embTile.innerText()).toBe(compactCount(flag('embedded')));
     // "declared", never "proved"
     await expect(stats).toContainText('not a proof');
     await expect(stats).not.toContainText(/\bproved\b|\bverified\b/);

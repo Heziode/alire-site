@@ -1,6 +1,8 @@
 ---
 // Crate page — legacy URL /crates/<name>.html (build.format 'file'). ZERO framework JS.
 // Variants: source crate, system package (external only), toolchain, tombstone (removed crate).
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import Time from '../../components/Time.astro';
 import Base from '../../layouts/Base.astro';
 import crates from '../../generated/crates.json';
 import tombstones from '../../generated/tombstones.json';
@@ -19,6 +21,8 @@ import ciData from '../../generated/ci.json';
 import CiSummary from '../../components/crate/CiSummary.astro';
 import Readme from '../../components/crate/Readme.astro';
 import { pinnedReadme, readmeView, type ReadmeEntry } from '../../lib/readme';
+import { rawReadmeHref } from '../../lib/readme-raw';
+import readmeMd from '../../generated/readme-md.json';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
 export function getStaticPaths() {
@@ -62,6 +66,7 @@ const longHtml = c.long_description ? renderMarkdown(c.long_description) : null;
 // README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
 const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(import.meta.glob('../../generated/readme/*.json', { import: 'default' }), '../../generated/readme/', crate.name, latest?.origin?.commit) : null;
 const aboutView = readmeView(readme, longHtml);
+const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, c.name, readme.commit) : null;
 const maintainers: Person[] = c.maintainers ?? [];
 const authors: Person[] = c.authors ?? [];
 const logins: string[] = c.maintainers_logins ?? [];
@@ -85,7 +90,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
   <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant={variant}>
     <div class="min-w-0 lg:col-start-1 lg:row-start-1">
       <header class="mb-6">
-        <p class="text-sm text-muted-foreground"><a class={LINK} href={`${r}crates.html`}>Crates</a> / {c.name}</p>
+        <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: c.name }]} />
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
           {c.name}
           {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
@@ -116,7 +121,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
       <section aria-labelledby="readme" class="mb-8">
         <h2 id="readme" class="mb-2 text-lg font-bold">{aboutView === 'readme' ? 'README' : 'About'}</h2>
         {aboutView === 'readme' ? (
-          <Readme entry={readme!} />
+          <Readme entry={readme!} rawHref={rawHref} />
         ) : aboutView === 'long' ? (
           <div class="prose-md" data-user-content set:html={longHtml /* lint-sinks-allow: longHtml is rehype-sanitize output produced in this build (src/lib/markdown.ts) */} />
         ) : (
@@ -138,7 +143,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
               : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs"><Parts text={origin.hashes[0]} /></code></>}</>
               : origin.kind === 'platform-specific' ? <>Per-platform origins (see the JSON)</>
               : <>Unpinned origin</>}
-            {latestDate && latestDate.kind !== 'unknown' && <> · immutable since <time datetime={latestDate.iso}>{latestDate.text}</time></>}
+            {latestDate && latestDate.kind !== 'unknown' && <> · immutable since <Time iso={latestDate.iso} text={latestDate.text} /></>}
           </p>
         </section>
       )}
@@ -175,13 +180,13 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         <div>
           <dt class="text-muted-foreground">Last updated</dt>
           <dd class="freshness">{c.last_modified
-            ? <time datetime={c.last_modified}>{c.last_modified.slice(0, 10)}</time>
+            ? <Time iso={c.last_modified} />
             : <span>before the indexed history window</span>}</dd>
         </div>
         {indexedSince && c.versions.length > 0 && (
           <div>
             <dt class="text-muted-foreground">Indexed since</dt>
-            <dd class="freshness" data-indexed-since>{indexedSince.iso ? <time datetime={indexedSince.iso}>{indexedSince.text}</time> : <span>{indexedSince.text}</span>}</dd>
+            <dd class="freshness" data-indexed-since>{indexedSince.iso ? <Time iso={indexedSince.iso} text={indexedSince.text} /> : <span>{indexedSince.text}</span>}</dd>
           </div>
         )}
         {origin?.source_link && variant !== 'system' && (
@@ -245,7 +250,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
               <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
               {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
               {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
-              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>
+              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <Time iso={d.iso} text={d.text} /> : d.text}</span>
               {v.origin?.source_href && <> · {linkable(v.origin.source_href)
                 ? <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a>
                 : <span class="break-all">source: <Parts text={v.origin.source_href} /></span>}</>}

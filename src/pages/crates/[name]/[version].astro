@@ -2,6 +2,10 @@
 // Release page /crates/<name>/<version>.html (build.format 'file'). ZERO JS beyond assets/site.js (click-to-reveal emails).
 // Content = this release's manifest + previous/next/latest and the diff vs the previous version, all as of the build
 // (src/generated/releases.json). The URL is permanent; the page is rebuilt with the site and cached like any other page.
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import { rawReadmeHref } from '../../../lib/readme-raw';
+import readmeMd from '../../../generated/readme-md.json';
+import Time from '../../../components/Time.astro';
 import Base from '../../../layouts/Base.astro';
 import Parts from '../../../components/crate/Parts.astro';
 import { hasEmail, maskAttr, toParts } from '../../../../scripts/lib/diff-view.mts';
@@ -38,6 +42,7 @@ const origin = rel.origin;
 const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
 // README of THIS release's pinned commit, when the data step holds one (otherwise nothing is added to the page).
 const readme = await pinnedReadme(import.meta.glob('../../../generated/readme/*.json', { import: 'default' }), '../../../generated/readme/', rel.crate, origin?.commit);
+const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, rel.crate, readme.commit) : null;
 const title = `${rel.crate} ${rel.version} — Alire`;
 const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
@@ -51,7 +56,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
         </div>
       )}
       <header class="mb-6">
-        <p class="text-sm text-muted-foreground"><a class={LINK} href={`${r}crates.html`}>Crates</a> / <a class={LINK} href={crateHref(rel.crate)}>{rel.crate}</a> / {rel.version}</p>
+        <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: rel.crate, href: crateHref(rel.crate) }, { label: rel.version }]} />
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
           {rel.crate}
           <span class="font-mono text-lg font-semibold text-foreground">{rel.version}</span>
@@ -59,7 +64,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           {!rel.available && <span class="rounded border border-border px-2 py-0.5 text-sm font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
         </h1>
         {rel.description && <p class="mt-2 text-lg" data-user-content><Parts parts={toParts(rel.description)} /></p>}
-        <p class="mt-2 text-sm text-muted-foreground" data-release-date>Added to the index: {date.iso ? <time datetime={date.iso}>{date.text}</time> : <span>{date.text}</span>}</p>
+        <p class="mt-2 text-sm text-muted-foreground" data-release-date>Added to the index: {date.iso ? <Time iso={date.iso} text={date.text} /> : <span>{date.text}</span>}</p>
       </header>
 
       <nav aria-label="Release navigation" class="mb-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -92,7 +97,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
       {readme && (
         <section aria-labelledby="readme" class="mb-8">
           <h2 id="readme" class="mb-2 text-lg font-bold">README</h2>
-          <Readme entry={readme} />
+          <Readme entry={readme} rawHref={rawHref} />
         </section>
       )}
 

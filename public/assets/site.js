@@ -84,6 +84,23 @@
     input.select();
   });
 
+  // ---- "Copy as Markdown" (README section): hidden without JS; fetches the raw copy next to the page, then copies it ----
+  // Feedback goes to the adjacent role=status (aria-live polite): success and failure are both announced.
+  document.querySelectorAll('button[data-copy-md]').forEach(function (btn) {
+    var status = btn.parentNode.querySelector('[data-copy-md-status]');
+    function say(msg) { if (status) status.textContent = msg; }
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return; // no Clipboard API (insecure context): the button stays hidden
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      say('');
+      fetch(btn.getAttribute('data-copy-md'))
+        .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
+        .then(function (text) { return navigator.clipboard.writeText(text); })
+        .then(function () { say('Copied the README as Markdown.'); },
+              function () { say('Could not copy the README.'); });
+    });
+  });
+
   // ---- Email reveal (anti-harvesting friction, not security) ----
   // Encoded at build time as rot18(base64(utf8(reverse(address)))). Decoded only on click.
   function rot18(s) {

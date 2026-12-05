@@ -47,13 +47,17 @@ test('home render (synthetic, populated): stats tiles print the given figures, d
   await show(page, POPULATED);
   const stats = page.getByRole('region', { name: 'Index statistics' });
   await expect(stats.getByRole('listitem')).toHaveText([
-    '1,234crates', '5,678releases', '4.5%of crates declare SPARK (56)', '789Embedded crates', '12SPARK + Embedded crates',
+    '1.2K+crates', '5.7K+releases', '4.5%of crates declare SPARK (56)', '789Embedded crates', '12SPARK + Embedded crates',
   ]);
+  // the rounded figure keeps its exact value in the tooltip (StatsDisplay.vue:22-29 rule, src/lib/format.ts)
+  await expect(stats.locator('li').first().locator('span').first()).toHaveAttribute('title', '1,234 crates');
+  await expect(stats.locator('li').nth(1).locator('span').first()).toHaveAttribute('title', '5,678 releases');
   await expect(stats.getByRole('link')).toHaveCount(3);
   await expect(stats.locator('[data-stat="spark-declared"]')).toHaveAttribute('href', './search.html?q=is%3Aspark-declared');
   await expect(stats.locator('[data-stat="embedded"]')).toHaveAttribute('href', './search.html?q=is%3Aembedded');
   await expect(stats.locator('[data-stat="spark-embedded"]')).toHaveAttribute('href', './crates.html?q=%23spark%20%23embedded');
   await expect(stats.locator('time')).toHaveAttribute('datetime', '2026-03-05');
+  await expect(stats.locator('time')).toHaveAttribute('title', '2026-03-05 (UTC date)');
   await expect(stats.getByTestId('home-as-of')).toContainText('As of 2026-03-05 (index commit abcdef0)');
   await expect(stats).toContainText('not a proof');
 });
@@ -103,6 +107,7 @@ test('home render (synthetic, populated): recently updated is a list of dated li
     await expect(items.nth(i).getByRole('link')).toHaveAttribute('href', `./crates/${name}.html`);
     await expect(items.nth(i).locator('time')).toHaveAttribute('datetime', date);
     await expect(items.nth(i).locator('time')).toHaveText(date);
+    await expect(items.nth(i).locator('time')).toHaveAttribute('title', `${date} (UTC date)`);
   }
   await expect(section).toContainText('as of 2026-03-05.');
 });
@@ -152,4 +157,8 @@ test('home render (synthetic, empty): honest "no date" note, no recent list, no 
     '0crates', '0releases', '0.0%of crates declare SPARK (0)', '0Embedded crates', '0SPARK + Embedded crates',
   ]);
   await expect(page.getByTestId('home-as-of')).toContainText('As of 2026-03-05 (index commit abcdef0)');
+  // no empty block: every list has an item, every heading has a non-empty section after it, no <time> without a date
+  expect(await page.locator('ul, ol').evaluateAll((ls) => ls.filter((l) => l.children.length === 0).length)).toBe(0);
+  expect(await page.getByRole('heading').evaluateAll((hs) => hs.filter((h) => !(h.textContent ?? '').trim()).length)).toBe(0);
+  await expect(page.getByRole('region', { name: 'Recently updated' }).locator('time')).toHaveCount(0);
 });

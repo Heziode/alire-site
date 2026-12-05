@@ -1,0 +1,18 @@
+---
+// Breadcrumb trail of the crate, release and removed-crate pages: Crates > <crate> > <version> (sitemap P3 -> P5 -> P6,
+// same labels and hrefs as the header "Crates" entry, /crates.html, and the crate page /crates/<name>.html). The last item is
+// the current page (no link, aria-current). No structured data: the trail is the visible one. Zero JS.
+interface Crumb { label: string; href?: string }
+interface Props { items: Crumb[] }
+const { items } = Astro.props;
+const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+---
+<nav aria-label="Breadcrumb" class="text-sm text-muted-foreground" data-breadcrumb>
+  <ol class="flex flex-wrap gap-x-1">
+    {items.map((it, i) => (
+      <li class:list={[i > 0 && "before:mr-1 before:content-['/']"]}>
+        {it.href && i < items.length - 1 ? <a class={LINK} href={it.href}>{it.label}</a> : <span aria-current="page">{it.label}</span>}
+      </li>
+    ))}
+  </ol>
+</nav>

@@ -1,5 +1,6 @@
 ---
 // Crate page: summary of the LATEST release's crate-CI results and the link to the release page that holds the matrix. No JS.
+import Time from '../Time.astro';
 import { CI_CAVEAT, CI_MENTION, isFresh, noRecentDetail, summarize, summaryText, type CiCell } from '../../lib/ci';
 import { humanUtc } from '../../lib/pending';
 interface Props { crate: string; version: string; cells: CiCell[] | undefined; snapshotAt: string | null; href: string }
@@ -16,5 +17,5 @@ const LINK = 'underline hover:underline hover:decoration-primary hover:decoratio
   ) : (
     <p class="mb-2" data-ci-empty>No recent CI data for {crate} {version}.{noRecentDetail(summary, 'link') || ''} <a class={LINK} href={href} data-ci-link>Release page</a></p>
   )}
-  <p class="text-sm text-muted-foreground" data-ci-mention>{CI_MENTION} {usable ? <>Snapshot of <time datetime={snapshotAt}>{humanUtc(snapshotAt)}</time>. </> : ''}{CI_CAVEAT}</p>
+  <p class="text-sm text-muted-foreground" data-ci-mention>{CI_MENTION} {usable ? <>Snapshot of <Time iso={snapshotAt} text={humanUtc(snapshotAt)} />. </> : ''}{CI_CAVEAT}</p>
 </section>

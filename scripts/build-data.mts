@@ -13,7 +13,9 @@ import { buildOutputs, toJson } from './lib/emit.mts';
 import { homeFacts, parseCollections, type Collection } from './lib/home.mts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
-import { ReadmeCache, fixtureRawFetcher, httpRawFetcher } from './lib/readme.mts';
+import { ReadmeCache, fixtureRawFetcher, httpRawFetcher, type RawFetcher } from './lib/readme.mts';
+import { createHash } from 'node:crypto';
+import { maskAttr } from './lib/diff-view.mts';
 import { buildReadmes, loadReadmeConfig, readmeCandidates } from './lib/readme-build.mts';
 import { RenderPool } from './lib/readme-render.mts';
 import { CACHE_FILE, SYNC_OUTCOME_ENV, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
@@ -100,13 +102,22 @@ if (fixtureMod?.readmeFixture) {
   readmeRaw = fixtureRawFetcher(fx.routes);
   readmeScenarios = fx.scenarios;
 }
+// "Copy as Markdown" (P5): the raw README of each markdown entry is published as public/readme-md/<crate>/<commit>.md (see below).
+// Bodies that were fetched in this build are remembered by sha256; the ones served from the cache are read back from it.
+const fetchedBodies = new Map<string, Uint8Array>();
+const baseRaw: RawFetcher = fixtureMod ? readmeRaw : httpRawFetcher;
+const recordingRaw: RawFetcher = async (url, cap) => {
+  const r = await baseRaw(url, cap);
+  if (r.status === 200) fetchedBodies.set(createHash('sha256').update(r.body).digest('hex'), r.body);
+  return r;
+};
 const readmeWarnings: string[] = [];
 const readmePool = new RenderPool();
 let readme;
 try {
   readme = await buildReadmes({
     crates, config: readmeConfig, cache: cacheDir ? new ReadmeCache(cacheDir) : null,
-    rawFetch: fixtureMod ? readmeRaw : httpRawFetcher,
+    rawFetch: recordingRaw,
     maxFetch: fixtureMod ? Number.MAX_SAFE_INTEGER : intEnv('README_FETCH_MAX', 300),
     delayMs: fixtureMod ? 0 : intEnv('README_FETCH_DELAY_MS', 1000),
     pool: readmePool, warn: (m) => readmeWarnings.push(m),
@@ -137,7 +148,7 @@ const gen = join(root, 'src/generated');
 // left in a working tree or a CI cache would be deployed WITHOUT the headers that used to sandbox it (those rules are gone), so it is
 // removed here, and lint:dist refuses a dist that still has one. Safe to delete this line once no checkout predates D-J28.
 rmSync(join(root, 'public/readme-assets'), { recursive: true, force: true });
-for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges'), join(root, 'public/feeds')]) rmSync(d, { recursive: true, force: true });
+for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges'), join(root, 'public/feeds'), join(root, 'public/readme-md')]) rmSync(d, { recursive: true, force: true });
 
 function write(base: string, files: Map<string, string>) {
   for (const [rel, content] of files) {
@@ -170,6 +181,25 @@ for (const [crate, entries] of readme.pages) {
   mkdirSync(join(gen, 'readme'), { recursive: true });
   writeFileSync(join(gen, 'readme', `${crate}.json`), toJson(entries));
 }
+// Raw README copies, only for entries whose bytes we can prove are the rendered ones (sha256 of the entry). Every address is
+// masked with the shared detector (same rule as <title>/<meta>): the copied text must not leak what the page obfuscates.
+const readmeMd: Record<string, string[]> = {};
+{
+  const rawCache = cacheDir ? new ReadmeCache(cacheDir) : null;
+  for (const [crate, entries] of readme.pages) {
+    for (const [commit, e] of Object.entries(entries)) {
+      if (e.kind !== 'markdown') continue;
+      let raw: Uint8Array | undefined = fetchedBodies.get(e.sha256);
+      if (!raw && rawCache) { const r = rawCache.read(crate, commit); if (r.state === 'ok' && r.raw) raw = r.raw; }
+      if (!raw || createHash('sha256').update(raw).digest('hex') !== e.sha256) continue;
+      const text = maskAttr(new TextDecoder('utf-8').decode(raw).replace(/^\uFEFF/, ''));
+      write(join(root, 'public/readme-md', crate), new Map([[`${commit}.md`, text]]));
+      (readmeMd[crate] ??= []).push(commit);
+    }
+  }
+  for (const k of Object.keys(readmeMd)) readmeMd[k]!.sort();
+}
+writeFileSync(join(gen, 'readme-md.json'), toJson(readmeMd));
 writeFileSync(join(gen, 'readme-status.json'), toJson({
   render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, unknown_languages: readme.unknownLanguages, crates: readme.status,
   ...(readmeScenarios ? { fixture_scenarios: readmeScenarios } : {}),

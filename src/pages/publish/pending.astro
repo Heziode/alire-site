@@ -2,6 +2,7 @@
 // /publish/pending.html — port of increment-0 P4: open index submissions, age bucket, state, who acts next.
 // Data: src/generated/pending.json (scripts/lib/pending.mts; also public/api/v1/pending.json). Every string is
 // escaped by Astro; only crate/version/enums/PR number and github.com URLs of fixed shape exist in the snapshot.
+import Time from '../../components/Time.astro';
 import Base from '../../layouts/Base.astro';
 import pending from '../../generated/pending.json';
 import { rootPrefix } from '../../lib/paths';
@@ -22,7 +23,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
   <p class="mb-4"><a class={link} href={live}>GitHub live view ↗</a></p>
   {snap ? (
     <Fragment>
-      <p class="mb-4">Snapshot <time id="pending-snapshot" datetime={snap.snapshot_at}>{humanUtc(snap.snapshot_at)}</time></p>
+      <p class="mb-4">Snapshot <Time id="pending-snapshot" iso={snap.snapshot_at} text={humanUtc(snap.snapshot_at)} /></p>
       {refreshFailed && <p class="mb-4 rounded-md border border-border p-3" data-testid="pending-refresh-failed">The live refresh failed during the last build; this is the last good snapshot.</p>}
       <p id="pending-stale" class="mb-4 rounded-md border border-border p-3" hidden={!stale}>This snapshot is more than 6 hours old. Check the GitHub live view for current submissions.</p>
       <script is:inline src={`${r}assets/pending-freshness.js`} defer></script>
@@ -65,7 +66,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
     </Fragment>
   ) : (
     <Fragment>
-      <p data-testid="pending-unavailable">A pending-submissions snapshot is unavailable. Checked <time datetime={checkedAt}>{humanUtc(checkedAt)}</time>.</p>
+      <p data-testid="pending-unavailable">A pending-submissions snapshot is unavailable. Checked <Time iso={checkedAt} text={humanUtc(checkedAt)} />.</p>
     </Fragment>
   )}
 </Base>

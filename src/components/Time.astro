@@ -1,0 +1,10 @@
+---
+// The one <time> renderer of the site: machine value in `datetime`, absolute UTC instant in `title` (hover tooltip, no JS).
+// The visible text is deterministic (a day or a fixed phrase), never "3 days ago": a build must not depend on the clock
+// (D15). The footer freshness <time data-volatile> is the one wall-clock exception (assets/site.js adds its title).
+import { timeAttrs } from '../lib/dates';
+interface Props { iso: string; text?: string; class?: string; [attr: string]: unknown }
+const { iso, text, class: cls, ...rest } = Astro.props;
+const attrs = timeAttrs(iso);
+---
+<time class={cls} {...rest} {...attrs}>{text ?? iso.slice(0, 10)}</time>

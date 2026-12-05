@@ -179,3 +179,18 @@ test('build: the generator gets the workflow GITHUB_TOKEN as GH_TOKEN (read-only
   assert.deepEqual(perms(j.build), { contents: 'read' }, 'the token stays read-only');
   for (const [name, block] of Object.entries(j)) if (name !== 'build') assert.ok(!/GH_TOKEN/.test(block), `${name}: GH_TOKEN is only for the generator`);
 });
+
+test('dette/012: every scripts/sync-index.sh call in the workflows passes <dir> <branch> only (the optional third argument is a clone URL, never a depth)', () => {
+  let calls = 0;
+  for (const f of all) {
+    for (const l of read(f).split('\n')) {
+      const m = /scripts\/sync-index\.sh\s+(.*)$/.exec(l);
+      if (!m) continue;
+      calls++;
+      const args = m[1].trim().split(/\s+/);
+      assert.ok(args.length === 2 || (args.length === 3 && /^(https:\/\/|\$\{?\w+\}?$)/.test(args[2])), `${f}: ${l.trim()}`);
+    }
+  }
+  assert.ok(calls >= 1, 'build.yml calls sync-index.sh');
+  assert.match(read('build.yml'), /scripts\/sync-index\.sh work\/index "\$branch"\s*$/m);
+});

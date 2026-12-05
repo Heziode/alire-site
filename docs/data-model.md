@@ -110,6 +110,8 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 * `/api/v1/tags.json`: `{tag: count}` (count of crates whose latest release has the tag), code-point order (JS places integer-like keys first).
 * `/api/v1/stats.json`: `schema_version, crates, releases, maintainers` (distinct logins, latest releases), `tags` (distinct).
 * `/api/v1/search-index.json`: `{schema_version, docs[] {id (=name), name, description, tags, logins, version}}`.
+* `/api/v1/search-minisearch.json`: the prebuilt MiniSearch index (`JSON.stringify(index)`; load with `MiniSearch.loadJSON(text, INDEX_OPTIONS)` from `src/lib/search/grammar.ts`). Its stored fields are the extended docs (see "Search"), so the page needs only this file.
+* `/api/v1/facets.json`: `{schema_version, total, tags[], is[], target[], state[]}`, each `{value, count}` over all live crates, most frequent first, ties A-Z (the same `computeFacets` the page runs over the current result set).
 * `/badges/<crate>.json`: captured byte format of https://alire.ada.dev/badges/<crate>.json: 4-space indent, keys
   `schemaVersion:1, label, message, logoSvg, color:"9cf"`, trailing newline. `message` = latest version, `""` for external-only crates
   (as live). `logoSvg` is `scripts/lib/badge-logo.svg`, extracted from the live response. Fixtures: `tests/fixtures/badges/`.
@@ -156,3 +158,18 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 Source: `scripts/sync-docs.sh` keeps `../.cache/alire-docs/{doc/,status.json,degraded.json}` (branch `DOC_BRANCH`, default `release/2.1`; `alr settings --builtins-doc` appended to `settings.md` when `alr` is installed). `scripts/build-docs.mts` (run by `npm run data` after build-data) renders it to `src/generated/docs.json` and copies `doc/` verbatim to `public/docs/`.
 `docs.json`: `source {branch, commit, synced_at, builtins}`, `degraded [{feature: "docs", reason, since}]` (dated; shown on every docs page; also appended to `src/generated/degraded.json`, the ops alert list of build-data, same shape), `warnings` (dangling internal links), `index {html, headings}`, `pages [{slug, title, has_h1, in_index, html, headings}]`, `assets`.
 `kind`: `docs-sync-failed-using-cache` (last sync failed, cached copy used) or `settings-builtins-not-appended` (`alr` absent). Email addresses in the docs are written with `&#64;` for `@` (same anti-harvesting friction as crate pages).
+
+
+## Search (`/search.html`, `src/lib/search/`)
+* `/search.html` is the search page (island with facets); `/crates.html?q=` keeps working and understands the same grammar. Every page's header search is a plain GET form to `search.html`; reading pages carry no JS framework.
+* Grammar, one string in `?q=` (terms separated by one space, qualifiers case-insensitive):
+  `#tag` (all must match) | `-#tag` (excluded) | `@login` (any; substring) | `depends:<crate>` (direct dependency of the latest release; all must match) |
+  `target:<t>` (all must match) | `is:<flag>` (all) | `state:<s>` (any) | `sort:<key>` (last valid wins; overrides the sort select) | anything else is ranked free text.
+* `target:` values: tags `aarch64 arm avr freebsd linux macos nostd riscv windows` plus the arch of any `gnat_<arch>_elf` dependency (`TARGET_TAGS` in `derive.ts` is the mapping).
+* `is:` flags: `spark` (alias `spark-declared`; the `spark` tag, the only declaration manifests have), `embedded` (tag), `library` (source crate without executables), `executable`, `binary` (latest release is a binary origin), `external`, `system` (system package, no release), `toolchain`.
+* `state:` values: `stable` (latest release is not a pre-release), `prerelease`, `unreleased` (no release: system packages, toolchains), and the alias `active` (stable or prerelease). Removed crates (tombstones) are deliberately NOT in the index (see Tombstones), so there is no `state:removed`/`withdrawn`; the freshness states of doc 04 are not derivable (all crates are in-window).
+* `sort:` keys: `relevance`, `name` (= `name-asc`), `name-desc`, `new` (= `updated`: latest release first, crates without a known date last). There is no `sort:popular`.
+* Degradation: a qualifier with an empty value, an unknown qualifier (`foo:`, `platform:`, `depends*:`) or a value outside its vocabulary (`is:bogus`, `state:removed`, `sort:popular`) is NOT an error: the whole term is free text (and, free text being ANDed, usually finds nothing). Nothing in the parser throws.
+* `combineWith` decision (the "decide combineWith" item): free-text terms are ANDed (`SEARCH_OPTIONS`), as before. Equal scores (to 9 decimals) are ordered A-Z so an index restored by `loadJSON` ranks exactly like one built by `addAll`. The community discussion is out of scope.
+* Facets (`facets.ts`): counts over the current result set (all pages); clicking one toggles its grammar term in the query (`#tag`, `is:x`, `target:x`, `state:x`) and commits a history entry, so the URL round-trips and Back/Forward restores it.
+* Observation, NOT a test (2026-12-05, index `a690a2df`, 870 live crates): `#spark #embedded` 23; `-#embedded` 675; `depends:hal` 30; `target:arm` 46 (9 tagged + 38 via `gnat_arm_elf`, 1 both); `target:avr` 4, `riscv` 3, `aarch64` 3, `nostd` 34; `is:spark` 58, `library` 623, `executable` 150, `binary` 1 (`gprconfig_kb`), `external` 91, `system` 88, `toolchain` 9; `state:stable` 777, `prerelease` 4, `unreleased` 89. The unit and e2e tests compare with an oracle computed from the data and check invariants instead, so publishing a crate cannot fail them.

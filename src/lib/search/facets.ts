@@ -1,0 +1,38 @@
+// Facet counts and query editing (pure, erasable TS). The query string is the single source of truth: a facet is
+// just a grammar term (`#tag`, `is:spark`, `target:arm`, `state:stable`); clicking one edits the query (toggleTerm).
+import type { CrateDoc } from './grammar.ts';
+
+export type Facet = { value: string; count: number };
+export type FacetGroup = 'tags' | 'is' | 'target' | 'state';
+export type Facets = Record<FacetGroup, Facet[]>;
+
+/** Grammar term for a facet value. */
+export const facetTerm = (group: FacetGroup, value: string): string =>
+  group === 'tags' ? `#${value}` : `${group}:${value}`;
+
+function tally(values: Iterable<string>): Facet[] {
+  const m = new Map<string, number>();
+  for (const v of values) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+}
+
+/** Counts over exactly the given docs (the current result set), most frequent first, ties A-Z. Tags are lowercased like the grammar. */
+export function computeFacets(docs: CrateDoc[]): Facets {
+  return {
+    tags: tally(docs.flatMap((d) => [...new Set(d.tags.map((t) => t.toLowerCase()))])),
+    is: tally(docs.flatMap((d) => d.flags ?? [])),
+    target: tally(docs.flatMap((d) => d.targets ?? [])),
+    state: tally(docs.flatMap((d) => (d.state ? [d.state] : []))),
+  };
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+export const hasTerm = (q: string, term: string): boolean => q.split(' ').some((t) => same(t, term));
+
+/** Adds `term` to the query, or removes every occurrence of it when present. Other terms (and their order) are kept. */
+export function toggleTerm(q: string, term: string): string {
+  if (hasTerm(q, term)) return q.split(' ').filter((t) => !same(t, term)).join(' ').trim();
+  const base = q.trim();
+  return base ? `${base} ${term}` : term;
+}

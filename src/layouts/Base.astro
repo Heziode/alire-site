@@ -56,7 +56,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
         </nav>
         <div class="ml-auto flex items-center gap-3">
           {showHeaderSearch && (
-            <form role="search" method="get" action={`${r}crates.html`} class="flex">
+            <form role="search" method="get" action={`${r}search.html`} class="flex">
               <label for="site-search" class="sr-only">Search crates</label>
               <input id="site-search" name="q" type="search" placeholder="Search crates ( / )"
                      data-site-search

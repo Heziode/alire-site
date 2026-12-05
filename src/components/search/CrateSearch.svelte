@@ -2,7 +2,10 @@
   import { onMount, tick } from 'svelte';
   import { Input } from '../../lib/components/ui/input/index.ts';
   import {
-    createIndex,
+    allDocs,
+    parseQueryFull,
+    loadIndex,
+    withoutSortQualifier,
     readQueryParam,
     readPageParam,
     effectiveSort,
@@ -13,18 +16,21 @@
     type CrateDoc,
     type SortKey,
   } from '../../lib/search/grammar.ts';
+  import { computeFacets, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
   import { PAGE_SIZE, clampPage, pageItems, totalPages } from '../../lib/pagination.ts';
 
   let {
     indexUrl,
     base = './',
     staticListId = 'crates-static',
-  }: { indexUrl: string; base?: string; staticListId?: string } = $props();
+    facets = false,
+    action = `${base}crates.html`,
+  }: { indexUrl: string; base?: string; staticListId?: string; facets?: boolean; action?: string } = $props();
 
   const DROPDOWN_MAX = 8;
 
   let docs = $state.raw<CrateDoc[]>([]);
-  let ms = $state.raw<ReturnType<typeof createIndex> | null>(null);
+  let ms = $state.raw<ReturnType<typeof loadIndex> | null>(null);
   let status = $state<'loading' | 'ready' | 'error'>('loading');
   let query = $state('');
   let sort = $state<SortKey>('relevance');
@@ -56,6 +62,45 @@
   // Filter-only/empty queries are always A-Z: show that instead of a misleading 'Relevance'.
   const relevanceAvailable = $derived(parseQuery(query).text !== '');
   const shownSort = $derived(effectiveSort(query, sort));
+
+  // Facet counts over the whole current result set (not just the visible page); a click edits the query string.
+  const GROUPS: { key: FacetGroup; label: string }[] = [
+    { key: 'tags', label: 'Tags' },
+    { key: 'is', label: 'Type' },
+    { key: 'target', label: 'Target' },
+    { key: 'state', label: 'State' },
+  ];
+  const FACET_LIMIT = 12;
+  let expanded = $state<Record<string, boolean>>({});
+  const rawFacets = $derived(facets && status === 'ready' ? computeFacets(results) : null);
+  // Values already in the query always render (pressed, count 0 when no result has them), so an empty result set
+  // never takes the controls away: the user can always un-press.
+  const facetData = $derived.by(() => {
+    if (!rawFacets) return null;
+    const p = parseQueryFull(query);
+    const chosen: Record<FacetGroup, string[]> = { tags: p.tags, is: p.is, target: p.targets, state: p.states };
+    const out = {} as typeof rawFacets;
+    for (const g of GROUPS) {
+      const list = [...rawFacets[g.key]];
+      for (const v of new Set(chosen[g.key])) {
+        if (hasTerm(query, facetTerm(g.key, v)) && !list.some((f) => f.value === v)) list.push({ value: v, count: 0 });
+      }
+      out[g.key] = list;
+    }
+    return out;
+  });
+  // The first FACET_LIMIT values plus every value already in the query; the rest is behind "Show all".
+  const showFacets = $derived(!!facetData && GROUPS.some((g) => facetData[g.key].length > 0));
+  const shownFacets = (g: FacetGroup) => {
+    const all = facetData ? facetData[g] : [];
+    if (expanded[g] || all.length <= FACET_LIMIT) return all;
+    return all.filter((f, i) => i < FACET_LIMIT || hasTerm(query, facetTerm(g, f.value)));
+  };
+  function toggleFacet(g: FacetGroup, value: string) {
+    query = toggleTerm(query, facetTerm(g, value));
+    page = 1;
+    commit();
+  }
 
   const href = (name: string) => `${base}crates/${name}.html`;
   const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
@@ -102,6 +147,7 @@
     active = -1;
   }
   function setSort(next: SortKey) {
+    query = withoutSortQualifier(query); // a sort: term in the query would override the select
     sort = next;
     page = 1;
     commit();
@@ -179,10 +225,9 @@
     try {
       const res = await fetch(indexUrl);
       if (!res.ok) throw new Error(String(res.status));
-      const json = await res.json();
-      const list: CrateDoc[] = Array.isArray(json) ? json : json.docs;
-      docs = list;
-      ms = createIndex(list);
+      const index = loadIndex(await res.text()); // prebuilt at build time: no indexing in the browser
+      docs = allDocs(index);
+      ms = index;
       status = 'ready';
       const el = document.getElementById(staticListId);
       if (el) el.hidden = true; // JS took over: hide the no-JS fallback list
@@ -201,7 +246,7 @@
 <svelte:window onkeydown={onGlobalKey} onpopstate={onPopState} />
 
 {#if !live}
-  <form method="get" action="{base}crates.html" class="flex gap-2">
+  <form method="get" {action} class="flex gap-2">
     <Input type="search" name="q" aria-label="Search crates" placeholder="Search crates, #tag, @maintainer" />
     <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
   </form>
@@ -266,11 +311,52 @@
         <option value="relevance" disabled={!relevanceAvailable}>Relevance</option>
         <option value="name-asc">Name A–Z</option>
         <option value="name-desc">Name Z–A</option>
+        <option value="updated">Recently released</option>
       </select>
     </label>
   </div>
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
+
+  <div class={showFacets ? 'grid gap-8 md:grid-cols-[16rem_minmax(0,1fr)]' : ''}>
+  {#if facetData && showFacets}
+    <section aria-labelledby="facets-h" class="space-y-4" data-testid="facets">
+      <h2 id="facets-h" class="text-lg font-semibold">Filters</h2>
+      {#each GROUPS as g (g.key)}
+        {#if facetData[g.key].length > 0}
+          <div>
+            <h3 class="text-muted-foreground mb-1 text-sm font-medium">{g.label}</h3>
+            <ul class="flex flex-wrap gap-1.5">
+              {#each shownFacets(g.key) as f (f.value)}
+                {@const on = hasTerm(query, facetTerm(g.key, f.value))}
+                <li>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onclick={() => toggleFacet(g.key, f.value)}
+                    class="focus-visible:ring-ring rounded-full border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-2 {on
+                      ? 'border-primary bg-code text-foreground font-semibold'
+                      : 'border-border text-muted-foreground hover:text-foreground'}"
+                    >{g.key === 'tags' ? '#' : ''}{f.value} <span class="font-mono">{f.count}<span class="sr-only"> crates</span></span></button
+                  >
+                </li>
+              {/each}
+            </ul>
+            {#if facetData[g.key].length > FACET_LIMIT}
+              <button
+                type="button"
+                aria-expanded={!!expanded[g.key]}
+                onclick={() => (expanded[g.key] = !expanded[g.key])}
+                class="focus-visible:ring-ring text-muted-foreground mt-1 rounded-sm text-xs underline outline-none focus-visible:ring-2"
+                >{expanded[g.key] ? `Show fewer ${g.label.toLowerCase()}` : `Show all ${facetData[g.key].length} ${g.label.toLowerCase()}`}</button
+              >
+            {/if}
+          </div>
+        {/if}
+      {/each}
+    </section>
+  {/if}
+  <div class="min-w-0 space-y-4">
 
   {#if status === 'loading'}
     <p class="text-muted-foreground" aria-busy="true">Loading crates…</p>
@@ -348,5 +434,7 @@
       </nav>
     {/if}
   {/if}
+  </div>
+  </div>
 </div>
 {/if}

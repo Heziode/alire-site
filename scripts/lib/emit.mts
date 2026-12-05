@@ -2,6 +2,9 @@ import type { CrateRecord } from './model.mts';
 import type { IndexGitInfo, SyncMethod } from './git.mts';
 import { badgeJson, removedBadgeJson } from './badge.mts';
 import { incidentsUrl, type Tombstone } from './tombstones.mts';
+import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
+import { createIndex } from '../../src/lib/search/grammar.ts';
+import { computeFacets } from '../../src/lib/search/facets.ts';
 
 export const SCHEMA_VERSION = '1.0';
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -109,6 +112,13 @@ export function buildOutputs(
       id: c.name, name: c.name, description: c.description ?? '', tags: c.tags, logins: c.maintainers_logins, version: c.version,
     })),
   }));
+
+  // Prebuilt MiniSearch index (MiniSearch.loadJSON in the browser, same INDEX_OPTIONS) with the extended search
+  // attributes as stored fields, so one file serves the page; and the global facet counts (computeFacets over all docs).
+  // search-index.json above stays the plain doc list for API consumers. Live crates only (tombstones are purged).
+  const searchDocs = crates.map(deriveSearchDoc);
+  api.set('search-minisearch.json', toJson(createIndex(searchDocs)));
+  api.set('facets.json', toJson({ schema_version: SCHEMA_VERSION, total: searchDocs.length, ...computeFacets(searchDocs) }));
 
   // Tombstones: removed crates exist ONLY here, as a page (rendered from tombstonesJson) and as a "removed" badge.
   // They are absent from crates/, index.json, search-index.json, tags and dependents because `crates` holds

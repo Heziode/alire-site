@@ -1,0 +1,41 @@
+---
+// "Used by": direct + transitive dependents (scripts/lib/dependents.mts). No JS: long lists are cut at CAP and the rest sits in a
+// <details>; the heading and the summary always carry the full count, nothing is dropped.
+interface Props { name: string; direct: string[]; transitive: string[]; method: string; rel: string; }
+const { name, direct, transitive, method, rel } = Astro.props;
+const CAP = 40;
+const href = (n: string) => `${rel}crates/${encodeURIComponent(n)}.html`;
+const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const directSet = new Set(direct);
+const indirect = transitive.filter((n) => !directSet.has(n));
+const lists = [
+  { id: 'rdeps-direct', title: 'Direct', items: direct, empty: `No crate in the index depends directly on ${name}.` },
+  { id: 'rdeps-indirect', title: 'Indirect only', items: indirect, empty: null },
+];
+---
+<section aria-labelledby="rdeps" class="mb-8" data-used-by>
+  <h2 id="rdeps" class="mb-1 text-lg font-bold">Used by <span class="font-normal text-muted-foreground">(<span data-count="direct">{direct.length}</span> direct, <span data-count="transitive">{transitive.length}</span> in total)</span></h2>
+  <p class="mb-3 text-sm text-muted-foreground" data-method="dependents">{method}</p>
+  {transitive.length === 0 ? (
+    <p class="text-muted-foreground" data-empty>No crate in the index depends on {name}, directly or indirectly.</p>
+  ) : lists.map((l) => (l.items.length === 0 && l.empty === null) ? null : (
+    <div class="mb-3" data-list={l.id}>
+      <h3 id={l.id} class="mb-1 font-semibold">{l.title} <span class="font-normal text-muted-foreground">({l.items.length})</span></h3>
+      {l.items.length === 0 ? <p class="text-muted-foreground">{l.empty}</p> : (
+        <>
+          <ul class="flex flex-wrap gap-2" aria-labelledby={l.id}>
+            {l.items.slice(0, CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}</a></li>)}
+          </ul>
+          {l.items.length > CAP && (
+            <details class="mt-2">
+              <summary class="cursor-pointer text-sm">Show the other {l.items.length - CAP} of {l.items.length}</summary>
+              <ul class="mt-2 flex flex-wrap gap-2" aria-labelledby={l.id}>
+                {l.items.slice(CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}</a></li>)}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  ))}
+</section>

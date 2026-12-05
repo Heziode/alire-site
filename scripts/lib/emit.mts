@@ -5,6 +5,7 @@ import { incidentsUrl, type Tombstone } from './tombstones.mts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 import { createIndex } from '../../src/lib/search/grammar.ts';
 import { computeFacets } from '../../src/lib/search/facets.ts';
+import { buildDependents, DEPENDENTS_METHOD } from './dependents.mts';
 
 export const SCHEMA_VERSION = '1.0';
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -22,6 +23,7 @@ export interface Outputs {
   indexJson: object;
   statsJson: object;
   tombstonesJson: object;
+  dependentsJson: object;
 }
 
 /** How index_synced_at was obtained (scripts/lib/git.mts readIndexSync; docs/data-model.md "Other endpoints"). */
@@ -120,6 +122,11 @@ export function buildOutputs(
   api.set('search-minisearch.json', toJson(createIndex(searchDocs)));
   api.set('facets.json', toJson({ schema_version: SCHEMA_VERSION, total: searchDocs.length, ...computeFacets(searchDocs) }));
 
+  // Used by: direct + transitive dependents per live crate (scripts/lib/dependents.mts defines the method; `method` is the
+  // text shown on every crate page; keep it in step with docs/data-model.md).
+  const dependentsJson = { schema_version: SCHEMA_VERSION, method: DEPENDENTS_METHOD, crates: Object.fromEntries(buildDependents(crates)) };
+  api.set('dependents.json', toJson(dependentsJson));
+
   // Tombstones: removed crates exist ONLY here, as a page (rendered from tombstonesJson) and as a "removed" badge.
   // They are absent from crates/, index.json, search-index.json, tags and dependents because `crates` holds
   // live manifests only; a tombstone sharing a live name is rejected so the two can never mix.
@@ -158,5 +165,5 @@ export function buildOutputs(
     }));
   }
 
-  return { api, badges, indexJson, statsJson, tombstonesJson };
+  return { api, badges, indexJson, statsJson, tombstonesJson, dependentsJson };
 }

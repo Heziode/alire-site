@@ -1,0 +1,4 @@
+- region "Used by (0 direct, 0 in total)":
+  - heading "Used by (0 direct, 0 in total)" [level=2]
+  - paragraph: "Direct dependents of the latest release: crates whose latest release declares a dependency on this crate, whatever the version constraint, and including conditional dependencies (every case() branch counts). Older releases are ignored. Transitive dependents: crates that reach this crate through any chain of such dependencies, direct ones included. A crate is never listed as its own dependent. Removed crates and virtual crates (such as gnat) are not in the index and link nothing."
+  - paragraph: No crate in the index depends on ada_caser, directly or indirectly.

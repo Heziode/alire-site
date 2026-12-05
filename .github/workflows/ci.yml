@@ -17,8 +17,8 @@ jobs:
           cache: npm
       # Pinned index snapshot; build-data.mts reads ../.cache/alire-index. The script writes the
       # .alire-synced-at marker after a successful clone (meta.json index_synced_at, D15).
-      - name: Sync alire-index (stable-1.4.0, depth 50)
-        run: scripts/sync-index.sh ../.cache/alire-index stable-1.4.0 50
+      - name: Sync alire-index (stable-1.4.0, full history)
+        run: scripts/sync-index.sh ../.cache/alire-index stable-1.4.0
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build

@@ -106,35 +106,69 @@ test('readIndexSync: the .alire-synced-at marker wins over FETCH_HEAD; a malform
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
 
-test('scripts/sync-index.sh: clone then fetch write the marker; a failed sync keeps the previous marker; bad args exit 2', () => {
-  const { repo: src } = tempRepo('sync-src-');
+test('scripts/sync-index.sh: full-history clone then fetch write the marker; a failed sync keeps the previous marker; bad args exit 2', () => {
+  const { repo: src, g } = tempRepo('sync-src-');
+  for (const n of [2, 3, 4, 5, 6]) g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', `c${n}`);
   const work = mkdtempSync(join(tmpdir(), 'sync-dst-'));
   const dst = join(work, 'clone');
   const script = join(root, 'scripts/sync-index.sh');
   const run = (...args: string[]) => spawnSync(script, args, { encoding: 'utf8' });
+  const commits = (d: string) => Number(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: d, encoding: 'utf8' }));
+  const shallow = (d: string) => execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: d, encoding: 'utf8' }).trim();
   try {
     const before = Date.now() - 1000;
-    const r1 = run(dst, 'main', '5', `file://${src}`);
+    const r1 = run(dst, 'main', `file://${src}`);
     assert.equal(r1.status, 0, r1.stderr);
+    assert.equal(commits(dst), 6, 'full history, not a depth-limited clone');
+    assert.equal(shallow(dst), 'false');
     const s1 = readIndexSync(dst);
     assert.equal(s1.method, 'marker');
     assert.ok(Date.parse(s1.at!) >= Math.floor(before / 1000) * 1000 && Date.parse(s1.at!) <= Date.now(), s1.at!);
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dst, encoding: 'utf8' }), '', 'marker excluded from the clone status');
+    // an existing SHALLOW clone (the old depth-50 cache) is deepened to full history by the fetch path
+    const shallowDst = join(work, 'shallow');
+    execFileSync('git', ['clone', '--quiet', '--depth', '2', '--branch', 'main', `file://${src}`, shallowDst]);
+    assert.equal(shallow(shallowDst), 'true');
+    assert.equal(commits(shallowDst), 2);
+    const r4 = run(shallowDst, 'main', `file://${src}`);
+    assert.equal(r4.status, 0, r4.stderr);
+    assert.equal(shallow(shallowDst), 'false');
+    assert.equal(commits(shallowDst), 6);
     // existing clone: fetch path, marker rewritten
     writeFileSync(join(dst, SYNC_MARKER), '2001-01-01T00:00:00Z\n');
-    const r2 = run(dst, 'main', '5', `file://${src}`);
+    const r2 = run(dst, 'main', `file://${src}`);
     assert.equal(r2.status, 0, r2.stderr);
     assert.notEqual(readIndexSync(dst).at, '2001-01-01T00:00:00Z');
     // failed fetch (unknown branch): non-zero exit, previous marker untouched (never claims a sync that failed)
     writeFileSync(join(dst, SYNC_MARKER), '2001-01-01T00:00:00Z\n');
-    const r3 = run(dst, 'no-such-branch', '5', `file://${src}`);
+    const r3 = run(dst, 'no-such-branch', `file://${src}`);
     assert.notEqual(r3.status, 0);
     assert.deepEqual(readIndexSync(dst), { at: '2001-01-01T00:00:00Z', method: 'marker' });
-    for (const args of [[dst, 'main'], [dst, 'main', '0'], [dst, 'main', 'x5']]) assert.equal(run(...args).status, 2, args.join(' '));
+    // usage errors: exit 2 with the usage line (the removed <depth> argument is no longer accepted as a 4th word)
+    for (const args of [[dst], [dst, 'main', `file://${src}`, 'extra'], []]) {
+      const r = run(...args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.match(r.stderr, /usage: .*<dir> <branch> \[url\]/);
+    }
   } finally {
     rmSync(src, { recursive: true, force: true });
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+test('light theme --primary #9A5E00: WCAG contrast >= 4.5:1 on every light surface and under --primary-foreground (measured, not asserted by hand)', () => {
+  const css = readFileSync(join(root, 'src/styles/global.css'), 'utf8');
+  const light = /:root\s*\{([^}]*)\}/.exec(css)![1];
+  const tok = (name: string) => new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(light)![1];
+  const lum = (h: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  assert.equal(tok('--primary').toUpperCase(), '#9A5E00');
+  assert.equal(tok('--ring').toUpperCase(), '#9A5E00');
+  for (const surface of ['--background', '--card', '--code-bg']) assert.ok(ratio(tok('--primary'), tok(surface)) >= 4.5, `${surface}: ${ratio(tok('--primary'), tok(surface))}`);
+  assert.ok(ratio(tok('--primary-foreground'), tok('--primary')) >= 4.5, 'text on a primary-filled button');
 });
 
 test('determinism (data step): two builds with different built_at / index_synced_at differ ONLY in meta.json', () => {

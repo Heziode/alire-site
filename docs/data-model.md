@@ -99,7 +99,7 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     one `built` and at most one `synced`, only inside the single `<footer>`, exact attributes, ISO-8601 UTC text equal to `datetime`;
     anything else fails. `tests/unit/freshness.test.mts` checks the data step, `tests/unit/volatile.test.mts` the normalizer.
 * **Index sync time** (`index_synced_at`, `scripts/lib/git.mts` `readIndexSync`), first that applies:
-  1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> <depth> [url]` after a
+  1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> [url]` after a
      successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.
      A malformed marker fails the build. CI (`.github/workflows/ci.yml`) syncs the index with this script.
   2. mtime of the clone's `FETCH_HEAD` (any `git fetch`/`pull`, even an empty one) -> `fetch-head-mtime`.

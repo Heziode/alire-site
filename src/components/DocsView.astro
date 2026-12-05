@@ -1,5 +1,7 @@
 ---
 // Shared by /docs/ (the legacy single page) and /docs/<name>.html. `r` is the page's root prefix.
+// `data-upstream-content` marks the rendered body as alire-project prose: tools/lint-claims.mjs (and only it) skips that
+// subtree. Everything else on the page is our wording and stays linted.
 import Base from '../layouts/Base.astro';
 import TocList from './TocList.astro';
 import DocsNotice from './DocsNotice.astro';
@@ -38,6 +40,6 @@ const title = page ? page.title : 'Documentation';
         )}
       </nav>
     )}
-    <div class="prose-md docs-content" set:html={(page ? page.html : docs.index.html) /* lint-sinks-allow: rehype-sanitize output produced in this build (scripts/lib/docs.mts renderDocument) */} />
+    <div class="prose-md docs-content" data-upstream-content set:html={(page ? page.html : docs.index.html) /* lint-sinks-allow: rehype-sanitize output produced in this build (scripts/lib/docs.mts renderDocument) */} />
   </div>
 </Base>

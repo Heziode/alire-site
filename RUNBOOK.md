@@ -156,4 +156,9 @@ issue describing the retirement (the status page carries the dated notice and ke
   and site-authored sources (`src/**` `.ts/.mjs/.js/.svelte/.astro`, which also bans Svelte `{@html` and Astro `set:html`
   unless the line, or the one before, carries `lint-sinks-allow: <reason>`). Compiled framework output is out of scope: anything under `dist/_astro/` (Svelte, ADR-002) and the Astro
   island runtime that Astro inlines in pages with a hydrated island (it uses `innerHTML` internally).
+- `lint-claims` scope: the site's own wording in the rendered HTML. Two subtrees are skipped because we render the text
+  but did not write it: `[data-user-content]` (crate authors) and `[data-upstream-content]` (the body of the upstream
+  alire-project documentation under `/docs/`, set on one container in `src/components/DocsView.astro`). The docs chrome
+  (titles, notices, navigation, table of contents) is ours and is linted. No other linter and not the URL rewriter
+  treats `data-upstream-content` specially. Do not put the attribute on anything else.
 - Local checks: `npm run lint:dist` (after `npm run build`), `npm run test:unit` (ops tests are mocked).

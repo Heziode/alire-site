@@ -72,6 +72,27 @@ test('lint-claims: passing fixture; data-user-content, script and style are excl
   const f = fixture({ 'a.html': page('<p>approved improvement</p><div data-user-content><p>the official <b>proven</b> thing</p></div><script>var official=1</script><style>.proven{}</style>') });
   try { assert.deepEqual(claims([f.dir]), []); } finally { f.done(); }
 });
+test('lint-claims: data-upstream-content (upstream docs body) is excluded; the docs chrome around it is still linted', () => {
+  const body = '<div class="prose-md docs-content" data-upstream-content><h2>Spec</h2><p>code that is proved safe; no official <b>endorsed</b> list</p></div>';
+  const ok = fixture({ 'docs/a.html': page(`<h1>Documentation</h1><nav class="docs-toc"><a href="#x">Spec</a></nav>\n${body}`) });
+  try { assert.deepEqual(claims([ok.dir]), []); } finally { ok.done(); }
+  // the same words in the title, a notice, the TOC or after the container are OUR wording: each one fails
+  const bad = fixture({ 'docs/a.html': page(`<h1>Official documentation</h1>\n<p class="notice">proved</p>\n<nav class="docs-toc"><a href="#x">endorsed</a></nav>\n${body}\n<footer>proven</footer>`) });
+  try {
+    assert.deepEqual(claims([bad.dir]).map((x: any) => [x.file, x.line, x.message]), [
+      ['docs/a.html', 4, 'forbidden claim "Official"'],
+      ['docs/a.html', 5, 'forbidden claim "proved"'],
+      ['docs/a.html', 6, 'forbidden claim "endorsed"'],
+      ['docs/a.html', 8, 'forbidden claim "proven"'],
+    ]);
+  } finally { bad.done(); }
+  // only lint-claims knows the attribute: the other linters still look inside
+  const other = fixture({ 'a.html': page('<div data-upstream-content><p class="fact">no date</p><img src="https://evil.example/x.png"></div>') });
+  try {
+    assert.equal(dates([other.dir]).length, 1, 'check-dates still applies');
+    assert.equal(third([other.dir]).length, 1, 'check-third-party still applies');
+  } finally { other.done(); }
+});
 test('lint-claims: CLI exit codes', () => {
   const bad = fixture({ 'a.html': page('<p>zero-touch</p>') });
   try {

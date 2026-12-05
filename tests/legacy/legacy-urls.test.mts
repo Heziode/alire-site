@@ -62,3 +62,35 @@ test('crate pages ship zero framework JS (only assets/site.js + inline theme scr
   }
   assert.deepEqual(bad.slice(0, 20), []);
 });
+
+// F1/F2: every link built from manifest data is a plain http(s) URL with the full user-link rel; nothing
+// else in dist/crates points at a non-relative, non-http(s) target (javascript:, git+https:, bare host…).
+test('user-supplied links: http(s) only, rel nofollow ugc noopener noreferrer, no unsafe/odd hrefs', () => {
+  const dir = join(dist, 'crates');
+  const trusted = /^https:\/\/((?:docs|alire)\.ada\.dev\/|github\.com\/alire-project[/"]?)/;
+  const bad: string[] = [];
+  let userLinks = 0;
+  for (const p of readdirSync(dir).filter((f) => f.endsWith('.html'))) {
+    const html = readFileSync(join(dir, p), 'utf8');
+    for (const m of html.matchAll(/<a\b[^>]*>/g)) {
+      const tag = m[0];
+      const href = /\shref=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/.exec(tag);
+      const h = (href?.[1] ?? href?.[2] ?? href?.[3] ?? '').replace(/&amp;/g, '&');
+      const rel = (/\srel="([^"]*)"/.exec(tag)?.[1] ?? '').split(/\s+/);
+      const hasRel = ['nofollow', 'ugc', 'noopener', 'noreferrer'].every((t) => rel.includes(t));
+      const marked = /\sdata-user-link[\s=>]/.test(tag);
+      const relative = h === '' || /^(\.{1,2}\/|#|\?|\/(?!\/))/.test(h) || !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(h);
+      if (marked) userLinks++;
+      if (relative) { if (marked) bad.push(`${p}: user link is relative: ${h}`); continue; }
+      if (!/^https?:\/\//i.test(h)) { bad.push(`${p}: non-http(s) href ${h}`); continue; }
+      if ((marked || !trusted.test(h)) && !hasRel) bad.push(`${p}: external link without full rel: ${h}`);
+    }
+  }
+  assert.ok(userLinks > 50, `only ${userLinks} data-user-link anchors`);
+  assert.deepEqual(bad.slice(0, 20), []);
+});
+
+test('CSP: object-src none, base-uri none, frame-ancestors none', () => {
+  const csp = /Content-Security-Policy:\s*(.+)/.exec(readFileSync(join(dist, '_headers'), 'utf8'))?.[1] ?? '';
+  for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(d), d);
+});

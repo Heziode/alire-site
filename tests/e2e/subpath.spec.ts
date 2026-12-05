@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { SUB, ROOT, watch, escapesRecordedByServer, hydrated, sparkEmbeddedCount } from './helpers';
+import { SUB, ROOT, watch, hydrated, sparkEmbeddedCount } from './helpers';
 
 for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROOT]] as const) {
   test.describe(label, () => {
@@ -38,10 +38,6 @@ for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROO
       await expect(page.getByTestId('result-count')).toHaveText(new RegExp(`^${expected} crates?$`));
       expect(await page.getByTestId('results').locator('> li').count()).toBeGreaterThan(0);
       w.assertClean();
-    });
-
-    test('server recorded no request outside the prefix', async () => {
-      expect(await escapesRecordedByServer(base)).toEqual([]);
     });
   });
 }

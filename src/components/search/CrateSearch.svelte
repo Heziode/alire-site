@@ -4,6 +4,8 @@
   import {
     createIndex,
     readQueryParam,
+    effectiveSort,
+    parseQuery,
     readSortParam,
     search,
     writeQueryParam,
@@ -30,6 +32,8 @@
   let limit = $state(PAGE_STEP);
   let inputEl = $state<HTMLInputElement | null>(null);
   let mounted = false;
+  // SSR/no-JS renders only a plain GET form (below); the combobox UI exists only after mount.
+  let live = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const uid = Math.random().toString(36).slice(2, 8);
@@ -42,6 +46,9 @@
   const shown = $derived(results.slice(0, limit));
   const showPanel = $derived(open && query.trim() !== '' && status === 'ready' && dropdown.length > 0);
   const hasText = $derived(query.trim() !== '');
+  // Filter-only/empty queries are always A-Z: show that instead of a misleading 'Relevance'.
+  const relevanceAvailable = $derived(parseQuery(query).text !== '');
+  const shownSort = $derived(effectiveSort(query, sort));
 
   const href = (name: string) => `${base}crates/${name}.html`;
   const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
@@ -117,6 +124,7 @@
     query = readQueryParam(location.search);
     sort = readSortParam(location.search) ?? 'relevance';
     mounted = true;
+    live = true;
     try {
       const res = await fetch(indexUrl);
       if (!res.ok) throw new Error(String(res.status));
@@ -146,6 +154,12 @@
 
 <svelte:window onkeydown={onGlobalKey} />
 
+{#if !live}
+  <form method="get" action="{base}crates.html" class="flex gap-2">
+    <Input type="search" name="q" aria-label="Search crates" placeholder="Search crates, #tag, @maintainer" />
+    <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
+  </form>
+{:else}
 <div class="space-y-4" onfocusout={onFocusOut}>
   <div class="relative">
     <Input
@@ -198,10 +212,11 @@
     <label class="text-muted-foreground flex items-center gap-2 text-sm">
       Sort
       <select
-        bind:value={sort}
+        value={shownSort}
+        onchange={(e) => (sort = e.currentTarget.value as SortKey)}
         class="border-border bg-background text-foreground focus-visible:ring-ring h-9 rounded-md border px-2 outline-none focus-visible:ring-2"
       >
-        <option value="relevance">Relevance</option>
+        <option value="relevance" disabled={!relevanceAvailable}>Relevance</option>
         <option value="name-asc">Name A–Z</option>
         <option value="name-desc">Name Z–A</option>
       </select>
@@ -261,3 +276,4 @@
     {/if}
   {/if}
 </div>
+{/if}

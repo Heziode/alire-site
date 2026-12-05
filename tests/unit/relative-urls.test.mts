@@ -74,3 +74,11 @@ test('untouched: //cdn, https, #frag, ?q= preserved, text/code/pre/script conten
 test('single-quoted and unquoted attributes', () => {
   assert.equal(rewriteHtml("<a href='/a'>x</a><a href=/b>y</a>", 'c/d.html'), "<a href='../a'>x</a><a href=../b>y</a>");
 });
+
+test('data-user-content subtrees are skipped entirely (links, imgs, nested), siblings still rewritten', () => {
+  const html = '<a href="/a">x</a><div data-user-content><p><a href="/foo">f</a><img src="/i.png" srcset="/i.png 1x"><span style="background:url(/b.png)"></span></p></div><a href="/z">z</a>';
+  assert.equal(
+    rewriteHtml(html, 'crates/x.html'),
+    '<a href="../a">x</a><div data-user-content><p><a href="/foo">f</a><img src="/i.png" srcset="/i.png 1x"><span style="background:url(/b.png)"></span></p></div><a href="../z">z</a>',
+  );
+});

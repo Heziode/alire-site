@@ -9,7 +9,9 @@ export function getStaticPaths() {
   return (crates as any[]).map((c) => ({ params: { name: c.name }, props: { crate: c } }));
 }
 
-type Person = { name: string | null; email_obf: string | null };
+// Every link built from manifest data: marker attr + rel (SPEC-DIGEST §6); hrefs come from safeUrl() only.
+const USER_REL = 'nofollow ugc noopener noreferrer';
+type Person ={ name: string | null; email_obf: string | null };
 const { crate } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
 const known = new Set((crates as any[]).map((c) => c.name));
@@ -90,7 +92,7 @@ const title = crate.version ? `${crate.name} ${crate.version} — Alire` : `${cr
                 {v.version}
                 {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
                 {!v.available && <span class="font-sans text-xs text-muted-foreground"> unavailable</span>}
-                {v.origin?.source_link && <> · <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={v.origin.source_link}>source<span class="sr-only"> of {crate.name} {v.version}</span></a></>}
+                {v.origin?.source_href && <> · <a class="underline hover:underline hover:decoration-primary hover:decoration-2" data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {crate.name} {v.version}</span></a></>}
               </li>
             ))}
           </ul>
@@ -109,10 +111,14 @@ const title = crate.version ? `${crate.name} ${crate.version} — Alire` : `${cr
         </div>
         {origin?.source_link && (
           <div><dt class="text-muted-foreground">Source (pinned)</dt>
-            <dd><a class="break-all underline hover:underline hover:decoration-primary hover:decoration-2" href={origin.source_link}>{origin.repository ?? origin.url}</a>
+            <dd>{origin.source_href
+              ? <a class="break-all underline hover:underline hover:decoration-primary hover:decoration-2" data-user-link rel={USER_REL} href={origin.source_href}>{origin.repository ?? origin.url}</a>
+              : <span class="break-all">{origin.repository ?? origin.url}</span>}
               {origin.commit && <span class="block font-mono text-xs text-muted-foreground">@ {origin.commit.slice(0, 12)}</span>}</dd></div>
         )}
-        {crate.website && <div><dt class="text-muted-foreground">Website</dt><dd><a class="break-all underline hover:underline hover:decoration-primary hover:decoration-2" rel="nofollow ugc noopener noreferrer" href={crate.website}>{crate.website}</a></dd></div>}
+        {crate.website && <div><dt class="text-muted-foreground">Website</dt><dd>{crate.website_href
+          ? <a class="break-all underline hover:underline hover:decoration-primary hover:decoration-2" data-user-link rel={USER_REL} href={crate.website_href}>{crate.website}</a>
+          : <span class="break-all">{crate.website}</span>}</dd></div>}
         <div><dt class="text-muted-foreground">Documentation</dt><dd><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={crate.docs_url}>docs.ada.dev/{crate.name}</a></dd></div>
         {logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>

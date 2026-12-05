@@ -1,6 +1,7 @@
 import type { Manifest } from './manifest.mts';
 import { compareVersions, isPrerelease } from './semver.mts';
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
+import { safeUrl } from './url.mts';
 import { normalizeDependencies, normalizeOrigin, type Dependency, type Origin } from './deps.mts';
 
 const KNOWN = new Set([
@@ -30,6 +31,8 @@ export interface CrateRecord {
   maintainers_logins: string[];
   authors: Maintainer[];
   website: string | null;
+  /** safeUrl(website): render links from this, never from `website`. */
+  website_href: string | null;
   dependencies: Dependency[];
   dependents: string[];
   external: boolean;
@@ -84,6 +87,7 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
       maintainers_logins: strs(d['maintainers-logins']),
       authors: strs(d.authors).map((x) => parseMaintainer(x)),
       website: str(d.website),
+      website_href: safeUrl(d.website),
       dependencies: normalizeDependencies(d['depends-on']),
       dependents: [],
       external: !!ext,

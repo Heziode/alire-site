@@ -1,7 +1,8 @@
 // Tiny static server for the subpath oracle. node:http only.
 //   node tests/support/serve.mjs <port> <prefix>      e.g. 4321 /alire/preview/v2/   or   4322 /
 // - maps <prefix><path> -> dist/<path>, tries <path>.html, 404 -> dist/404.html (status 404)
-// - ANY request outside the prefix gets a 404 and is recorded (GET /__escapes returns them as JSON)
+// - ANY request outside the prefix gets a 404; only those carrying the per-run `x-oracle-run: $ORACLE_RUN`
+//   header (sent by the Playwright browser contexts) are recorded (GET /__escapes returns them as JSON)
 // - sends the same CSP the build wrote to dist/_headers, so CSP violations surface as console errors.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -27,6 +28,8 @@ try {
 } catch { /* no _headers yet: build not finished */ }
 if (!csp) throw new Error('dist/_headers has no CSP: run `npm run build` first');
 
+const run = process.env.ORACLE_RUN;
+if (!run) throw new Error('ORACLE_RUN is required (set by playwright.config.ts)');
 const escapes = [];
 
 async function readIfFile(p) {
@@ -44,7 +47,7 @@ createServer(async (req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch { return send(400, 'text/plain', 'bad request'); }
   if (!pathname.startsWith(prefix)) {
-    escapes.push(`${req.method} ${req.url} (referer: ${req.headers.referer ?? "none"}, sec-purpose: ${req.headers["sec-purpose"] ?? "-"})`);
+    if (req.headers['x-oracle-run'] === run) escapes.push(`${req.method} ${req.url} (referer: ${req.headers.referer ?? "none"}, sec-purpose: ${req.headers["sec-purpose"] ?? "-"})`);
     return send(404, 'text/plain', 'outside prefix');
   }
   const tail = pathname.slice(prefix.length);

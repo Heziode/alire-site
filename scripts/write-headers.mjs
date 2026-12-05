@@ -60,6 +60,9 @@ export function buildCsp({ scriptHashes, styleHashes }) {
     "img-src 'self' https: data:",
     "font-src 'self' data:", // Vite inlines small woff/woff2 as data: URIs
     "connect-src 'self'",
+    "object-src 'none'",
+    // Trusted Types (require-trusted-types-for 'script') deliberately NOT set: the Svelte runtime writes
+    // innerHTML/DOM sinks without a policy, so enforcing it would break hydration.
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

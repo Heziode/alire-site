@@ -82,7 +82,9 @@ export function rewriteHtml(html, relFile) {
   const doc = parse(html, { sourceCodeLocationInfo: true });
   const edits = [];
   const walk = (node) => {
-    if (node.attrs && node.sourceCodeLocation?.attrs) {
+    // Untrusted/user-authored subtree (rendered README): its URLs are never ours to rewrite.
+    if (node.attrs?.some((a) => a.name === 'data-user-content')) return;
+    if (node.attrs &&node.sourceCodeLocation?.attrs) {
       for (const a of node.attrs) {
         const name = a.prefix ? `${a.prefix}:${a.name}` : a.name;
         const loc = node.sourceCodeLocation.attrs[name] ?? node.sourceCodeLocation.attrs[a.name];

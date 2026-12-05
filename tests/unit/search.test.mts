@@ -108,3 +108,12 @@ test('unicode and odd queries do not throw', () => {
   for (const q of ['日本語', 'héllo wörld', '😀', '#é', '@ü', ' ', '   a   b ', '-', '*', '\u0000'])
     assert.doesNotThrow(() => search(ms, docs, q), q);
 });
+
+test('effectiveSort: relevance is name-asc unless the query has text', async () => {
+  const { effectiveSort } = await import('../../src/lib/search/grammar.ts');
+  assert.equal(effectiveSort('', 'relevance'), 'name-asc');
+  assert.equal(effectiveSort('#spark @hal', 'relevance'), 'name-asc');
+  assert.equal(effectiveSort('hal', 'relevance'), 'relevance');
+  assert.equal(effectiveSort('', 'name-desc'), 'name-desc');
+  assert.equal(effectiveSort('#spark', 'name-desc'), 'name-desc');
+});

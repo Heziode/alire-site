@@ -59,7 +59,12 @@ export function createIndex(docs: CrateDoc[]): MiniSearch<CrateDoc> {
   return ms;
 }
 
-const byName = (a: CrateDoc, b: CrateDoc) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+/** The order search() really applies: 'relevance' only exists for a text query; otherwise it is A–Z. */
+export function effectiveSort(q: string, sort: SortKey): SortKey {
+  return sort === 'relevance' && parseQuery(q).text === '' ? 'name-asc' : sort;
+}
+
+const byName =(a: CrateDoc, b: CrateDoc) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 export function search(
   ms: MiniSearch<CrateDoc>,

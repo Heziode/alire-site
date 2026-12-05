@@ -83,8 +83,11 @@ test('noRecentDetail: untested-only, stale dated results and no result at all ar
   assert.equal(noRecentDetail({ ...z, untested: 3 }, 'below'), ' It has only "Not tested" entries (crate-CI has not run it yet) (shown below for reference).');
   assert.equal(noRecentDetail({ ...z, untested: 3 }, 'link'), ' It has only "Not tested" entries (crate-CI has not run it yet);');
   assert.doesNotMatch(noRecentDetail({ ...z, untested: 1 }, 'link'), /older than/);
-  // a mix: the dated results are what makes it stale
-  assert.match(noRecentDetail({ ...z, stale: 1, untested: 1 }, 'link'), /older than 90 days/);
+  // a mix (N2): only the DATED results are old; the untested entries are undated and said apart. Matrix ('below') and summary ('link') variants.
+  const mixed = summarize([['14', 'linux', 'a', 'success', before(100 * D)], ['14', 'linux', 'b', 'untested', null]], S);
+  assert.deepEqual([mixed.stale, mixed.untested, mixed.recent], [1, 1, 0]);
+  assert.equal(noRecentDetail(mixed, 'below'), ' Its dated results are older than 90 days before the snapshot, and its other entries are "Not tested" (crate-CI has not run them yet) (shown below for reference).');
+  assert.equal(noRecentDetail(mixed, 'link'), ' Its dated results are older than 90 days before the snapshot, and its other entries are "Not tested" (crate-CI has not run them yet);');
   // end to end through summarize: an untested-only release
   assert.equal(noRecentDetail(summarize([['14', 'linux', 'd', 'untested', null]], S), 'link'), ' It has only "Not tested" entries (crate-CI has not run it yet);');
 });

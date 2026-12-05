@@ -176,14 +176,21 @@ unexpected path depth, a directory that is not `gnat=<v>`, a file name other tha
 A tree where entries exist but none parses is treated as unusable (a format change must not look like "no results").
 
 **Snapshot date and staleness.** `scripts/sync-crates-ci.sh <dir>` (shallow, `--filter=blob:none`, sparse `status/**/*.yaml`; about 1 GB on disk, 20-30 s) removes `<dir>/.alire-ci-snapshot-at` before syncing and writes it
-LAST, after fetch and checkout succeeded: line 1 = the committer date of the fetched head (RFC 3339 UTC seconds), line 2 = the head's commit id. A failed or interrupted sync therefore leaves no marker (the tree is
-ignored, the last good copy is used) and the loader refuses a marker whose commit id is not the tree's `HEAD` (`treeMismatch`; a marker without line 2, as in synthetic trees, skips that check). A cell is **stale** ("No recent data") when its `last_attempt` is more than `STALE_AFTER_DAYS` = 90 days before the snapshot date;
+LAST, after fetch and checkout succeeded: line 1 = the committer date of the fetched head (RFC 3339 UTC seconds), line 2 = the head's commit id. The marker only DATES the tree: a failed sync usually leaves
+none, but not always (a marker that cannot be removed, e.g. a checkout directory that is readable but not writable, survives next to its old, matching tree).
+**Whether the sync succeeded is passed explicitly**: `build.yml` runs the sync step with `continue-on-error` and gives its `outcome` to the build step as `CRATE_CI_SYNC`
+(`success` | `failure` | `cancelled` | `skipped`). The loader (`loadCrateCi`, `syncOutcomeProblem`) checks it FIRST and reads the tree only when it is exactly `success`; anything else, or unset, means
+the last good copy, else none, whatever the tree and its marker hold, and the last good copy is not rewritten. A build with no sync step (a local `npm run build`, `ci.yml`) has `CRATE_CI_SYNC` unset, so it shows
+the last good copy if one exists in `../.cache/external/crate-ci.json`, else "no CI data", and `/status.html` says this build has no successful sync; to build locally from a tree you have just synced, run
+`scripts/sync-crates-ci.sh ../.cache/alire-crates-ci && CRATE_CI_SYNC=success npm run build`. The fixture build (`test:e2e`) and `test:determinism` set `CRATE_CI_SYNC=success` themselves (they read a
+given tree and never read or write the last good copy). With `success`, the marker is still checked: missing or invalid date = unusable, and a commit id that is not the tree's `HEAD` is refused (`treeMismatch`).
+A marker without line 2 (written by the first version of the script, and by the synthetic fixture tree) is still accepted on `success`: the outcome, not the marker, is what proves the sync of this build, and
+every successful run of the current script writes line 2. A cell is **stale** ("No recent data") when its `last_attempt` is more than `STALE_AFTER_DAYS` = 90 days before the snapshot date;
 exactly 90 days is still recent. Ages are differences between two data dates, never the build clock, so the pages are deterministic (`test:determinism` reads the same tree in both builds).
-A tree without a valid marker is unusable.
 
 **Degradation** (same policy as install / pending): synced tree -> else the last good copy `../.cache/external/crate-ci.json` (compact rows, dated by its own `snapshot_at`; restored by the
 `build.yml` cache) -> else none. Pages then say "No recent CI data for <crate> <version>." and keep their other chips; `/status.html` has a "Crate CI results" row (snapshot date, age when fetched) and
-`degraded.json` / `meta.json` get a `crate-ci` entry when the source is not the synced tree. The sync step of `build.yml` is non-fatal (`|| echo ::warning::`).
+`degraded.json` / `meta.json` get a `crate-ci` entry when the source is not the synced tree. The sync step of `build.yml` is non-fatal (`continue-on-error`; its outcome is `CRATE_CI_SYNC`).
 
 **Endpoints** (written by the data step, before HTML):
 * `/api/v1/ci.json`: `{schema_version, source ("sync" | "cache" | "none"), snapshot_at (null when none), stale_after_days (90), notice, crates_with_results, releases_with_results, results}`.

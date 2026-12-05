@@ -8,9 +8,10 @@
 # are discarded). The marker <dir>/.alire-ci-snapshot-at is INVALIDATED (removed) before git runs and written LAST, only after the
 # fetch and checkout succeeded: line 1 = the COMMITTER DATE of the fetched head (RFC 3339 UTC seconds), line 2 = that head's commit id
 # (the loader checks it against the tree). The date is the "snapshot date" of the data: cells are aged against it, never against
-# the build clock (scripts/lib/crate-ci.mts). So a failed sync (fetch, checkout or marker write) exits non-zero and leaves NO marker: the
-# loader then ignores the tree and uses the last good copy, and a tree and a marker can never describe different commits. The
-# workflow treats that failure as non-fatal (last good copy or none).
+# the build clock (scripts/lib/crate-ci.mts). Any failure exits non-zero (set -e), usually with no marker left, but NOT always (e.g. a
+# marker that cannot be removed survives): the marker only dates the tree. Whether the sync succeeded is the script's EXIT STATUS, which
+# .github/workflows/build.yml passes to the build as CRATE_CI_SYNC (the sync step's outcome); the loader reads the tree only when it is
+# `success`, else it uses the last good copy or none. The workflow treats a failure as non-fatal.
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then

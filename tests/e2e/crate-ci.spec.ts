@@ -158,7 +158,7 @@ test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with s
 test('status.html: a crate-CI row with the snapshot date and its age at the fetch instant', async ({ page }) => {
   await page.goto(`${FIX}status.html`);
   const row = page.locator('main tbody tr').filter({ has: page.locator('th', { hasText: 'Crate CI results' }) });
-  await expect(row.locator('td').nth(0)).toContainText('as of the last completed sync (unsigned, published by crate-CI)');
+  await expect(row.locator('td').nth(0)).toContainText('Results branch of alire-crates-ci as of the sync of this build (unsigned, published by crate-CI)');
   await expect(row.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
   await expect(row.locator('td').nth(1)).toHaveText('2026-01-05 00:00 UTC');
   await expect(row.locator('td').nth(2)).toHaveText('2 d'); // snapshot 2026-01-05T00:00Z, fixture fetch instant 2026-01-07T12:00Z

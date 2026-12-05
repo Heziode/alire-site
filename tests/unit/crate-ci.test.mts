@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   CACHE_FILE, SNAPSHOT_MARKER, ciOutputs, indexRecords, loadCrateCi, parseAttemptDate, parseCache, parseEntry, parseFields, readResults, serializeCache,
-  type CiRecord,
+  syncOutcomeProblem, type CiRecord,
 } from '../../scripts/lib/crate-ci.mts';
 import { toJson } from '../../scripts/lib/emit.mts';
 import { crateCiDegradation } from '../../scripts/lib/external.mts';
@@ -15,6 +15,8 @@ import { SNAPSHOT_AT, resultYaml, writeCiFixture, writeResult } from '../fixture
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'crate-ci-'));
 const S = '2026-01-05T00:00:00Z';
+/** The tests below are about the tree; the sync outcome gate has its own test. */
+const OK = 'success';
 const path = (o: Partial<Record<'crate' | 'version' | 'platform' | 'distro' | 'gnat' | 'file', string>> = {}) => {
   const crate = o.crate ?? 'zz_crate';
   const version = o.version ?? '1.0.0';
@@ -122,18 +124,18 @@ test('loadCrateCi: synced tree -> cache written; tree gone -> last good copy wit
     const dir = join(root, 'tree');
     const cachePath = join(root, 'cache', CACHE_FILE);
     tree(dir);
-    const a = loadCrateCi({ dir, cachePath });
+    const a = loadCrateCi({ syncOutcome: OK, dir, cachePath });
     assert.equal(a.source, 'sync');
     assert.equal(a.reason, null);
     assert.equal(a.snapshot!.snapshot_at, S);
     assert.equal(a.snapshot!.records.length, 1);
     assert.ok(existsSync(cachePath));
-    const b = loadCrateCi({ dir: join(root, 'gone'), cachePath });
+    const b = loadCrateCi({ syncOutcome: OK, dir: join(root, 'gone'), cachePath });
     assert.equal(b.source, 'cache');
     assert.equal(b.reason, 'no synced results tree');
     assert.deepEqual(b.snapshot, a.snapshot);
     writeFileSync(cachePath, '{"snapshot_at":"yesterday","rows":[]}');
-    const c = loadCrateCi({ dir: join(root, 'gone'), cachePath });
+    const c = loadCrateCi({ syncOutcome: OK, dir: join(root, 'gone'), cachePath });
     assert.equal(c.source, 'none');
     assert.equal(c.snapshot, null);
     assert.equal(c.reason, 'no synced results tree; the last-good copy is unreadable or invalid');
@@ -144,7 +146,7 @@ test('loadCrateCi: every unusable tree degrades with its own reason, never throw
   const root = tmp();
   try {
     const none = (dir: string | null, why: string, warn?: (m: string) => void) => {
-      const r = loadCrateCi({ dir, cachePath: null, warn });
+      const r = loadCrateCi({ syncOutcome: OK, dir, cachePath: null, warn });
       assert.equal(r.source, 'none');
       assert.equal(r.snapshot, null);
       assert.equal(r.reason, why);
@@ -168,7 +170,7 @@ test('loadCrateCi: every unusable tree degrades with its own reason, never throw
     // status/ present but empty: a valid, empty snapshot (nothing was skipped)
     mkdirSync(join(root, 'empty', 'status'), { recursive: true });
     writeFileSync(join(root, 'empty', SNAPSHOT_MARKER), S + '\n');
-    const e = loadCrateCi({ dir: join(root, 'empty'), cachePath: null });
+    const e = loadCrateCi({ syncOutcome: OK, dir: join(root, 'empty'), cachePath: null });
     assert.deepEqual([e.source, e.snapshot], ['sync', { snapshot_at: S, records: [] }]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -179,10 +181,39 @@ test('loadCrateCi: a cache that cannot be written warns and does not fail', () =
     tree(join(root, 'tree'));
     writeFileSync(join(root, 'blocker'), 'a file where a directory is needed');
     const warns: string[] = [];
-    const r = loadCrateCi({ dir: join(root, 'tree'), cachePath: join(root, 'blocker', CACHE_FILE), warn: (m) => warns.push(m) });
+    const r = loadCrateCi({ syncOutcome: OK, dir: join(root, 'tree'), cachePath: join(root, 'blocker', CACHE_FILE), warn: (m) => warns.push(m) });
     assert.equal(r.source, 'sync');
     assert.equal(warns.length, 1);
     assert.match(warns[0]!, /^crate-ci: WARNING last-good copy could NOT be written/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('loadCrateCi (N1): a complete tree with a valid marker is used ONLY when the sync outcome is success; anything else = cache, else none, cache untouched', () => {
+  const root = tmp();
+  try {
+    const dir = join(root, 'tree');
+    const cachePath = join(root, 'cache', CACHE_FILE);
+    tree(dir);
+    const cases: [string | undefined, string][] = [
+      [undefined, 'no sync outcome for this build (CRATE_CI_SYNC is not set: no sync step ran before it)'],
+      ['', 'no sync outcome for this build (CRATE_CI_SYNC is not set: no sync step ran before it)'],
+      ['failure', 'the sync step of this build did not succeed (CRATE_CI_SYNC=failure)'],
+      ['cancelled', 'the sync step of this build did not succeed (CRATE_CI_SYNC=cancelled)'],
+      ['skipped', 'the sync step of this build did not succeed (CRATE_CI_SYNC=skipped)'],
+      ['Success', 'CRATE_CI_SYNC is not a sync outcome'],
+      ['ok; <b>', 'CRATE_CI_SYNC is not a sync outcome'],
+    ];
+    for (const [outcome, why] of cases) {
+      assert.equal(syncOutcomeProblem(outcome), why);
+      const r = loadCrateCi({ syncOutcome: outcome, dir, cachePath });
+      assert.deepEqual([r.source, r.snapshot, r.reason], ['none', null, why], String(outcome));
+      assert.equal(existsSync(cachePath), false, 'a build that did not sync never writes the last-good copy');
+    }
+    assert.equal(syncOutcomeProblem('success'), null);
+    const good = loadCrateCi({ syncOutcome: 'success', dir, cachePath });
+    assert.deepEqual([good.source, good.reason, good.snapshot!.snapshot_at], ['sync', null, S]);
+    const failed = loadCrateCi({ syncOutcome: 'failure', dir, cachePath });
+    assert.deepEqual([failed.source, failed.reason, failed.snapshot], ['cache', 'the sync step of this build did not succeed (CRATE_CI_SYNC=failure)', good.snapshot]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -247,10 +278,11 @@ test('crateCiDegradation: only a non-synced source degrades, with the reason and
   assert.deepEqual(crateCiDegradation({ source: 'none', reason: null, snapshotAt: null }), { reason: 'results branch unavailable (unknown reason); no earlier copy, pages show no CI data' });
 });
 
-// The live tree (only present when the build synced it): invariants against an independent count, never literals.
+// The live tree (only present when a sync ran): invariants against an independent count, never literals. This checks the PARSER on
+// whatever tree is there, so it vouches for the outcome (OK); whether a build may publish that tree is the outcome gate, tested above.
 test('live results tree: every result file is a record or a counted skip; records are valid, unique and not after the snapshot', () => {
   const dir = resolve(process.env.ALIRE_CRATES_CI_DIR ?? join(import.meta.dirname, '../../../.cache/alire-crates-ci'));
-  const load = loadCrateCi({ dir, cachePath: null });
+  const load = loadCrateCi({ syncOutcome: OK, dir, cachePath: null });
   if (!existsSync(join(dir, 'status'))) {
     assert.equal(load.source, 'none');
     assert.equal(load.snapshot, null);

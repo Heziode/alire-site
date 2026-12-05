@@ -14,10 +14,25 @@ export type CiSource = 'sync' | 'cache' | 'none';
 
 /**
  * `<dir>/.alire-ci-snapshot-at`: line 1 = committer date of the results branch head (RFC 3339 UTC seconds), line 2 (optional) = that head's
- * commit id. scripts/sync-crates-ci.sh removes it before syncing and writes it last, so its presence means the last sync completed.
+ * commit id. scripts/sync-crates-ci.sh removes it before syncing and writes it last. It DATES the tree; it does not say whether the sync of
+ * THIS build succeeded (a marker that could not be removed survives a failed sync): that is SYNC_OUTCOME_ENV.
  */
 export const SNAPSHOT_MARKER = '.alire-ci-snapshot-at';
 export const CACHE_FILE = 'crate-ci.json';
+
+/**
+ * The outcome of the sync step of THIS build, passed explicitly to the build: `.github/workflows/build.yml` sets it to the sync step's
+ * `steps.<id>.outcome` (success | failure | cancelled | skipped). Only `success` lets the tree be used; unset (a build with no sync step,
+ * e.g. a local `npm run build`) or anything else = the last good copy, else none.
+ */
+export const SYNC_OUTCOME_ENV = 'CRATE_CI_SYNC';
+
+/** null when the reported outcome lets the tree be used; else why not. The value is echoed only when it is a plain word (it ends up in published reasons). */
+export function syncOutcomeProblem(outcome: string | undefined): string | null {
+  if (outcome === 'success') return null;
+  if (outcome === undefined || outcome === '') return `no sync outcome for this build (${SYNC_OUTCOME_ENV} is not set: no sync step ran before it)`;
+  return /^[a-z]{1,20}$/.test(outcome) ? `the sync step of this build did not succeed (${SYNC_OUTCOME_ENV}=${outcome})` : `${SYNC_OUTCOME_ENV} is not a sync outcome`;
+}
 
 /**
  * Top-level `key: scalar` lines of a result file. Log lines live inside list items (`- '...'`) and are indented, so only a
@@ -162,17 +177,20 @@ export interface CiLoad {
 
 /**
  * Policy (like install / pending): the synced tree -> else the last good cached copy (dated: its snapshot_at) -> else none.
- * A tree is unusable when it is absent, has no valid snapshot marker, has no status/ directory, or yields no record while
- * entries were skipped (a format change must not look like "no results"). Never throws: any failure is a reason + warnings.
+ * The tree is used ONLY when the sync of this build reported success (`syncOutcome` = the value of SYNC_OUTCOME_ENV, checked first,
+ * before the tree is even looked at). It is also unusable when it is absent, has no valid snapshot marker, has a marker naming another
+ * commit than its HEAD, has no status/ directory, or yields no record while entries were skipped (a format change must not look like
+ * "no results"). Never throws: any failure is a reason + warnings.
  * `dir` null = no synced tree (tests); `cachePath` null = no cache read or write (fixture builds).
  */
-export function loadCrateCi(o: { dir: string | null; cachePath: string | null; warn?: (m: string) => void }): CiLoad {
+export function loadCrateCi(o: { dir: string | null; syncOutcome: string | undefined; cachePath: string | null; warn?: (m: string) => void }): CiLoad {
   const warn = o.warn ?? (() => {});
   let reason: string | null;
   let skipped = 0;
   try {
-    reason = null;
-    if (o.dir === null || !existsSync(o.dir)) reason = 'no synced results tree';
+    reason = syncOutcomeProblem(o.syncOutcome);
+    if (reason !== null) { /* not synced by this build: never read the tree */ }
+    else if (o.dir === null || !existsSync(o.dir)) reason = 'no synced results tree';
     else if (!existsSync(join(o.dir, 'status'))) reason = 'the synced tree has no status/ directory';
     else {
       const [marker = null, sha] = existsSync(join(o.dir, SNAPSHOT_MARKER)) ? readFileSync(join(o.dir, SNAPSHOT_MARKER), 'utf8').split('\n').map((l) => l.trim()) : [];

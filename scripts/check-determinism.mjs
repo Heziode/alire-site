@@ -277,6 +277,7 @@ function buildBoth(ctx) {
   const docsDir = resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs');
   if (!existsSync(docsDir)) fail(`ALIRE_DOCS_DIR ${docsDir} does not exist`);
   // Crate-CI results (read only). Absent is fine (the site degrades to "no CI data" the same way in both builds), but the path is absolute so the scratch clone reads the checkout's copy.
+  // CRATE_CI_SYNC=success: both builds read whatever tree is there (no cache is read or written in fixture mode); the check is that they agree.
   const ciDir = resolve(root, process.env.ALIRE_CRATES_CI_DIR ?? '../.cache/alire-crates-ci');
   log('npm ci --prefer-offline');
   run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund']);
@@ -285,7 +286,7 @@ function buildBoth(ctx) {
   const clocks = [isoPlus(now), isoPlus(now + ((25 * 60 + 1) * 60 + 1) * 1000)];
   for (const [i, clock] of clocks.entries()) {
     log(`build ${'AB'[i]} with BUILT_AT=${clock}`);
-    run('npm', ['run', 'build'], { BUILT_AT: clock, ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_DOCS_DIR: docsDir, ALIRE_CRATES_CI_DIR: ciDir });
+    run('npm', ['run', 'build'], { BUILT_AT: clock, ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_DOCS_DIR: docsDir, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success' });
     if (i === 0) renameSync(distB, distA);
   }
 }

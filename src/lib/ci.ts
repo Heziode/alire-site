@@ -101,6 +101,7 @@ export function summarize(cells: readonly CiCell[], snapshotAt: string): CiSumma
 export function noRecentDetail(s: CiSummary | null, detail: 'below' | 'link'): string {
   if (s === null || s.stale + s.untested === 0) return '';
   const end = detail === 'below' ? ' (shown below for reference).' : ';';
+  if (s.stale > 0 && s.untested > 0) return ` Its dated results are older than ${STALE_AFTER_DAYS} days before the snapshot, and its other entries are "${CI_STATUS.untested.label}" (crate-CI has not run them yet)${end}`;
   if (s.stale > 0) return ` Its results are older than ${STALE_AFTER_DAYS} days before the snapshot${end}`;
   return ` It has only "${CI_STATUS.untested.label}" entries (crate-CI has not run it yet)${end}`;
 }

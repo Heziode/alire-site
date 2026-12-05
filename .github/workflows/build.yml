@@ -123,10 +123,14 @@ jobs:
       # a dated degraded.json, which build-docs turns into a `docs` degradation (meta.json + src/generated/degraded.json).
       - run: scripts/sync-docs.sh ../.cache/alire-docs
       # Crate-CI results: shallow + sparse read-only clone of the `results` branch of alire-project/alire-crates-ci (public, no token).
-      # NOT fatal: when it fails the build parses nothing new, falls back to the last good dated copy (../.cache/external/crate-ci.json,
-      # restored with the cache above) or to "no CI data", and records a `crate-ci` degradation (meta.json, /status.html, degraded issue).
+      # NOT fatal (continue-on-error). Its OUTCOME is passed to the build as CRATE_CI_SYNC (success | failure | cancelled | skipped): only
+      # `success` lets the build read the tree; otherwise it ignores whatever the tree and its marker hold, falls back to the last good dated
+      # copy (../.cache/external/crate-ci.json, restored with the cache above) or to "no CI data", and records a `crate-ci` degradation
+      # (meta.json, /status.html, degraded issue).
       - name: Sync the crate-CI results (a failure only degrades the site)
-        run: scripts/sync-crates-ci.sh ../.cache/alire-crates-ci || echo "::warning::crate-CI sync failed; the build falls back to the last good copy or to no CI data"
+        id: crate_ci_sync
+        continue-on-error: true
+        run: scripts/sync-crates-ci.sh ../.cache/alire-crates-ci
       # meta.json "degraded" = src/generated/degraded.json (install + pending from build-data, docs appended by build-docs).
       # GH_TOKEN = the workflow's own read-only GITHUB_TOKEN (job permissions: contents: read; no secret). scripts/build-data.mts
       # sends it as a Bearer header to api.github.com so the pending-PR snapshot (up to ~750 requests) and the alr releases
@@ -134,6 +138,7 @@ jobs:
       - run: npm run build
         env:
           GH_TOKEN: ${{ github.token }}
+          CRATE_CI_SYNC: ${{ steps.crate_ci_sync.outcome }}
       - run: npm run test:unit
       - name: Lints (dates, claims, third-party, sinks)
         run: npm run lint:dist

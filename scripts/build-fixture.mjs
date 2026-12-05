@@ -38,6 +38,7 @@ const [recent, staleOnly, none, untestedOnly] = withRelease.slice(0, 4).map((c) 
 const ciDir = join(out, 'crates-ci');
 const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none, untestedOnly });
 writeFileSync(join(out, 'ci-fixture.json'), JSON.stringify({ recent, staleOnly, none, untestedOnly, snapshotAt }) + '\n');
-const env = { ...process.env, ALIRE_CRATES_CI_DIR: ciDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index'), ALIRE_DOCS_DIR: resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs') };
+// CRATE_CI_SYNC=success: the synthetic tree stands for a tree this build synced (the fixture writes it whole, marker last).
+const env = { ...process.env, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success',ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index'), ALIRE_DOCS_DIR: resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs') };
 execFileSync('npm', ['run', 'build'], { cwd: out, env, stdio: ['ignore', 'ignore', 'inherit'] });
 console.log(`[build-fixture] ${join(out, 'dist')} built with fixture tombstones`);

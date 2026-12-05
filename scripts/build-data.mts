@@ -12,7 +12,7 @@ import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
-import { CACHE_FILE, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
+import { CACHE_FILE, SYNC_OUTCOME_ENV, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cloneDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
@@ -54,9 +54,10 @@ const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '
 const fetchClock = pendingFetchClock({ fixture: fixtureMod !== null, env: process.env.PENDING_FETCHED_AT, fixtureFetchedAt: fixtureMod?.FETCHED_AT });
 // Crate-CI results: the synced results branch (scripts/sync-crates-ci.sh) -> else the last good copy -> else none. Never fails the
 // build: every skipped entry is a warning (the first CI_WARN_LIMIT are printed, the rest counted), every degradation is published.
+// The tree is used only when CRATE_CI_SYNC=success (the outcome of this build's sync step, set by build.yml); unset = cache or none.
 const ciDir = resolve(root, process.env.ALIRE_CRATES_CI_DIR ?? '../.cache/alire-crates-ci');
 const ciWarnings: string[] = [];
-const ciLoad = loadCrateCi({ dir: ciDir, cachePath: cacheDir && join(cacheDir, CACHE_FILE), warn: (m) => ciWarnings.push(m) });
+const ciLoad = loadCrateCi({ dir: ciDir, syncOutcome: process.env[SYNC_OUTCOME_ENV], cachePath: cacheDir && join(cacheDir, CACHE_FILE), warn: (m) => ciWarnings.push(m) });
 const CI_WARN_LIMIT = 20;
 for (const m of ciWarnings.slice(0, CI_WARN_LIMIT)) console.warn(`build-data: ${m}`);
 if (ciWarnings.length > CI_WARN_LIMIT) console.warn(`build-data: crate-ci: ... and ${ciWarnings.length - CI_WARN_LIMIT} more warning(s) (${ciLoad.skipped} entries skipped in total)`);

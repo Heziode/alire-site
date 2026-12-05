@@ -1,7 +1,7 @@
 // External build-time data: alr releases (install page) and the pending-PR snapshot. Policy (doc 11 S6): live fetch ->
 // else last good cached copy (dated, under the shared cache dir, outside every output dir) -> else an explicit
 // "unavailable" state. Every degradation is recorded in degraded.json (feature, reason, since) for the ops alert job.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { join } from 'node:path';
 import type { Fetcher } from './fetch.mts';
@@ -34,17 +34,61 @@ function writeAtomic(p: string, text: string) {
 
 const ISO_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
-/** degraded-state.json: a plain object whose every value is a real RFC 3339 UTC instant with seconds; anything else = null. */
-function parseState(raw: string): Record<string, string> | null {
-  let j: unknown;
-  try { j = JSON.parse(raw); } catch { return null; }
-  if (j === null || typeof j !== 'object' || Array.isArray(j)) return null;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(j)) {
-    if (typeof v !== 'string' || !ISO_SECONDS.test(v) || new Date(Date.parse(v)).toISOString().replace('.000Z', 'Z') !== v) return null;
-    out[k] = v;
+/** Total (never throws): a real RFC 3339 UTC instant with seconds, i.e. it parses AND round-trips (rejects 2026-02-30, 25:00, 99-99). */
+export function isIsoSeconds(v: unknown): v is string {
+  if (typeof v !== 'string' || !ISO_SECONDS.test(v)) return false;
+  const t = Date.parse(v);
+  return Number.isFinite(t) && new Date(t).toISOString().replace('.000Z', 'Z') === v;
+}
+
+/**
+ * degraded-state.json: a plain object whose every value is a real RFC 3339 UTC instant with seconds; anything else = null.
+ * Total: any exception while validating is "corrupt" too, so no malformed input can escape the recovery path.
+ */
+export function parseState(raw: string): Record<string, string> | null {
+  try {
+    const j: unknown = JSON.parse(raw);
+    if (j === null || typeof j !== 'object' || Array.isArray(j)) return null;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(j)) {
+      if (!isIsoSeconds(v)) return null;
+      out[k] = v;
+    }
+    return out;
+  } catch { return null; }
+}
+
+/** The filesystem operations of the move-aside (injectable to test their failure). */
+export interface MoveAsideFs {
+  /** create `p` with `data`; must fail with code EEXIST if `p` exists (never overwrites) */
+  createExclusive(p: string, data: Buffer): void;
+  unlink(p: string): void;
+}
+const realMoveAsideFs: MoveAsideFs = {
+  createExclusive: (p, data) => writeFileSync(p, data, { flag: 'wx' }),
+  unlink: (p) => unlinkSync(p),
+};
+
+/**
+ * Moves a corrupt file aside WITHOUT ever overwriting an earlier backup: the bytes go to the first free name among
+ * `<base>`, `<base>-2`, `<base>-3`, ... (exclusive create, so a race cannot clobber), then the original is removed.
+ * Returns the backup path, or an error message if no backup could be made (the original is then left untouched).
+ */
+export function moveAside(path: string, base: string, bytes: Buffer, fs: MoveAsideFs = realMoveAsideFs): { aside: string } | { error: string } {
+  for (let n = 1; n <= 1000; n++) {
+    const aside = n === 1 ? base : `${base}-${n}`;
+    try {
+      fs.createExclusive(aside, bytes);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code === 'EEXIST') continue;
+      // A partial backup (e.g. ENOSPC mid-write) is left as is: deleting by name could remove someone else's file.
+      return { error: `cannot create ${aside}: ${(e as Error)?.message ?? String(e)}` };
+    }
+    // The backup holds the bytes; failing to remove the original loses nothing (it is overwritten by the fresh state).
+    try { fs.unlink(path); } catch { /* ignored */ }
+    return { aside };
   }
-  return out;
+  return { error: `no free backup name for ${base} (1000 taken)` };
 }
 
 /**
@@ -59,7 +103,7 @@ export function pendingFetchClock(o: { fixture: boolean; env: string | undefined
     return () => new Date();
   }
   const pinned = o.env ?? o.fixtureFetchedAt;
-  if (typeof pinned !== 'string' || !ISO_SECONDS.test(pinned) || new Date(Date.parse(pinned)).toISOString().replace('.000Z', 'Z') !== pinned) {
+  if (!isIsoSeconds(pinned)) {
     throw new Error(`fixture fetch instant must be RFC 3339 UTC with seconds (PENDING_FETCHED_AT or the fixture's FETCHED_AT), got ${JSON.stringify(pinned)}`);
   }
   return () => new Date(Date.parse(pinned));
@@ -73,7 +117,7 @@ export function pendingFetchClock(o: { fixture: boolean; env: string | undefined
  * STARTED: the fetch instant of the first build that saw it, kept in degraded-state.json (cache dir) while it persists and
  * forgotten by the first build that no longer sees it. Without a cache dir (fixture builds) it is the fetch instant.
  */
-export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date }): Promise<External> {
+export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date; moveAsideFs?: MoveAsideFs }): Promise<External> {
   const { fetcher, token, cacheDir, fetchClock } = o;
   const degraded: Degraded[] = [];
   const fetchedAt = fetchClock();
@@ -82,16 +126,23 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheD
   const pPath = cacheDir && join(cacheDir, 'pending.json');
   const sPath = cacheDir && join(cacheDir, 'degraded-state.json');
   let prev: Record<string, string> = {};
-  const sraw = sPath ? readOpt(sPath) : null;
-  if (sPath && sraw !== null) {
+  /** false when a corrupt state file could not be moved aside: it is kept in place (never lost) and not rewritten this build */
+  let writeState = true;
+  const sbytes = sPath && existsSync(sPath) ? readFileSync(sPath) : null;
+  if (sPath && sbytes !== null) {
     // All-or-nothing: a state file that is not exactly {key: RFC 3339 UTC seconds, ...} is corrupt. It is moved aside (kept for
-    // inspection), the build goes on (a corrupt cache must not block the site) and the loss is published as a degradation.
-    const parsed = parseState(sraw);
+    // inspection, never overwriting an earlier backup), the build goes on (a corrupt cache must not block the site) and the
+    // loss is published as a degradation. If it cannot be moved aside, it stays where it is, untouched.
+    const parsed = parseState(sbytes.toString('utf8'));
     if (parsed) prev = parsed;
     else {
-      const aside = `${sPath}.corrupt-${observedAt}`;
-      renameSync(sPath, aside);
-      console.warn(`external: WARNING degradation state file was corrupt; moved to ${aside}; "since" values restart at ${observedAt}`);
+      const moved = moveAside(sPath, `${sPath}.corrupt-${observedAt}`, sbytes, o.moveAsideFs);
+      if ('aside' in moved) {
+        console.warn(`external: WARNING degradation state file was corrupt; moved to ${moved.aside}; "since" values restart at ${observedAt}`);
+      } else {
+        writeState = false;
+        console.warn(`external: WARNING degradation state file was corrupt and could NOT be moved aside (${moved.error}); left in place at ${sPath}, not rewritten; "since" values restart at ${observedAt}`);
+      }
       degraded.push({ feature: 'degraded-state', reason: 'degradation state file was corrupt; since values restarted', since: observedAt });
     }
   }
@@ -109,7 +160,7 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheD
   const res = await refreshPending({ fetcher, token, fetchedAt, cachedRaw: pPath ? readOpt(pPath) : null });
   if (res.source === 'api' && pPath) writeAtomic(pPath, res.raw!);
   if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: since('pending:outage') });
-  if (sPath) writeAtomic(sPath, JSON.stringify(Object.fromEntries(Object.entries(seen).sort(([a], [b]) => (a < b ? -1 : 1)))) + '\n');
+  if (sPath && writeState) writeAtomic(sPath, JSON.stringify(Object.fromEntries(Object.entries(seen).sort(([a], [b]) => (a < b ? -1 : 1)))) + '\n');
   const stale = res.snapshot !== null && staleAt(res.snapshot.snapshot_at, res.checkedAt);
   return {
     install: inst.data,

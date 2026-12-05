@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadExternal, pendingFetchClock } from '../../scripts/lib/external.mts';
+import { loadExternal, pendingFetchClock, parseState, isIsoSeconds, type MoveAsideFs } from '../../scripts/lib/external.mts';
 import { fixtureFetcher, type Route } from '../../scripts/lib/fetch.mts';
 import routes, { FETCHED_AT, page, pr } from '../fixtures/external/routes.mts';
 import { STALE_AFTER_MS, humanUtc, staleAt, stateText, UNKNOWN_STATE_TEXT } from '../../src/lib/pending.ts';
@@ -238,6 +238,11 @@ test('F1: a corrupt degraded-state.json (truncated, wrong types, one bad entry a
     ['wrong value type', JSON.stringify({ 'install:outage': 5 })],
     ['not an instant', JSON.stringify({ 'install:outage': 'yesterday' })],
     ['impossible date', JSON.stringify({ 'install:outage': '2026-02-30T00:00:00Z' })],
+    ['impossible month/day (Date.parse NaN)', JSON.stringify({ 'install:outage': '2026-99-99T00:00:00Z' })],
+    ['impossible hour (Date.parse NaN)', JSON.stringify({ 'install:outage': '2026-01-01T25:00:00Z' })],
+    ['leap second (Date.parse NaN)', JSON.stringify({ 'install:outage': '2026-01-01T23:59:60Z' })],
+    ['24:00 (parses, does not round-trip)', JSON.stringify({ 'install:outage': '2026-01-01T24:00:00Z' })],
+    ['impossible date after a good entry', JSON.stringify({ 'install:outage': T(-5), 'pending:outage': '2026-99-99T00:00:00Z' })],
     ['one bad entry among good ones', JSON.stringify({ 'install:outage': T(-5), 'pending:outage': 'soon' })],
   ];
   const warn = console.warn; const warnings: string[] = [];
@@ -266,4 +271,79 @@ test('F1: a corrupt degraded-state.json (truncated, wrong types, one bad entry a
       assert.ok(!readdirSync(dir).some((f) => f.includes('corrupt')));
     } finally { rmSync(dir, { recursive: true, force: true }); }
   } finally { console.warn = warn; }
+});
+
+test('R3-1: state validation is total: impossible but pattern-matching instants (and anything else) are corrupt, never a throw', () => {
+  for (const v of ['2026-99-99T00:00:00Z', '2026-02-30T00:00:00Z', '2026-01-01T25:00:00Z', '2026-01-01T23:59:60Z', '2026-01-01T24:00:00Z', '2026-13-01T00:00:00Z', '2026-00-10T00:00:00Z']) {
+    assert.equal(isIsoSeconds(v), false, v);
+    assert.doesNotThrow(() => parseState(JSON.stringify({ k: v })), v);
+    assert.equal(parseState(JSON.stringify({ k: v })), null, v);
+  }
+  assert.equal(isIsoSeconds('2024-02-29T23:59:59Z'), true);
+  assert.deepEqual(parseState('{"k":"2024-02-29T23:59:59Z"}'), { k: '2024-02-29T23:59:59Z' });
+  for (const raw of ['', 'x', '{"k":1}', '{"__proto__":"2026-99-99T00:00:00Z"}', '"2026-01-01T00:00:00Z"', '1']) assert.doesNotThrow(() => parseState(raw), raw);
+  assert.throws(() => pendingFetchClock({ fixture: true, env: '2026-99-99T00:00:00Z', fixtureFetchedAt: undefined }), /RFC 3339/);
+});
+
+async function withWarnings<T>(fn: (warnings: string[]) => Promise<T>): Promise<T> {
+  const warn = console.warn; const warnings: string[] = [];
+  console.warn = (...a: unknown[]) => { warnings.push(a.join(' ')); };
+  try { return await fn(warnings); } finally { console.warn = warn; }
+}
+const STATE_DEGRADED = { feature: 'degraded-state', reason: 'degradation state file was corrupt; since values restarted', since: F };
+
+test('R3-2: recoveries at the same fetch instant never overwrite an earlier backup: .corrupt-<instant>, -2, -3 each keep their original bytes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  try {
+    await withWarnings(async (warnings) => {
+      const contents = ['{"install:outage":"2026-99-99T00:00:00Z"}', 'truncated {', Buffer.from([0x7b, 0xff, 0xfe, 0x7d]).toString('latin1')];
+      const names = [`degraded-state.json.corrupt-${F}`, `degraded-state.json.corrupt-${F}-2`, `degraded-state.json.corrupt-${F}-3`];
+      for (const [i, content] of contents.entries()) {
+        writeFileSync(join(dir, 'degraded-state.json'), Buffer.from(content, 'latin1'));
+        warnings.length = 0;
+        const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F) });
+        assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [STATE_DEGRADED], `recovery ${i + 1}`);
+        assert.ok(warnings.some((w) => /corrupt/.test(w) && w.includes(names[i])), `recovery ${i + 1}: warning names its backup`);
+        for (let j = 0; j <= i; j++) assert.deepEqual(readFileSync(join(dir, names[j])), Buffer.from(contents[j], 'latin1'), `after recovery ${i + 1}: backup ${j + 1} has its original bytes`);
+        assert.deepEqual(JSON.parse(readFileSync(join(dir, 'degraded-state.json'), 'utf8')), { 'install:outage': F, 'pending:outage': F });
+      }
+      assert.equal(readdirSync(dir).filter((f) => f.includes('corrupt')).length, 3);
+    });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('R3-2: move-aside failure (injected fs): warning + degradation, original kept byte for byte and not rewritten, build continues', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  try {
+    const content = '{"install:outage":"2026-02-30T00:00:00Z"}';
+    writeFileSync(join(dir, 'degraded-state.json'), content);
+    const failing: MoveAsideFs = {
+      createExclusive: () => { throw Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' }); },
+      unlink: () => { throw new Error('unlink must not be called when no backup exists'); },
+    };
+    await withWarnings(async (warnings) => {
+      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F), moveAsideFs: failing });
+      assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [STATE_DEGRADED]);
+      assert.deepEqual(r.degraded.filter((d) => d.feature !== 'degraded-state').map((d) => d.since), [F, F], 'since restarted');
+      assert.ok(warnings.some((w) => /corrupt/.test(w) && /could NOT be moved aside/.test(w) && /EROFS/.test(w)), 'loud warning');
+    });
+    assert.equal(readFileSync(join(dir, 'degraded-state.json'), 'utf8'), content, 'original kept in place, not overwritten');
+    assert.deepEqual(readdirSync(dir).sort(), ['degraded-state.json']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('R3-2: move-aside failure (read-only cache dir): warning + degradation, original kept, build continues', { skip: process.getuid?.() === 0 ? 'root ignores directory permissions (covered by the injected-fs test)' : false }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  const content = '{"pending:outage":"2026-01-01T25:00:00Z"}';
+  writeFileSync(join(dir, 'degraded-state.json'), content);
+  chmodSync(dir, 0o555);
+  try {
+    await withWarnings(async (warnings) => {
+      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F) });
+      assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [STATE_DEGRADED]);
+      assert.ok(warnings.some((w) => /could NOT be moved aside/.test(w)), 'loud warning');
+    });
+    assert.equal(readFileSync(join(dir, 'degraded-state.json'), 'utf8'), content, 'original kept');
+    assert.deepEqual(readdirSync(dir), ['degraded-state.json']);
+  } finally { chmodSync(dir, 0o755); rmSync(dir, { recursive: true, force: true }); }
 });

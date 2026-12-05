@@ -152,21 +152,13 @@ sanitizer advisory), in this order:
 
 1. Per crate: add the crate name to `readme_link_only` in `config/thresholds.toml` (for example `readme_link_only = ["some_crate"]`) and push.
    The next build shows link-only pages for it (the "README at pinned commit" link stays) and DELETES its cache entries
-   (`../.cache/external/readme/<crate>/`, raw bytes included, and the copies of its README images under `<commit>/img/`). Nothing else is
-   needed; it is not fetched again while the crate is listed. The published copies (`/readme-assets/<ext>/<sha256>.<ext>`) are rebuilt from the
-   cache by every data step: a crate that no longer has a README entry no longer references any, and a file nobody references is not
-   published, so the next deploy drops it from the site (a picture that two READMEs share stays for the other one).
+   (`../.cache/external/readme/<crate>/`, raw bytes included). Nothing else is needed; it is not fetched again while the crate is listed.
 2. Everything at once (one unresolved request, or a sanitizer advisory unpatched for more than 14 days): set `readme_render = false` in the same
-   file and push. The next build is link-only for every crate (no fetch, no render, no image: `/readme-assets/` is empty). The cache is kept, so turning it back on needs no refetch;
+   file and push. The next build is link-only for every crate (no fetch, no render, no image). The cache is kept, so turning it back on needs no refetch;
    only the PO turns it back on.
-   After a deploy on a host that reads `_headers`, `curl -I` one file of each `/readme-assets/<ext>/` directory: it must answer with the
-   exact image `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` and `Content-Security-Policy: default-src 'none'; sandbox`.
-   That Cloudflare Pages / Workers Static Assets and Netlify apply these rules (exact paths and trailing `/*` only) is an assumption not yet
-   checked against their documentation; this check is what confirms it. GitHub Pages ignores `_headers` (type by extension only); see
-   `docs/data-model.md`, Images.
-3. Delete a cached copy by hand only if the build cannot run: remove `readme/<crate>` under the external cache dir (README and images together).
-   To remove ONE image: delete its directory `readme/<crate>/<commit>/img/<sha256 of the path>/` (the next build fetches it again unless the
-   crate is link-only; list the crate in `readme_link_only` for a lasting removal).
+   README images are NOT copied by this site (D-J28): a page only points the visitor's browser at the forge. A takedown of a picture is the
+   forge's; the README of the crate is what this runbook removes.
+3. Delete a cached copy by hand only if the build cannot run: remove `readme/<crate>` under the external cache dir.
 4. Rewrite the `data` branch history only if a legal obligation requires it: the raw bytes live in the cache, not in the `data` branch, but the
    pages of earlier snapshots may still contain the text.
 5. Record the request, the date and who acted in the incident issue.

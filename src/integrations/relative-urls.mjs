@@ -82,15 +82,11 @@ export function rewriteHtml(html, relFile) {
   const doc = parse(html, { sourceCodeLocationInfo: true });
   const edits = [];
   const walk = (node, user = false) => {
-    // Untrusted/user-authored subtree (rendered README): its URLs are never ours to rewrite, with ONE exception: the src of the
-    // self-hosted copy of a README image, which the data step itself wrote (<img data-readme-asset src="/readme-assets/...">; the
-    // raw HTML of a README is shown as text and Markdown cannot set attributes, so an author cannot produce one).
+    // Untrusted/user-authored subtree (rendered README): its URLs are never ours to rewrite (they are absolute, or in-page fragments).
     if (!user && node.attrs?.some((a) => a.name === 'data-user-content')) { for (const c of node.childNodes ?? []) walk(c, true); return; }
-    const ours = user && node.nodeName === 'img' && node.attrs?.some((a) => a.name === 'data-readme-asset');
-    if (user && !ours) { for (const c of node.childNodes ?? []) walk(c, true); return; }
+    if (user) { for (const c of node.childNodes ?? []) walk(c, true); return; }
     if (node.attrs &&node.sourceCodeLocation?.attrs) {
       for (const a of node.attrs) {
-        if (ours && !(a.name === 'src' && a.value.startsWith('/readme-assets/'))) continue;
         const name = a.prefix ? `${a.prefix}:${a.name}` : a.name;
         const loc = node.sourceCodeLocation.attrs[name] ?? node.sourceCodeLocation.attrs[a.name];
         if (!loc) continue;

@@ -93,15 +93,11 @@ export default routes();
 import { parseManifest } from '../../../scripts/lib/manifest.mts';
 import type { FixtureReadmeRoute } from '../../../scripts/lib/readme.mts';
 import type { Candidate } from '../../../scripts/lib/readme-build.mts';
-import { buildImageUrl } from '../../../scripts/lib/readme-images.mts';
-import {
-  BENIGN_MD, HOSTILE_MD, IMAGES_FILES, IMAGES_HOSTILE_FILES, IMAGES_HOSTILE_MD, IMAGES_MANY_FILES, IMAGES_MANY_MD, IMAGES_MD, NESTED_MD, PNG_1X1,
-  TEXT_README, TOO_LARGE,
-} from '../readme/docs.mts';
+import { AZIP_MD, BENIGN_MD, HOSTILE_MD, NESTED_MD, RELATIVE_IMAGES_MD, SCRIPT_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
 
-/** scenario label -> what the fixture serves for the crate's README files (index 0 = README.md ... 4 = README); `img(path)` = the raw URL of a file of the repo */
-export const README_SCENARIOS: Record<string, (urls: string[], img: (path: string) => string) => Record<string, FixtureReadmeRoute>> = {
-  benign: (u, img) => ({ [u[0]!]: { body: BENIGN_MD }, [img('docs/logo.png')]: { body: PNG_1X1 } }),
+/** scenario label -> what the fixture serves for the crate's README files (index 0 = README.md ... 4 = README) */
+export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string, FixtureReadmeRoute>> = {
+  benign: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
   hostile: (u) => ({ [u[0]!]: { body: HOSTILE_MD } }),
   too_large: (u) => ({ [u[0]!]: { body: TOO_LARGE } }),
   not_found: () => ({}),
@@ -111,19 +107,14 @@ export const README_SCENARIOS: Record<string, (urls: string[], img: (path: strin
   symlink: (u) => ({ [u[0]!]: { body: 'docs/README.md' } }),
   nested: (u) => ({ [u[0]!]: { body: NESTED_MD } }),
   // served like 'benign', but listed in readme_link_only (README_LINK_ONLY_CRATE, written by scripts/build-fixture.mjs): the page stays link-only
-  link_only_override: (u, img) => ({ [u[0]!]: { body: BENIGN_MD }, [img('docs/logo.png')]: { body: PNG_1X1 } }),
-  // relative images: the four formats, a decorative one, linked ones, an absolute one and an SVG (both stay links)
-  images: (u, img) => ({ [u[0]!]: { body: IMAGES_MD }, ...served(IMAGES_FILES, img) }),
-  // every way an image can be refused (docs.mts IMAGES_HOSTILE_STATUS), plus the references that never reach a request
-  images_hostile: (u, img) => ({
-    [u[0]!]: { body: IMAGES_HOSTILE_MD }, ...served(IMAGES_HOSTILE_FILES, img),
-    [img('img/broken.png')]: { status: 500 }, [img('img/redirect.png')]: { status: 302, headers: { location: 'https://evil.example/img/redirect.png' } },
-  }),
-  // more pictures than the per-README cap
-  images_many: (u, img) => ({ [u[0]!]: { body: IMAGES_MANY_MD }, ...served(IMAGES_MANY_FILES, img) }),
+  link_only_override: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
+  // D-J28: README HTML rendered; three linked images on a sourceforge.io subdomain (the shape of the azip README)
+  azip_html: (u) => ({ [u[0]!]: { body: AZIP_MD } }),
+  // D-J28: <script>, onerror, javascript: and friends in raw HTML are removed, not escaped
+  script_html: (u) => ({ [u[0]!]: { body: SCRIPT_MD } }),
+  // D-J28: relative images (Markdown and HTML) point at the forge raw URL at the pinned commit
+  relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),
 };
-const served = (files: Record<string, Uint8Array>, img: (path: string) => string): Record<string, FixtureReadmeRoute> =>
-  Object.fromEntries(Object.entries(files).map(([p, body]) => [img(p), { body }]));
 export const readmeCrateName = (label: string): string => `fixture_readme_${label}`;
 export const README_LINK_ONLY_CRATE = readmeCrateName('link_only_override');
 const commitOf = (i: number): string => (i + 1).toString(16).padStart(2, '0').repeat(20);
@@ -143,7 +134,7 @@ export function readmeFixture(candidates: Candidate[]): { routes: Record<string,
   for (const label of Object.keys(README_SCENARIOS)) {
     const c = candidates.find((x) => x.crate === readmeCrateName(label));
     if (!c) throw new Error(`README fixture: the synthetic crate for "${label}" is missing from the build`);
-    Object.assign(routes, README_SCENARIOS[label]!(c.urls, (p) => buildImageUrl(c.repo, c.commit, p)!));
+    Object.assign(routes, README_SCENARIOS[label]!(c.urls));
     scenarios[c.crate] = label;
   }
   return { routes, scenarios };

@@ -6,15 +6,10 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'smol-toml';
 import type { CrateRecord } from './model.mts';
 import {
-  COMMIT, CRATE_NAME, README_FILES, ReadmeCache, blobBase, buildReadmeUrl, fetchRawFile, fetchReadmeFile, parseRepository,
-  type ImageRead, type RawFetcher, type Repo,
+  COMMIT, CRATE_NAME, README_FILES, ReadmeCache, blobBase, buildReadmeUrl, fetchReadmeFile, imageBase, parseRepository,
+  type RawFetcher, type Repo,
 } from './readme.mts';
-import {
-  IMAGE_MAX_BYTES, IMAGE_STATUSES, MAX_IMAGES_PER_README, assetFile, assetPath, buildImageUrl, extensionVerdict, imagePathOf, sniffImage,
-  type ImageStatus,
-} from './readme-images.mts';
 import type { RenderJob, RenderResult } from './readme-render.mts';
-import type { ReadmeImageAsset } from '../../src/lib/markdown.ts';
 
 export type ReadmeStatus =
   | 'rendered' | 'not_found' | 'too_large' | 'sanitizer_rejected' | 'fetch_failed'
@@ -69,8 +64,7 @@ export interface BuildReadmesOptions {
   cache: ReadmeCache | null;
   rawFetch: RawFetcher;
   /**
-   * at most this many files are fetched in one build: the README of a crate, then (with what is left) one relative image of a README;
-   * the rest are `pending` (and picked up by a later build)
+   * at most this many READMEs are fetched in one build; the rest are `pending` (and picked up by a later build)
    */
   maxFetch: number;
   /** pause between two requests (1000 for a live build: the throttle of the one-off back-fill) */
@@ -88,12 +82,8 @@ export interface ReadmeResult {
   /** crate -> commit -> rendered README (only releases that have one) */
   pages: Map<string, Record<string, ReadmeEntry>>;
   /** crate -> what its LATEST release shows, and why */
-  status: Record<string, { status: ReadmeStatus; commit: string | null; reason: string | null; images?: Record<string, ImageStatus> }>;
+  status: Record<string, { status: ReadmeStatus; commit: string | null; reason: string | null }>;
   counts: Record<ReadmeStatus, number>;
-  /** relative images, counted per (rendered README, distinct image): what each became */
-  images: Record<ImageStatus, number>;
-  /** the self-hosted copies the rendered READMEs reference: file name (<sha256>.<ext>) -> bytes. Publish under /readme-assets/ */
-  assets: Map<string, Uint8Array>;
   requests: number;
   purged: string[];
 }
@@ -124,14 +114,10 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
   const pages = new Map<string, Record<string, ReadmeEntry>>();
   const status: ReadmeResult['status'] = {};
   const counts = Object.fromEntries(READMES_STATUSES.map((s) => [s, 0])) as Record<ReadmeStatus, number>;
-  const imageCounts = Object.fromEntries(IMAGE_STATUSES.map((s) => [s, 0])) as Record<ImageStatus, number>;
-  const assets = new Map<string, Uint8Array>();
-  /** crate/commit -> what each image reference of that README became (keyed by the path under the commit) */
-  const imagesOf = new Map<string, Record<string, ImageStatus>>();
   let requests = 0;
   const set = (crate: string, s: ReadmeStatus, commit: string | null, reason: string | null = null) => { status[crate] = { status: s, commit, reason }; counts[s]++; };
   // keys in crate order, whatever order the statuses were decided in (the file is published: same inputs, same bytes)
-  const result = (): ReadmeResult => ({ pages: new Map([...pages].sort(([a], [b]) => (a < b ? -1 : 1))), status: Object.fromEntries(Object.entries(status).sort(([a], [b]) => (a < b ? -1 : 1))), counts, images: imageCounts, assets: new Map([...assets].sort(([a], [b]) => (a < b ? -1 : 1))), requests, purged });
+  const result = (): ReadmeResult => ({ pages: new Map([...pages].sort(([a], [b]) => (a < b ? -1 : 1))), status: Object.fromEntries(Object.entries(status).sort(([a], [b]) => (a < b ? -1 : 1))), counts, requests, purged });
 
   // Kill switch / override: link-only pages, no fetch, no cache read, no render.
   const live = o.config.render;
@@ -185,9 +171,7 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
   const fetched = new Map<string, { status: 'ok' | 'not_found' | 'too_large' | 'fetch_failed'; reason: string | null; file: string | null; raw?: Uint8Array }>();
   let consecutiveTransport = 0;
   let stopped = false;
-  let readmeFetches = 0;
   for (const t of toFetch.slice(0, Math.max(0, o.maxFetch))) {
-    readmeFetches++;
     let outcome: { status: 'ok' | 'not_found' | 'too_large' | 'fetch_failed'; reason: string | null; file: string | null; raw?: Uint8Array; transport?: boolean } = { status: 'not_found', reason: 'no README file at this commit', file: null };
     for (const file of README_FILES) {
       const url = buildReadmeUrl(t.repo, t.commit, file)!;
@@ -221,92 +205,18 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
     if (f?.status === 'ok' && f.raw && f.file) holdings.push({ t, raw: f.raw, file: f.file });
   }
 
-  // Relative images (D-J23): the pinned image URLs a README references -> validated self-hosted copies. Fetched for the latest release
-  // only (like READMEs), bounded by what is left of maxFetch after the READMEs, throttled like every raw request.
-  let imageBudget = Math.max(0, o.maxFetch - readmeFetches);
-  let imageTransport = 0;
-  let imagesStopped = false;
-  type ImgOut = { status: 'ok' | 'not_found' | 'too_large' | 'bad_type' | 'fetch_failed'; reason: string | null; raw?: Uint8Array };
-  const resolveImages = async (t: Target, refs: string[], base: string) => {
-    const outcome: Record<string, ImageStatus> = {};
-    const found: Record<string, ReadmeImageAsset> = {};
-    const files = new Map<string, Uint8Array>();
-    const keep = new Set<string>();
-    const tag = `${t.crate}@${t.commit.slice(0, 12)}`;
-    let taken = 0;
-    for (const url of refs) {
-      const key = url.slice(base.length);
-      const p = imagePathOf(url, base);
-      if (!p.ok) { outcome[key] = 'bad_path'; warn(`${tag}: image ${key} refused (${p.reason})`); continue; }
-      keep.add(p.path);
-      const verdict = extensionVerdict(p.path);
-      if (verdict) { outcome[key] = 'bad_type'; continue; }
-      if (taken >= MAX_IMAGES_PER_README) { outcome[key] = 'too_many'; continue; }
-      taken++;
-      let r: ImageRead = { state: 'absent' };
-      if (o.cache) { try { r = o.cache.readImage(t.crate, t.commit, p.path); } catch (e) { r = { state: 'corrupt', why: errText(e) }; } }
-      if (r.state === 'corrupt') warn(`${tag}: cached image ${p.path} was damaged (${r.why}); deleted`);
-      const retry = r.state === 'ok' && r.meta.status === 'fetch_failed' && t.latest && now().getTime() - Date.parse(r.meta.fetched_at) >= retryAfterMs;
-      let out: ImgOut | null = null;
-      if (r.state === 'ok' && !retry) out = { status: r.meta.status, reason: r.meta.reason, ...(r.raw ? { raw: r.raw } : {}) };
-      const mayFetch = t.latest && !imagesStopped && imageBudget > 0;
-      if (!out && mayFetch) {
-        imageBudget--;
-        const f = await fetchRawFile(buildImageUrl(t.repo, t.commit, p.path)!, throttled, IMAGE_MAX_BYTES);
-        if (f.kind === 'ok') out = { status: 'ok', reason: null, raw: f.bytes };
-        else if (f.kind === 'failed') out = { status: 'fetch_failed', reason: f.reason };
-        else out = { status: f.kind, reason: f.reason };
-        imageTransport = f.kind === 'failed' && f.transport ? imageTransport + 1 : 0;
-        if (imageTransport >= breaker) imagesStopped = true;
-        if (out.status === 'ok') { const s = sniffImage(out.raw!); if ('reason' in s) out = { status: 'bad_type', reason: s.reason }; }
-        if (o.cache) {
-          try { o.cache.writeImage(t.crate, t.commit, p.path, { status: out.status, fetched_at: now().toISOString(), reason: out.reason }, out.raw); } catch (e) { warn(`README cache: cannot write image ${p.path} of ${tag} (${errText(e)}); it is used for this build only`); }
-        }
-        if (out.status !== 'ok') warn(`${tag}: image ${p.path} ${out.status}${out.reason ? ` (${out.reason})` : ''}`);
-      } else if (!out && r.state === 'ok') out = { status: r.meta.status, reason: r.meta.reason }; // an old fetch_failed, nothing left to retry it with
-      if (!out) { outcome[key] = 'pending'; continue; }
-      if (out.status !== 'ok') { outcome[key] = out.status; continue; }
-      // re-validated from the raw bytes by EVERY build, like the README is re-sanitized
-      const s = sniffImage(out.raw!);
-      if ('reason' in s) {
-        outcome[key] = 'bad_type';
-        warn(`${tag}: cached image ${p.path} no longer validates (${s.reason})`);
-        if (o.cache) { try { o.cache.writeImage(t.crate, t.commit, p.path, { status: 'bad_type', fetched_at: now().toISOString(), reason: s.reason }); } catch (e) { warn(`README cache: cannot update image ${p.path} of ${tag} (${errText(e)})`); } }
-        continue;
-      }
-      const hash = sha(out.raw!);
-      const file = assetFile(hash, s.ext);
-      files.set(file, out.raw!);
-      found[url] = { src: assetPath(hash, s.ext), width: s.width, height: s.height };
-      outcome[key] = 'inlined';
-    }
-    if (o.cache) { try { o.cache.pruneImages(t.crate, t.commit, keep); } catch (e) { warn(`README cache: cannot prune the images of ${tag} (${errText(e)})`); } }
-    return { outcome, found, files };
-  };
-
   for (const { t, raw, file } of holdings) {
     const kind = TEXT_EXT.test(file) ? 'markdown' : 'text';
     const text = decoder.decode(raw).replace(/^﻿/, '');
     const base = blobBase(t.repo, t.commit);
     let res: RenderResult;
-    let imgInfo: Awaited<ReturnType<typeof resolveImages>> | null = null;
     try {
-      res = await o.pool.render({ text, kind, base });
-      if (!('error' in res) && res.refs && res.refs.length > 0) {
-        // an image problem never rejects the README: it keeps its links
-        try { imgInfo = await resolveImages(t, res.refs, base); } catch (e) { warn(`${t.crate}@${t.commit.slice(0, 12)}: images skipped (${errText(e)})`); }
-        if (imgInfo && Object.keys(imgInfo.found).length > 0) res = await o.pool.render({ text, kind, base, images: imgInfo.found });
-      }
+      res = await o.pool.render({ text, kind, base, imageBase: imageBase(t.repo, t.commit) });
     } catch (e) { res = { error: errText(e) }; }
     if ('error' in res) {
       rendering.set(`${t.crate}/${t.commit}`, { rejected: res.error });
       warn(`${t.crate}@${t.commit.slice(0, 12)}: README sanitizer_rejected (${res.error})`);
       continue;
-    }
-    if (imgInfo) {
-      for (const [f, bytes] of imgInfo.files) assets.set(f, bytes);
-      for (const s of Object.values(imgInfo.outcome)) imageCounts[s]++;
-      imagesOf.set(`${t.crate}/${t.commit}`, imgInfo.outcome);
     }
     const entry: ReadmeEntry = { repository: t.repository, commit: t.commit, file, kind, sha256: sha(raw), bytes: raw.length, html: res.html };
     rendering.set(`${t.crate}/${t.commit}`, { entry });
@@ -320,11 +230,8 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
     const key = `${crate}/${latest.commit}`;
     const rd = rendering.get(key);
     if (rd) {
-      if ('entry' in rd) {
-        set(crate, 'rendered', latest.commit);
-        const imgs = imagesOf.get(key);
-        if (imgs && Object.keys(imgs).length > 0) status[crate]!.images = imgs;
-      } else set(crate, 'sanitizer_rejected', latest.commit, rd.rejected);
+      if ('entry' in rd) set(crate, 'rendered', latest.commit);
+      else set(crate, 'sanitizer_rejected', latest.commit, rd.rejected);
       continue;
     }
     const f = fetched.get(key);

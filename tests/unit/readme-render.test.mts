@@ -1,4 +1,5 @@
-// README rendering (R3): hostile fixtures render inert; links, images, ids, schemes; the worker pool (timeout, deep nesting);
+// README rendering (R3, D-J28): hostile fixtures render inert; links, ids, schemes; the worker pool (timeout, deep nesting);
+// the HTML sanitizer allow-list and the image rules have their own file (readme-html.test.mts);
 // dette 007 (a): long descriptions go through obfuscateEmails and are otherwise unchanged. Synthetic fixtures only (D-J14).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,26 +13,28 @@ const COMMIT = 'c'.repeat(40);
 const B = `https://github.com/o/r/blob/${COMMIT}/`;
 const REL = 'rel="nofollow ugc noopener noreferrer"';
 const md = (s: string) => renderReadmeMarkdown(s, B);
+const RAW = `https://github.com/o/r/raw/${COMMIT}/`;
 const hrefs = (html: string) => [...html.matchAll(/\bhref="([^"]*)"/g)].map((m) => m[1]!);
-// real tags only: raw HTML of the README is shown escaped (&#x3C;...), so its attributes are text
 const tags = (html: string) => html.match(/<[a-z][^>]*>/g) ?? [];
 const ids = (html: string) => tags(html).flatMap((t) => [...t.matchAll(/\bid="([^"]*)"/g)].map((m) => m[1]!));
 
-test('R3 hostile README: nothing active survives', () => {
-  const html = md(HOSTILE_MD);
-  for (const needle of ['<script', '<svg', '<img', '<iframe', '<style', 'javascript:', 'vbscript:', 'data:text']) {
-    assert.ok(!html.toLowerCase().includes(needle), `${needle} in ${html}`);
+test('R3 hostile README: nothing active survives, nothing is shown escaped', () => {
+  const html = renderReadmeMarkdown(HOSTILE_MD, B, RAW);
+  for (const needle of ['<script', '<svg', '<iframe', '<style', 'javascript:', 'vbscript:', 'data:text', 'onerror', 'alert(', '&#x3C;', '&lt;']) {
+    assert.ok(!html.toLowerCase().includes(needle.toLowerCase()), `${needle} in ${html}`);
   }
-  for (const t of tags(html)) assert.ok(!/\son[a-z]+=|\sstyle=|\sname=|\ssrc=/i.test(t), `an active attribute in ${t}`);
-  assert.deepEqual([...new Set(tags(html).map((t) => /^<([a-z0-9]+)/.exec(t)![1]))].sort(), ['a', 'h3', 'h4', 'p']);
-  // raw HTML is text: shown literally, never parsed
-  assert.ok(html.includes('&#x3C;script>alert(\'raw script\')&#x3C;/script>'));
-  assert.ok(html.includes('&#x3C;svg onload="alert(3)">'));
+  for (const t of tags(html)) assert.ok(!/\son[a-z]+=|\sstyle=|\sname=/i.test(t), `an active attribute in ${t}`);
+  assert.deepEqual([...new Set(tags(html).map((t) => /^<([a-z0-9]+)/.exec(t)![1]))].sort(), ['a', 'h3', 'h4', 'img', 'p']);
+  // the only image left is the relative <img src=x onerror=...>: its src is under the forge raw URL, the handler is gone
+  assert.deepEqual(html.match(/<img [^>]*>/g), [`<img src="${RAW}x" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`]);
   // every href is https:, a user-content fragment (or absent), and every link carries the rel tokens
   for (const h of hrefs(html)) assert.match(h, /^(https:\/\/|#user-content-)/, h);
   for (const a of html.match(/<a [^>]*>/g) ?? []) assert.ok(a.includes(REL), a);
   // the unsafe links lost their href (the text stays)
   assert.ok(html.includes('<a>js</a> <a>entity</a> <a>data</a> <a>vbs</a>'), html);
+  // the tracker images are links, never loaded
+  assert.ok(html.includes(`<a href="https://tracker.example/pixel.gif?uid=1" ${REL}>tracker</a>`));
+  assert.ok(html.includes(`<a href="https://tracker.example/pixel2.gif" ${REL}>proto-relative</a>`));
 });
 
 test('R3 ids: every id is prefixed user-content-, so a README heading never collides with an element of the page', () => {
@@ -69,23 +72,25 @@ test('R3 pinnedUrl', () => {
   assert.equal(pinnedUrl('\\\\h\\x', B), null, 'two backslashes read as //host');
 });
 
-test('R3 images: relative -> link to the pinned file; absolute and protocol-relative -> plain link or text; never an <img>', () => {
+test('R3 images (no raw base known): relative -> link to the pinned file; absolute off-forge and protocol-relative -> plain link; data: -> text', () => {
   assert.equal(md('![logo](docs/logo.png)'), `<p><a href="${B}docs/logo.png" ${REL}>logo</a></p>`);
   assert.equal(md('![t](https://tracker.example/p.gif?u=1)'), `<p><a href="https://tracker.example/p.gif?u=1" ${REL}>t</a></p>`);
-  assert.equal(md('![t](//tracker.example/p.gif)'), '<p>t</p>');
+  assert.equal(md('![t](//tracker.example/p.gif)'), `<p><a href="https://tracker.example/p.gif" ${REL}>t</a></p>`);
   assert.equal(md('![t](data:image/png;base64,AAAA)'), '<p>t</p>');
   assert.equal(md('![](../../../x.png)'), '<p></p>');
   assert.equal(md('[![CI](https://img.shields.io/x.svg)](https://example.org/ci)'), `<p><a href="https://example.org/ci" ${REL}>CI</a></p>`);
   // the fake trust badge is only a link whose text is the author's claim, inside the "not checked by Alire" frame of the page
   assert.equal(md('![verified by Alire](https://img.shields.io/badge/verified-Alire-green)'), `<p><a href="https://img.shields.io/badge/verified-Alire-green" ${REL}>verified by Alire</a></p>`);
-  assert.ok(!md(HOSTILE_MD).includes('<img'));
 });
 
-test('R3 raw HTML is disabled; attributes cannot be smuggled in; name is never emitted', () => {
-  assert.equal(md('<a href="javascript:alert(1)" id="readme" name="x">t</a>'), '<p>&#x3C;a href="javascript:alert(1)" id="readme" name="x">t&#x3C;/a></p>');
-  assert.equal(md('<div id="banner" onclick="x()">t</div>'), '&#x3C;div id="banner" onclick="x()">t&#x3C;/div>');
-  assert.equal(md('<!-- c --><details><summary>s</summary>b</details>'), '&#x3C;!-- c -->&#x3C;details>&#x3C;summary>s&#x3C;/summary>b&#x3C;/details>');
+test('R3 raw HTML is parsed, then sanitized: removed, never escaped; attributes cannot be smuggled in; name is never emitted', () => {
+  assert.equal(md('<a href="javascript:alert(1)" id="readme" name="x">t</a>'), '<p><a id="user-content-readme">t</a></p>');
+  assert.equal(md('<div id="banner" onclick="x()">t</div>'), '<div>t</div>');
+  assert.equal(md('<!-- c --><details><summary>s</summary>b</details>'), 'sb');
+  assert.equal(md('<div><b>x</b> and <i>y</i></div>'), '<div>x and y</div>');
   assert.ok(!/ name=/.test(md('# t\n\n[^1]: n\n\nx[^1]')), 'footnotes carry no name');
+  // an id may appear once: the author's anchor keeps it, the heading of the same slug loses it
+  assert.equal(md('<a id="install">x</a>\n\n## Install'), '<p><a id="user-content-install">x</a></p>\n<h4>Install</h4>');
 });
 
 test('R3 the benign README: structure kept, headings demoted, checkboxes as text, code and table intact, no plaintext address', () => {
@@ -93,7 +98,8 @@ test('R3 the benign README: structure kept, headings demoted, checkboxes as text
   assert.ok(html.startsWith('<h3 id="user-content-fixture-project">Fixture Project</h3>'));
   assert.ok(html.includes('<h4 id="user-content-usage">Usage</h4>') && html.includes('<h4 id="user-content-usage-1">Usage</h4>'), 'duplicate headings get distinct ids');
   assert.ok(html.includes('<table>') && html.includes('<th>Feature</th>') && html.includes('<code class="language-ada">'));
-  assert.ok(html.includes('<li class="task-list-item">[x] a checked item</li>') && !html.includes('<input'));
+  assert.ok(html.includes('<li>[x] a checked item</li>') && !html.includes('<input'));
+  assert.ok(html.includes(`<a href="${B}docs/logo.png" ${REL}>logo</a>`));
   assert.ok(html.includes(`<a href="${B}docs/guide.md" ${REL}>relative link</a>`));
   assert.ok(html.includes(`<a href="#user-content-usage" ${REL}>anchor link</a>`));
   assert.deepEqual(emailHits(html), []);
@@ -111,8 +117,9 @@ test('R3 non-Markdown README: escaped preformatted text, nothing interpreted, ad
 
 test('R3 renderJob: a NUL byte (binary) is rejected, kind picks the renderer', () => {
   assert.throws(() => renderJob({ text: 'a\u0000b', kind: 'markdown', base: B }), /binary content/);
-  assert.equal(renderJob({ text: '**x**', kind: 'markdown', base: B }), '<p><strong>x</strong></p>');
-  assert.equal(renderJob({ text: '**x**', kind: 'text', base: B }), '<pre class="readme-text"><code>**x**</code></pre>');
+  assert.deepEqual(renderJob({ text: '**x**', kind: 'markdown', base: B }), { html: '<p><strong>x</strong></p>' });
+  assert.deepEqual(renderJob({ text: '**x**', kind: 'text', base: B }), { html: '<pre class="readme-text"><code>**x**</code></pre>' });
+  assert.deepEqual(renderJob({ text: '![a](p.png)', kind: 'markdown', base: B, imageBase: RAW }), { html: `<p><img src="${RAW}p.png" alt="a" loading="lazy" decoding="async" referrerpolicy="no-referrer"></p>` });
 });
 
 test('R3 deeply nested Markdown: moderate depth renders; a pathological document is rejected by the worker, which survives', async () => {
@@ -122,7 +129,7 @@ test('R3 deeply nested Markdown: moderate depth renders; a pathological document
     const bad = await pool.render({ text: NESTED_MD, kind: 'markdown', base: B });
     assert.ok('error' in bad && /RangeError|call stack|timeout/.test(bad.error), JSON.stringify(bad).slice(0, 200));
     const after = await pool.render({ text: '# fine', kind: 'markdown', base: B });
-    assert.deepEqual(after, { html: '<h3 id="user-content-fine">fine</h3>', refs: [] });
+    assert.deepEqual(after, { html: '<h3 id="user-content-fine">fine</h3>' });
   } finally { await pool.close(); }
 });
 
@@ -132,7 +139,7 @@ test('R3 worker timeout: a render that exceeds it is abandoned and the pool reco
     const big = Array.from({ length: 60000 }, (_, i) => `- item **${i}** with [a link](docs/${i}.md)`).join('\n');
     const slow = await pool.render({ text: big, kind: 'markdown', base: B }, 1);
     assert.deepEqual(slow, { error: 'timeout after 1 ms' });
-    assert.deepEqual(await pool.render({ text: 'ok', kind: 'text', base: B }), { html: '<pre class="readme-text"><code>ok</code></pre>', refs: [] });
+    assert.deepEqual(await pool.render({ text: 'ok', kind: 'text', base: B }), { html: '<pre class="readme-text"><code>ok</code></pre>' });
   } finally { await pool.close(); }
 });
 

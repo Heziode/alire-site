@@ -362,7 +362,8 @@ test('R3/R7 end to end with the real worker pool: hostile -> inert, nested -> sa
     const r = await buildReadmes(base({ crates, rawFetch: rig(routes).fetch, pool }));
     assert.deepEqual(Object.values(r.status).map((v) => v.status), ['rendered', 'sanitizer_rejected', 'rendered', 'rendered']);
     const hostile = r.pages.get('aa')![sha(1)]!.html;
-    assert.ok(!/<(script|svg|img|iframe)/i.test(hostile) && !/javascript:/i.test(hostile));
+    assert.ok(!/<(script|svg|iframe)/i.test(hostile) && !/javascript:|onerror|&#x3C;|&lt;/i.test(hostile));
+    assert.deepEqual((hostile.match(/<img [^>]*>/g) ?? []).map((i) => /src="([^"]*)"/.exec(i)![1]), [`https://github.com/o/aa/raw/${sha(1)}/x`], 'the one relative image points at the forge raw url');
     assert.ok(r.pages.get('cc')![sha(3)]!.html.startsWith('<pre class="readme-text">'));
     assert.ok(r.pages.get('dd')![sha(4)]!.html.includes('<table>'));
   } finally { await pool.close(); }
@@ -462,4 +463,13 @@ test('F1/F2 the README fixture is synthetic: one fixed github.com crate per scen
   assert.equal(Object.keys(fx.scenarios).length, Object.keys(README_SCENARIOS).length);
   assert.equal(fx.scenarios[readmeCrateName('benign')], 'benign');
   assert.ok(fx.routes[cands.find((c) => c.crate === readmeCrateName('benign'))!.urls[0]!]);
+});
+
+test('D-J28 the render job carries the forge raw prefix at the pinned commit (relative images are rewritten under it)', async () => {
+  const crates = buildCrates([manifest('aa', '1.0.0', gh('aa'), sha(1))]);
+  const pool = fakePool();
+  await buildReadmes(base({ crates, rawFetch: rig({ [rawUrl('aa', sha(1))]: { body: '# a' } }).fetch, pool }));
+  assert.equal(pool.jobs.length, 1);
+  assert.equal(pool.jobs[0]!.imageBase, `https://github.com/o/aa/raw/${sha(1)}/`);
+  assert.equal(pool.jobs[0]!.base, `https://github.com/o/aa/blob/${sha(1)}/`);
 });

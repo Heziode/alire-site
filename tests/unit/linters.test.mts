@@ -128,6 +128,25 @@ test('check-third-party: failing fixtures per element kind, CSS and JS', () => {
     assert.equal(v.length, 11);
   } finally { f.done(); }
 });
+test('check-third-party (D-J28): a README <img> on a forge host passes; every other third-party target still fails', () => {
+  const user = (inner: string) => `<div data-user-content>${inner}</div>`;
+  const ok = fixture({ 'a.html': page(user(['github.com', 'gitlab.com', 'codeberg.org', 'sourceforge.net', 'sourceforge.io', 'azip.sourceforge.io'].map((h) => `<a href="https://${h}/x"><img src="https://${h}/a.png"></a>`).join('\n'))) });
+  const bad = fixture({ 'a.html': page([
+    '<img src="https://github.com/a.png">', // forge host, but outside a README
+    user('<img src="https://example.org/a.png">'), // README, other host
+    user('<img src="http://github.com/a.png">'), // README, not https
+    user('<img src="https://raw.githubusercontent.com/o/r/m/a.png">'), // the redirect host is CSP-only, never emitted
+    user('<img src="https://github.com.evil.example/a.png">'),
+    user('<img src="https://u@github.com/a.png">'),
+    user('<img src="//github.com/a.png">'),
+    user('<script src="https://github.com/a.js"></script>'), // README, forge host, but not an image
+    user('<img srcset="https://github.com/a.png 2x" src="./a.png">'),
+  ].join('\n')) });
+  try {
+    assert.deepEqual(third([ok.dir]), []);
+    assert.deepEqual(third([bad.dir]).map((v: any) => v.line), [4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  } finally { ok.done(); bad.done(); }
+});
 test('F6: <link> exemption only for rel canonical/alternate; canonical combined with a fetching rel, or no/unknown rel, is flagged', () => {
   const ok = fixture({ 'a.html': page('', '<link rel="canonical" href="https://x.example/a"><link rel="alternate" href="https://x.example/f.xml"><link rel="alternate canonical" href="https://x.example/b">') });
   const bad = fixture({ 'a.html': page('', ['canonical preload', 'canonical stylesheet', 'canonical modulepreload', 'canonical prefetch', 'canonical icon', 'alternate stylesheet', 'manifest', 'preconnect', 'bogus', ''].map((r) => `<link rel="${r}" href="https://x.example/r">`).join('\n')) });

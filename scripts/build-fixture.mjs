@@ -26,7 +26,7 @@ mkdirSync(join(out, 'tests/fixtures'), { recursive: true });
 cpSync(join(root, 'tests/fixtures/external'), join(out, 'tests/fixtures/external'), { recursive: true });
 cpSync(join(root, 'tests/fixtures/readme'), join(out, 'tests/fixtures/readme'), { recursive: true });
 // public/api, public/badges and src/generated are outputs of the data step: regenerated inside the copy.
-for (const d of ['public/api', 'public/badges', 'public/docs', 'public/readme-assets', 'src/generated']) rmSync(join(out, d), { recursive: true, force: true });
+for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated']) rmSync(join(out, d), { recursive: true, force: true });
 
 // node_modules is resolved from the parent directory (site/node_modules).
 // External data comes from the fixture route table (hostile PR fields, look-alike download URLs), never the network.

@@ -6,15 +6,39 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { FIX, watch } from './helpers';
-import { FIXTURE_ADDRESS, IMAGES_HOSTILE_STATUS, MANY_COUNT } from '../fixtures/readme/docs.mts';
-import { MAX_IMAGES_PER_README } from '../../scripts/lib/readme-images.mts';
+import { FIX, watch as baseWatch } from './helpers';
+import { FIXTURE_ADDRESS } from '../fixtures/readme/docs.mts';
+import { IMAGE_HOSTS, isImageHostAllowed } from '../../src/lib/readme-forges.ts';
+
+// D-J28: README images are loaded from the forge. The browser must NOT reach the real internet in a test: every request outside the site
+// is answered here (a 1x1 PNG for an allowed host, an abort for the rest) and logged. The CSP is still enforced by the browser BEFORE
+// routing: an image the CSP forbids never reaches this handler, so "the image loaded" proves the CSP allows that host. The 302 that
+// github.com/<o>/<r>/raw/... answers with (to raw.githubusercontent.com) cannot be replayed here (Playwright does not follow a fulfilled
+// redirect): it was checked against the real host (curl -I) and the CSP text is asserted below.
+const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const outside = new WeakMap<Page, string[]>();
+test.beforeEach(async ({ page }) => {
+  const log: string[] = [];
+  outside.set(page, log);
+  await page.route((u) => u.origin !== new URL(FIX).origin, async (route) => {
+    const u = new URL(route.request().url());
+    log.push(route.request().url());
+    if (u.hostname === 'raw.githubusercontent.com' || isImageHostAllowed(u.hostname)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 });
+    return route.abort();
+  });
+});
+/** The site watcher, minus the requests this file answers itself (forge images): anything else outside the site is still a problem. */
+function watch(page: Page, base: string) {
+  const w = baseWatch(page, base);
+  const forge = (p: string) => { const m = /^escaped request: GET (https:\/\/[^/]+)\//.exec(p); return !!m && (isImageHostAllowed(new URL(m[1]!).hostname) || new URL(m[1]!).hostname === 'raw.githubusercontent.com'); };
+  return { problems: w.problems, assertClean: () => expect(w.problems.filter((p) => !forge(p)), w.problems.join('\n')).toEqual([]) };
+}
+const offSite = (urls: string[]) => urls.filter((u) => new URL(u).origin !== new URL(FIX).origin);
 
 const gen = (f: string) => JSON.parse(readFileSync(`.fixture-build/src/generated/${f}`, 'utf8'));
 const status = gen('readme-status.json') as {
   render: boolean; link_only: string[]; counts: Record<string, number>;
-  images: Record<string, number>;
-  crates: Record<string, { status: string; commit: string | null; reason: string | null; images?: Record<string, string> }>; fixture_scenarios: Record<string, string>;
+  crates: Record<string, { status: string; commit: string | null; reason: string | null }>; fixture_scenarios: Record<string, string>;
 };
 const crates = gen('crates.json') as { name: string; versions: { version: string }[] }[];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -31,7 +55,7 @@ test('data step: each README scenario ends in exactly its status (rendered or on
   const expected: Record<string, string> = {
     benign: 'rendered', hostile: 'rendered', text_only: 'rendered', too_large: 'too_large', not_found: 'not_found', symlink: 'not_found',
     fetch_failed: 'fetch_failed', cross_host_redirect: 'fetch_failed', nested: 'sanitizer_rejected', link_only_override: 'link_only',
-    images: 'rendered', images_hostile: 'rendered', images_many: 'rendered',
+    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered',
   };
   for (const [label, st] of Object.entries(expected)) expect(status.crates[byLabel(label)]!.status, label).toBe(st);
   expect(status.render).toBe(true);
@@ -57,17 +81,17 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   await expect(readme.getByRole('table')).toBeVisible();
   await expect(readme.locator('pre code.language-ada')).toContainText('Ada.Text_IO.Put_Line');
   await expect(readme.getByRole('link', { name: 'relative link' })).toHaveAttribute('href', new RegExp(`^https://github\\.com/.+/blob/${commit}/docs/guide\\.md$`));
-  // the relative image is a copy served by the site itself (self-hosted, content-addressed), not a link and not a third-party <img>
+  // the relative image is the forge's RAW file at the pinned commit (D-J28), shown as an <img>, not a link, not a local copy
   const logo = readme.getByRole('img', { name: 'logo' });
   await expect(logo).toHaveCount(1);
-  await expect(logo).toHaveAttribute('src', /^(\.\.\/)+readme-assets\/png\/[0-9a-f]{64}\.png$/);
+  await expect(logo).toHaveAttribute('src', new RegExp(`^https://github\\.com/[^/]+/[^/]+/raw/${commit}/docs/logo\\.png$`));
   await expect(logo).toHaveAttribute('loading', 'lazy');
   await expect(logo).toHaveAttribute('decoding', 'async');
-  await expect(logo).toHaveAttribute('width', '1');
-  await expect(logo).toHaveAttribute('height', '1');
+  await expect(logo).toHaveAttribute('referrerpolicy', 'no-referrer');
   expect(await logo.getAttribute('srcset')).toBeNull();
   await logo.scrollIntoViewIfNeeded();
-  await expect.poll(() => logo.evaluate((i: HTMLImageElement) => [i.complete, i.naturalWidth, new URL(i.currentSrc).origin === location.origin])).toEqual([true, 1, true]);
+  // (github.com/.../raw/ is in the CSP; its redirect target raw.githubusercontent.com is asserted in the azip test)
+  await expect.poll(() => logo.evaluate((i: HTMLImageElement) => [i.complete, i.naturalWidth])).toEqual([true, 1]);
   expect(await readme.locator('img').count()).toBe(1);
   await expect(readme.getByRole('link', { name: 'logo' })).toHaveCount(0);
   await expect(readme.getByRole('link', { name: 'relative link' })).toHaveAttribute('rel', 'nofollow ugc noopener noreferrer');
@@ -83,8 +107,7 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   w.assertClean();
 });
 
-// Snapshot updated (D-J23, owner decision "display README images directly"): the relative image `![logo](docs/logo.png)` used to be
-// `link "logo"` to the pinned file; it is now `img "logo"`, a self-hosted copy served by the site itself.
+// The relative image `![logo](docs/logo.png)` is `img "logo"` (D-J28: the forge raw URL at the pinned commit).
 test('benign README, aria snapshot of the README region', async ({ page }) => {
   await page.goto(url(byLabel('benign')));
   await expect(page.locator('[data-readme]')).toMatchAriaSnapshot(`
@@ -145,7 +168,7 @@ test('the release page of the same release shows the same README', async ({ page
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    for (const label of ['benign', 'hostile', 'text_only', 'images', 'images_hostile', 'images_many']) {
+    for (const label of ['benign', 'hostile', 'text_only', 'azip_html', 'script_html', 'relative_images']) {
       test(`${label} README crate page: 0 WCAG violations`, async ({ page }) => {
         const w = watch(page, FIX);
         await page.addInitScript((s) => localStorage.setItem('alire-theme', s), scheme);
@@ -167,7 +190,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('hostile README in a real browser: nothing runs, nothing off-origin loads, ids stay prefixed and unique', async ({ page }) => {
+test('hostile README in a real browser: nothing runs, nothing but the forge image loads, ids stay prefixed and unique', async ({ page }) => {
   const c = byLabel('hostile');
   const dialogs: string[] = [];
   page.on('dialog', async (d) => { dialogs.push(d.message()); await d.dismiss(); });
@@ -178,7 +201,8 @@ test('hostile README in a real browser: nothing runs, nothing off-origin loads, 
     const r = document.querySelector('[data-readme]')!;
     const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
     return {
-      active: r.querySelectorAll('script, svg, iframe, img, object, embed, form, input, style, [onclick], [onerror], [onload], [style], [name]').length,
+      active: r.querySelectorAll('script, svg, iframe, object, embed, form, input, style, [onclick], [onerror], [onload], [style], [name]').length,
+      imgSrcs: [...r.querySelectorAll('img')].map((i) => i.getAttribute('src')!),
       unprefixed: [...r.querySelectorAll('[id]')].map((e) => e.id).filter((id) => !id.startsWith('user-content-')),
       hrefs: [...r.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!),
       noRel: [...r.querySelectorAll('a[href]')].filter((a) => a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
@@ -195,111 +219,83 @@ test('hostile README in a real browser: nothing runs, nothing off-origin loads, 
   expect(facts.banners).toBe(1);
   expect(facts.readmeIds).toBe(1);
   for (const h of facts.hrefs) expect(h, h).toMatch(/^(https:\/\/|#user-content-)/);
-  // the raw HTML of the README is shown as text, harmlessly
-  expect(facts.text).toContain("<script>alert('raw script')</script>");
+  // the raw HTML of the README is removed, not shown: no script text, no escaped markup
+  expect(facts.text).not.toContain('alert(');
+  expect(facts.text).not.toContain('<script');
+  expect(facts.text).not.toContain('<svg');
   expect(facts.text).toContain('verified by Alire');
+  // the one image left is the relative <img src=x onerror=...>: its src is under the forge raw URL, its handler is gone
+  expect(facts.imgSrcs).toHaveLength(1);
+  expect(facts.imgSrcs[0]).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/raw\/[0-9a-f]{40}\/x$/);
   // the claim sits inside the "not checked by Alire" frame
   await expect(page.locator('[data-readme] [data-readme-frame]')).toContainText('written by the author, not checked by Alire');
   w.assertClean();
 });
 
-test('images: the four formats, a decorative image and linked images are <img> of the site\'s own origin; absolute and SVG references stay links', async ({ page }) => {
-  const c = byLabel('images');
-  const commit = status.crates[c]!.commit!;
+test('azip-like README: exactly 3 visible <img> on sourceforge.io, each inside a working <a href>; no local image path is requested', async ({ page }) => {
+  const c = byLabel('azip_html');
   const w = watch(page, FIX);
   await page.goto(url(c), { waitUntil: 'networkidle' });
   const readme = page.locator('[data-readme]');
   const imgs = readme.locator('img');
-  await expect(imgs).toHaveCount(7);
+  await expect(imgs).toHaveCount(3);
   const facts = await imgs.evaluateAll((els) => (els as HTMLImageElement[]).map((i) => ({
-    src: i.getAttribute('src')!, alt: i.getAttribute('alt'), loading: i.loading, decoding: i.decoding, w: i.getAttribute('width'), h: i.getAttribute('height'),
-    srcset: i.getAttribute('srcset'), sameOrigin: new URL(i.currentSrc || i.src).origin === location.origin, linked: !!i.closest('a'),
+    src: i.src, alt: i.alt, loading: i.loading, decoding: i.decoding, policy: i.referrerPolicy, href: i.closest('a')?.href ?? null,
+    visible: i.getBoundingClientRect().width > 0 && i.getBoundingClientRect().height > 0, loaded: i.complete && i.naturalWidth > 0,
   })));
   for (const f of facts) {
-    expect(f.src).toMatch(/^(\.\.\/)+readme-assets\/(png|jpg|gif|webp)\/[0-9a-f]{64}\.\2$/);
-    expect(f.alt).not.toBeNull();
-    expect([f.loading, f.decoding, f.w, f.h, f.srcset, f.sameOrigin]).toEqual(['lazy', 'async', '1', '1', null, true]);
+    expect(new URL(f.src).hostname, f.src).toBe('azip.sourceforge.io');
+    expect(new URL(f.href!).hostname, `${f.src} is inside a link`).toBe('azip.sourceforge.io');
+    expect([f.loading, f.decoding, f.policy, f.visible, f.loaded], f.src).toEqual(['lazy', 'async', 'no-referrer', true, true]);
   }
-  expect(facts.map((f) => f.src.split('.').pop()).sort()).toEqual(['gif', 'jpg', 'png', 'png', 'png', 'png', 'webp']);
-  expect(facts.filter((f) => f.alt === '').length, 'exactly one decorative image').toBe(1);
-  expect(facts.filter((f) => f.linked).map((f) => f.alt).sort()).toEqual(['Linked picture', 'image']);
-  await expect(readme.getByRole('img', { name: 'PNG picture' })).toHaveAttribute('title', 'a titled picture');
-  await expect(readme.getByRole('link', { name: 'Linked picture' })).toHaveAttribute('href', new RegExp(`/blob/${commit}/docs/guide\\.md$`));
-  await expect(readme.getByRole('link', { name: 'Vector picture' })).toHaveAttribute('href', new RegExp(`/blob/${commit}/img/vector\\.svg$`));
-  await expect(readme.getByRole('link', { name: 'Absolute picture' })).toHaveAttribute('href', 'https://img.example/abs.png');
-  // every <img> really loaded (scroll them in: they are lazy)
-  for (let i = 0; i < facts.length; i++) await imgs.nth(i).scrollIntoViewIfNeeded();
-  await expect.poll(() => imgs.evaluateAll((els) => (els as HTMLImageElement[]).every((i) => i.complete && i.naturalWidth === 1))).toBe(true);
-  const rel = await page.goto(releaseUrl(c));
-  expect(rel!.status()).toBe(200);
-  await expect(page.locator('[data-readme] img').first()).toHaveAttribute('src', /^(\.\.\/){2}readme-assets\/([a-z]+)\/[0-9a-f]{64}\.\2$/);
+  expect(facts.map((f) => f.alt)).toEqual(['image', 'Tree view', 'Statistics']);
+  // the link works: it is a real <a href> with the rel tokens, reachable by role and name
+  await expect(readme.getByRole('link', { name: 'Tree view' })).toHaveAttribute('href', 'https://azip.sourceforge.io/azip_tree.png');
+  await expect(readme.locator('a[href]:has(img)')).toHaveCount(3);
+  expect(await readme.locator('a:has(img)').evaluateAll((as) => as.map((a) => a.getAttribute('rel')))).toEqual(Array(3).fill('nofollow ugc noopener noreferrer'));
+  // the CSP of the page is the owner's list plus the two justified additions, and the browser honoured it for sourceforge.io (loaded above)
+  const csp = (await (await page.request.get(url(c))).headers())['content-security-policy']!;
+  expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com;");
+  expect(offSite(outside.get(page)!).filter((u) => !u.startsWith('https://azip.sourceforge.io/'))).toEqual([]);
+  expect(await page.content()).not.toContain('readme-assets');
   w.assertClean();
 });
 
-test('images: every self-hosted copy is served with its exact image type, nosniff, inline and a sandboxing CSP (one asset of each format)', async ({ page, request }) => {
-  const c = byLabel('images');
-  await page.goto(url(c));
-  const srcs = await page.locator('[data-readme] img').evaluateAll((els) => (els as HTMLImageElement[]).map((i) => i.src));
-  const types: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-  for (const [ext, type] of Object.entries(types)) {
-    const src = srcs.find((s) => s.endsWith(`.${ext}`));
-    expect(src, ext).toBeDefined();
-    // one directory per format: the type rule is `/readme-assets/<ext>/*` (a trailing splat only, see write-headers.mjs)
-    expect(new URL(src!).pathname, ext).toMatch(new RegExp(`/readme-assets/${ext}/[0-9a-f]{64}\\.${ext}$`));
-    const res = await request.get(src!);
-    expect(res.status(), ext).toBe(200);
-    const h = res.headers();
-    expect(h['content-type'], ext).toBe(type);
-    expect(h['x-content-type-options'], ext).toBe('nosniff');
-    expect(h['content-disposition'], ext).toBe('inline');
-    expect(h['content-security-policy'], ext).toContain("default-src 'none'; sandbox");
-    const bytes = await res.body();
-    expect(bytes.length, ext).toBeGreaterThan(20);
-  }
-  // pages keep their own CSP without the asset rules
-  const doc = await request.get(url(c));
-  expect(doc.headers()['x-content-type-options']).toBeUndefined();
-  expect(doc.headers()['content-security-policy']).toContain("img-src 'self' data:");
+test('script README: no <script> element, no escaped script text, no handler, the safe image stays', async ({ page }) => {
+  const c = byLabel('script_html');
+  const dialogs: string[] = [];
+  page.on('dialog', async (d) => { dialogs.push(d.message()); await d.dismiss(); });
+  const w = watch(page, FIX);
+  await page.goto(url(c), { waitUntil: 'networkidle' });
+  const readme = page.locator('[data-readme]');
+  expect(dialogs).toEqual([]);
+  expect(await readme.locator('script, style, iframe, [onerror], [onclick], [style]').count()).toBe(0);
+  const html = await readme.innerHTML();
+  expect(html).not.toContain('&lt;script');
+  expect(html).not.toContain('alert(');
+  expect(await readme.innerText()).not.toMatch(/<script|alert\(/);
+  await expect(readme.getByRole('img', { name: 'pixel' })).toHaveCount(1);
+  w.assertClean();
 });
 
-test('images, hostile: nothing is inlined, every reference is a link or text, the data step recorded EXACTLY the expected status for each', async ({ page }) => {
-  const c = byLabel('images_hostile');
-  expect(status.crates[c]!.images).toEqual(IMAGES_HOSTILE_STATUS);
+test('relative-image README: every <img src> is the GitHub raw URL at the pinned commit; an escaping path is dropped; nothing local is requested', async ({ page }) => {
+  const c = byLabel('relative_images');
+  const commit = status.crates[c]!.commit!;
   const w = watch(page, FIX);
   const requests: string[] = [];
   page.on('request', (r) => requests.push(r.url()));
   await page.goto(url(c), { waitUntil: 'networkidle' });
   const readme = page.locator('[data-readme]');
-  await expect(readme).toHaveCount(1);
-  expect(await readme.locator('img, svg, script, object, embed').count()).toBe(0);
+  const srcs = await readme.locator('img').evaluateAll((els) => (els as HTMLImageElement[]).map((i) => i.getAttribute('src')!));
+  expect(srcs).toHaveLength(2);
+  expect(srcs[0]).toMatch(new RegExp(`^https://github\\.com/[^/]+/[^/]+/raw/${commit}/docs/shot\\.png$`));
+  expect(srcs[1]).toMatch(new RegExp(`^https://github\\.com/[^/]+/[^/]+/raw/${commit}/img/html\\.png$`));
+  await expect(readme.locator('img[width="64"]')).toHaveCount(1);
+  await expect(readme).toContainText('Escape');
+  expect(requests.filter((u) => u.includes('readme-assets'))).toEqual([]);
+  expect(offSite(requests).every((u) => IMAGE_HOSTS.includes(new URL(u).hostname) || new URL(u).hostname === 'raw.githubusercontent.com')).toBe(true);
   expect(await page.content()).not.toContain('readme-assets');
-  expect(requests.filter((u) => !u.startsWith(FIX))).toEqual([]);
-  const hrefs = await readme.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
-  for (const h of hrefs) expect(h, h).toMatch(/^https:\/\/github\.com\/.+\/blob\/[0-9a-f]{40}\//);
-  // the escapes, the scheme-relative and the data references are dropped to their alt text
-  for (const alt of ['escape', 'deep escape', 'scheme-relative', 'data']) await expect(readme).toContainText(alt);
   w.assertClean();
-});
-
-test(`images, over the cap: ${MAX_IMAGES_PER_README} of ${MANY_COUNT} are <img>, the others stay links`, async ({ page }) => {
-  const c = byLabel('images_many');
-  const st = Object.values(status.crates[c]!.images!);
-  expect(st.filter((s) => s === 'inlined').length).toBe(MAX_IMAGES_PER_README);
-  expect(st.filter((s) => s === 'too_many').length).toBe(MANY_COUNT - MAX_IMAGES_PER_README);
-  await page.goto(url(c));
-  await expect(page.locator('[data-readme] img')).toHaveCount(MAX_IMAGES_PER_README);
-  await expect(page.locator('[data-readme] a[href*="/img/p"]')).toHaveCount(MANY_COUNT - MAX_IMAGES_PER_README);
-});
-
-test('images: the counts of the data step add up and the link-only override emits no image at all', async ({ page }) => {
-  expect(status.images.pending).toBe(0);
-  const pairs = Object.values(status.crates).reduce((n, s) => n + Object.keys(s.images ?? {}).length, 0);
-  expect(Object.values(status.images).reduce((a, b) => a + b, 0)).toBe(pairs);
-  const lo = byLabel('link_only_override');
-  expect(status.crates[lo]!.images).toBeUndefined();
-  await page.goto(url(lo));
-  expect(await page.content()).not.toContain('readme-assets');
-  await expect(page.locator('img[data-readme-asset]')).toHaveCount(0);
 });
 
 test('non-Markdown README is escaped preformatted text', async ({ page }) => {

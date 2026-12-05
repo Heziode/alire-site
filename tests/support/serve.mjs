@@ -8,7 +8,6 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPortablePattern, patternMatches } from '../../scripts/write-headers.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // DIST_DIR: the tombstone-fixture site (scripts/build-fixture.mjs) is served by a third instance.
@@ -23,9 +22,8 @@ const MIME = {
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
 };
 
-// dist/_headers (Netlify / Cloudflare Pages format): a path pattern line, then indented "Name: value" lines. Only the STRICT common
-// subset is implemented (scripts/write-headers.mjs, patternMatches): an exact path, or one trailing `/*` (prefix). Any other pattern
-// (mid-segment splat, placeholder, host...) or a malformed line is an error, so a test can never pass on syntax a real host ignores.
+// dist/_headers (Netlify / Cloudflare Pages format): a path pattern line, then indented "Name: value" lines. The build writes ONE rule,
+// `/*` (every path); any other pattern or a malformed line is an error, so a test can never pass on syntax a real host ignores.
 const rules = [];
 let headersText = null;
 try { headersText = await readFile(join(dist, '_headers'), 'utf8'); } catch { /* no _headers yet: build not finished (reported below) */ }
@@ -35,7 +33,7 @@ if (headersText !== null) {
     if (line.trim() === '') continue;
     if (!/^\s/.test(line)) {
       const pattern = line.trimEnd();
-      if (!isPortablePattern(pattern)) throw new Error(`${dist}/_headers: pattern ${JSON.stringify(pattern)} is outside the portable subset (exact path or one trailing /*)`);
+      if (pattern !== '/*') throw new Error(`${dist}/_headers: pattern ${JSON.stringify(pattern)} is not "/*", the only rule the build writes`);
       cur = { pattern, headers: [] };
       rules.push(cur);
       continue;
@@ -46,10 +44,10 @@ if (headersText !== null) {
   }
 }
 if (!rules.some((r) => r.headers.some(([n]) => n === 'content-security-policy'))) throw new Error(`${dist}/_headers has no CSP: run \`npm run build\` (and \`node scripts/build-fixture.mjs\` for the fixture site) first`);
-/** headers of every rule matching a SITE path (prefix removed); repeated names are kept (several CSPs are all enforced) */
-function headersFor(sitePath) {
+/** headers of the `/*` rule, sent with every response */
+function headersFor() {
   const out = {};
-  for (const r of rules) if (patternMatches(r.pattern, sitePath)) for (const [n, v] of r.headers) (out[n] ??= []).push(v);
+  for (const r of rules) for (const [n, v] of r.headers) (out[n] ??= []).push(v);
   return out;
 }
 
@@ -64,11 +62,8 @@ async function readIfFile(p) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const send = (status, type, body, sitePath = '/') => {
-    const h = headersFor(sitePath);
-    const ct = h['content-type']?.at(-1) ?? type;
-    delete h['content-type'];
-    res.writeHead(status, { ...h, 'content-type': ct, 'cache-control': 'no-store' });
+  const send = (status, type, body) => {
+    res.writeHead(status, { ...headersFor(), 'content-type': type, 'cache-control': 'no-store' });
     res.end(body);
   };
   if (url.pathname === '/__escapes') return send(200, MIME['.json'], JSON.stringify(escapes));
@@ -86,7 +81,7 @@ createServer(async (req, res) => {
   let body = null;
   if (rel === '' || rel.endsWith('/')) { file = join(base, 'index.html'); body = await readIfFile(file); }
   else { body = (await readIfFile(base)) ?? (file = base + '.html', await readIfFile(base + '.html')); }
-  if (body) return send(200, MIME[extname(file)] ?? 'application/octet-stream', body, '/' + rel);
+  if (body) return send(200, MIME[extname(file)] ?? 'application/octet-stream', body);
   const nf = await readIfFile(join(dist, '404.html'));
   return send(404, MIME['.html'], nf ?? 'not found');
 }).listen(port, '127.0.0.1', () => console.log(`serving ${dist} at http://127.0.0.1:${port}${prefix}`));

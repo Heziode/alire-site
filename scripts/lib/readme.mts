@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { rawImageBase } from '../../src/lib/readme-forges.ts';
 
 /** 512 KB of DECODED bytes, counted while streaming (a gzip bomb is cut when it grows past this, not after). */
 export const README_MAX_BYTES = 512 * 1024;
@@ -60,6 +61,8 @@ export function buildReadmeUrl(repo: Repo, commit: string, file: string): string
   return TRUSTED_HOSTS[repo.host]!.rawUrl(repo.owner, repo.repo, commit, file);
 }
 export const blobBase = (repo: Repo, commit: string): string => TRUSTED_HOSTS[repo.host]!.blobBase(repo.owner, repo.repo, commit);
+/** The forge's raw-file prefix at the pinned commit (relative README images are rewritten under it, D-J28), or null. */
+export const imageBase = (repo: Repo, commit: string): string | null => rawImageBase(repo.host, repo.owner, repo.repo, commit);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Fetch
@@ -95,7 +98,7 @@ export const httpRawFetcher: RawFetcher = async (url, cap = README_MAX_BYTES) =>
     const res = await fetch(url, {
       redirect: 'manual',
       // gzip or identity only: no brotli/deflate/zstd decoder is ever asked to inflate untrusted bytes
-      headers: { 'accept-encoding': 'gzip, identity', accept: 'text/plain, text/markdown, image/*;q=0.8, */*;q=0.1', 'user-agent': 'alire-site-build (static registry site)' },
+      headers: { 'accept-encoding': 'gzip, identity', accept: 'text/plain, text/markdown, */*;q=0.1', 'user-agent': 'alire-site-build (static registry site)' },
       signal: AbortSignal.timeout(15000),
     });
     const headers = Object.fromEntries(res.headers);
@@ -168,7 +171,7 @@ export async function fetchRawFile(url: string, rawFetch: RawFetcher, cap: numbe
 export const fetchReadmeFile = (url: string, rawFetch: RawFetcher): Promise<FileOutcome> => fetchRawFile(url, rawFetch, README_MAX_BYTES);
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Cache: <dir>/readme/<crate>/<commit>/{meta.json, raw}, and its images in <dir>/readme/<crate>/<commit>/img/<sha256 of the path>/{meta.json, raw}
+// Cache: <dir>/readme/<crate>/<commit>/{meta.json, raw}
 // ---------------------------------------------------------------------------------------------------------------------
 export type CacheStatus = 'ok' | 'not_found' | 'too_large' | 'fetch_failed';
 export interface CacheMeta {
@@ -181,19 +184,6 @@ export interface CacheMeta {
   fetched_at: string;
   reason: string | null;
 }
-export type ImageCacheStatus = 'ok' | 'not_found' | 'too_large' | 'bad_type' | 'fetch_failed';
-export interface ImageMeta {
-  status: ImageCacheStatus;
-  /** the path inside the repository (informative: the directory name is the hash of it) */
-  path: string;
-  sha256: string | null;
-  bytes: number;
-  /** only used to space the retries of fetch_failed, never published */
-  fetched_at: string;
-  reason: string | null;
-}
-const IMAGE_STATUSES: readonly string[] = ['ok', 'not_found', 'too_large', 'bad_type', 'fetch_failed'];
-export type ImageRead = { state: 'absent' } | { state: 'corrupt'; why: string } | { state: 'ok'; meta: ImageMeta; raw: Buffer | null };
 export type CacheRead = { state: 'absent' } | { state: 'corrupt'; why: string } | { state: 'ok'; meta: CacheMeta; raw: Buffer | null };
 
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
@@ -244,51 +234,6 @@ export class ReadmeCache {
     mkdirSync(dir, { recursive: true });
     if (raw) writeAtomic(join(dir, 'raw'), raw);
     writeAtomic(join(dir, 'meta.json'), JSON.stringify({ ...meta, sha256: raw ? sha256(raw) : null, bytes: raw ? raw.length : 0 }) + '\n');
-  }
-
-  private imageDir(crate: string, commit: string, path: string): string {
-    return join(this.entry(crate, commit), 'img', sha256(Buffer.from(path, 'utf8')));
-  }
-
-  /** Reads and VERIFIES an image entry (sha256 of the raw bytes); a damaged entry is removed and reported as corrupt. */
-  readImage(crate: string, commit: string, path: string): ImageRead {
-    const dir = this.imageDir(crate, commit, path);
-    if (!existsSync(dir)) return { state: 'absent' };
-    const bad = (why: string): ImageRead => {
-      try { rmSync(dir, { recursive: true, force: true }); } catch (e) { why += `; and it could not be deleted (${(e as Error).message})`; }
-      return { state: 'corrupt', why };
-    };
-    let meta: ImageMeta;
-    try {
-      const j = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as Record<string, unknown>;
-      const instant = typeof j.fetched_at === 'string' && !Number.isNaN(Date.parse(j.fetched_at)) && new Date(j.fetched_at).toISOString() === j.fetched_at;
-      if (typeof j.status !== 'string' || !IMAGE_STATUSES.includes(j.status) || !instant || typeof j.bytes !== 'number' || j.path !== path) return bad('meta.json is not a valid image entry');
-      meta = { status: j.status as ImageCacheStatus, path, sha256: typeof j.sha256 === 'string' ? j.sha256 : null, bytes: j.bytes, fetched_at: j.fetched_at as string, reason: typeof j.reason === 'string' ? j.reason : null };
-    } catch (e) { return bad(`meta.json unreadable (${(e as Error).message})`); }
-    if (meta.status !== 'ok') return { state: 'ok', meta, raw: null };
-    try {
-      const raw = readFileSync(join(dir, 'raw'));
-      if (sha256(raw) !== meta.sha256 || raw.length !== meta.bytes) return bad('the raw bytes do not match their sha256');
-      return { state: 'ok', meta, raw };
-    } catch (e) { return bad(`raw unreadable (${(e as Error).message})`); }
-  }
-
-  /** raw first, meta last (as for READMEs). Only a validated image keeps its bytes; a negative status keeps only the reason. */
-  writeImage(crate: string, commit: string, path: string, meta: Omit<ImageMeta, 'sha256' | 'bytes' | 'path'>, raw?: Uint8Array): void {
-    const dir = this.imageDir(crate, commit, path);
-    mkdirSync(dir, { recursive: true });
-    if (raw) writeAtomic(join(dir, 'raw'), raw);
-    writeAtomic(join(dir, 'meta.json'), JSON.stringify({ ...meta, path, sha256: raw ? sha256(raw) : null, bytes: raw ? raw.length : 0 }) + '\n');
-  }
-
-  /** Deletes the image entries of a release that its README no longer references (`keep`: the paths). */
-  pruneImages(crate: string, commit: string, keep: ReadonlySet<string>): number {
-    const imgs = join(this.entry(crate, commit), 'img');
-    if (!existsSync(imgs)) return 0;
-    const wanted = new Set([...keep].map((p) => sha256(Buffer.from(p, 'utf8'))));
-    let n = 0;
-    for (const d of readdirSync(imgs).sort()) if (!wanted.has(d)) { rmSync(join(imgs, d), { recursive: true, force: true }); n++; }
-    return n;
   }
 
   /** Deletes every entry that is not in `wanted` (crate -> its commits): removed crates, removed releases, link-only crates, junk. */

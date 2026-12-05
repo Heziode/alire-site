@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { imgSrcHosts } from '../src/lib/readme-forges.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -57,7 +58,8 @@ export function buildCsp({ scriptHashes, styleHashes }) {
     "default-src 'self'",
     `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
     `style-src 'self' ${styleHashes.join(' ')}`.trim(),
-    "img-src 'self' data:", // README images are self-hosted copies (/readme-assets/): no https: image source is needed
+    // README images are loaded from the forge (D-J28): the hosts of src/lib/readme-forges.ts, nothing else off-origin
+    `img-src 'self' data: ${imgSrcHosts().join(' ')}`,
     "font-src 'self' data:", // Vite inlines small woff/woff2 as data: URIs
     "connect-src 'self'",
     "object-src 'none'",
@@ -69,31 +71,9 @@ export function buildCsp({ scriptHashes, styleHashes }) {
   ].join('; ');
 }
 
-/**
- * The ONLY rule patterns this file writes, and the only ones tests/support/serve.mjs accepts: a root-absolute path that is either exact
- * (no `*`) or ends with ONE trailing splat `/*` (prefix match). No mid-segment or repeated splat (`/a/*.png`), no `:placeholder`, no
- * scheme/host, no query, fragment or whitespace. Assumed to be the subset Cloudflare Pages and Netlify read the same way (not verified
- * against their documentation here: no local copy; see docs/data-model.md, Images).
- */
-export const PORTABLE_PATTERN = /^\/(?:[A-Za-z0-9._~-]+\/)*(?:[A-Za-z0-9._~-]+|\*)?$/;
-export const isPortablePattern = (p) => typeof p === 'string' && PORTABLE_PATTERN.test(p);
-/** Does `pattern` (portable) match the site path `path`: exact, or `/prefix/*` = everything under `/prefix/`. */
-export function patternMatches(pattern, path) {
-  if (!isPortablePattern(pattern)) throw new Error(`_headers pattern ${JSON.stringify(pattern)} is outside the portable subset (exact path or one trailing /*)`);
-  return pattern.endsWith('/*') ? path.startsWith(pattern.slice(0, -1)) : path === pattern;
-}
-
-/** README image copies (/readme-assets/<ext>/<sha256>.<ext>, scripts/lib/readme-images.mts): the exact type per format directory, no
- * sniffing, and a navigated copy can never run anything. Order matters to nothing: every matching rule applies. */
-export const ASSET_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+/** The _headers file: one rule, every path. (The e2e server, tests/support/serve.mjs, reads exactly this.) */
 export function buildHeadersFile(csp) {
-  const rules = [
-    ['/*', [`Content-Security-Policy: ${csp}`]],
-    ['/readme-assets/*', ['X-Content-Type-Options: nosniff', 'Content-Disposition: inline', "Content-Security-Policy: default-src 'none'; sandbox"]],
-    ...Object.entries(ASSET_TYPES).map(([ext, type]) => [`/readme-assets/${ext}/*`, [`Content-Type: ${type}`]]),
-  ];
-  for (const [p] of rules) if (!isPortablePattern(p)) throw new Error(`_headers pattern ${JSON.stringify(p)} is outside the portable subset`);
-  return rules.map(([p, hs]) => [p, ...hs.map((h) => `  ${h}`)].join('\n')).join('\n\n') + '\n';
+  return `/*\n  Content-Security-Policy: ${csp}\n`;
 }
 
 export async function computeCsp(dist) {

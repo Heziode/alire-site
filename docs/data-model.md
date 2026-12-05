@@ -94,53 +94,30 @@ What the crate and release pages show for the README, and how it gets there. Cod
   `fetch_failed`), never HTML. A damaged entry (bytes not matching their sha256) is deleted and fetched again. `not_found` / `too_large` are
   final (a commit is immutable), `fetch_failed` is retried after 24 h. Entries of a release or crate that is gone, and of a link-only crate,
   are deleted by the build.
-* **Render** (every build, from the cached bytes, in a worker thread with a 5 s timeout; no new dependency: the remark/rehype stack of the long
-  descriptions): `.md`/`.markdown` as GFM with raw HTML turned into text, then an allow-list sanitizer; anything else as escaped preformatted
-  text. Links: `https`/`http`/`mailto`/relative after entity decoding. Relative links resolve under `<repo>/blob/<commit>/` and may not leave it.
-  A relative image is an `<img>` of this site when a validated self-hosted copy exists (next bullet), else a link to the pinned file; an
-  absolute image is a plain link (no `<img>` ever points to another origin: no visitor tracking, see `src/lib/markdown.ts`). Every `id` and in-page `#fragment` carries `user-content-`, `name` is dropped, links carry
-  `rel="nofollow ugc noopener noreferrer"`, headings are demoted (h1 -> h3). Addresses go through `obfuscateEmails`.
-* **Images** (D-J23: the owner wants README images displayed; self-hosted, never hotlinked, so a visitor's browser never contacts the forge).
-  Code: `scripts/lib/readme-images.mts`, `readme-build.mts` (`resolveImages`). Only relative references that stay under the pinned commit
-  are candidates (`pinnedUrl` normalizes and refuses `..` escapes, `//host`, `data:`; `imagePathOf` then refuses a query string or
-  fragment, an empty/dot/encoded-slash segment, a backslash, a control character). The URL is built from the parsed repo + commit + the
-  re-encoded path, on the same hosts as the README, same-host redirects only (at most 2), 1 request/s, gzip or identity. Accepted: PNG, JPEG,
-  GIF, WebP, by MAGIC BYTES (not the name, not the Content-Type) plus a well-formedness check (PNG IHDR + IEND, GIF trailer, JPEG frame header
-  + EOI, WebP RIFF size and chunk), at most 50 megapixels, and no HTML/SVG start tag anywhere in the bytes (a polyglot is refused). SVG is
-  never inlined (a `.svg` is not even requested). Caps: 1 MiB per image counted while streaming, 20 images per README (the first ones in
-  document order; the rest are `too_many` links). The budget `README_FETCH_MAX` is shared: one unit per README fetch, then one per image
-  with what is left (so a back-fill fetches READMEs first and the images follow in the next builds); the breaker applies to images too. Only
-  the latest release of a crate fetches images; older releases use what the cache holds. Cache: `<readme entry>/img/<sha256 of the path>/{meta.json,raw}`:
-  raw bytes only for a validated image, status `ok | not_found | too_large | bad_type | fetch_failed` (same retry rules as READMEs);
-  images the README no longer references are pruned; the whole directory goes with the README entry (takedown, removed crate or release).
-  Every build re-validates the cached bytes (a cached image that no longer validates becomes `bad_type`). Output: the copy is published as
-  `/readme-assets/<ext>/<sha256>.<ext>`, `<ext>` = `png|jpg|gif|webp` (one directory per format, for the header rules below;
-  content-addressed: same bytes, same file; only files a rendered README uses; the directory
-  is rebuilt by each data step and is not committed), and the `<img>` carries `alt` from the Markdown (empty stays `alt=""`, decorative;
-  a linked image with empty alt is named "image"), `loading="lazy"`, `decoding="async"`, `width`/`height` read from the file header, no
-  `srcset`. The `src` is root-absolute in the generated HTML and rewritten to a page-relative path by the `relative-urls` integration,
-  which touches only `<img data-readme-asset src="/readme-assets/...">` inside a README (so the site works under any mount path). CSP:
-  `img-src 'self' data:`. Status per image (what the README of the LATEST release shows, key = path under the commit):
-  `inlined | not_found | too_large | bad_type | bad_path | fetch_failed | too_many | pending`, in `readme-status.json` `crates.<crate>.images`;
-  `images` at the top level counts them over every rendered README. A failing image never fails the build or the README: it keeps its link.
-  Only references that are RELATIVE as written are fetched or inlined (`markRelativeImages` marks them before the URLs are rewritten): an
-  absolute image (any scheme, including an absolute `github.com/<o>/<r>/blob/<commit>/..` or raw URL of the same repo, `//host`) and a
-  root-absolute `/a.png` stay links, with no request and no status. A relative reference is checked AS WRITTEN, before any URL
-  normalization (`hidesTraversal` in `src/lib/markdown.ts`): a segment that is not literally `.`/`..` but decodes once to one (`%2e%2e`,
-  `%2E%2E`, `.%2e`, `%2e.`, `%2e`), a segment that decodes to `/` or `\` (`%2f`, `%5c`), a literal backslash or malformed percent-encoding
-  is reported un-normalized and ends in `bad_path` with no request and no `<img>` (a URL parser would otherwise turn
-  `img/%2e%2e/foo.png` into `foo.png` before the path is validated). Literal `./` and `../` are ordinary relative syntax (resolved,
-  refused when they leave the repository). Headers (`dist/_headers`, written by `scripts/write-headers.mjs`):
-  `/readme-assets/*` carries `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` and `Content-Security-Policy: default-src 'none';
-  sandbox` (a copy opened directly can run nothing), and `/readme-assets/<ext>/*` the exact `Content-Type` (image/png, image/jpeg, image/gif,
-  image/webp). Every rule pattern is in a deliberately narrow subset: an exact path or ONE trailing `/*` (prefix match); no mid-segment
-  splat (`/readme-assets/*.png`), no placeholder, no host. `buildHeadersFile` refuses anything else, and the e2e server
-  (`tests/support/serve.mjs`) implements only that subset and refuses to start on any other pattern, so a test cannot pass on syntax a
-  host would ignore. What the hosts do with the file is an ASSUMPTION, not checked against their documentation (no copy of it is kept
-  in this repository, and this change was made offline): Cloudflare Pages (and Workers Static Assets) and Netlify are assumed to read
-  `_headers` at the root of the output, to treat a trailing `/*` as "everything under this prefix", to apply every matching rule, and to
-  let a rule set `Content-Type`; the per-format directories exist so that nothing beyond a trailing splat is needed. Re-check those
-  four points against the host's documentation on the day a host that reads `_headers` is chosen (RUNBOOK §7a gives the post-deploy check).
+* **Render** (every build, from the cached bytes, in a worker thread with a 5 s timeout; D-J28): `.md`/`.markdown` as GFM; the HTML inside it is
+  parsed by a real parser (`rehype-raw`, parse5; no regex touches markup) and sanitized by an explicit allow-list (`readmeSchema` in
+  `src/lib/markdown.ts`). Tags kept: `p a img strong em code pre ul ol li h1-h6 table thead tbody tr th td blockquote br hr span div sup sub
+  figure figcaption`. Any other tag is REMOVED, never escaped: `script style iframe svg math object embed noscript template textarea` with
+  their content, the rest (`b`, `details`, `center`...) keeping their text. Attributes: `a` href (+ `rel` forced to `nofollow ugc noopener
+  noreferrer`), `img` src alt width height (`loading`, `decoding`, `referrerpolicy` are written by the renderer), `class` only on `code` and only
+  `language-[a-z0-9+#-]+` (kept for syntax highlighting), `id` on `a`, `li` and headings (prefixed, first occurrence wins: in-page links and
+  footnotes need it); nothing else (no `on*`, `style`, `align`...). Links: `https`/`http`/`mailto`/relative after entity decoding; relative
+  links resolve under `<repo>/blob/<commit>/` and may not leave it. Every `id` and in-page `#fragment` carries `user-content-`, headings are
+  demoted (h1 -> h3). Task-list checkboxes become `[x]` / `[ ]` text. Anything else than Markdown is escaped preformatted text. Addresses go
+  through `obfuscateEmails`.
+* **Images** (D-J28, supersedes D-J23/D-J24: nothing is copied, fetched or published by the build). Rules in `readmeImages`
+  (`src/lib/markdown.ts`), hosts in `src/lib/readme-forges.ts` (also read by the CSP and by `tools/check-third-party.mjs`):
+  absolute `https` image on `github.com`, `gitlab.com`, `codeberg.org`, `sourceforge.net`, `sourceforge.io` or a subdomain of
+  `sourceforge.io` -> `<img src loading="lazy" decoding="async" referrerpolicy="no-referrer">`; absolute on any other host (or `http`,
+  credentials, a port) -> a link to it (text inside an already linked image; an empty alt reads "image"); relative -> the forge RAW url at the
+  pinned commit (`github.com/<o>/<r>/raw/<sha>/<path>`, `gitlab.com/<o>/<r>/-/raw/<sha>/<path>`, `codeberg.org/<o>/<r>/raw/commit/<sha>/<path>`),
+  or, where no raw url is built (SourceForge), a link to the pinned file; `data:` and `javascript:` sources are removed. A relative path is checked AS
+  WRITTEN (`hidesTraversal`): a segment decoding to `.`/`..` (`%2e%2e`), to `/` or `\`, a backslash, malformed percent-encoding, or any
+  `..` that leaves the repository drops the image to its alt text. CSP `img-src 'self' data: https://github.com https://gitlab.com
+  https://codeberg.org https://sourceforge.net https://sourceforge.io` plus two additions the owner list cannot do without: `https://*.sourceforge.io`
+  (a CSP host-source without a wildcard does not match `azip.sourceforge.io`) and `https://raw.githubusercontent.com` (`github.com/.../raw/...`
+  answers 302 to it and a CSP applies to every redirect hop; an author's own absolute raw.githubusercontent.com image is still only a link).
+  `dist/_headers` holds the single rule `/*`. Visitors' browsers do contact the forge for these images (the accepted cost of D-J28).
   GitHub Pages (the current host) does not read `_headers` (it has no per-path header configuration); it is ASSUMED to type by extension,
   which is right because every file is `<ext>/<sha256>.<ext>` and only validated bytes are published; nosniff and the sandbox are then not
   guaranteed there. `readme.spec.ts` asserts status, the per-format path, type, nosniff, inline and the sandbox CSP for each format.

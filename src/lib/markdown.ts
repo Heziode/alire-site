@@ -15,10 +15,12 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
-import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { obfuscateEmails } from '../../scripts/lib/docs.mts';
+import { isImageHostAllowed } from './readme-forges.ts';
 
 export function rawHtmlAsText() {
   return (tree: any) => {
@@ -82,18 +84,49 @@ export function renderMarkdown(src: string): string {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// README rendering (increment 4). Same stack as above, no new dependency, stricter in four ways:
-//  - href schemes http/https/mailto/relative only (checked by rehype-sanitize on the entity-DECODED value);
+// README rendering (increment 4, D-J28). The README is a Markdown document that may contain HTML:
+//  - remark parses the Markdown, rehype-raw (parse5, a real HTML parser: no regex touches markup) parses the HTML in it;
+//  - rehype-sanitize applies an explicit allow-list (readmeSchema below). A tag outside it is REMOVED, never escaped: its text
+//    children stay (an unknown wrapper), except script/style/iframe/... whose content is dropped with them;
+//  - href schemes http/https/mailto/relative only, img src https/relative only (checked on the entity-DECODED value);
 //  - every id (headings get a GitHub-style slug first) and every in-page #fragment carries the `user-content-` prefix, `name` is
 //    stripped, so nothing in a README can collide with an id of the page (banner, #readme, #install ...);
 //  - relative links are resolved against the PINNED COMMIT (`base`, a blob URL prefix ending with "/") and must stay under it;
-//    a relative image becomes a link to the pinned file, UNLESS the data step holds a validated copy of it (`images`: pinned URL ->
-//    self-hosted asset): then it is an <img> of the site's own origin. No <img> ever leaves the origin (tools/check-third-party.mjs);
+//  - images (readmeImages): absolute on a forge host of src/lib/readme-forges.ts -> remote <img> (lazy, async, no-referrer);
+//    any other absolute host -> a link (the image is not loaded); relative -> the forge's RAW URL at the pinned commit
+//    (`imageBase`), refused when it leaves the repository; no raw URL known for the forge -> a link to the pinned file;
 //  - task-list checkboxes become text (a disabled <input> without a label is an a11y defect).
 // ---------------------------------------------------------------------------------------------------------------------
 const USER_CONTENT = 'user-content-';
-const readmeSchema = { ...defaultSchema, protocols: { ...defaultSchema.protocols, href: ['http', 'https', 'mailto'] } };
+const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 const REL_TOKENS = ['nofollow', 'ugc', 'noopener', 'noreferrer'];
+
+/** Tags the sanitizer keeps. Anything else is removed (see the header comment). */
+export const README_TAGS: readonly string[] = [
+  'p', 'a', 'img', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', ...HEADINGS, 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'blockquote', 'br', 'hr', 'span', 'div', 'sup', 'sub', 'figure', 'figcaption',
+];
+/** Elements removed together with everything inside them (their content is text that is never meant to be read). */
+const README_STRIP = ['script', 'style', 'iframe', 'noscript', 'object', 'embed', 'svg', 'math', 'template', 'textarea'];
+
+const readmeSchema = {
+  tagNames: [...README_TAGS],
+  strip: README_STRIP,
+  attributes: {
+    // `rel` is not here: readmeRel sets it on every link, whatever the author wrote. `id` (prefixed by `clobber`) is what in-page
+    // links and footnotes point at; it stays only where those anchors live.
+    a: ['href', 'id'],
+    img: ['src', 'alt', 'width', 'height'], // loading / decoding / referrerpolicy are set by readmeImages, never taken from the author
+    code: [['className', /^language-[a-z0-9+#-]+$/]], // the one `class` kept: the language of a code block (syntax highlighting)
+    li: ['id'],
+    ...Object.fromEntries(HEADINGS.map((h) => [h, ['id']])),
+  },
+  protocols: { href: ['http', 'https', 'mailto'], src: ['http', 'https'] },
+  clobber: ['id', 'name'],
+  clobberPrefix: USER_CONTENT,
+  allowComments: false,
+  allowDoctypes: false,
+};
 
 function textContent(n: any): string {
   return typeof n.value === 'string' ? n.value : (n.children ?? []).map(textContent).join('');
@@ -110,6 +143,21 @@ function headingIds() {
       const n = used.get(slug);
       used.set(slug, (n ?? 0) + 1);
       node.properties = { ...node.properties, id: n === undefined ? slug : `${slug}-${n}` };
+    });
+  };
+}
+
+/** Empty `class` removed; an id may appear once per document: an author's anchor (`<a id="install">`) next to a heading of the same slug keeps the first, the later element loses its id. */
+function uniqueIds() {
+  return (tree: any) => {
+    const seen = new Set<string>();
+    visit(tree, 'element', (node: any) => {
+      // sanitize leaves `class=""` when no class of a <code> was a language-* one
+      if (Array.isArray(node.properties?.className) && node.properties.className.length === 0) delete node.properties.className;
+      const id = node.properties?.id;
+      if (typeof id !== 'string') return;
+      if (seen.has(id)) delete node.properties.id;
+      else seen.add(id);
     });
   };
 }
@@ -137,34 +185,14 @@ export function pinnedUrl(href: string, base: string): string | null {
   }
 }
 
-function pinRelativeUrls(base: string) {
+function pinRelativeLinks(base: string) {
   return (tree: any) => {
     visit(tree, 'element', (node: any) => {
-      const p = node.properties;
-      if (!p) return;
-      const key = node.tagName === 'a' ? 'href' : node.tagName === 'img' ? 'src' : null;
-      const v = key && p[key];
+      const v = node.tagName === 'a' && node.properties?.href;
       if (typeof v !== 'string' || v.startsWith('#') || SCHEME.test(v)) return;
       const to = pinnedUrl(v, base);
-      if (to) p[key!] = to;
-      else delete p[key!];
-    });
-  };
-}
-
-/**
- * Marks the <img> nodes whose Markdown reference was RELATIVE as the author wrote it (`a.png`, `./a.png`, `docs/a.png`, `../a.png`), BEFORE
- * pinRelativeUrls rewrites every src: afterwards an absolute `https://github.com/o/r/blob/<commit>/a.png` and a relative path look alike, and a
- * root-absolute `/a.png` has become a repo path. Only marked images are ever fetched or inlined; absolute (any scheme, `//host`, `/path`,
- * backslash) references stay what they were: links.
- */
-function markRelativeImages(relative: WeakSet<object>, unsafe: WeakMap<object, string>) {
-  return (tree: any) => {
-    visit(tree, 'element', (node: any) => {
-      const v = node.tagName === 'img' ? node.properties?.src : null;
-      if (typeof v !== 'string' || v.trim() === '' || /^\s*[/\\#]/.test(v) || SCHEME.test(v.trim())) return;
-      if (hidesTraversal(v)) unsafe.set(node, v);
-      else relative.add(node);
+      if (to) node.properties.href = to;
+      else delete node.properties.href;
     });
   };
 }
@@ -173,9 +201,9 @@ function markRelativeImages(relative: WeakSet<object>, unsafe: WeakMap<object, s
  * A relative path AS WRITTEN (before any URL normalization) whose meaning a URL parser would change behind our back: a segment that is
  * not literally `.`/`..` but decodes (once) to one (`%2e%2e`, `%2E%2E`, `.%2e`, `%2e.`), a segment that decodes to a slash or backslash
  * (`%2f`, `%5c`), a literal backslash, or malformed percent-encoding. Literal `./` and `../` are ordinary relative syntax (resolved by
- * pinnedUrl, refused when they leave the repository). Only the path is checked: a query or fragment is refused later (imagePathOf).
+ * pinnedUrl, refused when they leave the repository).
  */
-function hidesTraversal(src: string): boolean {
+export function hidesTraversal(src: string): boolean {
   const path = src.replace(/[?#].*$/s, '');
   if (path.includes('\\')) return true;
   for (const seg of path.split('/')) {
@@ -187,6 +215,7 @@ function hidesTraversal(src: string): boolean {
   return false;
 }
 
+/** Task-list checkboxes (GFM, or a raw <input type=checkbox>) become text. Runs BEFORE sanitize, which would drop the <input> silently. */
 function checkboxesAsText() {
   return (tree: any) => {
     const walk = (parent: any) => {
@@ -201,38 +230,52 @@ function checkboxesAsText() {
   };
 }
 
-/** A validated, self-hosted copy of a README image (scripts/lib/readme-images.mts); `src` is a root-absolute path of this site. */
-export interface ReadmeImageAsset { src: string; width: number | null; height: number | null }
+const DIMENSION = /^\d{1,5}$/;
+const text = (value: string) => ({ type: 'text', value });
+const link = (href: string, label: string) => ({ type: 'element', tagName: 'a', properties: { href, rel: REL_TOKENS }, children: [text(label)] });
 
 /**
- * Relative images that have a self-hosted copy become <img> (alt from the Markdown: empty = decorative, lazy, async decoding,
- * width/height when known). Every pinned image URL met is added to `refs` (document order, once), so the data step knows what to
- * fetch. Runs after sanitize: these attributes are ours, never the author's. An image whose alt is empty inside a link would leave
- * the link without an accessible name: it gets the label "image" (the one a linked remote image gets, remoteImagesAsLinks).
+ * Decides what each <img> of the (already sanitized) tree becomes; see the header comment for the rules. An image inside a link never
+ * becomes a second link (links cannot nest): its label is text. An image whose alt is empty inside a link would leave the link without an
+ * accessible name: it gets the label "image". Runs after sanitize, so `src` is already scheme-checked; the attributes written here are
+ * ours, never the author's.
  */
-function inlineImages(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>, relative: WeakSet<object>, unsafe: WeakMap<object, string>) {
-  const walk = (node: any, inLink: boolean) => {
-    for (const child of node.children ?? []) {
-      if (child.type !== 'element') continue;
-      if (child.tagName === 'img') {
-        // a traversal hidden by encoding: reported to the data step AS WRITTEN (un-normalized, so imagePathOf refuses it: bad_path, no
-        // request) and never inlined, whatever copies exist; it keeps the link rendering of an image without a copy
-        const raw = unsafe.get(child);
-        if (raw !== undefined) { refs.add(base + raw); continue; }
-        const src = child.properties?.src;
-        if (typeof src !== 'string' || !src.startsWith(base) || !relative.has(child)) continue;
-        refs.add(src);
-        const asset = images && Object.hasOwn(images, src) ? images[src]! : undefined;
-        const alt = typeof child.properties.alt === 'string' ? child.properties.alt : '';
-        if (!asset) continue;
-        const props: Record<string, unknown> = { src: asset.src, alt: inLink && alt.trim() === '' ? 'image' : alt, loading: 'lazy', decoding: 'async', dataReadmeAsset: '' };
-        if (asset.width && asset.height) { props.width = asset.width; props.height = asset.height; }
-        if (typeof child.properties.title === 'string') props.title = child.properties.title;
-        child.properties = props;
-        continue;
-      }
-      walk(child, inLink || child.tagName === 'a');
+function readmeImages(base: string, imageBase: string | null) {
+  const resolve = (img: any, inLink: boolean): any => {
+    const p = img.properties ?? {};
+    const alt = typeof p.alt === 'string' ? p.alt : '';
+    const label = alt.trim() === '' ? 'image' : alt.trim();
+    const asLink = (href: string) => (inLink ? text(label) : link(href, label));
+    const dropped = () => text(alt.trim());
+    const show = (src: string) => {
+      const props: Record<string, unknown> = { src, alt: inLink && alt.trim() === '' ? 'image' : alt, loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' };
+      for (const k of ['width', 'height']) if (DIMENSION.test(String(p[k] ?? ''))) props[k] = String(p[k]);
+      return { type: 'element', tagName: 'img', properties: props, children: [] };
+    };
+    const src = typeof p.src === 'string' ? p.src.trim() : '';
+    if (src === '') return dropped(); // no usable src (a data: / javascript: URL was removed by the sanitizer)
+    if (SCHEME.test(src) || src.startsWith('//')) {
+      const abs = src.startsWith('//') ? `https:${src}` : src; // a scheme-relative reference is https on this site
+      let u: URL;
+      try { u = new URL(abs); } catch { return dropped(); }
+      if (u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && isImageHostAllowed(u.hostname)) return show(u.href);
+      return asLink(abs);
     }
+    if (hidesTraversal(src)) return dropped();
+    if (imageBase === null) {
+      const pinned = pinnedUrl(src, base);
+      return pinned ? asLink(pinned) : dropped();
+    }
+    const raw = pinnedUrl(src, imageBase);
+    return raw ? show(raw) : dropped();
+  };
+  const walk = (node: any, inLink: boolean) => {
+    if (!node.children) return;
+    node.children = node.children.map((child: any) => {
+      if (child.type === 'element' && child.tagName === 'img') return resolve(child, inLink);
+      walk(child, inLink || (child.type === 'element' && child.tagName === 'a'));
+      return child;
+    });
   };
   return (tree: any) => walk(tree, false);
 }
@@ -247,37 +290,31 @@ function readmeRel() {
   };
 }
 
-function makeReadmeProcessor(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>) {
-  const relative = new WeakSet<object>();
-  const unsafe = new WeakMap<object, string>();
+function makeReadmeProcessor(base: string, imageBase: string | null) {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
-    .use(rawHtmlAsText)
-    .use(remarkRehype, { clobberPrefix: '' })
+    .use(remarkRehype, { allowDangerousHtml: true, clobberPrefix: '' })
+    .use(rehypeRaw)
+    .use(checkboxesAsText)
     .use(headingIds)
     .use(rehypeSanitize, readmeSchema)
+    .use(uniqueIds)
     .use(prefixFragments)
-    .use(markRelativeImages, relative, unsafe)
-    .use(pinRelativeUrls, base)
-    .use(checkboxesAsText)
-    .use(inlineImages, base, images, refs, relative, unsafe)
-    .use(remoteImagesAsLinks)
+    .use(pinRelativeLinks, base)
+    .use(readmeImages, base, imageBase)
     .use(readmeRel)
     .use(obfuscateEmails)
     .use(rehypeStringify);
 }
 
-/** A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/"). */
-export function renderReadmeMarkdown(src: string, base: string): string {
-  return renderReadmeMarkdownFull(src, base).html;
-}
-
-/** Same, with the self-hosted copies of the relative images (`images`, keyed by pinned URL) and the pinned image URLs met (`refs`). */
-export function renderReadmeMarkdownFull(src: string, base: string, images?: Readonly<Record<string, ReadmeImageAsset>>): { html: string; refs: string[] } {
-  const refs = new Set<string>();
-  const html = String(makeReadmeProcessor(base, images, refs).processSync(src));
-  return { html, refs: [...refs] };
+/**
+ * A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/").
+ * `imageBase`: the forge's raw-file prefix at the same commit (rawImageBase, src/lib/readme-forges.ts), or null: relative images then
+ * stay links to the pinned file.
+ */
+export function renderReadmeMarkdown(src: string, base: string, imageBase: string | null = null): string {
+  return String(makeReadmeProcessor(base, imageBase).processSync(src));
 }
 
 const textProcessor = unified().use(obfuscateEmails).use(rehypeStringify);

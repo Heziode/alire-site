@@ -5,13 +5,24 @@
 // Checked: script/img/iframe/embed/source/video/audio/track/input[src], img/source[srcset], link[href] (non-canonical),
 // object[data], form[action]; url()/@import in CSS (files, <style>, style=""); fetch/XMLHttpRequest/WebSocket/
 // sendBeacon/import() with a literal off-origin URL in JS (files and inline scripts).
+// One exemption (D-J28): an <img> inside a rendered README (an element with data-user-content) whose src is an https URL on a forge
+// host of src/lib/readme-forges.ts, the same list the CSP img-src is built from.
 //   usage: node tools/check-third-party.mjs [dist-dir]
-import { attr, htmlFiles, isMain, line, parseHtml, readText, rel, runCli, visitNodes, walk } from './lib/common.mjs';
+import { attr, hasAttr, htmlFiles, isMain, line, parseHtml, readText, rel, runCli, visitNodes, walk } from './lib/common.mjs';
+import { isImageHostAllowed } from '../src/lib/readme-forges.ts';
 
 const OFF = /^\s*(?:https?:|wss?:)?\/\//i;
 const SRC_TAGS = new Set(['script', 'img', 'iframe', 'embed', 'source', 'video', 'audio', 'track', 'input']);
 const CSS_URL = /url\(\s*(['"]?)\s*((?:https?:|wss?:)?\/\/[^'")\s]*)\1\s*\)|@import\s+(?:url\(\s*)?(['"])\s*((?:https?:|wss?:)?\/\/[^'"]*)\3/gi;
 const JS_FETCH = /\b(?:fetch|sendBeacon|open|WebSocket|EventSource|importScripts|import)\s*\(\s*(?:[^,'"`)]*,\s*)?(['"`])\s*((?:https?:|wss?:)?\/\/[^'"`]*)\1/gi;
+
+/** An https URL, without credentials or port, on a README image host. */
+function isForgeImage(src) {
+  try {
+    const u = new URL(src);
+    return u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && isImageHostAllowed(u.hostname);
+  } catch { return false; }
+}
 
 const lineAt = (text, idx, base = 1) => base + (text.slice(0, idx).match(/\n/g)?.length ?? 0);
 
@@ -31,12 +42,13 @@ export function lint([root]) {
   for (const abs of htmlFiles(root)) {
     const file = rel(root, abs);
     const add = (n, what, url) => violations.push({ file, line: line(n), rule: 'third-party', message: `off-origin ${what} ${url}` });
-    visitNodes(parseHtml(abs), (n) => {
+    visitNodes(parseHtml(abs), (n, ancestors) => {
       if (!n.tagName) return;
       const t = n.tagName;
       if (SRC_TAGS.has(t)) {
         const src = attr(n, 'src');
-        if (src && OFF.test(src)) add(n, `<${t} src>`, src);
+        const inReadme = t === 'img' && ancestors.some((a) => hasAttr(a, 'data-user-content'));
+        if (src && OFF.test(src) && !(inReadme && isForgeImage(src))) add(n, `<${t} src>`, src);
       }
       if (t === 'img' || t === 'source') {
         for (const cand of (attr(n, 'srcset') ?? '').split(',')) {

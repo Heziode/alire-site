@@ -11,7 +11,8 @@ const ms = loadIndex(readFileSync('.fixture-build/dist/api/v1/search-minisearch.
 const docs = allDocs(ms);
 const expectedFor = (q: string, sort: 'relevance' | 'name-asc' = 'relevance') => search(ms, docs, q, sort).slice(0, 8).map((d) => d.name);
 const Q = SEARCH_PREFIX;
-const Q2 = `${SEARCH_PREFIX}_a`; // a second, narrower query over the same fixture crates
+const Q2 = SEARCH_CRATES[1]; // zzqa_beta: a second, narrower query over the same fixture crates (its top differs from Q's, checked below)
+const NONE = 'zzzzqqqq_no_such_crate'; // matches nothing (checked below)
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -36,6 +37,17 @@ async function ready(page: Page, path: string) {
 test('oracle precondition: the fixture crates zzqa_* are in the index and every one of them matches the prefix query (10 > the 8 shown)', () => {
   expect(expectedFor(Q).length).toBe(8);
   expect(search(ms, docs, Q, 'relevance').filter((d) => SEARCH_CRATES.includes(d.name)).length).toBe(SEARCH_CRATES.length);
+});
+
+test('oracle precondition: every query typed by this spec matches fixture crates only (never a live crate), Q2 is narrower than Q, NONE matches nothing', () => {
+  for (const q of [Q, Q2]) {
+    const all = search(ms, docs, q, 'relevance').map((d) => d.name);
+    expect(all.length, q).toBeGreaterThan(0);
+    expect(all.filter((n) => !SEARCH_CRATES.includes(n)), `${q}: non-fixture matches`).toEqual([]);
+  }
+  expect(search(ms, docs, Q2, 'relevance').length).toBeLessThan(search(ms, docs, Q, 'relevance').length);
+  expect(expectedFor(Q2)).not.toEqual(expectedFor(Q));
+  expect(search(ms, docs, NONE, 'relevance')).toEqual([]);
 });
 
 for (const p of pages) {
@@ -67,7 +79,7 @@ for (const p of pages) {
       await expect(b).not.toHaveAttribute('aria-activedescendant', /./);
 
       // no matches: aria-expanded goes back to false
-      await b.fill('zzzzqqqq_no_such_crate');
+      await b.fill(NONE);
       await expect(b).toHaveAttribute('aria-expanded', 'false');
       await expect(list(page)).toBeHidden();
       w.assertClean();
@@ -189,9 +201,11 @@ for (const p of pages) {
       await b.press('Escape');
       await expect(b).toHaveValue(Q);
       await expect(b).toBeFocused();
-      // typing again reopens
-      await b.pressSequentially('l');
+      // typing again reopens, with the suggestions of the new text (Q2 = Q + a suffix; fixture crates only)
+      await b.pressSequentially(Q2.slice(Q.length));
+      await expect(b).toHaveValue(Q2);
       await expect(options(page).first()).toBeVisible();
+      expect(await names(page)).toEqual(expectedFor(Q2));
     });
 
     test('Enter with no active option: encoded query goes to the search page (home) / stays and closes the list (search page)', async ({ page }) => {
@@ -272,7 +286,7 @@ test('home: typing does not touch the URL or history (the box hands over to the 
 
 test('home: the Search button hands the query to the search page', async ({ page }) => {
   await ready(page, '');
-  await box(page).fill(Q + '_a');
+  await box(page).fill(Q2);
   await page.getByRole('button', { name: 'Search', exact: true }).first().click();
   await page.waitForURL(`${SUB}search.html?q=${Q2}`);
 });
@@ -332,7 +346,7 @@ for (const p of pages) {
     await b.fill(Q);
     await expect(options(page).first()).toBeVisible();
     // an option that matches the old text only
-    const newQ = `${Q}_beta`;
+    const newQ = Q2;
     const newTop = expectedFor(newQ);
     const oldTop = expectedFor(Q);
     const idx = oldTop.findIndex((n) => !newTop.includes(n));
@@ -359,15 +373,52 @@ for (const p of pages) {
     expect(await names(page)).toEqual(newTop);
   });
 
-  test(`${p.name}: Enter pressed before the debounce fires does not open a suggestion of the old text`, async ({ page }) => {
+  // Keyboard regression only: typing resets the active option (onInput), so this passes with or without the showPanel guard.
+  // The guard itself is proven by the stale-click test above and the stale-hover + Enter test below.
+  test(`${p.name}: keyboard: ArrowDown, then typing drops the active option, so Enter hands the new text on`, async ({ page }) => {
     await ready(page, p.path);
     const b = box(page);
     await b.fill(Q);
     await expect(options(page).first()).toBeVisible();
     await b.press('ArrowDown');
-    await b.evaluate((el: HTMLInputElement, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, `${Q}_beta`);
+    await b.evaluate((el: HTMLInputElement, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, Q2);
+    await expect(b).not.toHaveAttribute('aria-activedescendant', /./);
     await b.press('Enter'); // no active option for the new text: query handed on, never the old active crate
     await page.waitForTimeout(400);
-    expect(page.url()).not.toMatch(/\/crates\/zzqa_/);
+    expect(page.url()).not.toContain('/crates/');
+    await expect(b).toHaveValue(Q2);
+  });
+
+  test(`${p.name}: a hover on a suggestion of the OLD text, then Enter, both before the debounce fires, opens nothing`, async ({ page }) => {
+    await ready(page, p.path);
+    const b = box(page);
+    await b.fill(Q);
+    await expect(options(page).first()).toBeVisible();
+    const newTop = expectedFor(Q2);
+    const oldTop = expectedFor(Q);
+    const idx = oldTop.findIndex((n) => !newTop.includes(n));
+    expect(idx, 'fixture: some old suggestion must not match the new text').toBeGreaterThanOrEqual(0);
+    const oldOnly = oldTop[idx];
+    const r = (await options(page).nth(idx).boundingBox())!;
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    // In ONE task (the 250 ms timer cannot fire inside it): change the text (which drops the active option), let Svelte
+    // flush, move the pointer over whatever is under the old option (a hover makes an option active), flush, press Enter.
+    // Without the `query === dropQuery` guard the old list stays shown, the hover re-activates the old option and Enter opens it.
+    await page.evaluate(async ({ x, y, v }) => {
+      const input = document.querySelector('[role="combobox"]') as HTMLInputElement;
+      const flush = async () => { await Promise.resolve(); await new Promise<void>((res) => queueMicrotask(res)); };
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+      document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+      await flush();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    }, { x, y, v: Q2 });
+    await page.waitForTimeout(600);
+    expect(page.url()).not.toContain(oldOnly);
+    expect(page.url()).not.toContain('/crates/');
+    // what Enter with no active option does: the query goes to the search page (home) / stays there (search page)
+    await expect(page).toHaveURL(`${SUB}search.html?q=${Q2}`);
+    await expect(box(page)).toHaveValue(Q2);
   });
 }

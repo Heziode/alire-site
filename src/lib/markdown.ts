@@ -21,7 +21,7 @@ import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { obfuscateEmails } from '../../scripts/lib/docs.mts';
 import { isImageHostAllowed } from './readme-forges.ts';
-import { highlightCode } from './highlight.ts';
+import { highlightCode, normalizeLanguageClass } from './highlight.ts';
 
 export function rawHtmlAsText() {
   return (tree: any) => {
@@ -74,6 +74,7 @@ const processor = unified()
   .use(remarkGfm)
   .use(rawHtmlAsText)
   .use(remarkRehype)
+  .use(normalizeLanguageClass)
   .use(rehypeSanitize)
   .use(highlightCode)
   .use(userLinkRel)
@@ -300,6 +301,7 @@ function makeReadmeProcessor(base: string, imageBase: string | null, unknown?: M
     .use(rehypeRaw)
     .use(checkboxesAsText)
     .use(headingIds)
+    .use(normalizeLanguageClass, { unknown })
     .use(rehypeSanitize, readmeSchema)
     .use(uniqueIds)
     .use(highlightCode, { unknown })

@@ -117,3 +117,22 @@ test('H5 highlighting is deterministic (same input, same bytes, fresh pipelines)
   const a = md(`\`\`\`ada\n${ADA}\n\`\`\`\n\n\`\`\`bash\nls -l\n\`\`\``);
   assert.equal(md(`\`\`\`ada\n${ADA}\n\`\`\`\n\n\`\`\`bash\nls -l\n\`\`\``), a);
 });
+
+test('F2 fence ids are case-insensitive (```Ada, ```ADA); an id that is not valid (foo_bar) is unchanged, counted as "(invalid id)", never echoed', () => {
+  const ref = md(`\`\`\`ada\n${ADA}\n\`\`\``);
+  for (const l of ['Ada', 'ADA', 'aDa']) {
+    assert.equal(md(`\`\`\`${l}\n${ADA}\n\`\`\``), ref, l);
+    assert.equal(renderMarkdown(`\`\`\`${l}\n${ADA}\n\`\`\``), renderMarkdown(`\`\`\`ada\n${ADA}\n\`\`\``), `long description ${l}`);
+    assert.equal(md(`<pre><code class="language-${l}">x</code></pre>`), md('<pre><code class="language-ada">x</code></pre>'), `raw ${l}`);
+  }
+  const unknown = new Map<string, number>();
+  const html = md('```foo_bar\nx < y\n```\n\n```a.b\nz\n```\n\n```Zeta\nq\n```', unknown);
+  assert.equal(html, '<pre><code>x &#x3C; y\n</code></pre>\n<pre><code>z\n</code></pre>\n<pre><code class="language-zeta">q\n</code></pre>');
+  assert.ok(!html.includes('foo_bar'));
+  assert.deepEqual([...unknown], [['(invalid id)', 2], ['zeta', 1]]);
+  assert.equal(renderMarkdown('```foo_bar\nx\n```'), '<pre><code>x\n</code></pre>');
+  const ctx: Ctx = { pages: new Set(['a']), assets: new Set() };
+  const r = renderDocument([{ slug: 'a', source: `# T\n\n\`\`\`Ada\n${ADA}\n\`\`\`\n\n\`\`\`foo_bar\nx\n\`\`\`\n` }], ctx, { index: false });
+  assert.ok(r.html.includes('<pre class="shiki" tabindex="0"><code class="language-Ada">') && r.html.includes(KEYWORD), r.html);
+  assert.deepEqual(r.warnings, ['a: code language "(invalid id)" has no grammar: 1 block(s) left plain']);
+});

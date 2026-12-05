@@ -26,6 +26,31 @@ const highlighter = await createHighlighter({ themes: [THEMES.light, THEMES.dark
 const known = new Set(highlighter.getLoadedLanguages());
 
 const LANG_CLASS = /^language-([a-z0-9+#-]+)$/;
+/** Key under which a fence language that is not a valid id (`foo_bar`, `a b`) is counted: the raw id is never echoed. */
+export const INVALID_ID = '(invalid id)';
+const bump = (m: Map<string, number> | undefined, k: string) => { if (m) m.set(k, (m.get(k) ?? 0) + 1); };
+const isPre = (parent: any) => parent?.type === 'element' && parent.tagName === 'pre';
+
+/**
+ * rehype plugin, BEFORE the sanitizer: the language class of a code block is lower-cased (```Ada, ```ADA), and a `language-*` class that is
+ * still not a valid id is removed (the sanitizer would drop it silently) and counted under INVALID_ID.
+ */
+export function normalizeLanguageClass(opts: { unknown?: Map<string, number> } = {}) {
+  return (tree: any) => {
+    visit(tree, 'element', (code: any, _i: number | undefined, parent: any) => {
+      if (code.tagName !== 'code' || !isPre(parent) || !Array.isArray(code.properties?.className)) return;
+      code.properties.className = code.properties.className.flatMap((c: unknown) => {
+        const s = String(c);
+        if (!/^language-/i.test(s)) return [s];
+        const low = s.toLowerCase();
+        if (LANG_CLASS.test(low)) return [low];
+        bump(opts.unknown, INVALID_ID);
+        return [];
+      });
+      if (code.properties.className.length === 0) delete code.properties.className;
+    });
+  };
+}
 const text = (value: string) => ({ type: 'text', value });
 const textOf = (n: any): string => (typeof n.value === 'string' ? n.value : (n.children ?? []).map(textOf).join(''));
 
@@ -60,9 +85,13 @@ export function highlightCode(opts: { unknown?: Map<string, number> } = {}) {
       const code = pre.children[0];
       if (code.type !== 'element' || code.tagName !== 'code') return;
       const cls = (Array.isArray(code.properties?.className) ? code.properties.className : []).map(String);
-      const lang = cls.map((c: string) => LANG_CLASS.exec(c)?.[1]).find((x: string | undefined) => x !== undefined);
-      if (lang === undefined || PLAIN.has(lang)) return;
-      if (!known.has(lang)) { opts.unknown?.set(lang, (opts.unknown.get(lang) ?? 0) + 1); return; }
+      // (docs keep any class the default schema lets through: lower-case it, and count what is not a valid id)
+      const langClass = cls.find((c: string) => /^language-/i.test(c));
+      if (langClass === undefined) return;
+      const lang = LANG_CLASS.exec(langClass.toLowerCase())?.[1];
+      if (lang === undefined) { bump(opts.unknown, INVALID_ID); return; }
+      if (PLAIN.has(lang)) return;
+      if (!known.has(lang)) { bump(opts.unknown, lang); return; }
       const src = textOf(code).replace(/\r\n?/g, '\n');
       const body = src.replace(/\n$/, '');
       const { tokens } = highlighter.codeToTokens(body, { lang, themes: THEMES, defaultColor: false });
@@ -72,7 +101,7 @@ export function highlightCode(opts: { unknown?: Map<string, number> } = {}) {
         if (i > 0) flat.push({ text: '\n', classes: [] });
         for (const t of line) flat.push({ text: t.content, classes: tokenClasses(t.htmlStyle as Record<string, string> | undefined) });
       });
-      if (flat.map((t) => t.text).join('') !== body) { opts.unknown?.set(`${lang} (tokenizer mismatch)`, (opts.unknown.get(`${lang} (tokenizer mismatch)`) ?? 0) + 1); return; }
+      if (flat.map((t) => t.text).join('') !== body) { bump(opts.unknown, `${lang} (tokenizer mismatch)`); return; }
       // An e-mail address must sit inside ONE text node, as in an unhighlighted block: obfuscateEmails then turns it into a button in
       // place (an address split across inline nodes is rebuilt by a pass that flattens the whole <code>). Tokens overlapping an address
       // are merged into one, which takes the style of its first token.

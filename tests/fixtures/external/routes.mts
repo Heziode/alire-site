@@ -88,9 +88,9 @@ function routes(): Record<string, Route> {
 }
 export default routes();
 
-// ---- README fixtures (increment 4). The build offers its candidates (latest release of each source crate with a git origin on a trusted
-// host, in crate order); the first ones WITHOUT a long description (so the existing pages that show one are left alone) get one
-// scenario each, the rest get no route (= not_found). No live crate is named; only the order of the live index decides who gets what.
+// ---- README fixtures (increment 4). One SYNTHETIC crate per scenario, added to the fixture build by build-data (readmeManifests):
+// fixed names, github.com origins, fixed commits. Nothing here depends on what the live index holds (D-J14).
+import { parseManifest } from '../../../scripts/lib/manifest.mts';
 import type { FixtureReadmeRoute } from '../../../scripts/lib/readme.mts';
 import type { Candidate } from '../../../scripts/lib/readme-build.mts';
 import { BENIGN_MD, HOSTILE_MD, NESTED_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
@@ -106,19 +106,30 @@ export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string,
   text_only: (u) => ({ [u[3]!]: { body: TEXT_README } }),
   symlink: (u) => ({ [u[0]!]: { body: 'docs/README.md' } }),
   nested: (u) => ({ [u[0]!]: { body: NESTED_MD } }),
-  // served like 'benign', but listed in readme_link_only by scripts/build-fixture.mjs: the page must stay link-only
+  // served like 'benign', but listed in readme_link_only (README_LINK_ONLY_CRATE, written by scripts/build-fixture.mjs): the page stays link-only
   link_only_override: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
 };
+export const readmeCrateName = (label: string): string => `fixture_readme_${label}`;
+export const README_LINK_ONLY_CRATE = readmeCrateName('link_only_override');
+const commitOf = (i: number): string => (i + 1).toString(16).padStart(2, '0').repeat(20);
+
+/** The synthetic manifests (one release each; no long description, so the fallback shows the plain notice). */
+export function readmeManifests() {
+  return Object.keys(README_SCENARIOS).map((label, i) => {
+    const name = readmeCrateName(label);
+    return parseManifest(`${name}-1.0.0.toml`, name, '1.0.0',
+      `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic crate for the README scenario ${label}"\n[origin]\nurl = "git+https://github.com/fixture-owner/${name}"\ncommit = "${commitOf(i)}"\n`, 'fi');
+  });
+}
 
 export function readmeFixture(candidates: Candidate[]): { routes: Record<string, FixtureReadmeRoute>; scenarios: Record<string, string> } {
-  const ordered = [...candidates.filter((c) => !c.longDescription), ...candidates.filter((c) => c.longDescription)];
   const routes: Record<string, FixtureReadmeRoute> = {};
   const scenarios: Record<string, string> = {};
-  Object.keys(README_SCENARIOS).forEach((label, i) => {
-    const c = ordered[i];
-    if (!c) return;
+  for (const label of Object.keys(README_SCENARIOS)) {
+    const c = candidates.find((x) => x.crate === readmeCrateName(label));
+    if (!c) throw new Error(`README fixture: the synthetic crate for "${label}" is missing from the build`);
     Object.assign(routes, README_SCENARIOS[label]!(c.urls));
     scenarios[c.crate] = label;
-  });
+  }
   return { routes, scenarios };
 }

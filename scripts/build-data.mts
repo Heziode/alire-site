@@ -29,7 +29,11 @@ if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(builtAt) || Number.isNaN(Date
   throw new Error(`BUILT_AT must be RFC 3339 UTC with seconds (YYYY-MM-DDTHH:MM:SSZ), got ${JSON.stringify(builtAt)}`);
 }
 
-const manifests = readIndex(join(cloneDir, 'index'));
+// ALIRE_FETCH_FIXTURE=<module with a default route table> replaces the network (tests, determinism, fixture site).
+const fixture = process.env.ALIRE_FETCH_FIXTURE;
+const fixtureMod = fixture ? await import(pathToFileURL(resolve(root, fixture)).href) : null;
+// Fixture builds add the synthetic crates of the README scenarios (a fixed set, independent of what the live index holds).
+const manifests = [...readIndex(join(cloneDir, 'index')), ...(fixtureMod?.readmeManifests?.() ?? [])];
 const crates = buildCrates(manifests);
 
 const git = readIndexGit(cloneDir);
@@ -63,8 +67,6 @@ try { generatorCommit = runGit(root, ['rev-parse', 'HEAD']); } catch { /* not a 
 // External data (alr releases, pending PRs). Fetched BEFORE the output wipe below; the cache lives outside every output
 // dir. ALIRE_FETCH_FIXTURE=<module with a default route table> replaces the network (tests, determinism, fixture
 // site) and disables the cache. GH_TOKEN is optional (rate limit only); the build works unauthenticated.
-const fixture = process.env.ALIRE_FETCH_FIXTURE;
-const fixtureMod = fixture ? await import(pathToFileURL(resolve(root, fixture)).href) : null;
 const fetcher: Fetcher = fixtureMod ? fixtureFetcher(fixtureMod.default) : httpFetcher;
 const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '../.cache/external');
 // The pending fetch instant is an INPUT (snapshot_at, age bands): wall clock when live, pinned in fixture mode.

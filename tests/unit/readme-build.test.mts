@@ -225,9 +225,9 @@ test('R4 tombstoned / removed entries are deleted: removed crate, removed releas
     const both = buildCrates([v1, v2, manifest('bb', '1.0.0', gh('bb'), sha(3))]);
     const routes: Rig['routes'] = { [rawUrl('aa', sha(2))]: { body: '# a2' }, [rawUrl('bb', sha(3))]: { body: '# b' } };
     const cache = new ReadmeCache(dir);
-    cache.write('aa', sha(1), { status: 'ok', file: 'README.md', fetched_at: 'x', reason: null }, Buffer.from('# a1'));
-    cache.write('gone', sha(9), { status: 'ok', file: 'README.md', fetched_at: 'x', reason: null }, Buffer.from('# removed crate'));
-    cache.write('aa', sha(8), { status: 'not_found', file: null, fetched_at: 'x', reason: null });
+    cache.write('aa', sha(1), { status: 'ok', file: 'README.md', fetched_at: '2026-03-01T00:00:00.000Z', reason: null }, Buffer.from('# a1'));
+    cache.write('gone', sha(9), { status: 'ok', file: 'README.md', fetched_at: '2026-03-01T00:00:00.000Z', reason: null }, Buffer.from('# removed crate'));
+    cache.write('aa', sha(8), { status: 'not_found', file: null, fetched_at: '2026-03-01T00:00:00.000Z', reason: null });
     writeFileSync(join(dir, 'readme', 'stray.txt'), 'junk');
     const warnings: string[] = [];
     const r = await buildReadmes(base({ crates: both, rawFetch: rig(routes).fetch, pool: fakePool(), cache, warn: (m) => warnings.push(m) }));
@@ -384,4 +384,82 @@ test('R6 fallback chain: rendered README > long description > nothing (the pinne
   assert.equal(readmeView(entry, null), 'readme');
   assert.equal(readmeView(null, 'long'), 'long');
   assert.equal(readmeView(null, null), 'none');
+});
+
+// ---- review R1 -----------------------------------------------------------------------------------------------------
+test('F3 a damaged cache entry that cannot even be deleted does not abort the build: warned, fetched again, README still rendered', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('root ignores directory permissions');
+  const { chmodSync, mkdirSync } = await import('node:fs');
+  const dir = tmp();
+  const crateDir = join(dir, 'readme', 'aa');
+  try {
+    mkdirSync(join(crateDir, sha(1)), { recursive: true });
+    writeFileSync(join(crateDir, sha(1), 'meta.json'), '{ not json');
+    chmodSync(crateDir, 0o555); // the damaged entry cannot be removed
+    const crates = buildCrates([manifest('aa', '1.0.0', gh('aa'), sha(1))]);
+    const warnings: string[] = [];
+    const r = await buildReadmes(base({ crates, rawFetch: rig({ [rawUrl('aa', sha(1))]: { body: '# a' } }).fetch, pool: fakePool(), cache: new ReadmeCache(dir), warn: (m) => warnings.push(m) }));
+    assert.equal(r.status.aa!.status, 'rendered');
+    assert.ok(warnings.some((w) => w.startsWith(`cache entry aa/${sha(1)} was damaged (meta.json unreadable`) && w.includes('could not be deleted')), warnings.join('\n'));
+  } finally { const { chmodSync: c } = await import('node:fs'); c(crateDir, 0o755); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('F3 a cache whose read throws (not a ReadmeCache failure mode we know) is a corrupt entry, not a failed build', async () => {
+  const crates = buildCrates([manifest('aa', '1.0.0', gh('aa'), sha(1))]);
+  const cache = { read() { throw new Error('EIO'); }, write() {}, purge: () => [] } as unknown as ReadmeCache;
+  const warnings: string[] = [];
+  const r = await buildReadmes(base({ crates, rawFetch: rig({ [rawUrl('aa', sha(1))]: { body: '# a' } }).fetch, pool: fakePool(), cache, warn: (m) => warnings.push(m) }));
+  assert.equal(r.status.aa!.status, 'rendered');
+  assert.ok(warnings.includes(`cache entry aa/${sha(1)} was damaged (Error: EIO); deleted, fetched again`));
+});
+
+test('F4 an entry whose fetched_at is not a real instant is corrupt (refetched), so a fetch_failed can never be stuck', async () => {
+  for (const bad of ['garbage', '', '2026-13-45T00:00:00.000Z', '2026-03-01', '2026-03-01T00:00:00Z ']) {
+    const dir = tmp();
+    try {
+      const crates = buildCrates([manifest('aa', '1.0.0', gh('aa'), sha(1))]);
+      new ReadmeCache(dir).write('aa', sha(1), { status: 'fetch_failed', file: 'README.md', fetched_at: bad, reason: 'HTTP 500' });
+      const t = rig({ [rawUrl('aa', sha(1))]: { body: '# a' } });
+      const warnings: string[] = [];
+      const r = await buildReadmes(base({ crates, rawFetch: t.fetch, pool: fakePool(), cache: new ReadmeCache(dir), warn: (m) => warnings.push(m) }));
+      assert.equal(r.status.aa!.status, 'rendered', JSON.stringify(bad));
+      assert.equal(t.calls.length, 1, JSON.stringify(bad));
+      assert.ok(warnings.some((w) => w.includes('meta.json is not a valid entry')), JSON.stringify(bad));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  // an instant as written by this code (toISOString) is accepted
+  const dir = tmp();
+  try {
+    const c = new ReadmeCache(dir);
+    c.write('aa', sha(1), { status: 'not_found', file: null, fetched_at: '2026-03-01T00:00:00.123Z', reason: null });
+    assert.equal(c.read('aa', sha(1)).state, 'ok');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('F5 the throttle applies to every raw request, redirect hops included (fake clock: sleep and fetch are interleaved)', async () => {
+  const crates = buildCrates([manifest('aa', '1.0.0', gh('aa'), sha(1)), manifest('bb', '1.0.0', gh('bb'), sha(2))]);
+  const U1 = rawUrl('aa', sha(1)), U2 = `${U1}?r1`, U3 = `${U1}?r2`;
+  const routes: Rig['routes'] = {
+    [U1]: { status: 302, headers: { location: U2 } }, [U2]: { status: 301, headers: { location: U3 } }, [U3]: { body: '# a after two redirects' },
+    [rawUrl('bb', sha(2))]: { body: '# b' },
+  };
+  const log: string[] = [];
+  const inner = rig(routes);
+  const rawFetch: RawFetcher = async (u) => { log.push(`fetch ${u.replace(/^.*\/(README\.md.*)$/, '$1')} ${u.includes('/o/aa/') ? 'aa' : 'bb'}`); return inner.fetch(u); };
+  const r = await buildReadmes(base({ crates, rawFetch, pool: fakePool(), delayMs: 1000, sleep: async (ms) => { log.push(`sleep ${ms}`); } }));
+  assert.deepEqual(log, ['fetch README.md?r0 aa'.replace('?r0', ''), 'sleep 1000', 'fetch README.md?r1 aa', 'sleep 1000', 'fetch README.md?r2 aa', 'sleep 1000', 'fetch README.md bb']);
+  assert.equal(r.requests, 4);
+  assert.equal(r.status.aa!.status, 'rendered');
+});
+
+test('F1/F2 the README fixture is synthetic: ten fixed github.com crates, whatever the live index holds', async () => {
+  const { readmeManifests, readmeFixture, README_SCENARIOS, readmeCrateName } = await import('../fixtures/external/routes.mts');
+  const crates = buildCrates(readmeManifests());
+  const cands = readmeCandidates(crates);
+  assert.deepEqual(cands.map((c) => c.crate).sort(), Object.keys(README_SCENARIOS).map(readmeCrateName).sort());
+  for (const c of cands) assert.equal(c.repo.host, 'github.com');
+  const fx = readmeFixture(cands);
+  assert.equal(Object.keys(fx.scenarios).length, 10);
+  assert.equal(fx.scenarios[readmeCrateName('benign')], 'benign');
+  assert.ok(fx.routes[cands.find((c) => c.crate === readmeCrateName('benign'))!.urls[0]!]);
 });

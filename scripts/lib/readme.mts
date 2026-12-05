@@ -202,11 +202,16 @@ export class ReadmeCache {
   read(crate: string, commit: string): CacheRead {
     const dir = this.entry(crate, commit);
     if (!existsSync(dir)) return { state: 'absent' };
-    const bad = (why: string): CacheRead => { rmSync(dir, { recursive: true, force: true }); return { state: 'corrupt', why }; };
+    // a damaged entry that cannot be removed is still reported as corrupt (never thrown): the caller fetches again and warns
+    const bad = (why: string): CacheRead => {
+      try { rmSync(dir, { recursive: true, force: true }); } catch (e) { why += `; and it could not be deleted (${(e as Error).message})`; }
+      return { state: 'corrupt', why };
+    };
+    const instant = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v;
     let meta: CacheMeta;
     try {
       const j = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as Record<string, unknown>;
-      if (typeof j.status !== 'string' || !STATUSES.includes(j.status) || typeof j.fetched_at !== 'string' || typeof j.bytes !== 'number') return bad('meta.json is not a valid entry');
+      if (typeof j.status !== 'string' || !STATUSES.includes(j.status) || !instant(j.fetched_at) || typeof j.bytes !== 'number') return bad('meta.json is not a valid entry');
       meta = { status: j.status as CacheStatus, file: typeof j.file === 'string' ? j.file : null, sha256: typeof j.sha256 === 'string' ? j.sha256 : null, bytes: j.bytes, fetched_at: j.fetched_at, reason: typeof j.reason === 'string' ? j.reason : null };
     } catch (e) { return bad(`meta.json unreadable (${(e as Error).message})`); }
     if (meta.status !== 'ok') return { state: 'ok', meta, raw: null };

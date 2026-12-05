@@ -7,8 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from './lib/manifest.mts';
 import { buildCrates } from './lib/model.mts';
-import { readmeCandidates } from './lib/readme-build.mts';
-import { readmeFixture } from '../tests/fixtures/external/routes.mts';
+import { README_LINK_ONLY_CRATE } from '../tests/fixtures/external/routes.mts';
 import { writeCiFixture } from '../tests/fixtures/crates-ci/make.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,11 +36,9 @@ for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated'])
 const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
 const withRelease = buildCrates(readIndex(join(indexDir, 'index'))).filter((c) => c.versions.length > 0);
 if (withRelease.length < 4) throw new Error('crate-CI fixture: the index needs at least 4 crates with a release');
-// README link-only override (takedown rule): the crate the fixture serves a valid README for under the 'link_only_override' scenario
-// is listed in the COPY's config/thresholds.toml; the data step must then show link-only pages for it although a README is served.
-// The pick is read back from readme-status.json (fixture_scenarios) by the specs.
-const linkOnlyPick = Object.entries(readmeFixture(readmeCandidates(withRelease)).scenarios).find(([, label]) => label === 'link_only_override')?.[0];
-if (!linkOnlyPick) throw new Error('README fixture: no candidate for the link_only_override scenario (the index needs at least as many git/github source crates as README scenarios)');
+// README link-only override (takedown rule): the synthetic crate of the 'link_only_override' scenario (served a valid README by the
+// fixture) is listed in the COPY's config/thresholds.toml; the data step must then show link-only pages for it.
+const linkOnlyPick = README_LINK_ONLY_CRATE;
 const thresholds = join(out, 'config/thresholds.toml');
 const th = readFileSync(thresholds, 'utf8');
 if (!/^readme_link_only = \[\]$/m.test(th)) throw new Error('README fixture: config/thresholds.toml has no empty readme_link_only line to replace');

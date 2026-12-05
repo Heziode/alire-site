@@ -148,7 +148,8 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
       seen.add(x.commit);
       const latest = latestOf.get(c.name)?.commit === x.commit;
       const t: Target = { crate: c.name, commit: x.commit, repository: x.repository, repo: x.repo, latest };
-      const r = o.cache ? o.cache.read(c.name, x.commit) : ({ state: 'absent' } as const);
+      let r: ReturnType<ReadmeCache['read']> = { state: 'absent' };
+      if (o.cache) { try { r = o.cache.read(c.name, x.commit); } catch (e) { r = { state: 'corrupt', why: errText(e) }; } }
       if (r.state === 'corrupt') warn(`cache entry ${c.name}/${x.commit} was damaged (${r.why}); deleted${latest ? ', fetched again' : ''}`);
       reads.set(`${c.name}/${x.commit}`, r);
       if (r.state === 'ok') targets.push(t);
@@ -157,6 +158,13 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
     }
   }
 
+  // Every raw request (a redirect hop included) waits for the throttle, whoever issues it.
+  const throttled: RawFetcher = async (url) => {
+    if (requests > 0) await sleep(o.delayMs);
+    requests++;
+    return o.rawFetch(url);
+  };
+
   // 2. fetch the missing latest READMEs (crate order = deterministic), bounded and throttled
   const fetched = new Map<string, { status: 'ok' | 'not_found' | 'too_large' | 'fetch_failed'; reason: string | null; file: string | null; raw?: Uint8Array }>();
   let consecutiveTransport = 0;
@@ -164,10 +172,8 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
   for (const t of toFetch.slice(0, Math.max(0, o.maxFetch))) {
     let outcome: { status: 'ok' | 'not_found' | 'too_large' | 'fetch_failed'; reason: string | null; file: string | null; raw?: Uint8Array; transport?: boolean } = { status: 'not_found', reason: 'no README file at this commit', file: null };
     for (const file of README_FILES) {
-      if (requests > 0) await sleep(o.delayMs);
-      requests++;
       const url = buildReadmeUrl(t.repo, t.commit, file)!;
-      const r = await fetchReadmeFile(url, o.rawFetch);
+      const r = await fetchReadmeFile(url, throttled);
       if (r.kind === 'not_found') { outcome = { status: 'not_found', reason: `${file}: ${r.reason}`, file: null }; continue; }
       if (r.kind === 'ok') { outcome = { status: 'ok', reason: null, file, raw: r.bytes }; break; }
       if (r.kind === 'too_large') { outcome = { status: 'too_large', reason: `${file}: ${r.reason}`, file }; break; }

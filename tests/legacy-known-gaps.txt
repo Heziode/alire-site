@@ -4,5 +4,3 @@
 # ONLY the three D14 exclusions may appear here (allow-list in the test); any other gap gets a meta-refresh stub
 # (doc 11:226, scripts/write-stubs.mjs LEGACY_STUBS).
 /docs/	needs update-gh-pages.sh + the alire docs branch (D14); doc 11:225
-/install.html	needs the alr releases API / fixture-backed generator (D14); 404 on the live site today
-/publish/pending.html	needs increment-0 P4 code (D14); 404 on the live site today

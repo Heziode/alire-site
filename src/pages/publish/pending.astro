@@ -1,0 +1,70 @@
+---
+// /publish/pending.html — port of increment-0 P4: open index submissions, age bucket, state, who acts next.
+// Data: src/generated/pending.json (scripts/lib/pending.mts; also public/api/v1/pending.json). Every string is
+// escaped by Astro; only crate/version/enums/PR number and github.com URLs of fixed shape exist in the snapshot.
+import Base from '../../layouts/Base.astro';
+import pending from '../../generated/pending.json';
+import freshness from '../../generated/freshness.json';
+import { rootPrefix } from '../../lib/paths';
+import { KIND_TEXT, humanUtc, isStale, stateText } from '../../lib/pending';
+
+const r = rootPrefix(Astro.url.pathname);
+const snap = (pending as any).snapshot as null | { snapshot_at: string; rows: any[]; other_open_count: number };
+const refreshFailed = !(pending as any).status.ok;
+const stale = snap ? isStale(snap.snapshot_at, freshness.built_at) : false;
+const asOf: string = (pending as any).as_of;
+const live = 'https://github.com/alire-project/alire-index/pulls?q=is%3Apr+is%3Aopen';
+const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+---
+<Base title="Pending submissions — Alire" description="Open submissions to the Alire index and what each is waiting for." wide>
+  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Pending submissions</h1>
+  <p class="mb-4"><a class={link} href={live}>GitHub live view ↗</a></p>
+  {snap ? (
+    <Fragment>
+      <p class="mb-4">Snapshot <time id="pending-snapshot" datetime={snap.snapshot_at}>{humanUtc(snap.snapshot_at)}</time></p>
+      {refreshFailed && <p class="mb-4 rounded-md border border-border p-3" data-testid="pending-refresh-failed">The live refresh failed during the last build; this is the last good snapshot.</p>}
+      <p id="pending-stale" class="mb-4 rounded-md border border-border p-3" hidden={!stale}>This snapshot is more than 6 hours old. Check the GitHub live view for current submissions.</p>
+      <script is:inline src={`${r}assets/pending-freshness.js`} defer></script>
+      {snap.rows.length > 0 && (
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <caption class="sr-only">Open index submissions</caption>
+            <thead>
+              <tr class="border-b border-border">
+                <th scope="col" class="py-2 pr-4">Crate and version</th>
+                <th scope="col" class="py-2 pr-4">Kind</th>
+                <th scope="col" class="py-2 pr-4">Age</th>
+                <th scope="col" class="py-2 pr-4">State</th>
+                <th scope="col" class="py-2 pr-4">Who acts next</th>
+                <th scope="col" class="py-2">Pull request</th>
+              </tr>
+            </thead>
+            <tbody>
+              {snap.rows.map((row) => (
+                <tr class="border-b border-border align-top">
+                  <th scope="row" class="py-2 pr-4 text-left font-normal"><code>{row.crate} {row.version}</code></th>
+                  <td class="py-2 pr-4">{KIND_TEXT[row.kind]}</td>
+                  <td class="py-2 pr-4">{row.age_band}</td>
+                  <td class="py-2 pr-4">
+                    {row.state === 'failed'
+                      ? <Fragment>Build failed on {row.failing_platforms.join(', ')}{row.failing_job_url && <Fragment> · <a class={link} href={row.failing_job_url}>Failing job log ↗</a></Fragment>}</Fragment>
+                      : stateText(row.state)}
+                  </td>
+                  <td class="py-2 pr-4">{row.who_acts}</td>
+                  <td class="py-2"><a class={link} href={row.pr_url}>#{row.pr_number} ↗</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {snap.other_open_count > 0
+        ? <p class="mt-4">{snap.other_open_count} other open PRs (<a class={link} href={live}>see GitHub ↗</a>)</p>
+        : snap.rows.length === 0 && <p class="mt-4">No open submissions in this snapshot.</p>}
+    </Fragment>
+  ) : (
+    <Fragment>
+      <p data-testid="pending-unavailable">A pending-submissions snapshot is unavailable. Checked <time datetime={asOf}>{asOf}</time>.</p>
+    </Fragment>
+  )}
+</Base>

@@ -1,0 +1,55 @@
+---
+// /install.html — alr downloads from the GitHub releases API (scripts/lib/install.mts: allowlisted URLs only).
+import Base from '../layouts/Base.astro';
+import install from '../generated/install.json';
+import { humanUtc } from '../lib/pending';
+import { rootPrefix } from '../lib/paths';
+const r = rootPrefix(Astro.url.pathname);
+
+const data = install as {
+  status: 'ok' | 'cached' | 'unavailable'; as_of: string | null;
+  releases: { version: string; tag: string; published_at: string; assets: { name: string; url: string; kind: string; size: number | null; sha256: string | null }[] }[];
+};
+const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const mb = (n: number | null) => (n === null ? '' : `${(n / 1048576).toFixed(1)} MiB`);
+const [latest, ...older] = data.releases;
+---
+<Base title="Install Alire — alr downloads" description="Download the latest stable release of alr, the Alire command-line tool.">
+  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Install Alire</h1>
+  {data.status === 'unavailable' || !latest ? (
+    <p data-testid="install-unavailable">The list of alr releases is unavailable. Checked <time datetime={data.as_of ?? undefined}>{data.as_of}</time>. Download alr from the <a class={link} href="https://github.com/alire-project/alire/releases">releases page on GitHub ↗</a>.</p>
+  ) : (
+    <Fragment>
+      {data.status === 'cached' && data.as_of && <p class="mb-4 rounded-md border border-border p-3" data-testid="install-cached">GitHub could not be reached during the last build. These releases are from <time datetime={data.as_of}>{humanUtc(data.as_of)}</time>.</p>}
+      <p class="mb-6">Latest stable release: <strong>alr {latest.version}</strong>, published <time datetime={latest.published_at}>{latest.published_at.slice(0, 10)}</time>.</p>
+      {[latest, ...older].map((rel, i) => (
+        <section class="mb-8" aria-labelledby={`rel-${i}`}>
+          <h2 id={`rel-${i}`} class="mb-2 text-xl font-bold">alr {rel.version}{i === 0 ? ' (latest)' : ''}</h2>
+          <p class="mb-2 text-sm text-muted-foreground">Published <time datetime={rel.published_at}>{rel.published_at.slice(0, 10)}</time></p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <caption class="sr-only">Downloads for alr {rel.version}</caption>
+              <thead><tr class="border-b border-border"><th scope="col" class="py-2 pr-4">Platform</th><th scope="col" class="py-2 pr-4">File</th><th scope="col" class="py-2 pr-4">Size</th><th scope="col" class="py-2">SHA-256</th></tr></thead>
+              <tbody>
+                {rel.assets.map((a) => (
+                  <tr class="border-b border-border align-top">
+                    <th scope="row" class="py-2 pr-4 text-left font-normal">{a.kind}</th>
+                    <td class="py-2 pr-4"><a class={link} href={a.url}>{a.name}</a></td>
+                    <td class="py-2 pr-4">{mb(a.size)}</td>
+                    <td class="py-2 break-all">{a.sha256 ? <code class="text-xs">{a.sha256}</code> : <span class="text-muted-foreground">not published</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </Fragment>
+  )}
+  <h2 class="mb-2 mt-8 text-xl font-bold">First steps</h2>
+  <p class="mb-2">Unpack the archive, put <code class="font-mono">alr</code> on your <code class="font-mono">PATH</code>, then:</p>
+  <pre class="rounded-md border border-border bg-code px-4 py-2 text-sm"><code class="prompt">alr --version</code></pre>
+  <pre class="mt-2 rounded-md border border-border bg-code px-4 py-2 text-sm"><code class="prompt">alr search --crates</code></pre>
+  <pre class="mt-2 rounded-md border border-border bg-code px-4 py-2 text-sm"><code class="prompt">alr get hal</code></pre>
+  <p class="mt-4">Browse the <a class={link} href={`${r}crates.html`}>crate list</a>, or see <code class="font-mono">alr index</code> to manage the crate indexes.</p>
+</Base>

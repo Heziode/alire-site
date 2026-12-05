@@ -28,6 +28,8 @@ const states: { name: string; path: string; prepare?: (page: Page) => Promise<vo
   { name: 'crates/gnatcoll.html (long description + deps)', path: 'crates/gnatcoll.html' },
   { name: 'crates/aws.html', path: 'crates/aws.html' },
   { name: 'tags.html', path: 'tags.html' },
+  { name: 'install.html', path: 'install.html' },
+  { name: 'publish/pending.html', path: 'publish/pending.html' },
   { name: '404', path: 'no-such-page.html' },
 ];
 

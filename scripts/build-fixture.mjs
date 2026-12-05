@@ -15,10 +15,13 @@ for (const f of ['src', 'public', 'scripts', 'config', 'astro.config.mjs', 'pack
 }
 for (const f of ['.npmrc']) if (existsSync(join(root, f))) cpSync(join(root, f), join(out, f));
 cpSync(join(root, 'tests/fixtures/tombstones.toml'), join(out, 'config/tombstones.toml'));
+mkdirSync(join(out, 'tests/fixtures'), { recursive: true });
+cpSync(join(root, 'tests/fixtures/external'), join(out, 'tests/fixtures/external'), { recursive: true });
 // public/api, public/badges and src/generated are outputs of the data step: regenerated inside the copy.
 for (const d of ['public/api', 'public/badges', 'src/generated']) rmSync(join(out, d), { recursive: true, force: true });
 
 // node_modules is resolved from the parent directory (site/node_modules).
-const env = { ...process.env, ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index') };
+// External data comes from the fixture route table (hostile PR fields, look-alike download URLs), never the network.
+const env = { ...process.env, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index') };
 execFileSync('npm', ['run', 'build'], { cwd: out, env, stdio: ['ignore', 'ignore', 'inherit'] });
 console.log(`[build-fixture] ${join(out, 'dist')} built with fixture tombstones`);

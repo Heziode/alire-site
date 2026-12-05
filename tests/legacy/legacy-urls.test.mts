@@ -104,7 +104,7 @@ test('CSP: object-src none, base-uri none, frame-ancestors none', () => {
 const STUB_SET = new Set(['network.html', 'search/index.html', 'tags/index.html']);
 // The ONLY URLs allowed in tests/legacy-known-gaps.txt: the D14 exclusions (orchestration/plan.md D14). Anything
 // else without a page must get a meta-refresh stub (doc 11:226), never an exemption.
-const D14_GAPS = ['/docs/', '/install.html', '/publish/pending.html'];
+const D14_GAPS = ['/docs/'];
 const gapAllowListProblems = (gaps: Iterable<string>) =>
   [...gaps].filter((g) => !D14_GAPS.includes(g)).map((g) => `${g}: known gap outside the D14 allow-list (${D14_GAPS.join(', ')}): emit a meta-refresh stub instead`);
 
@@ -180,8 +180,8 @@ test('known-gaps gate: the file holds exactly the D14 exclusions and the allow-l
   assert.deepEqual(listed, D14_GAPS);
   assert.deepEqual(gapAllowListProblems(listed), []);
   assert.deepEqual(gapAllowListProblems(['/docs/', '/network', '/anything.html']), [
-    '/network: known gap outside the D14 allow-list (/docs/, /install.html, /publish/pending.html): emit a meta-refresh stub instead',
-    '/anything.html: known gap outside the D14 allow-list (/docs/, /install.html, /publish/pending.html): emit a meta-refresh stub instead',
+    '/network: known gap outside the D14 allow-list (/docs/): emit a meta-refresh stub instead',
+    '/anything.html: known gap outside the D14 allow-list (/docs/): emit a meta-refresh stub instead',
   ]);
 });
 

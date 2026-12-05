@@ -236,7 +236,7 @@ function buildBoth(ctx) {
   const clocks = [isoPlus(now), isoPlus(now + ((25 * 60 + 1) * 60 + 1) * 1000)];
   for (const [i, clock] of clocks.entries()) {
     log(`build ${'AB'[i]} with BUILT_AT=${clock}`);
-    run('npm', ['run', 'build'], { BUILT_AT: clock, ALIRE_INDEX_DIR: indexDir });
+    run('npm', ['run', 'build'], { BUILT_AT: clock, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts' });
     if (i === 0) renameSync(distB, distA);
   }
 }

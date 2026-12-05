@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { SUB, hydrated, watch } from './helpers';
+import { SUB, FIX, hydrated, watch } from './helpers';
+import { SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -11,15 +12,17 @@ const themes: { name: string; scheme: 'light' | 'dark'; expected: 'light' | 'dar
   { name: 'dark (OS prefers dark, nothing stored)', scheme: 'dark', expected: 'dark' },
 ];
 
-const states: { name: string; path: string; prepare?: (page: Page) => Promise<void> }[] = [
+// base: the fixture site (synthetic zzqa_* crates, no live crate named) for the states that type a query
+const states: { name: string; path: string; base?: string; prepare?: (page: Page) => Promise<void> }[] = [
   { name: 'home', path: '' },
   {
     name: 'home with suggestions open and an active option',
     path: '',
+    base: FIX,
     prepare: async (page) => {
       const box = page.getByRole('combobox', { name: 'Search crates' });
       await expect(box).toBeVisible();
-      await box.fill('ha');
+      await box.fill(SEARCH_PREFIX);
       await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
       await box.press('ArrowDown');
       await expect(page.getByRole('listbox', { name: 'Crate suggestions' }).getByRole('option', { selected: true })).toHaveCount(1);
@@ -28,9 +31,10 @@ const states: { name: string; path: string; prepare?: (page: Page) => Promise<vo
   {
     name: 'search.html with suggestions open and an active option',
     path: 'search.html',
+    base: FIX,
     prepare: async (page) => {
       const box = await hydrated(page);
-      await box.fill('ha');
+      await box.fill(SEARCH_PREFIX);
       await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
       await box.press('ArrowDown');
       await expect(page.getByRole('listbox', { name: 'Crate suggestions' }).getByRole('option', { selected: true })).toHaveCount(1);
@@ -63,9 +67,10 @@ for (const th of themes) {
     test.use({ colorScheme: th.scheme });
     for (const st of states) {
       test(st.name, async ({ page }) => {
-        const w = watch(page, SUB, st.path === 'no-such-page.html' ? [SUB + st.path] : []);
+        const base = st.base ?? SUB;
+        const w = watch(page, base, st.path === 'no-such-page.html' ? [base + st.path] : []);
         if (th.init) await th.init(page);
-        await page.goto(SUB + st.path, { waitUntil: 'networkidle' });
+        await page.goto(base + st.path, { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-theme', th.expected);
         if (st.prepare) await st.prepare(page);
         const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();

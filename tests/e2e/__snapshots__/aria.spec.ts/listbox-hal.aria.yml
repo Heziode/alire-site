@@ -1,2 +1,0 @@
-- listbox "Crate suggestions":
-  - option /.+ \d+\.\d+\.\d+.*/

@@ -1,0 +1,2 @@
+- listbox "Crate suggestions":
+  - option /zzqa_\w+ \d+\.\d+\.\d+ .+ .zzqa .fixture/

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { SUB, hydrated } from './helpers';
+import { SUB, FIX, hydrated } from './helpers';
+import { SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 
 test('header and nav', async ({ page }) => {
   await page.goto(SUB);
@@ -17,10 +18,10 @@ test('hal facts aside', async ({ page }) => {
 });
 
 test('search combobox with open listbox', async ({ page }) => {
-  await page.goto(SUB + 'crates.html');
+  await page.goto(FIX + 'crates.html'); // fixture site: the suggestions come from the synthetic zzqa_* crates
   const box = await hydrated(page);
   await expect(box).toMatchAriaSnapshot({ name: 'combobox-closed.aria.yml' });
-  await box.fill('hal');
+  await box.fill(SEARCH_PREFIX);
   await expect(page.getByRole('option').first()).toBeVisible();
-  await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toMatchAriaSnapshot({ name: 'listbox-hal.aria.yml' });
+  await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toMatchAriaSnapshot({ name: 'listbox-suggestions.aria.yml' });
 });

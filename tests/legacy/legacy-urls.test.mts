@@ -99,7 +99,13 @@ test('CSP: object-src none, base-uri none, frame-ancestors none', () => {
 // URL inventory gate (criterion 1): every URL in tests/legacy-urls.txt must be a real file in dist/ (the host answers
 // 200 with no redirect), except the documented stub set. Gaps must be listed in tests/legacy-known-gaps.txt.
 // ---------------------------------------------------------------------------------------------------------------
-const STUB_SET = new Set(['search/index.html', 'tags/index.html']); // documented query-preserving / moved-page stubs
+// documented query-preserving / moved-page stubs (network.html: scripts/write-stubs.mjs LEGACY_STUBS, doc 11:226)
+const STUB_SET = new Set(['network.html', 'search/index.html', 'tags/index.html']);
+// The ONLY URLs allowed in tests/legacy-known-gaps.txt: the D14 exclusions (orchestration/plan.md D14). Anything
+// else without a page must get a meta-refresh stub (doc 11:226), never an exemption.
+const D14_GAPS = ['/docs/', '/install.html', '/publish/pending.html'];
+const gapAllowListProblems = (gaps: Iterable<string>) =>
+  [...gaps].filter((g) => !D14_GAPS.includes(g)).map((g) => `${g}: known gap outside the D14 allow-list (${D14_GAPS.join(', ')}): emit a meta-refresh stub instead`);
 
 function lines(file: string): string[] {
   return readFileSync(join(root, file), 'utf8').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#'));
@@ -136,8 +142,9 @@ test('legacy URL inventory: every URL is a real file in dist (documented stubs a
     if (isStub(rel)) { if (STUB_SET.has(rel)) stubsSeen.add(rel); else problems.push(`${url}: ${rel} is a meta-refresh stub outside the documented stub set`); }
   }
   for (const g of gaps.keys()) if (!urls.includes(g)) problems.push(`${g}: known gap that is not in the inventory`);
+  problems.push(...gapAllowListProblems(gaps.keys()));
   assert.deepEqual(problems.slice(0, 30), []);
-  assert.deepEqual([...stubsSeen].sort(), ['search/index.html', 'tags/index.html'], 'inventory covers both documented stubs');
+  assert.deepEqual([...stubsSeen].sort(), ['network.html', 'search/index.html', 'tags/index.html'], 'inventory covers every documented stub');
   assert.ok(urls.filter((u) => u.startsWith('/crates/')).length > 700, 'inventory carries the crate pages');
   assert.ok(urls.filter((u) => u.startsWith('/badges/')).length >= 10, 'inventory carries >= 10 badges');
 });
@@ -154,6 +161,27 @@ test('documented stubs: /search/ keeps the query via an external script, noscrip
   assert.match(js, /location\.replace\('\.\.\/crates\.html' \+ location\.search/);
   assert.ok(!/\b(eval|innerHTML|document\.write|Function)\b/.test(js.replace(/^\/\/.*$/gm, '')), 'no sinks in the redirect script');
   assert.match(readFileSync(join(dist, 'tags/index.html'), 'utf8'), /http-equiv="refresh" content="0; url=\.\.\/tags\.html"/);
+});
+
+test('/network (live "Network Graph", no page here): relative meta-refresh stub to the crate list, canonical, visible link', async () => {
+  const { LEGACY_STUBS, legacyStubHtml } = await import('../../scripts/write-stubs.mjs');
+  const html = readFileSync(join(dist, 'network.html'), 'utf8');
+  assert.equal(html, legacyStubHtml(LEGACY_STUBS.find((s: { file: string }) => s.file === 'network.html')));
+  assert.match(html, /<meta http-equiv="refresh" content="0; url=\.\/crates\.html">/);
+  assert.match(html, /<link rel="canonical" href="\.\/crates\.html">/);
+  assert.match(html, /<a href="\.\/crates\.html">the crate list<\/a>/);
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.ok(!/<script|https?:\/\/|(href|src|content)="\//.test(html), 'no script, no absolute URL');
+});
+
+test('known-gaps gate: the file holds exactly the D14 exclusions and the allow-list rejects anything else', () => {
+  const listed = lines('tests/legacy-known-gaps.txt').map((l) => l.split('\t')[0]);
+  assert.deepEqual(listed, D14_GAPS);
+  assert.deepEqual(gapAllowListProblems(listed), []);
+  assert.deepEqual(gapAllowListProblems(['/docs/', '/network', '/anything.html']), [
+    '/network: known gap outside the D14 allow-list (/docs/, /install.html, /publish/pending.html): emit a meta-refresh stub instead',
+    '/anything.html: known gap outside the D14 allow-list (/docs/, /install.html, /publish/pending.html): emit a meta-refresh stub instead',
+  ]);
 });
 
 test('extension-less /crates/<name>: relative meta-refresh stub + canonical for every crate page, none elsewhere', () => {
@@ -199,12 +227,20 @@ test('pagination without JS: crates.html = page 1 (50), crates/page-N.html hold 
   assert.deepEqual(seen, [...seen].sort(), 'pages follow A-Z order');
 });
 
-test('meta.json / tombstones.json exist; built_at is the only wall-clock value in api/ and badges/', () => {
+test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear in meta.json and nowhere else in dist/', () => {
   const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8'));
-  assert.deepEqual(Object.keys(meta), ['schema_version', 'served_revision', 'index_branch', 'index_commit_date', 'built_at', 'last_matching_check_at', 'expires_at']);
-  assert.equal(meta.last_matching_check_at, null);
-  assert.equal(Date.parse(meta.expires_at) - Date.parse(meta.built_at), 48 * 3600_000);
+  assert.deepEqual(Object.keys(meta), [
+    'schema_version', 'index_branch', 'index_commit', 'index_synced_at', 'alr_release', 'alr_release_at', 'docs_coverage_at', 'pr_list_at',
+    'built_at', 'generator_commit', 'counts', 'degraded', 'methods', 'served_revision', 'last_matching_check_at', 'expires_at', 'eligibility',
+  ]);
+  assert.equal(meta.index_commit, index.index_commit);
   assert.equal(meta.served_revision, index.index_commit);
+  assert.equal(meta.counts.crates, names.length);
+  // 1a has no crate-CI evidence: unverified, and expires_at is NOT derived from the build time
+  assert.deepEqual([meta.last_matching_check_at, meta.expires_at, meta.eligibility], [null, null, 'unverified']);
+  for (const k of ['index_synced_at', 'built_at']) assert.match(meta[k], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/, k);
+  assert.ok(Date.parse(meta.index_synced_at) <= Date.parse(meta.built_at), 'synced before (or when) built');
+  assert.match(meta.methods.index_synced_at, /^(fetch-head-mtime|head-reflog|build-clock)$/);
   const tomb = JSON.parse(readFileSync(join(dist, 'api/v1/tombstones.json'), 'utf8'));
   assert.deepEqual(Object.keys(tomb), ['schema_version', 'incidents_url', 'tombstones']);
   assert.ok(Array.isArray(tomb.tombstones));
@@ -214,9 +250,10 @@ test('meta.json / tombstones.json exist; built_at is the only wall-clock value i
     assert.ok(!names.includes(t.name), 'tombstoned crate absent from the live index');
   }
   const hits: string[] = [];
-  for (const base of ['api', 'badges']) for (const f of walk(join(dist, base))) {
-    if (f.endsWith('api/v1/meta.json')) continue;
-    if (readFileSync(f, 'utf8').includes(meta.built_at)) hits.push(f.slice(dist.length));
+  for (const f of walk(dist)) {
+    if (f === join(dist, 'api/v1/meta.json') || !/\.(html|json|js|css|txt|xml)$|_headers$/.test(f)) continue;
+    const text = readFileSync(f, 'utf8');
+    for (const k of ['built_at', 'index_synced_at']) if (text.includes(meta[k])) hits.push(`${f.slice(dist.length)}: ${k}`);
   }
   assert.deepEqual(hits, []);
 });

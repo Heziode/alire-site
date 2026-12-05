@@ -76,10 +76,24 @@ git source still supplies `removed_commit`/`removed_versions`. An override namin
 Degradation: no deletion history in a shallow window -> no git tombstones (never a guess); the override file covers the rest.
 
 ## Other endpoints
-* `/api/v1/meta.json`: `schema_version, served_revision` (index commit), `index_branch, index_commit_date, built_at, last_matching_check_at` (always `null`
-  in 1a: no CI check exists yet), `expires_at` (= built_at + 48 h until a matching check exists). `built_at` (build time, UTC seconds; override with
-  env `BUILT_AT` for reproducible runs) is the ONLY wall-clock value: it appears in meta.json, `src/generated/build.json` (footer/banner) and nowhere
-  else in `api/` or `badges/` (`tests/unit/freshness.test.mts` proves two builds with different times differ only in meta.json).
+* `/api/v1/meta.json` = doc 11 BuildMeta (11:228-232), fields in that order, timestamps RFC 3339 UTC seconds:
+  * `schema_version` "1.0"; `index_branch`; `index_commit` (index HEAD sha).
+  * `index_synced_at`: when the index clone was last synced with its remote, NOT the index commit date. Rule (`scripts/lib/git.mts`
+    `readIndexSync`), first that applies: mtime of the clone's `FETCH_HEAD` (any `git fetch`/`pull`, even an empty one) -> `methods.index_synced_at`
+    = `fetch-head-mtime`; else the timestamp of the newest `logs/HEAD` reflog entry (a fresh `git clone` writes no FETCH_HEAD) -> `head-reflog`;
+    else the data step's own clock (= `built_at`) -> `build-clock`.
+  * `alr_release`, `alr_release_at`, `docs_coverage_at`, `pr_list_at`: always `null` in 1a (alr releases API, docs list and pending-PR list are not
+    wired, D14). `null` = "source not wired", never an invented value.
+  * `built_at`: build time (env `BUILT_AT` pins it for reproducible runs/tests). `generator_commit`: HEAD of this repository (`null` if not a git checkout).
+  * `counts`: `{crates, releases, tombstones}` (live crates, their releases, tombstones). `degraded`: `[]` in 1a (no upstream fetch exists, so
+    none can fail; S6 entries arrive with the fetchers). `methods`: `{index_synced_at, release_dates: "index-first-add", dependents: "latest-release-direct"}`.
+  * `served_revision`: the index commit the site serves. `last_matching_check_at`: last crate-CI check matching it; always `null` in 1a (no CI
+    evidence). `expires_at` = `last_matching_check_at` + 48 h (11:231), hence `null` when there is no check: it is NEVER derived from `built_at`.
+    `eligibility` (11:232): `unverified` when there is no matching check, else `current` while `built_at` < `expires_at`, else `expired`
+    (`snapshotEligibility` in `scripts/lib/emit.mts`). 1a always emits `null, null, "unverified"`.
+  * Wall-clock values (`built_at`, `index_synced_at`) live in meta.json ONLY: two builds of the same index revision are byte-identical in all of
+    `dist/` except `api/v1/meta.json` (`tests/legacy/determinism.test.mts` rebuilds with another `BUILT_AT` and diffs every file;
+    `tests/unit/freshness.test.mts` checks the data step).
 * `/api/v1/index.json`: `schema_version, generated_at` (index HEAD commit date, not wall clock), `index_commit`, `index_branch`,
   `crate_count`, `crates[] {name, version, description, tags, logins}` sorted by name.
 * `/api/v1/tags.json`: `{tag: count}` (count of crates whose latest release has the tag), code-point order (JS places integer-like keys first).
@@ -91,17 +105,20 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 
 ## Assumptions (UNSPECIFIED in docs)
 * Field names/shape of crate JSON, index.json, tags.json, stats.json, search-index.json (docs 02/03 are absent).
-* `meta.json` omits doc 11's `index_commit, index_synced_at, alr_release*, docs_coverage_at, pr_list_at, generator_commit, counts, degraded, methods, eligibility` (their sources do not exist in this lot; additive later).
+* `meta.json`: doc 11 names the fields but not the keys of `counts`/`methods`, the meaning of `served_revision` (taken = index commit) or the
+  `eligibility` evaluation instant (taken = `built_at`; clients re-check `expires_at` against their clock).
 * `tombstones.json` field names are ours (doc 11 gives none).
 * docs URL pattern (digest has none; ecosystem profile shows the POC at alire-project.github.io/docs.ada.dev/c/<crate>).
 * Tombstones need history; see "Tombstones" (clone window + override file).
 * Dependency `condition` representation and `extra` raw preservation.
 
 ## Freshness, legacy URLs, pagination, history (site behaviour)
-* **Footer/banner**: every page's footer reads "Index synced <ISO> (<short sha>) · built <ISO>"; `public/assets/site.js` replaces the times by
-  relative text ("2 h ago", absolute time in `title`) and shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured from `<body data-built-at>`
-  (the BUILD time: the index commit date legitimately stays old while nothing is merged). `config/thresholds.toml` holds the contract keys;
-  the two banner constants in site.js are mirrored from it and a unit test fails if they diverge. No JS: absolute times only, no banner.
+* **Footer/banner**: the HTML footer reads "Index at <index commit ISO> (<short sha>)" (deterministic; no wall-clock value in any page).
+  `public/assets/site.js` fetches `api/v1/meta.json` page-relatively (`<body data-root>` = the page's relative root, e.g. `../`) and appends
+  " · synced <rel> · built <rel>" (`<time>` elements, absolute time in `title`), then shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured
+  from meta.json `built_at` (doc 11:347, criterion 5: "Setting built_at back 40 h ... shows the amber banner"). `config/thresholds.toml` holds the
+  contract keys; the two banner constants in site.js are mirrored from it and a unit test fails if they diverge. No JS, or meta.json missing /
+  unparsable / with bad timestamps: absolute commit date only, no banner, no console error (`tests/e2e/freshness.spec.ts`).
 * **`/search/`** (and `/search/index.html`): hand-written `public/search/index.html`. An external script `assets/search-redirect.js` does
   `location.replace('../crates.html' + location.search + location.hash)` (keeps `q`, legacy `s`, `sort`); `<noscript><meta http-equiv=refresh content="0; url=../crates.html"></noscript>`
   covers no-JS (the query cannot survive without JS); a visible link always exists. A plain meta refresh would race the script and drop the query,
@@ -117,5 +134,7 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
   `replaceState` while the current entry was created by typing, and the first change after a committed state is a `pushState` (otherwise Back could
   never reach the committed query). `popstate` re-reads `q`/`sort`/`page` from the URL, cancels the pending debounce and writes nothing back.
 * **Legacy inventory**: `tests/legacy-urls.txt` (regenerate with `node scripts/crawl-legacy-urls.mjs`; the header says live-crawled or not) and
-  `tests/legacy-known-gaps.txt` (URLs that do not resolve yet: `/docs/`, `/install.html`, `/publish/pending.html`, `/network`; the gate prints them and
-  fails on any unlisted gap or stale entry).
+  `tests/legacy-known-gaps.txt` (URLs that do not resolve yet: `/docs/`, `/install.html`, `/publish/pending.html`; the gate prints them and
+  fails on any unlisted gap, stale entry, or entry outside this D14 allow-list). Any other legacy shape without a page gets a meta-refresh stub
+  (doc 11:226) from `scripts/write-stubs.mjs` `LEGACY_STUBS`: `/network` (live "Network Graph") -> `network.html`, relative refresh + canonical +
+  visible link to `./crates.html`.

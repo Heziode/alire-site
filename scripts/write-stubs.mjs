@@ -1,4 +1,5 @@
-// Post-build: extension-less legacy URLs. For every dist/crates/<name>.html write dist/crates/<name>/index.html,
+// Post-build: legacy URLs without a page get a meta-refresh stub (LEGACY_STUBS below, e.g. /network).
+// Extension-less legacy URLs: for every dist/crates/<name>.html write dist/crates/<name>/index.html,
 // a meta-refresh stub to ../<name>.html (relative, host-neutral) with a canonical link. Served at /crates/<name>/
 // (GitHub Pages and most static hosts redirect /crates/<name> -> /crates/<name>/ for a directory). A host that
 // serves .html files for extension-less paths (GitHub Pages does) needs no stub at all; a host with
@@ -11,22 +12,39 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-export function stubHtml(name) {
-  const to = `../${name}.html`;
+/** Meta-refresh stub: relative target `to` (fixed strings only, never user data), canonical, visible link. */
+function redirectHtml(to, title, label) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Redirecting to ${name}</title>
+<title>${title}</title>
 <meta name="robots" content="noindex">
 <link rel="canonical" href="${to}">
 <meta http-equiv="refresh" content="0; url=${to}">
 </head>
 <body>
-<p>This page moved to <a href="${to}">${name}</a>.</p>
+<p>This page moved to <a href="${to}">${label}</a>.</p>
 </body>
 </html>
 `;
+}
+
+export function stubHtml(name) {
+  return redirectHtml(`../${name}.html`, `Redirecting to ${name}`, name);
+}
+
+/**
+ * Legacy URL shapes of the live site with no page in this site (doc 11:226: "Any URL shape in
+ * tests/legacy-urls.txt without a page gets a meta-refresh stub"). /network was the live "Network Graph" of
+ * crate dependencies; its nearest page is the crate list. GitHub Pages serves /network from network.html.
+ */
+export const LEGACY_STUBS = [
+  { file: 'network.html', to: './crates.html', title: 'Network graph moved - Alire', label: 'the crate list' },
+];
+
+export function legacyStubHtml(s) {
+  return redirectHtml(s.to, s.title, s.label);
 }
 
 /** Crate names are [a-z0-9_]+ (RC:159); anything else is never turned into a path. */
@@ -36,6 +54,12 @@ export async function writeStubs(dist) {
   const dir = join(dist, 'crates');
   const written = [];
   const collisions = [];
+  for (const s of LEGACY_STUBS) {
+    const target = join(dist, s.file);
+    if (existsSync(target)) { collisions.push(s.file); continue; }
+    await writeFile(target, legacyStubHtml(s));
+    written.push(s.file);
+  }
   for (const f of (await readdir(dir)).sort()) {
     if (!f.endsWith('.html')) continue;
     const name = f.slice(0, -5);
@@ -51,6 +75,6 @@ export async function writeStubs(dist) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { written, collisions } = await writeStubs(resolve(root, process.argv[2] ?? 'dist'));
-  console.log(`[write-stubs] ${written.length} extension-less stub(s) written${collisions.length ? `; SKIPPED (collision): ${collisions.join(', ')}` : ''}`);
+  console.log(`[write-stubs] ${written.length} stub(s) written (legacy + extension-less)${collisions.length ? `; SKIPPED (collision): ${collisions.join(', ')}` : ''}`);
   if (collisions.length) process.exitCode = 1;
 }

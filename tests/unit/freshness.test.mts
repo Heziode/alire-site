@@ -1,10 +1,13 @@
 // meta.json, determinism, thresholds mirror, pagination helpers, release-date labels, page param.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
-import { buildOutputs, META_TTL_HOURS } from '../../scripts/lib/emit.mts';
+import { buildOutputs, META_TTL_HOURS, snapshotEligibility, type MetaInput } from '../../scripts/lib/emit.mts';
+import { readIndexSync } from '../../scripts/lib/git.mts';
 import { clampPage, pageItems, PAGE_SIZE, totalPages } from '../../src/lib/pagination.ts';
 import { releaseDate, MIGRATION_CUTOFF } from '../../src/lib/dates.ts';
 import { readPageParam, writeQueryParam, readQueryParam } from '../../src/lib/search/grammar.ts';
@@ -12,30 +15,83 @@ import { real, root } from './helpers.mts';
 
 const git = { commit: 'b'.repeat(40), committed_at: '2026-12-04T01:13:55Z', branch: 'stable-1.4.0' };
 
-test('meta.json: exact field names/order (criterion 21), served_revision = index commit, expires = built + 48 h, check null', () => {
-  const o = buildOutputs(real().crates, git, { builtAt: '2026-12-05T10:00:00Z' });
+const metaIn = (builtAt: string, indexSyncedAt = '2026-12-05T09:30:00Z'): MetaInput =>
+  ({ builtAt, indexSyncedAt, indexSyncedMethod: 'fetch-head-mtime', generatorCommit: 'c'.repeat(40) });
+
+test('meta.json = doc 11 BuildMeta (11:228-232): field order, types, nullability, relationships', () => {
+  const crates = real().crates;
+  const o = buildOutputs(crates, git, { meta: metaIn('2026-12-05T10:00:00Z') });
   const raw = o.api.get('meta.json')!;
   assert.ok(raw.endsWith('}\n') && !raw.includes('\n  '));
   const m = JSON.parse(raw);
-  assert.deepEqual(Object.keys(m), ['schema_version', 'served_revision', 'index_branch', 'index_commit_date', 'built_at', 'last_matching_check_at', 'expires_at']);
+  assert.deepEqual(Object.keys(m), [
+    'schema_version', 'index_branch', 'index_commit', 'index_synced_at', 'alr_release', 'alr_release_at', 'docs_coverage_at', 'pr_list_at',
+    'built_at', 'generator_commit', 'counts', 'degraded', 'methods', 'served_revision', 'last_matching_check_at', 'expires_at', 'eligibility',
+  ]);
   assert.deepEqual(m, {
-    schema_version: '1.0', served_revision: git.commit, index_branch: 'stable-1.4.0', index_commit_date: git.committed_at,
-    built_at: '2026-12-05T10:00:00Z', last_matching_check_at: null, expires_at: '2026-12-07T10:00:00Z',
+    schema_version: '1.0',
+    index_branch: 'stable-1.4.0',
+    index_commit: git.commit,
+    index_synced_at: '2026-12-05T09:30:00Z', // the SYNC time, not the index commit date (F4)
+    alr_release: null, alr_release_at: null, docs_coverage_at: null, pr_list_at: null, // sources not wired in 1a: null, never invented
+    built_at: '2026-12-05T10:00:00Z',
+    generator_commit: 'c'.repeat(40),
+    counts: { crates: crates.length, releases: crates.reduce((n, c) => n + c.versions.length, 0), tombstones: 0 },
+    degraded: [],
+    methods: { index_synced_at: 'fetch-head-mtime', release_dates: 'index-first-add', dependents: 'latest-release-direct' },
+    served_revision: git.commit,
+    last_matching_check_at: null,
+    expires_at: null, // = check + 48 h; no check -> null, NOT built_at + 48 h
+    eligibility: 'unverified',
   });
+  assert.notEqual(m.index_synced_at, git.committed_at);
   assert.equal(META_TTL_HOURS, 48);
-  assert.equal(buildOutputs(real().crates, git).api.has('meta.json'), false, 'no build time, no meta.json (never a made-up clock value)');
+  assert.equal(buildOutputs(crates, git).api.has('meta.json'), false, 'no meta input, no meta.json (never a made-up clock value)');
+  // generator commit unknown -> null; a matching check feeds expires_at/eligibility
+  const m2 = JSON.parse(buildOutputs(crates, git, { meta: { ...metaIn('2026-12-05T10:00:00Z'), generatorCommit: null, lastMatchingCheckAt: '2026-12-05T08:00:00Z' } }).api.get('meta.json')!);
+  assert.deepEqual([m2.generator_commit, m2.last_matching_check_at, m2.expires_at, m2.eligibility], [null, '2026-12-05T08:00:00Z', '2026-12-07T08:00:00Z', 'current']);
 });
 
-test('determinism: two builds with different built_at differ ONLY in meta.json', () => {
-  const a = buildOutputs(real().crates, git, { builtAt: '2026-12-05T10:00:00Z' });
-  const b = buildOutputs(real().crates, git, { builtAt: '2027-01-01T00:00:00Z' });
+test('snapshotEligibility: unverified without a check; current strictly before check + 48 h; expired from then on', () => {
+  assert.deepEqual(snapshotEligibility(null, '2026-12-05T10:00:00Z'), { expires_at: null, eligibility: 'unverified' });
+  assert.deepEqual(snapshotEligibility('2026-12-01T00:00:00Z', '2026-12-02T23:59:59Z'), { expires_at: '2026-12-03T00:00:00Z', eligibility: 'current' });
+  assert.deepEqual(snapshotEligibility('2026-12-01T00:00:00Z', '2026-12-03T00:00:00Z'), { expires_at: '2026-12-03T00:00:00Z', eligibility: 'expired' });
+  assert.deepEqual(snapshotEligibility('2026-12-01T00:00:00Z', '2026-12-10T00:00:00Z'), { expires_at: '2026-12-03T00:00:00Z', eligibility: 'expired' });
+  assert.throws(() => snapshotEligibility('yesterday', '2026-12-10T00:00:00Z'), /last_matching_check_at is not a date/);
+});
+
+test('readIndexSync: FETCH_HEAD mtime, else newest HEAD reflog entry, else the data-step clock', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'sync-'));
+  const g = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z' } });
+  try {
+    g('init', '-q', '-b', 'main');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+    const fallback = '2030-01-01T00:00:00Z';
+    // 2. reflog only (as after `git clone`): the reflog timestamp is the committer date given above
+    assert.deepEqual(readIndexSync(repo, fallback), { at: '2020-01-01T00:00:00Z', method: 'head-reflog' });
+    // 1. FETCH_HEAD present (any fetch, even an empty one): its mtime wins over the reflog
+    const fh = join(repo, '.git/FETCH_HEAD');
+    writeFileSync(fh, '');
+    const t = new Date('2026-12-04T12:34:56Z');
+    utimesSync(fh, t, t);
+    assert.deepEqual(readIndexSync(repo, fallback), { at: '2026-12-04T12:34:56Z', method: 'fetch-head-mtime' });
+    // 3. neither: the data step's own clock
+    rmSync(fh);
+    rmSync(join(repo, '.git/logs'), { recursive: true, force: true });
+    assert.deepEqual(readIndexSync(repo, fallback), { at: fallback, method: 'build-clock' });
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('determinism (data step): two builds with different built_at / index_synced_at differ ONLY in meta.json', () => {
+  const a = buildOutputs(real().crates, git, { meta: metaIn('2026-12-05T10:00:00Z', '2026-12-05T09:00:00Z') });
+  const b = buildOutputs(real().crates, git, { meta: metaIn('2027-01-01T00:00:00Z', '2026-12-31T23:00:00Z') });
   assert.deepEqual([...a.api.keys()], [...b.api.keys()]);
   const differing = [...a.api.keys()].filter((k) => a.api.get(k) !== b.api.get(k));
   assert.deepEqual(differing, ['meta.json']);
   assert.deepEqual([...a.badges.entries()], [...b.badges.entries()]);
   assert.equal(JSON.stringify(a.indexJson), JSON.stringify(b.indexJson));
-  // the wall-clock value appears nowhere else
-  for (const [k, v] of a.api) if (k !== 'meta.json') assert.ok(!v.includes('2026-12-05T10:00:00Z'), k);
+  // the wall-clock values appear nowhere else
+  for (const [k, v] of a.api) if (k !== 'meta.json') for (const w of ['2026-12-05T10:00:00Z', '2026-12-05T09:00:00Z']) assert.ok(!v.includes(w), k);
 });
 
 test('thresholds.toml has the contract keys; site.js constants mirror banner_amber_hours / banner_red_days', () => {

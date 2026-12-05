@@ -21,13 +21,43 @@ export interface Outputs {
   tombstonesJson: object;
 }
 
+/** How index_synced_at was obtained (scripts/lib/git.mts readIndexSync; docs/data-model.md "Other endpoints"). */
+export type SyncMethod = 'fetch-head-mtime' | 'head-reflog' | 'build-clock';
+
+/** Wall-clock / provenance inputs of meta.json. They appear in meta.json and NOWHERE else in dist/ (F1). */
+export interface MetaInput {
+  /** Build time, RFC 3339 UTC seconds. */
+  builtAt: string;
+  /** When the index clone was last synced with its remote (RFC 3339 UTC seconds), see SyncMethod. */
+  indexSyncedAt: string;
+  indexSyncedMethod: SyncMethod;
+  /** HEAD of the generator (site) repository, null when not determinable. */
+  generatorCommit: string | null;
+  /** Last crate-CI check matching the served revision. 1a has no CI evidence: always null (doc 11:231, 11:386). */
+  lastMatchingCheckAt?: string | null;
+}
+
 export interface EmitOptions {
   tombstones?: Tombstone[];
-  /**
-   * Build time (RFC 3339, seconds). The ONLY wall-clock value of the pipeline: it appears in meta.json and in
-   * nothing else under api/ or badges/ (tests/unit/output.test.mts). Without it meta.json is not emitted.
-   */
-  builtAt?: string;
+  /** Without it meta.json is not emitted (never a made-up clock value). */
+  meta?: MetaInput;
+}
+
+export type Eligibility = 'current' | 'expired' | 'unverified';
+
+const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/**
+ * Snapshot eligibility (doc 11:231-232, criterion 21 at 11:386-387): expires_at = last matching check + 48 h;
+ * no matching check -> expires_at null and eligibility "unverified" (never derived from the build time);
+ * otherwise "current" while `at` (the build time) is before expires_at, else "expired".
+ */
+export function snapshotEligibility(lastMatchingCheckAt: string | null, at: string): { expires_at: string | null; eligibility: Eligibility } {
+  if (lastMatchingCheckAt === null) return { expires_at: null, eligibility: 'unverified' };
+  const check = Date.parse(lastMatchingCheckAt);
+  if (Number.isNaN(check)) throw new Error(`last_matching_check_at is not a date: ${JSON.stringify(lastMatchingCheckAt)}`);
+  const expires = check + META_TTL_HOURS * 3600_000;
+  return { expires_at: iso(expires), eligibility: Date.parse(at) < expires ? 'current' : 'expired' };
 }
 
 export function buildOutputs(
@@ -89,16 +119,29 @@ export function buildOutputs(
   const tombstonesJson = { schema_version: SCHEMA_VERSION, incidents_url: incidentsUrl(git.branch), tombstones };
   api.set('tombstones.json', toJson(tombstonesJson));
 
-  if (opts.builtAt) {
-    const expires = new Date(Date.parse(opts.builtAt) + META_TTL_HOURS * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  if (opts.meta) {
+    const m = opts.meta;
+    const check = m.lastMatchingCheckAt ?? null;
+    const { expires_at, eligibility } = snapshotEligibility(check, m.builtAt);
+    // BuildMeta in the field order of doc 11:228-232. Sources that do not exist in 1a are null (never invented).
     api.set('meta.json', toJson({
       schema_version: SCHEMA_VERSION,
-      served_revision: git.commit,
       index_branch: git.branch,
-      index_commit_date: git.committed_at,
-      built_at: opts.builtAt,
-      last_matching_check_at: null,
-      expires_at: expires,
+      index_commit: git.commit,
+      index_synced_at: m.indexSyncedAt,
+      alr_release: null, // alr releases API not wired in 1a (D14)
+      alr_release_at: null,
+      docs_coverage_at: null, // no docs list in 1a (D14)
+      pr_list_at: null, // no pending-PR list in 1a (D14)
+      built_at: m.builtAt,
+      generator_commit: m.generatorCommit,
+      counts: { crates: crates.length, releases, tombstones: tombstones.length },
+      degraded: [], // no upstream fetch exists in 1a, so none can fail; null above = "not wired", not "degraded"
+      methods: { index_synced_at: m.indexSyncedMethod, release_dates: 'index-first-add', dependents: 'latest-release-direct' },
+      served_revision: git.commit,
+      last_matching_check_at: check,
+      expires_at,
+      eligibility,
     }));
   }
 

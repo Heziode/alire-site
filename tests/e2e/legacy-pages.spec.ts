@@ -38,6 +38,14 @@ test.describe('no JavaScript', () => {
   });
 });
 
+test('/network (live "Network Graph" URL) is a 200 meta-refresh stub to the crate list', async ({ page }) => {
+  const w = watch(page, SUB);
+  const res = await page.goto(SUB + 'network');
+  expect(res!.status()).toBe(200);
+  await page.waitForURL(SUB + 'crates.html');
+  w.assertClean();
+});
+
 test('extension-less /crates/<name>/ stub redirects to /crates/<name>.html (200s only)', async ({ page }) => {
   const w = watch(page, SUB);
   const res = await page.goto(SUB + 'crates/hal/');

@@ -18,10 +18,13 @@
     });
   });
 
-  // ---- Freshness: relative times in the footer + staleness banner ----
-  // Thresholds mirror config/thresholds.toml (banner_amber_hours, banner_red_days); tests/unit/freshness.test.mts
-  // fails when they diverge. The reference is the BUILD time (data-built-at), not the index commit date: the
-  // index may legitimately be quiet for days while the site is rebuilt every 3 h.
+  // ---- Freshness: "synced <rel> · built <rel>" in the footer + staleness banner, from api/v1/meta.json ----
+  // The HTML carries no wall-clock value (two builds of one index revision are byte-identical except meta.json),
+  // so both times come from meta.json, fetched page-relatively via <body data-root>. Thresholds mirror
+  // config/thresholds.toml (banner_amber_hours, banner_red_days); tests/unit/freshness.test.mts fails when they
+  // diverge. The banner reference is built_at (doc 11:347, criterion 5: "Setting built_at back 40 h ... shows the
+  // amber banner"), not the index commit date: the index may legitimately be quiet for days.
+  // Any failure (no meta.json, bad JSON, bad timestamps): no banner, the footer keeps its absolute text.
   var BANNER_AMBER_HOURS = 36;
   var BANNER_RED_DAYS = 7;
   var HOUR = 3600000;
@@ -33,15 +36,26 @@
     if (ms < 2 * DAY) return Math.round(ms / HOUR) + ' h ago';
     return Math.round(ms / DAY) + ' d ago';
   }
-  (function freshness() {
+  var RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+  function stamp(v) { return typeof v === 'string' && RFC3339.test(v) && !isNaN(Date.parse(v)) ? Date.parse(v) : NaN; }
+  function applyMeta(meta) {
+    if (!meta || typeof meta !== 'object') return;
     var now = Date.now();
-    document.querySelectorAll('[data-freshness] time[data-rel]').forEach(function (t) {
-      var ts = Date.parse(t.getAttribute('datetime') || '');
-      if (isNaN(ts)) return; // keep the absolute text
-      t.setAttribute('title', t.textContent || '');
-      t.textContent = relText(now - ts);
-    });
-    var built = Date.parse(document.body.getAttribute('data-built-at') || '');
+    var synced = stamp(meta.index_synced_at);
+    var built = stamp(meta.built_at);
+    var live = document.querySelector('[data-freshness-live]');
+    function part(label, iso, ms) {
+      var t = document.createElement('time');
+      t.setAttribute('datetime', iso);
+      t.setAttribute('title', iso);
+      t.textContent = relText(now - ms);
+      live.appendChild(document.createTextNode(' · ' + label + ' '));
+      live.appendChild(t);
+    }
+    if (live) {
+      if (!isNaN(synced)) part('synced', meta.index_synced_at, synced);
+      if (!isNaN(built)) part('built', meta.built_at, built);
+    }
     var banner = document.getElementById('freshness-banner');
     if (!banner || isNaN(built)) return;
     var age = now - built;
@@ -52,6 +66,14 @@
       ? 'This site was last rebuilt ' + relText(age) + '. Its data is stale and may no longer match the Alire index.'
       : 'This site was last rebuilt ' + relText(age) + '. Recent index changes may not be shown yet.';
     banner.hidden = false;
+  }
+  (function freshness() {
+    var rootRel = document.body.getAttribute('data-root') || '';
+    if (!/^(\.\/|(\.\.\/)+)$/.test(rootRel) || typeof fetch !== 'function') return;
+    fetch(rootRel + 'api/v1/meta.json', { cache: 'no-cache', credentials: 'same-origin' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(applyMeta)
+      .catch(function () { /* offline / blocked / bad JSON: keep the deterministic absolute footer, no banner */ });
   })();
 
   // ---- "/" focuses the header search (the /crates island handles its own shortcut) ----

@@ -4,6 +4,7 @@
 // pattern-checked, the checksum must be sha256:<64 hex>, the date must be RFC 3339 UTC.
 import { FetchError, type Fetcher } from './fetch.mts';
 import { compareVersions } from './semver.mts';
+import { isIsoSeconds } from '../../src/lib/dates.ts';
 
 export const RELEASES_URL = 'https://api.github.com/repos/alire-project/alire/releases?per_page=30';
 export const DOWNLOAD_PREFIX = 'https://github.com/alire-project/alire/releases/download/';
@@ -23,7 +24,6 @@ export const isAllowedDownloadUrl = (u: unknown): u is string => {
   } catch { return false; }
 };
 
-const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const TAG = /^v?(\d+\.\d+\.\d+)$/; // stable tags only: no prerelease suffix, not "nightly"
 const NAME = /^[A-Za-z0-9._+-]{1,120}$/;
 const SHA256 = /^sha256:([0-9a-f]{64})$/;
@@ -50,7 +50,7 @@ export function normalizeReleases(raw: unknown, max = 3): { releases: Release[];
     if (r === null || typeof r !== 'object') continue;
     if (r.draft !== false || r.prerelease !== false) continue;
     const tag = typeof r.tag_name === 'string' ? TAG.exec(r.tag_name) : null;
-    if (!tag || typeof r.published_at !== 'string' || !RFC3339.test(r.published_at) || Number.isNaN(Date.parse(r.published_at))) continue;
+    if (!tag || !isIsoSeconds(r.published_at)) continue;
     const assets: Asset[] = [];
     for (const a of Array.isArray(r.assets) ? r.assets : []) {
       const name = a?.name;
@@ -99,7 +99,7 @@ export async function loadInstall(opts: { fetcher: Fetcher; token?: string; fetc
     reason = e.message;
   }
   // The cache date must be a real instant (round-trips) and not after this fetch: anything else is not a dated last-good copy.
-  const dated = (v: unknown) => typeof v === 'string' && RFC3339.test(v) && Number.isFinite(Date.parse(v)) && new Date(Date.parse(v)).toISOString().replace('.000Z', 'Z') === v && Date.parse(v) <= Date.parse(fetchedAt);
+  const dated = (v: unknown) => isIsoSeconds(v) && Date.parse(v) <= Date.parse(fetchedAt);
   if (cache && dated(cache.fetched_at) && Array.isArray(cache.releases)) {
     const { releases, dropped } = normalizeReleases(cache.releases);
     if (releases.length > 0) return { data: { status: 'cached', as_of: cache.fetched_at, releases }, dropped, slim: null, reason, cachedAt: cache.fetched_at };

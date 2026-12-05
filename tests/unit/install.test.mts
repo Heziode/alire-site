@@ -124,3 +124,21 @@ test('loadInstall: a cache dated in the future of the fetch, or not a real insta
   const ok = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2026-12-05T10:00:00Z', releases } });
   assert.equal(ok.data.status, 'cached', 'equal to the fetch instant is allowed');
 });
+
+test('N1: install dates go through the shared round-trip check (impossible calendar dates rejected, real leap day kept)', async () => {
+  const down = fixtureFetcher({});
+  const releases = [{ tag_name: 'v2.1.0', draft: false, prerelease: false, published_at: '2024-02-29T00:00:00Z', assets: [] }];
+  const bad = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2025-02-29T00:00:00Z', releases } });
+  assert.equal(bad.data.status, 'unavailable', '2025 is not a leap year');
+  assert.match(bad.reason!, /cached copy rejected/);
+  const leap = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2024-02-29T00:00:00Z', releases } });
+  assert.equal(leap.data.status, 'cached');
+  assert.equal(leap.data.as_of, '2024-02-29T00:00:00Z');
+  // a release published on an impossible date is ignored like any other bad date; a real leap day is kept
+  const r = { draft: false, prerelease: false, assets: [] };
+  assert.deepEqual(normalizeReleases([
+    { ...r, tag_name: 'v1.0.0', published_at: '2026-02-30T00:00:00Z' },
+    { ...r, tag_name: 'v1.0.1', published_at: '2025-02-29T00:00:00Z' },
+    { ...r, tag_name: 'v1.0.2', published_at: '2024-02-29T00:00:00Z' },
+  ]).releases.map((x) => x.version), ['1.0.2']);
+});

@@ -69,6 +69,48 @@ test('indexRow: age of the head commit at the fetch instant; invalid or future d
   assert.deepEqual(indexRow('b', 'not a date', T), { name: 'Alire index', state, dataAt: null, age: AGE_UNAVAILABLE });
 });
 
+// N1 (review R2): Date.parse normalizes impossible calendar dates (2026-02-30 -> 2026-03-02); every row must reject
+// them through the shared round-trip check (src/lib/dates.ts isIsoSeconds) instead of showing an age.
+const FEB30 = '2026-02-30T00:00:00Z';
+const LEAP_BAD = '2025-02-29T00:00:00Z'; // 2025 is not a leap year
+const LEAP_OK = '2024-02-29T00:00:00Z';
+
+test('N1 ageBetween: an impossible calendar date is invalid (throws), a real leap day is not', () => {
+  assert.throws(() => ageBetween(FEB30, '2026-03-05T00:00:00Z'), /invalid timestamps/);
+  assert.throws(() => ageBetween(LEAP_BAD, '2025-03-05T00:00:00Z'), /invalid timestamps/);
+  assert.throws(() => ageBetween(T, FEB30), /invalid timestamps/);
+  assert.equal(ageBetween(LEAP_OK, '2024-03-01T00:00:00Z'), '24 h');
+});
+
+test('N1 indexRow: impossible calendar dates degrade the row; a real leap day gets its exact age', () => {
+  const state = 'Branch b; the sync time is in the footer of this page';
+  assert.deepEqual(indexRow('b', FEB30, T), { name: 'Alire index', state, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(indexRow('b', LEAP_BAD, T), { name: 'Alire index', state, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(indexRow('b', LEAP_OK, '2024-03-01T00:00:00Z'), { name: 'Alire index', state, dataAt: LEAP_OK, age: '24 h' });
+  // an impossible fetch instant cannot give an age either (the data date itself stays shown)
+  assert.deepEqual(indexRow('b', T, FEB30), { name: 'Alire index', state, dataAt: T, age: AGE_UNAVAILABLE });
+});
+
+test('N1 pendingRow: impossible calendar snapshot dates degrade the row; a real leap day gets its exact age', () => {
+  const base = { status: { ok: false, source: 'cache' as const } };
+  assert.deepEqual(pendingRow({ ...base, snapshot: { snapshot_at: FEB30 }, checked_at: T }),
+    { name: 'Pending submissions', state: PENDING_SOURCE_TEXT.cache, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(pendingRow({ ...base, snapshot: { snapshot_at: LEAP_BAD }, checked_at: T }),
+    { name: 'Pending submissions', state: PENDING_SOURCE_TEXT.cache, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(pendingRow({ ...base, snapshot: { snapshot_at: LEAP_OK }, checked_at: '2024-03-02T00:00:00Z' }),
+    { name: 'Pending submissions', state: PENDING_SOURCE_TEXT.cache, dataAt: LEAP_OK, age: '2 d' });
+});
+
+test('N1 installRow: impossible calendar dates degrade the row (cached as_of and live fetch instant); a real leap day gets its exact age', () => {
+  const cachedText = 'Last good copy kept from an earlier build (the GitHub API was unavailable)';
+  const liveText = 'Live: fetched from the GitHub API during this build';
+  assert.deepEqual(installRow({ status: 'cached', as_of: FEB30 }, T), { name: 'alr releases', state: cachedText, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(installRow({ status: 'cached', as_of: LEAP_BAD }, T), { name: 'alr releases', state: cachedText, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(installRow({ status: 'cached', as_of: LEAP_OK }, '2024-02-29T03:00:00Z'), { name: 'alr releases', state: cachedText, dataAt: LEAP_OK, age: '3 h' });
+  assert.deepEqual(installRow({ status: 'ok', as_of: null }, FEB30), { name: 'alr releases', state: liveText, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(installRow({ status: 'ok', as_of: null }, LEAP_OK), { name: 'alr releases', state: liveText, dataAt: LEAP_OK, age: 'less than 1 min' });
+});
+
 test('actual fallback path: API down + a releases cache dated in the future -> the build goes on, the status row says unavailable', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'status-cache-'));
   try {

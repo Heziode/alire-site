@@ -8,6 +8,7 @@ import type { Fetcher } from './fetch.mts';
 import { loadInstall, type InstallData } from './install.mts';
 import { isoSeconds, refreshPending, type PendingSource, type Snapshot } from './pending.mts';
 import { staleAt } from '../../src/lib/pending.ts';
+import { isIsoSeconds } from '../../src/lib/dates.ts';
 
 export interface Degraded { feature: 'install' | 'pending' | 'degraded-state'; reason: string; since: string }
 export interface PendingData {
@@ -32,14 +33,8 @@ function writeAtomic(p: string, text: string) {
   renameSync(`${p}.tmp`, p);
 }
 
-const ISO_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
-
-/** Total (never throws): a real RFC 3339 UTC instant with seconds, i.e. it parses AND round-trips (rejects 2026-02-30, 25:00, 99-99). */
-export function isIsoSeconds(v: unknown): v is string {
-  if (typeof v !== 'string' || !ISO_SECONDS.test(v)) return false;
-  const t = Date.parse(v);
-  return Number.isFinite(t) && new Date(t).toISOString().replace('.000Z', 'Z') === v;
-}
+/** The one shared instant check (src/lib/dates.ts), re-exported for the existing callers and tests. */
+export { isIsoSeconds };
 
 /**
  * degraded-state.json: a plain object whose every value is a real RFC 3339 UTC instant with seconds; anything else = null.

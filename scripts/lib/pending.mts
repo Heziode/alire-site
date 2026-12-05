@@ -5,6 +5,7 @@
 // shape); titles, bodies, branches, labels, logins and file paths never do.
 import { parse as parseToml } from 'smol-toml';
 import { FetchError, type Fetcher } from './fetch.mts';
+import { isIsoSeconds } from '../../src/lib/dates.ts';
 
 export const REPO = 'alire-project/alire-index';
 export const API = `https://api.github.com/repos/${REPO}`;
@@ -15,7 +16,6 @@ const SHA = /^[a-f0-9]{40}$/;
 const WEBRE = WEB.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 const JOB = new RegExp(`^${WEBRE}/actions/runs/[1-9][0-9]*/job/[1-9][0-9]*$`);
 const CHECK = new RegExp(`^${WEBRE}/(?:actions/runs/[1-9][0-9]*/job|runs)/[1-9][0-9]*$`);
-const TIMESTAMP = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/;
 export const BANDS = ['< 1 d', '1–7 d', '7–30 d', '> 30 d'] as const;
 const KINDS = new Set(['new-crate', 'new-version', 'modification']);
 export const ACTORS: Record<string, string> = {
@@ -85,10 +85,8 @@ export class GitHub {
 }
 
 export function timestamp(value: unknown): number {
-  if (typeof value !== 'string' || !TIMESTAMP.test(value)) throw new DataError('invalid timestamp');
-  const ms = Date.parse(value);
-  if (!Number.isFinite(ms) || new Date(ms).toISOString().replace('.000Z', 'Z') !== value) throw new DataError('invalid timestamp');
-  return ms;
+  if (!isIsoSeconds(value)) throw new DataError('invalid timestamp');
+  return Date.parse(value);
 }
 
 export function ageBand(createdAt: unknown, now: Date): string {

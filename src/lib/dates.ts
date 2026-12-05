@@ -4,6 +4,19 @@
 /** Releases first added before this day carry the 2019/2020 mass-import date, not a real publication date. */
 export const MIGRATION_CUTOFF = '2020-09-01';
 
+const ISO_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/**
+ * Total (never throws): a real RFC 3339 UTC instant with seconds (YYYY-MM-DDTHH:MM:SSZ), i.e. it matches the pattern,
+ * parses AND round-trips to the same text. Date.parse alone normalizes impossible dates (2026-02-30 -> March 2), so the
+ * round trip is what rejects 2026-02-30, 2025-02-29, 25:00 or 99-99. The one shared check for every such date.
+ */
+export function isIsoSeconds(v: unknown): v is string {
+  if (typeof v !== 'string' || !ISO_SECONDS.test(v)) return false;
+  const t = Date.parse(v);
+  return Number.isFinite(t) && new Date(t).toISOString().replace('.000Z', 'Z') === v;
+}
+
 export type ReleaseDate =
   | { kind: 'unknown'; text: string; iso: null }
   | { kind: 'migration'; text: string; iso: string }

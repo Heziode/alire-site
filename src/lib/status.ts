@@ -2,6 +2,7 @@
 // build (a snapshot's own time, the instant the build attempted the fetch), never the build clock or "now" (D15, D-J9).
 // Erasable TS only: tested directly by node:test.
 import { humanUtc } from './pending.ts';
+import { isIsoSeconds } from './dates.ts';
 
 export type PendingSourceName = 'api' | 'cache' | 'previous' | 'none';
 
@@ -19,13 +20,14 @@ const DAY = 24 * HOUR;
 
 /**
  * Whole-unit age between two RFC 3339 UTC instants, `from` <= `to`: "less than 1 min", "N min" (< 1 h), "N h" (< 48 h),
- * "N d". Floors, so an age is never overstated. Throws RangeError on an invalid instant or when `from` is after `to`
+ * "N d". Floors, so an age is never overstated. Throws RangeError on an invalid instant (not a real YYYY-MM-DDTHH:MM:SSZ
+ * calendar instant: isIsoSeconds, so 2026-02-30 is rejected, never normalized to March 2) or when `from` is after `to`
  * (a source dated in the future of the fetch is a data bug; the validators upstream reject it, this never hides it).
  */
 export function ageBetween(from: string, to: string): string {
+  if (!isIsoSeconds(from) || !isIsoSeconds(to)) throw new RangeError(`invalid timestamps ${JSON.stringify([from, to])}`);
   const a = Date.parse(from);
   const b = Date.parse(to);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) throw new RangeError(`invalid timestamps ${JSON.stringify([from, to])}`);
   const ms = b - a;
   if (ms < 0) throw new RangeError(`timestamp ${JSON.stringify(from)} is after ${JSON.stringify(to)}`);
   if (ms < MIN) return 'less than 1 min';
@@ -55,15 +57,16 @@ export interface InstallInput {
 }
 
 export const AGE_UNAVAILABLE = 'unavailable (date invalid or in the future)';
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 /**
  * A data source row never throws: a bad date is a property of that source, shown as such, and must not fail the build.
- * An invalid `dataAt` is not displayed (null); an invalid or future one has age AGE_UNAVAILABLE.
+ * An invalid `dataAt` (not a real calendar instant, e.g. 2026-02-30T00:00:00Z) is not displayed (null) and has age
+ * AGE_UNAVAILABLE; a valid one in the future of `fetchedAt`, or an invalid `fetchedAt`, keeps its date with age
+ * AGE_UNAVAILABLE (ageBetween's RangeError).
  */
 function dated(name: string, state: string, dataAt: string | null, fetchedAt: string): SourceRow {
   if (dataAt === null) return { name, state, dataAt: null, age: null };
-  if (!INSTANT.test(dataAt) || !Number.isFinite(Date.parse(dataAt))) return { name, state, dataAt: null, age: AGE_UNAVAILABLE };
+  if (!isIsoSeconds(dataAt)) return { name, state, dataAt: null, age: AGE_UNAVAILABLE };
   try { return { name, state, dataAt, age: ageBetween(dataAt, fetchedAt) }; } catch (e) {
     if (e instanceof RangeError) return { name, state, dataAt, age: AGE_UNAVAILABLE };
     throw e;

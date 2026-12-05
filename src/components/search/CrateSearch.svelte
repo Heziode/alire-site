@@ -65,7 +65,8 @@
   // ?page beyond the last page shows the last page (the URL is only rewritten on the next commit).
   const curPage = $derived(clampPage(page, pages));
   const shown = $derived(results.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE));
-  const showPanel = $derived(open && query.trim() !== '' && status === 'ready' && dropdown.length > 0);
+  // Options are shown (and so selectable by click, hover or Enter) only while they were computed from the text now in the input.
+  const showPanel = $derived(open && query.trim() !== '' && query === dropQuery && status === 'ready' && dropdown.length > 0);
   const hasText = $derived(query.trim() !== '');
   // Filter-only/empty queries are always A-Z: show that instead of a misleading 'Relevance'.
   const relevanceAvailable = $derived(parseQuery(query).text !== '');

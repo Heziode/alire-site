@@ -1,15 +1,17 @@
 // L4B: live search autocomplete (the Svelte island) on the home page and the search page.
-// Live-index rule (D-J14): no literal count, no pinned commit, no named crate. The oracle is recomputed from the published
-// index (api/v1/search-minisearch.json) with the same grammar code the island runs.
+// Runs on the FIXTURE site (:4323, built by scripts/build-fixture.mjs) which adds ten synthetic crates named zzqa_* (tests/fixtures/external/routes.mts):
+// no live crate is named or counted (D-J14). The oracle is recomputed from the fixture's published index with the island's own grammar code.
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { SUB, watch } from './helpers';
+import { FIX as SUB, watch } from './helpers';
+import { SEARCH_CRATES, SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 import { allDocs, loadIndex, search } from '../../src/lib/search/grammar.ts';
 
-const ms = loadIndex(readFileSync('dist/api/v1/search-minisearch.json', 'utf8'));
+const ms = loadIndex(readFileSync('.fixture-build/dist/api/v1/search-minisearch.json', 'utf8'));
 const docs = allDocs(ms);
 const expectedFor = (q: string, sort: 'relevance' | 'name-asc' = 'relevance') => search(ms, docs, q, sort).slice(0, 8).map((d) => d.name);
-const Q = 'ha';
+const Q = SEARCH_PREFIX;
+const Q2 = `${SEARCH_PREFIX}_a`; // a second, narrower query over the same fixture crates
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -31,8 +33,9 @@ async function ready(page: Page, path: string) {
   await page.waitForLoadState('networkidle');
 }
 
-test('oracle precondition: the fixture index has at least 3 crates matching "ha" (else add fixture crates whose names start with "ha")', () => {
-  expect(expectedFor(Q).length).toBeGreaterThanOrEqual(3);
+test('oracle precondition: the fixture crates zzqa_* are in the index and every one of them matches the prefix query (10 > the 8 shown)', () => {
+  expect(expectedFor(Q).length).toBe(8);
+  expect(search(ms, docs, Q, 'relevance').filter((d) => SEARCH_CRATES.includes(d.name)).length).toBe(SEARCH_CRATES.length);
 });
 
 for (const p of pages) {
@@ -194,7 +197,7 @@ for (const p of pages) {
     test('Enter with no active option: encoded query goes to the search page (home) / stays and closes the list (search page)', async ({ page }) => {
       await ready(page, p.path);
       const b = box(page);
-      const q = 'ha #spark & é';
+      const q = `${Q} #spark & é`;
       await b.fill(q);
       await b.press('Enter');
       if (p.compact) {
@@ -269,9 +272,9 @@ test('home: typing does not touch the URL or history (the box hands over to the 
 
 test('home: the Search button hands the query to the search page', async ({ page }) => {
   await ready(page, '');
-  await box(page).fill('hal');
+  await box(page).fill(Q + '_a');
   await page.getByRole('button', { name: 'Search', exact: true }).first().click();
-  await page.waitForURL(`${SUB}search.html?q=hal`);
+  await page.waitForURL(`${SUB}search.html?q=${Q2}`);
 });
 
 test('search page: ?q= is kept in sync (debounced), Back/Forward restores query and suggestions', async ({ page }) => {
@@ -281,15 +284,15 @@ test('search page: ?q= is kept in sync (debounced), Back/Forward restores query 
   await expect(page).toHaveURL(`${SUB}search.html?q=${Q}`, { timeout: 250 + 500 });
   await b.press('Enter'); // commit: the typed entry is final
   await b.fill('');
-  await b.pressSequentially('hal', { delay: 20 });
-  await expect(page).toHaveURL(`${SUB}search.html?q=hal`, { timeout: 250 + 500 });
+  await b.pressSequentially(Q2, { delay: 20 });
+  await expect(page).toHaveURL(`${SUB}search.html?q=${Q2}`, { timeout: 250 + 500 });
   await page.goBack();
   await expect(b).toHaveValue(Q);
   await page.goForward();
-  await expect(b).toHaveValue('hal');
+  await expect(b).toHaveValue(Q2);
   await b.press('ArrowDown');
   await expect(options(page).first()).toBeVisible();
-  expect(await names(page)).toEqual(expectedFor('hal', 'relevance'));
+  expect(await names(page)).toEqual(expectedFor(Q2, 'relevance'));
 });
 
 test('search page: ?s= deep link (the prototype parameter) fills the box and the suggestions work', async ({ page }) => {
@@ -301,9 +304,9 @@ test('search page: ?s= deep link (the prototype parameter) fills the box and the
 });
 
 test('the header search on a crate page stays a plain GET form with no island', async ({ page }) => {
-  const html = await (await page.request.get(SUB + 'crates/hal.html')).text();
+  const html = await (await page.request.get(`${SUB}crates/${SEARCH_CRATES[0]}.html`)).text();
   expect(html).not.toContain('<astro-island');
-  await page.goto(SUB + 'crates/hal.html');
+  await page.goto(`${SUB}crates/${SEARCH_CRATES[0]}.html`);
   await expect(page.getByRole('combobox')).toHaveCount(0);
   const form = page.locator('header form[role="search"]');
   await expect(form).toHaveAttribute('method', 'get');
@@ -311,7 +314,7 @@ test('the header search on a crate page stays a plain GET form with no island', 
 });
 
 test.describe('pages without the island ship no framework JS', () => {
-  for (const path of ['install.html', 'tags.html', 'publish/pending.html', 'docs/', 'crates/hal.html']) {
+  for (const path of ['install.html', 'tags.html', 'publish/pending.html', 'docs/', `crates/${SEARCH_CRATES[0]}.html`]) {
     test(path, async ({ page }) => {
       const res = await page.request.get(SUB + path);
       expect(res.status()).toBe(200);
@@ -321,3 +324,50 @@ test.describe('pages without the island ship no framework JS', () => {
     });
   }
 });
+
+for (const p of pages) {
+  test(`${p.name}: a click on a suggestion of the OLD text, made before the debounce fires, opens nothing`, async ({ page }) => {
+    await ready(page, p.path);
+    const b = box(page);
+    await b.fill(Q);
+    await expect(options(page).first()).toBeVisible();
+    // an option that matches the old text only
+    const newQ = `${Q}_beta`;
+    const newTop = expectedFor(newQ);
+    const oldTop = expectedFor(Q);
+    const idx = oldTop.findIndex((n) => !newTop.includes(n));
+    expect(idx, 'fixture: some old suggestion must not match the new text').toBeGreaterThanOrEqual(0);
+    const oldOnly = oldTop[idx];
+    const r = (await options(page).nth(idx).boundingBox())!;
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    // In ONE task (the 250 ms timer cannot fire inside it): change the text, let Svelte flush, then click whatever is under the old option.
+    const hit = await page.evaluate(async ({ x, y, v }) => {
+      const input = document.querySelector('[role="combobox"]') as HTMLInputElement;
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      await new Promise<void>((res) => queueMicrotask(res));
+      const el = document.elementFromPoint(x, y);
+      const inList = !!el?.closest('[role="option"]');
+      (el as HTMLElement | null)?.click();
+      return inList;
+    }, { x, y, v: newQ });
+    expect(hit, 'stale options must not be hit-testable while the text differs from what they were computed for').toBe(false);
+    await page.waitForTimeout(600); // debounce fired: the list now belongs to the new text
+    expect(page.url()).not.toContain(oldOnly);
+    await expect(b).toHaveValue(newQ);
+    expect(await names(page)).toEqual(newTop);
+  });
+
+  test(`${p.name}: Enter pressed before the debounce fires does not open a suggestion of the old text`, async ({ page }) => {
+    await ready(page, p.path);
+    const b = box(page);
+    await b.fill(Q);
+    await expect(options(page).first()).toBeVisible();
+    await b.press('ArrowDown');
+    await b.evaluate((el: HTMLInputElement, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, `${Q}_beta`);
+    await b.press('Enter'); // no active option for the new text: query handed on, never the old active crate
+    await page.waitForTimeout(400);
+    expect(page.url()).not.toMatch(/\/crates\/zzqa_/);
+  });
+}

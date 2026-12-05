@@ -139,3 +139,15 @@ export function readmeFixture(candidates: Candidate[]): { routes: Record<string,
   }
   return { routes, scenarios };
 }
+
+// ---- Search autocomplete fixtures (L4B). Ten SYNTHETIC crates whose names start with a prefix no real crate uses, so the
+// e2e suggestion tests query SEARCH_PREFIX and never depend on what the live index holds (D-J14). More than 8 on purpose
+// (the dropdown shows the top 8); the first has a long description (one truncated line) and every crate has tags.
+export const SEARCH_PREFIX = 'zzqa';
+export const SEARCH_CRATES = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa'].map((s) => `${SEARCH_PREFIX}_${s}`);
+const LONG = 'A deliberately long description for the autocomplete fixture crate, repeated until it cannot fit on one line of the dropdown: '.repeat(3).trim();
+export function searchManifests() {
+  return SEARCH_CRATES.map((name, i) =>
+    parseManifest(`${name}-1.${i}.0.toml`, name, `1.${i}.0`,
+      `name = "${name}"\nversion = "1.${i}.0"\ndescription = "${i === 0 ? LONG : `Synthetic autocomplete crate ${i}`}"\ntags = ["${SEARCH_PREFIX}", "fixture"]\n[origin]\nurl = "https://fixture-owner.example/${name}-1.${i}.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, SEARCH_PREFIX.slice(0, 2)));
+}

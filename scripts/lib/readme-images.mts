@@ -1,5 +1,5 @@
 // Relative images of a README (D-J23, increment 4): which repository path a reference means, what bytes are accepted, and where the
-// self-hosted copy lives. Pure functions, no I/O. The copy is served from the site's own origin (/readme-assets/<sha256>.<ext>):
+// self-hosted copy lives. Pure functions, no I/O. The copy is served from the site's own origin (/readme-assets/<ext>/<sha256>.<ext>):
 // a visitor's browser never contacts the forge (G2-D7, tools/check-third-party.mjs).
 import { COMMIT, TRUSTED_HOSTS, type Repo } from './readme.mts';
 
@@ -141,6 +141,11 @@ export function sniffImage(bytes: Uint8Array): Sniffed | { reason: string } {
   return { type, ext: FILE_EXT[type], width: dims.width, height: dims.height };
 }
 
-/** Public path of the copy of `sha256` (hex): content-addressed, so two READMEs with the same picture share one file. */
-export const assetFile = (sha256: string, ext: string): string => `${sha256}.${ext}`;
+/**
+ * Public path of the copy of `sha256` (hex): content-addressed, so two READMEs with the same picture share one file. One directory per
+ * format (`png/<sha256>.png`): the `_headers` rules that give each format its exact Content-Type then need only a TRAILING splat
+ * (`/readme-assets/png/*`), the one pattern form both Cloudflare Pages and Netlify are assumed to share (scripts/write-headers.mjs).
+ * `assetFile` is relative to ASSET_DIR.
+ */
+export const assetFile = (sha256: string, ext: string): string => `${ext}/${sha256}.${ext}`;
 export const assetPath = (sha256: string, ext: string): string => `/${ASSET_DIR}/${assetFile(sha256, ext)}`;

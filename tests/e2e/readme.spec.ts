@@ -60,7 +60,7 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   // the relative image is a copy served by the site itself (self-hosted, content-addressed), not a link and not a third-party <img>
   const logo = readme.getByRole('img', { name: 'logo' });
   await expect(logo).toHaveCount(1);
-  await expect(logo).toHaveAttribute('src', /^(\.\.\/)+readme-assets\/[0-9a-f]{64}\.png$/);
+  await expect(logo).toHaveAttribute('src', /^(\.\.\/)+readme-assets\/png\/[0-9a-f]{64}\.png$/);
   await expect(logo).toHaveAttribute('loading', 'lazy');
   await expect(logo).toHaveAttribute('decoding', 'async');
   await expect(logo).toHaveAttribute('width', '1');
@@ -216,7 +216,7 @@ test('images: the four formats, a decorative image and linked images are <img> o
     srcset: i.getAttribute('srcset'), sameOrigin: new URL(i.currentSrc || i.src).origin === location.origin, linked: !!i.closest('a'),
   })));
   for (const f of facts) {
-    expect(f.src).toMatch(/^(\.\.\/)+readme-assets\/[0-9a-f]{64}\.(png|jpg|gif|webp)$/);
+    expect(f.src).toMatch(/^(\.\.\/)+readme-assets\/(png|jpg|gif|webp)\/[0-9a-f]{64}\.\2$/);
     expect(f.alt).not.toBeNull();
     expect([f.loading, f.decoding, f.w, f.h, f.srcset, f.sameOrigin]).toEqual(['lazy', 'async', '1', '1', null, true]);
   }
@@ -232,7 +232,7 @@ test('images: the four formats, a decorative image and linked images are <img> o
   await expect.poll(() => imgs.evaluateAll((els) => (els as HTMLImageElement[]).every((i) => i.complete && i.naturalWidth === 1))).toBe(true);
   const rel = await page.goto(releaseUrl(c));
   expect(rel!.status()).toBe(200);
-  await expect(page.locator('[data-readme] img').first()).toHaveAttribute('src', /^(\.\.\/){2}readme-assets\/[0-9a-f]{64}\.[a-z]+$/);
+  await expect(page.locator('[data-readme] img').first()).toHaveAttribute('src', /^(\.\.\/){2}readme-assets\/([a-z]+)\/[0-9a-f]{64}\.\2$/);
   w.assertClean();
 });
 
@@ -244,6 +244,8 @@ test('images: every self-hosted copy is served with its exact image type, nosnif
   for (const [ext, type] of Object.entries(types)) {
     const src = srcs.find((s) => s.endsWith(`.${ext}`));
     expect(src, ext).toBeDefined();
+    // one directory per format: the type rule is `/readme-assets/<ext>/*` (a trailing splat only, see write-headers.mjs)
+    expect(new URL(src!).pathname, ext).toMatch(new RegExp(`/readme-assets/${ext}/[0-9a-f]{64}\\.${ext}$`));
     const res = await request.get(src!);
     expect(res.status(), ext).toBe(200);
     const h = res.headers();

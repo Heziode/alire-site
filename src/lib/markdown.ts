@@ -158,13 +158,33 @@ function pinRelativeUrls(base: string) {
  * root-absolute `/a.png` has become a repo path. Only marked images are ever fetched or inlined; absolute (any scheme, `//host`, `/path`,
  * backslash) references stay what they were: links.
  */
-function markRelativeImages(relative: WeakSet<object>) {
+function markRelativeImages(relative: WeakSet<object>, unsafe: WeakMap<object, string>) {
   return (tree: any) => {
     visit(tree, 'element', (node: any) => {
       const v = node.tagName === 'img' ? node.properties?.src : null;
-      if (typeof v === 'string' && v.trim() !== '' && !/^\s*[/\\#]/.test(v) && !SCHEME.test(v.trim())) relative.add(node);
+      if (typeof v !== 'string' || v.trim() === '' || /^\s*[/\\#]/.test(v) || SCHEME.test(v.trim())) return;
+      if (hidesTraversal(v)) unsafe.set(node, v);
+      else relative.add(node);
     });
   };
+}
+
+/**
+ * A relative path AS WRITTEN (before any URL normalization) whose meaning a URL parser would change behind our back: a segment that is
+ * not literally `.`/`..` but decodes (once) to one (`%2e%2e`, `%2E%2E`, `.%2e`, `%2e.`), a segment that decodes to a slash or backslash
+ * (`%2f`, `%5c`), a literal backslash, or malformed percent-encoding. Literal `./` and `../` are ordinary relative syntax (resolved by
+ * pinnedUrl, refused when they leave the repository). Only the path is checked: a query or fragment is refused later (imagePathOf).
+ */
+function hidesTraversal(src: string): boolean {
+  const path = src.replace(/[?#].*$/s, '');
+  if (path.includes('\\')) return true;
+  for (const seg of path.split('/')) {
+    if (seg === '.' || seg === '..') continue;
+    let d: string;
+    try { d = decodeURIComponent(seg); } catch { return true; }
+    if (d === '.' || d === '..' || /[/\\]/.test(d)) return true;
+  }
+  return false;
 }
 
 function checkboxesAsText() {
@@ -190,11 +210,15 @@ export interface ReadmeImageAsset { src: string; width: number | null; height: n
  * fetch. Runs after sanitize: these attributes are ours, never the author's. An image whose alt is empty inside a link would leave
  * the link without an accessible name: it gets the label "image" (the one a linked remote image gets, remoteImagesAsLinks).
  */
-function inlineImages(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>, relative: WeakSet<object>) {
+function inlineImages(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>, relative: WeakSet<object>, unsafe: WeakMap<object, string>) {
   const walk = (node: any, inLink: boolean) => {
     for (const child of node.children ?? []) {
       if (child.type !== 'element') continue;
       if (child.tagName === 'img') {
+        // a traversal hidden by encoding: reported to the data step AS WRITTEN (un-normalized, so imagePathOf refuses it: bad_path, no
+        // request) and never inlined, whatever copies exist; it keeps the link rendering of an image without a copy
+        const raw = unsafe.get(child);
+        if (raw !== undefined) { refs.add(base + raw); continue; }
         const src = child.properties?.src;
         if (typeof src !== 'string' || !src.startsWith(base) || !relative.has(child)) continue;
         refs.add(src);
@@ -225,6 +249,7 @@ function readmeRel() {
 
 function makeReadmeProcessor(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>) {
   const relative = new WeakSet<object>();
+  const unsafe = new WeakMap<object, string>();
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -233,10 +258,10 @@ function makeReadmeProcessor(base: string, images: Readonly<Record<string, Readm
     .use(headingIds)
     .use(rehypeSanitize, readmeSchema)
     .use(prefixFragments)
-    .use(markRelativeImages, relative)
+    .use(markRelativeImages, relative, unsafe)
     .use(pinRelativeUrls, base)
     .use(checkboxesAsText)
-    .use(inlineImages, base, images, refs, relative)
+    .use(inlineImages, base, images, refs, relative, unsafe)
     .use(remoteImagesAsLinks)
     .use(readmeRel)
     .use(obfuscateEmails)

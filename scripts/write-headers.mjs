@@ -69,13 +69,31 @@ export function buildCsp({ scriptHashes, styleHashes }) {
   ].join('; ');
 }
 
-/** README image copies (/readme-assets/<sha256>.<ext>, scripts/lib/readme-images.mts): the exact type per extension, no sniffing, and a
- * navigated copy can never run anything. Order matters to nothing: every matching rule applies. */
+/**
+ * The ONLY rule patterns this file writes, and the only ones tests/support/serve.mjs accepts: a root-absolute path that is either exact
+ * (no `*`) or ends with ONE trailing splat `/*` (prefix match). No mid-segment or repeated splat (`/a/*.png`), no `:placeholder`, no
+ * scheme/host, no query, fragment or whitespace. Assumed to be the subset Cloudflare Pages and Netlify read the same way (not verified
+ * against their documentation here: no local copy; see docs/data-model.md, Images).
+ */
+export const PORTABLE_PATTERN = /^\/(?:[A-Za-z0-9._~-]+\/)*(?:[A-Za-z0-9._~-]+|\*)?$/;
+export const isPortablePattern = (p) => typeof p === 'string' && PORTABLE_PATTERN.test(p);
+/** Does `pattern` (portable) match the site path `path`: exact, or `/prefix/*` = everything under `/prefix/`. */
+export function patternMatches(pattern, path) {
+  if (!isPortablePattern(pattern)) throw new Error(`_headers pattern ${JSON.stringify(pattern)} is outside the portable subset (exact path or one trailing /*)`);
+  return pattern.endsWith('/*') ? path.startsWith(pattern.slice(0, -1)) : path === pattern;
+}
+
+/** README image copies (/readme-assets/<ext>/<sha256>.<ext>, scripts/lib/readme-images.mts): the exact type per format directory, no
+ * sniffing, and a navigated copy can never run anything. Order matters to nothing: every matching rule applies. */
 export const ASSET_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 export function buildHeadersFile(csp) {
-  const lines = ['/*', `  Content-Security-Policy: ${csp}`, '', '/readme-assets/*', '  X-Content-Type-Options: nosniff', '  Content-Disposition: inline', "  Content-Security-Policy: default-src 'none'; sandbox"];
-  for (const [ext, type] of Object.entries(ASSET_TYPES)) lines.push('', `/readme-assets/*.${ext}`, `  Content-Type: ${type}`);
-  return lines.join('\n') + '\n';
+  const rules = [
+    ['/*', [`Content-Security-Policy: ${csp}`]],
+    ['/readme-assets/*', ['X-Content-Type-Options: nosniff', 'Content-Disposition: inline', "Content-Security-Policy: default-src 'none'; sandbox"]],
+    ...Object.entries(ASSET_TYPES).map(([ext, type]) => [`/readme-assets/${ext}/*`, [`Content-Type: ${type}`]]),
+  ];
+  for (const [p] of rules) if (!isPortablePattern(p)) throw new Error(`_headers pattern ${JSON.stringify(p)} is outside the portable subset`);
+  return rules.map(([p, hs]) => [p, ...hs.map((h) => `  ${h}`)].join('\n')).join('\n\n') + '\n';
 }
 
 export async function computeCsp(dist) {

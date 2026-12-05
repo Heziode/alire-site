@@ -133,6 +133,10 @@ export const IMAGES_HOSTILE_MD = `# Hostile pictures
 ![moved to another host](img/redirect.png)
 ![svg](img/evil.svg)
 ![query](img/query.png?raw=true)
+![encoded dot-dot](img/sub/%2e%2e/target.png)
+![encoded DOT-DOT](img/sub/%2E%2E/target.png)
+![half-encoded dot-dot](img/sub/.%2e/target.png)
+![other half-encoded dot-dot](img/sub/%2e./target.png)
 ![escape](../../outside.png)
 ![deep escape](a/../../../outside.png)
 ![rooted](/rooted.png)
@@ -143,10 +147,14 @@ export const IMAGES_HOSTILE_STATUS: Record<string, string> = {
   'img/polyglot-trailing.png': 'bad_type', 'img/polyglot-chunk.png': 'bad_type', 'img/disguised.png': 'bad_type', 'img/huge.png': 'too_large',
   'img/bomb.png': 'bad_type', 'img/missing.png': 'not_found', 'img/broken.png': 'fetch_failed', 'img/redirect.png': 'fetch_failed',
   'img/evil.svg': 'bad_type', 'img/query.png?raw=true': 'bad_path',
+  // a dot segment hidden by percent-encoding: refused AS WRITTEN, before a URL parser turns it into img/target.png (served, valid)
+  'img/sub/%2e%2e/target.png': 'bad_path', 'img/sub/%2E%2E/target.png': 'bad_path', 'img/sub/.%2e/target.png': 'bad_path', 'img/sub/%2e./target.png': 'bad_path',
 };
 export const IMAGES_HOSTILE_FILES: Record<string, Buffer> = {
   'img/polyglot-trailing.png': POLYGLOT_TRAILING, 'img/polyglot-chunk.png': POLYGLOT_CHUNK, 'img/disguised.png': SVG_SCRIPT,
   'img/huge.png': PNG_OVERSIZED, 'img/bomb.png': PNG_BOMB, 'img/evil.svg': SVG_SCRIPT,
+  // what the encoded dot-dot references would normalize to: a VALID picture, so fetching it would show (and inline it)
+  'img/target.png': PNG_1X1,
 };
 
 /** MAX_IMAGES_PER_README + 5 distinct valid pictures. */

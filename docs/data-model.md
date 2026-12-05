@@ -114,7 +114,8 @@ What the crate and release pages show for the README, and how it gets there. Cod
   raw bytes only for a validated image, status `ok | not_found | too_large | bad_type | fetch_failed` (same retry rules as READMEs);
   images the README no longer references are pruned; the whole directory goes with the README entry (takedown, removed crate or release).
   Every build re-validates the cached bytes (a cached image that no longer validates becomes `bad_type`). Output: the copy is published as
-  `/readme-assets/<sha256>.<png|jpg|gif|webp>` (content-addressed: same bytes, same file; only files a rendered README uses; the directory
+  `/readme-assets/<ext>/<sha256>.<ext>`, `<ext>` = `png|jpg|gif|webp` (one directory per format, for the header rules below;
+  content-addressed: same bytes, same file; only files a rendered README uses; the directory
   is rebuilt by each data step and is not committed), and the `<img>` carries `alt` from the Markdown (empty stays `alt=""`, decorative;
   a linked image with empty alt is named "image"), `loading="lazy"`, `decoding="async"`, `width`/`height` read from the file header, no
   `srcset`. The `src` is root-absolute in the generated HTML and rewritten to a page-relative path by the `relative-urls` integration,
@@ -124,13 +125,25 @@ What the crate and release pages show for the README, and how it gets there. Cod
   `images` at the top level counts them over every rendered README. A failing image never fails the build or the README: it keeps its link.
   Only references that are RELATIVE as written are fetched or inlined (`markRelativeImages` marks them before the URLs are rewritten): an
   absolute image (any scheme, including an absolute `github.com/<o>/<r>/blob/<commit>/..` or raw URL of the same repo, `//host`) and a
-  root-absolute `/a.png` stay links, with no request and no status. Headers (`dist/_headers`, written by `scripts/write-headers.mjs`):
+  root-absolute `/a.png` stay links, with no request and no status. A relative reference is checked AS WRITTEN, before any URL
+  normalization (`hidesTraversal` in `src/lib/markdown.ts`): a segment that is not literally `.`/`..` but decodes once to one (`%2e%2e`,
+  `%2E%2E`, `.%2e`, `%2e.`, `%2e`), a segment that decodes to `/` or `\` (`%2f`, `%5c`), a literal backslash or malformed percent-encoding
+  is reported un-normalized and ends in `bad_path` with no request and no `<img>` (a URL parser would otherwise turn
+  `img/%2e%2e/foo.png` into `foo.png` before the path is validated). Literal `./` and `../` are ordinary relative syntax (resolved,
+  refused when they leave the repository). Headers (`dist/_headers`, written by `scripts/write-headers.mjs`):
   `/readme-assets/*` carries `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` and `Content-Security-Policy: default-src 'none';
-  sandbox` (a copy opened directly can run nothing), and `/readme-assets/*.<ext>` the exact `Content-Type` (image/png, image/jpeg, image/gif,
-  image/webp). Hosts that read `_headers` (Cloudflare Pages / Workers Static Assets, Netlify) apply all of it; a host that ignores the file
-  (GitHub Pages) is ASSUMED to serve by extension, which is right because every file is `<sha256>.<png|jpg|gif|webp>` and only validated
-  bytes are published; nosniff and the sandbox are then not guaranteed there (not verified against that host's documentation). The e2e
-  server (`tests/support/serve.mjs`) applies the generated file, and `readme.spec.ts` asserts status, type and nosniff for each format.
+  sandbox` (a copy opened directly can run nothing), and `/readme-assets/<ext>/*` the exact `Content-Type` (image/png, image/jpeg, image/gif,
+  image/webp). Every rule pattern is in a deliberately narrow subset: an exact path or ONE trailing `/*` (prefix match); no mid-segment
+  splat (`/readme-assets/*.png`), no placeholder, no host. `buildHeadersFile` refuses anything else, and the e2e server
+  (`tests/support/serve.mjs`) implements only that subset and refuses to start on any other pattern, so a test cannot pass on syntax a
+  host would ignore. What the hosts do with the file is an ASSUMPTION, not checked against their documentation (no copy of it is kept
+  in this repository, and this change was made offline): Cloudflare Pages (and Workers Static Assets) and Netlify are assumed to read
+  `_headers` at the root of the output, to treat a trailing `/*` as "everything under this prefix", to apply every matching rule, and to
+  let a rule set `Content-Type`; the per-format directories exist so that nothing beyond a trailing splat is needed. Re-check those
+  four points against the host's documentation on the day a host that reads `_headers` is chosen (RUNBOOK §7a gives the post-deploy check).
+  GitHub Pages (the current host) does not read `_headers` (it has no per-path header configuration); it is ASSUMED to type by extension,
+  which is right because every file is `<ext>/<sha256>.<ext>` and only validated bytes are published; nosniff and the sandbox are then not
+  guaranteed there. `readme.spec.ts` asserts status, the per-format path, type, nosniff, inline and the sandbox CSP for each format.
   Kill switch / override: `readme_render = false` or a crate in `readme_link_only` emit no image (no README is rendered).
 * **Status per crate** (`src/generated/readme-status.json`, no wall clock): `rendered`, `not_found`, `too_large`, `sanitizer_rejected` (parser
   error, timeout, NUL byte, output over 2 MB), `fetch_failed`, `pending` (not fetched yet: over the cap), `untrusted_host`, `no_git_origin`,

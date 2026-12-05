@@ -82,7 +82,9 @@ test('I1 imagePathOf: a pinned URL gives its repository path; query, fragment, d
 test('I1 the markdown pipeline never lets a reference leave the repository: escapes, rooted-to-host, scheme-relative and data URLs are not references', () => {
   const md = '![a](../../x.png) ![b](a/../../../x.png) ![c](//t.example/x.png) ![d](data:image/png;base64,AAAA) ![e](https://t.example/x.png) ![f](%2e%2e/%2e%2e/x.png) ![g](img/ok.png)';
   const r = renderReadmeMarkdownFull(md, BASE);
-  assert.deepEqual(r.refs, [`${BASE}img/ok.png`]);
+  // the encoded escape is reported AS WRITTEN (so the data step refuses it: bad_path), never as the URL a parser would make of it
+  assert.deepEqual(r.refs, [`${BASE}%2e%2e/%2e%2e/x.png`, `${BASE}img/ok.png`]);
+  assert.equal(imagePathOf(r.refs[0]!, BASE).ok, false);
   assert.ok(!r.html.includes('<img'), 'without a self-hosted copy nothing is an <img>');
 });
 
@@ -162,13 +164,14 @@ test('I1-I4 benign images scenario: four formats, decorative, linked images inli
     const html = Object.values(r.pages.get(name)!)[0]!.html;
     const tags = imgTags(html);
     assert.equal(tags.length, 7);
-    for (const t of tags) assert.match(t, /^<img src="\/readme-assets\/[0-9a-f]{64}\.(png|jpg|gif|webp)" alt="[^"]*" loading="lazy" decoding="async" data-readme-asset="" width="1" height="1"( title="[^"]*")?>$/);
+    for (const t of tags) assert.match(t, /^<img src="\/readme-assets\/(png|jpg|gif|webp)\/[0-9a-f]{64}\.\1" alt="[^"]*" loading="lazy" decoding="async" data-readme-asset="" width="1" height="1"( title="[^"]*")?>$/);
     assert.ok(html.includes('alt="" loading="lazy"'), 'the decorative image keeps alt=""');
     assert.ok(html.includes('>Vector picture</a>') && html.includes('>Absolute picture</a>'), 'SVG and the absolute image stay links');
     assert.ok(!/<img[^>]*(https?:)?\/\/(?!\/)/.test(html), 'no <img> of another origin');
     // content addressed: the files are the validated bytes, named by their hash
-    assert.ok(r.assets.has(`${sha256(PNG_1X1)}.png`) && r.assets.has(`${sha256(JPEG_1X1)}.jpg`) && r.assets.has(`${sha256(GIF_1X1)}.gif`) && r.assets.has(`${sha256(WEBP_1X1)}.webp`));
-    for (const [f, b] of r.assets) assert.equal(f.slice(0, 64), sha256(b));
+    assert.ok(r.assets.has(`png/${sha256(PNG_1X1)}.png`) && r.assets.has(`jpg/${sha256(JPEG_1X1)}.jpg`) && r.assets.has(`gif/${sha256(GIF_1X1)}.gif`) && r.assets.has(`webp/${sha256(WEBP_1X1)}.webp`));
+    // one directory per format: <ext>/<sha256>.<ext>
+    for (const [f, b] of r.assets) { const ext = f.slice(f.lastIndexOf('.') + 1); assert.equal(f, `${ext}/${sha256(b)}.${ext}`); }
     // the SVG (script inside) is never requested: the extension decides before any request
     assert.ok(!calls.some((u) => u.endsWith('/img/vector.svg')));
     assert.equal(calls.filter((u) => u.endsWith('/img/pic.png')).length, 1);
@@ -190,6 +193,8 @@ test('I2/I5 hostile images scenario: every reference ends in EXACTLY its status;
     assert.ok(!calls.some((u) => /outside\.png|tracker\.example|evil\.example\/(?!img\/redirect)/.test(u)));
     assert.ok(!calls.includes('https://evil.example/img/redirect.png'), 'the cross-host redirect is not followed');
     assert.ok(!calls.some((u) => u.endsWith('/img/evil.svg') || u.includes('query.png')), 'SVG and query references are decided before any request');
+    // R2/N2: an encoded dot segment is refused as written; the valid picture it would normalize to is never requested
+    assert.ok(!calls.some((u) => u.includes('target.png')), 'encoded dot segments are refused before any request');
     // the hostile bytes are not published either
     for (const [f, b] of r.assets) assert.ok(!['polyglot', 'script', '<svg'].some((s) => Buffer.from(b).includes(s)), f);
   } finally { await pool.close(); }
@@ -484,5 +489,87 @@ test('R1/F2 headers file: nosniff, inline, a sandboxing CSP and the exact type p
   const block = /\/readme-assets\/\*\n((?:  .+\n)+)/.exec(h)![1]!;
   assert.deepEqual(block.trim().split('\n').map((l) => l.trim()), ['X-Content-Type-Options: nosniff', 'Content-Disposition: inline', "Content-Security-Policy: default-src 'none'; sandbox"]);
   assert.deepEqual(ASSET_TYPES, { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' });
-  for (const [ext, type] of Object.entries(ASSET_TYPES)) assert.ok(h.includes(`/readme-assets/*.${ext}\n  Content-Type: ${type}\n`), ext);
+  for (const [ext, type] of Object.entries(ASSET_TYPES)) assert.ok(h.includes(`/readme-assets/${ext}/*\n  Content-Type: ${type}\n`), ext);
+});
+
+test('R2/N1 headers file: every rule pattern is in the portable subset (exact path or ONE trailing /*), and the matcher refuses anything else', async () => {
+  const { buildHeadersFile, isPortablePattern, patternMatches, ASSET_TYPES } = await import('../../scripts/write-headers.mjs');
+  const h = buildHeadersFile("default-src 'self'");
+  const patterns = h.split('\n').filter((l) => l !== '' && !/^\s/.test(l));
+  assert.deepEqual(patterns, ['/*', '/readme-assets/*', ...Object.keys(ASSET_TYPES).map((e) => `/readme-assets/${e}/*`)]);
+  for (const p of patterns) {
+    assert.ok(isPortablePattern(p), p);
+    assert.equal(p.indexOf('*'), p.length - 1, `${p}: the only splat is the trailing one`);
+  }
+  for (const p of ['/readme-assets/*.png', '/a/*/b', '/a/**', '/*/x', '/a*', '/:name/x', 'https://h.example/*', 'a/b', '/a b', '/a?x', '/a#x', '']) {
+    assert.equal(isPortablePattern(p), false, p);
+    assert.throws(() => patternMatches(p, '/a'), /portable subset/, p);
+  }
+  // prefix semantics of the trailing splat, exact match otherwise
+  assert.ok(patternMatches('/readme-assets/png/*', '/readme-assets/png/aa.png'));
+  assert.ok(!patternMatches('/readme-assets/png/*', '/readme-assets/jpg/aa.jpg'));
+  assert.ok(!patternMatches('/readme-assets/png/*', '/readme-assets/pngx/aa.png'));
+  assert.ok(patternMatches('/*', '/crates/x.html'));
+  assert.ok(patternMatches('/x.html', '/x.html') && !patternMatches('/x.html', '/x.html/y'));
+});
+
+test('R2/N1 e2e server: a _headers file with a pattern outside the portable subset makes it refuse to start', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { writeFileSync } = await import('node:fs');
+  const dir = tmp(); // synthetic site dir: only this _headers file
+  writeFileSync(join(dir, '_headers'), "/*\n  Content-Security-Policy: default-src 'self'\n\n/readme-assets/*.png\n  Content-Type: image/png\n");
+  const { fileURLToPath } = await import('node:url');
+  const serve = fileURLToPath(new URL('../support/serve.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [serve, '0', '/'], { env: { ...process.env, DIST_DIR: dir, ORACLE_RUN: 'x' }, encoding: 'utf8', timeout: 20_000 });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /outside the portable subset/);
+});
+
+test('R2/N2 markdown: a dot segment or separator hidden by percent-encoding is refused AS WRITTEN (before any URL normalization), never inlined', () => {
+  const target = `${BASE}img/target.png`;
+  const every = { [target]: asset('tt') };
+  for (const src of ['img/sub/%2e%2e/target.png', 'img/sub/%2E%2E/target.png', 'img/sub/.%2e/target.png', 'img/sub/%2e./target.png', 'img/sub/%2E./target.png',
+    'img/%2e/target.png', 'img/sub%2f..%2ftarget.png', 'img/sub%5C..%5Ctarget.png', 'img/sub/%2e%2e%2ftarget.png']) {
+    const r = renderReadmeMarkdownFull(`![x](${src})`, BASE, every);
+    assert.deepEqual(r.refs, [BASE + src], src);
+    const p = imagePathOf(r.refs[0]!, BASE);
+    assert.equal(p.ok, false, src);
+    assert.equal(imgTags(r.html).length, 0, `${src}: no <img>, even with a copy of what it normalizes to`);
+  }
+  // a literal backslash is a separator too (the Markdown renderer encodes it as %5C)
+  const bs = renderReadmeMarkdownFull('![x](img/sub\\\\..\\\\target.png)', BASE, every);
+  assert.equal(bs.refs.length, 1);
+  assert.equal(imagePathOf(bs.refs[0]!, BASE).ok, false);
+  assert.equal(imgTags(bs.html).length, 0);
+  // literal dot segments are ordinary relative syntax: resolved, kept under the commit, inlined
+  for (const src of ['img/sub/../target.png', './img/target.png', 'img/./target.png']) {
+    const r = renderReadmeMarkdownFull(`![x](${src})`, BASE, every);
+    assert.deepEqual(r.refs, [target], src);
+    assert.equal(imgTags(r.html).length, 1, src);
+  }
+});
+
+test('R2/N2 data step: encoded dot segments end in bad_path with no request, even when what they normalize to is a valid picture', async () => {
+  const { parseManifest } = await import('../../scripts/lib/manifest.mts');
+  const { buildReadmeUrl } = await import('../../scripts/lib/readme.mts');
+  const commit = 'ef'.repeat(20);
+  const m = parseManifest('zz_n2-1.0.0.toml', 'zz_n2', '1.0.0', `name = "zz_n2"\nversion = "1.0.0"\n[origin]\nurl = "git+https://github.com/o/zz_n2"\ncommit = "${commit}"\n`, 'zz');
+  const crates = buildCrates([m]);
+  const raw = (p: string) => `https://raw.githubusercontent.com/o/zz_n2/${commit}/${p}`;
+  const srcs = ['img/sub/%2e%2e/target.png', 'img/sub/%2E%2E/target.png', 'img/sub/.%2e/target.png', 'img/sub/%2e./target.png'];
+  const md = srcs.map((s) => `![x](${s})`).join('\n\n') + '\n';
+  const routes: Record<string, FixtureReadmeRoute> = {
+    [buildReadmeUrl({ host: 'github.com', owner: 'o', repo: 'zz_n2' }, commit, 'README.md')!]: { body: md },
+    [raw('img/target.png')]: { body: PNG_1X1 },
+  };
+  const calls: string[] = [];
+  const inner = fixtureRawFetcher(routes);
+  const pool = new RenderPool();
+  try {
+    const r = await run({ crates, rawFetch: async (u, c) => { calls.push(u); return inner(u, c); } }, pool);
+    assert.deepEqual(r.status.zz_n2!.images, Object.fromEntries(srcs.map((s) => [s, 'bad_path'])));
+    assert.deepEqual(calls.filter((u) => u.includes('/img/')), [], 'no image request');
+    assert.equal(imgTags(Object.values(r.pages.get('zz_n2')!)[0]!.html).length, 0);
+    assert.equal(r.assets.size, 0);
+  } finally { await pool.close(); }
 });

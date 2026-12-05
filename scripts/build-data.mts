@@ -167,9 +167,13 @@ for (const [crate, entries] of readme.pages) {
   mkdirSync(join(gen, 'readme'), { recursive: true });
   writeFileSync(join(gen, 'readme', `${crate}.json`), toJson(entries));
 }
-// The self-hosted copies of README images: content-addressed (<sha256>.<ext>), only those a rendered README references.
-if (readme.assets.size > 0) mkdirSync(join(root, 'public', ASSET_DIR), { recursive: true });
-for (const [file, bytes] of readme.assets) writeFileSync(join(root, 'public', ASSET_DIR, file), bytes);
+// The self-hosted copies of README images: content-addressed, one directory per format (<ext>/<sha256>.<ext>), only those a rendered
+// README references.
+for (const [file, bytes] of readme.assets) {
+  const to = join(root, 'public', ASSET_DIR, file);
+  mkdirSync(dirname(to), { recursive: true });
+  writeFileSync(to, bytes);
+}
 writeFileSync(join(gen, 'readme-status.json'), toJson({
   render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, images: readme.images, crates: readme.status,
   ...(readmeScenarios ? { fixture_scenarios: readmeScenarios } : {}),

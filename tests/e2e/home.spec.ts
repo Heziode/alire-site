@@ -4,6 +4,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { SUB, hydrated, watch } from './helpers';
+import { createIndex } from '../../src/lib/search/grammar.ts';
+import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 
 type Facet = { value: string; count: number };
 const api = <T,>(f: string) => JSON.parse(readFileSync(`dist/api/v1/${f}`, 'utf8')) as T;
@@ -72,9 +74,16 @@ test.describe('no JavaScript', () => {
 
   test('home: recently updated lists dated releases, newest first, each linking to an existing crate page', async ({ page }) => {
     await page.goto(SUB);
+    if (home.recent.length === 0) {
+      // valid live state (no release with a real, post-migration date): an honest note, no list; the populated state is
+      // covered on synthetic crates by tests/unit/home.test.mts (homeFacts)
+      await expect(page.getByTestId('home-recent')).toHaveCount(0);
+      await expect(page.getByTestId('home-recent-empty')).toBeVisible();
+      return;
+    }
+    await expect(page.getByTestId('home-recent-empty')).toHaveCount(0);
     const items = page.getByTestId('home-recent').getByRole('listitem');
     await expect(items).toHaveCount(home.recent.length);
-    expect(home.recent.length).toBeGreaterThan(0);
     const dates = await items.locator('time').evaluateAll((ts) => ts.map((t) => t.getAttribute('datetime')));
     expect(dates).toEqual([...dates].sort().reverse());
     for (const [i, r] of home.recent.entries()) {
@@ -103,7 +112,7 @@ test.describe('no JavaScript', () => {
   });
 });
 
-test('home: structural aria snapshot of the facet chips and recent list', async ({ page }) => {
+test('home: structural aria snapshot of the facet chips and (when there are releases) the recent list', async ({ page }) => {
   await page.goto(SUB);
   await expect(page.getByTestId('home-facets')).toMatchAriaSnapshot(`
     - list:
@@ -112,6 +121,10 @@ test('home: structural aria snapshot of the facet chips and recent list', async 
       - listitem:
         - link /Embedded \\d[\\d,]*/
   `);
+  if (home.recent.length === 0) {
+    await expect(page.getByTestId('home-recent')).toHaveCount(0);
+    return;
+  }
   await expect(page.getByTestId('home-recent')).toMatchAriaSnapshot(`
     - list:
       - listitem:
@@ -142,22 +155,69 @@ test('home: keyboard walk reaches a stat link and Enter opens the search with ex
 
 const facetBtn = (page: Page, name: RegExp) => page.getByRole('region', { name: 'Filters' }).getByRole('button', { name });
 
-test('search: SPARK declared and embedded facets carry the counts of facets.json and toggle their grammar terms', async ({ page }) => {
+// Live index: a facet value with no crate is omitted by computeFacets, so presence is read from facets.json, never assumed.
+test('search (live index): SPARK declared and embedded facets follow facets.json (absent when no crate has the value) and the alias still filters', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'search.html');
   await hydrated(page);
-  await expect(facetBtn(page, new RegExp(`^SPARK declared ${flag('spark')} crates$`))).toBeVisible();
-  await expect(facetBtn(page, new RegExp(`^embedded ${flag('embedded')} crates$`))).toBeVisible();
-  await facetBtn(page, /^SPARK declared /).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark`);
-  await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('result-count')).toContainText(String(flag('spark')));
-  // the documented alias gives the same result set
+  for (const [label, value] of [['SPARK declared', 'spark'], ['embedded', 'embedded']] as const) {
+    const btn = facetBtn(page, new RegExp(`^${label} `));
+    if (flag(value) === 0) await expect(btn).toHaveCount(0);
+    else await expect(facetBtn(page, new RegExp(`^${label} ${flag(value)} crates$`))).toHaveCount(1);
+  }
+  if (flag('spark') > 0) {
+    await facetBtn(page, /^SPARK declared /).click();
+    await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark`);
+    await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('result-count')).toHaveText(`${flag('spark')} crate${flag('spark') === 1 ? '' : 's'}`);
+  }
+  // the documented alias gives the same result set; a pressed value always renders (count 0 when nothing matches)
   await page.goto(SUB + 'search.html?q=is%3Aspark-declared');
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toContainText(String(flag('spark')));
+  await expect(page.getByTestId('result-count')).toHaveText(`${flag('spark')} crate${flag('spark') === 1 ? '' : 's'}`);
   await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
   w.assertClean();
+});
+
+// Synthetic index served in place of the live one: the unconditional click paths, with literal values (D-J14: fixtures only).
+test('search (synthetic index): SPARK declared, embedded and OS facets carry exact counts and toggle exactly their terms', async ({ page }) => {
+  const mk = (name: string, over: Record<string, unknown> = {}) => deriveSearchDoc({
+    name, version: '1.0.0', description: `${name} crate`, tags: [], maintainers_logins: [], dependencies: [], variant: 'source',
+    executables: [], external: false, versions: [{ prerelease: false, added_on: null, origin: null }], ...over,
+  } as never);
+  const docs = [
+    mk('aa', { tags: ['spark', 'embedded'], os_available: ['linux', 'windows'] }),
+    mk('bb', { tags: ['spark'], os_available: ['linux'] }),
+    mk('cc', { tags: ['embedded'] }),
+    mk('dd'),
+  ];
+  const body = JSON.stringify(createIndex(docs)) + '\n';
+  await page.route('**/api/v1/search-minisearch.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body }));
+  await page.goto(SUB + 'search.html');
+  await hydrated(page);
+  await expect(page.getByTestId('result-count')).toHaveText('4 crates');
+  await expect(facetBtn(page, /^SPARK declared 2 crates$/)).toBeVisible();
+  await expect(facetBtn(page, /^embedded 2 crates$/)).toBeVisible();
+  const osBtn = (re: RegExp) => page.getByRole('region', { name: 'Filters' }).locator('div:has(> h3:text-is("OS (declared)"))').getByRole('button', { name: re });
+  await expect(osBtn(/^linux 2 crates$/)).toBeVisible();
+  await expect(osBtn(/^windows 1 crates?$/)).toBeVisible();
+  await facetBtn(page, /^SPARK declared /).click();
+  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark`);
+  await expect(page.getByTestId('result-count')).toHaveText('2 crates');
+  await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
+  await osBtn(/^windows /).click();
+  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark+os%3Awindows`);
+  await expect(page.getByTestId('result-count')).toHaveText('1 crate');
+  await facetBtn(page, /^SPARK declared /).click(); // toggles off
+  await expect(page).toHaveURL(`${SUB}search.html?q=os%3Awindows`);
+  // the alias is the same facet: pressed, and toggling removes it
+  await page.goto(SUB + 'search.html?q=is%3Aspark-declared+is%3Aembedded');
+  await hydrated(page);
+  await expect(page.getByTestId('result-count')).toHaveText('1 crate');
+  await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
+  await facetBtn(page, /^SPARK declared /).click();
+  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded`);
+  await expect(page.getByTestId('result-count')).toHaveText('2 crates');
 });
 
 test('search: the OS facet group lists every os value of facets.json with its count; clicking one filters to exactly that many', async ({ page }) => {

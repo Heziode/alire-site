@@ -81,8 +81,8 @@ export interface InstallData {
 export interface InstallResult { data: InstallData; dropped: Dropped[]; slim: any[] | null; reason: string | null; cachedAt: string | null }
 
 /** cache = { fetched_at, releases: slim[] } (as written by the caller after a successful run). */
-export async function loadInstall(opts: { fetcher: Fetcher; token?: string; builtAt: string; cache: { fetched_at: string; releases: any[] } | null }): Promise<InstallResult> {
-  const { fetcher, token, builtAt, cache } = opts;
+export async function loadInstall(opts: { fetcher: Fetcher; token?: string; fetchedAt: string; cache: { fetched_at: string; releases: any[] } | null }): Promise<InstallResult> {
+  const { fetcher, token, fetchedAt, cache } = opts;
   let reason: string;
   try {
     const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -103,5 +103,5 @@ export async function loadInstall(opts: { fetcher: Fetcher; token?: string; buil
     if (releases.length > 0) return { data: { status: 'cached', as_of: cache.fetched_at, releases }, dropped, slim: null, reason, cachedAt: cache.fetched_at };
     reason += '; cached data unusable';
   }
-  return { data: { status: 'unavailable', as_of: builtAt.slice(0, 10), releases: [] }, dropped: [], slim: null, reason, cachedAt: null };
+  return { data: { status: 'unavailable', as_of: fetchedAt.slice(0, 10), releases: [] }, dropped: [], slim: null, reason, cachedAt: null };
 }

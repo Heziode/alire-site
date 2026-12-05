@@ -55,29 +55,37 @@ export function pendingFetchClock(o: { fixture: boolean; env: string | undefined
 /**
  * cacheDir null = no cache read or write (fixture builds). `fetchClock` is the injectable clock source of the pending
  * fetch: it is read ONCE, before the first upstream fetch, and that instant is an input of the build (snapshot_at of a live
- * snapshot, the base of every age band, the "checked" time, and the `since` of a degradation first seen by this build, which
- * meta.json now publishes). The build clock (builtAt) never reaches the pending data nor a degradation's `since`; fixture /
- * determinism builds pin fetchClock.
+ * snapshot, the base of every age band, the "checked" time, the cache's `fetched_at`). The build clock is not an input here: no
+ * cache file, `since` or `as_of` carries it; fixture / determinism builds pin fetchClock. `since` of a degradation = when it
+ * STARTED: the fetch instant of the first build that saw it, kept in degraded-state.json (cache dir) while it persists and
+ * forgotten by the first build that no longer sees it. Without a cache dir (fixture builds) it is the fetch instant.
  */
-export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtAt: string; cacheDir: string | null; fetchClock: () => Date }): Promise<External> {
-  const { fetcher, token, builtAt, cacheDir, fetchClock } = o;
+export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date }): Promise<External> {
+  const { fetcher, token, cacheDir, fetchClock } = o;
   const degraded: Degraded[] = [];
   const fetchedAt = fetchClock();
   const observedAt = isoSeconds(fetchedAt);
   const iPath = cacheDir && join(cacheDir, 'alr-releases.json');
   const pPath = cacheDir && join(cacheDir, 'pending.json');
+  const sPath = cacheDir && join(cacheDir, 'degraded-state.json');
+  let prev: Record<string, string> = {};
+  const sraw = sPath ? readOpt(sPath) : null;
+  if (sraw !== null) { try { const j = JSON.parse(sraw); if (j && typeof j === 'object') prev = Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === 'string' && ISO_SECONDS.test(v as string))) as Record<string, string>; } catch { prev = {}; } }
+  const seen: Record<string, string> = {};
+  const since = (key: string) => (seen[key] = prev[key] ?? observedAt);
 
   let icache = null;
   const iraw = iPath ? readOpt(iPath) : null;
   if (iraw !== null) { try { icache = JSON.parse(iraw); } catch { icache = null; } }
-  const inst = await loadInstall({ fetcher, token, builtAt, cache: icache });
-  if (inst.slim && iPath) writeAtomic(iPath, JSON.stringify({ fetched_at: builtAt, releases: inst.slim }) + '\n');
-  if (inst.reason) degraded.push({ feature: 'install', reason: `releases API unavailable: ${inst.reason}; state ${inst.data.status}`, since: inst.cachedAt ?? observedAt });
-  for (const d of inst.dropped) degraded.push({ feature: 'install', reason: `dropped ${d.release}/${d.asset}: ${d.reason}`, since: observedAt });
+  const inst = await loadInstall({ fetcher, token, fetchedAt: observedAt, cache: icache });
+  if (inst.slim && iPath) writeAtomic(iPath, JSON.stringify({ fetched_at: observedAt, releases: inst.slim }) + '\n');
+  if (inst.reason) degraded.push({ feature: 'install', reason: `releases API unavailable: ${inst.reason}; state ${inst.data.status}`, since: since('install:outage') });
+  for (const d of inst.dropped) degraded.push({ feature: 'install', reason: `dropped ${d.release}/${d.asset}: ${d.reason}`, since: since(`install:dropped:${d.release}/${d.asset}`) });
 
   const res = await refreshPending({ fetcher, token, fetchedAt, cachedRaw: pPath ? readOpt(pPath) : null });
   if (res.source === 'api' && pPath) writeAtomic(pPath, res.raw!);
-  if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: res.snapshot?.snapshot_at ?? res.checkedAt });
+  if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: since('pending:outage') });
+  if (sPath) writeAtomic(sPath, JSON.stringify(Object.fromEntries(Object.entries(seen).sort(([a], [b]) => (a < b ? -1 : 1)))) + '\n');
   const stale = res.snapshot !== null && staleAt(res.snapshot.snapshot_at, res.checkedAt);
   return {
     install: inst.data,

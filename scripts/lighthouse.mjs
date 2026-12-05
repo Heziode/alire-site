@@ -1,7 +1,9 @@
 // Lighthouse accessibility >= 90 on the 5 sampled pages (doc 11:90, 11:335, 11:375-376, 11:416), light and dark theme.
-//   npm run test:lighthouse        (after `npm run build`)
-// Not part of test:gates: lighthouse is NOT a dependency; it is fetched with `npx -y lighthouse@12` (needs the npm
-// registry the first time, then the npx cache). Chromium is Playwright's (`npx playwright install chromium`).
+//   npm run audit:lighthouse            (after `npm run build`; OFFLINE: uses the npx cache only)
+//   npm run audit:lighthouse:install    (same, but may download lighthouse@12 from the npm registry: the only networked variant)
+// An opt-in audit, not a test, and not part of test:gates: lighthouse is NOT a dependency. By default the script never
+// downloads anything (`npx --offline`) and stops with a clear message when lighthouse@12 is not in the npx cache.
+// Chromium is Playwright's (`npx playwright install chromium`).
 // The built site is served by tests/support/serve.mjs (same server as the e2e oracle, CSP included) on a private port;
 // the tombstone page is a real one (gnat: removed from the index, 200 + noindex).
 // Dark theme: see the comment above the run loop (the site's own localStorage choice, asserted per theme).
@@ -16,6 +18,8 @@ import { chromium } from '@playwright/test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const THRESHOLD = 90;
+const install = process.argv.includes('--install');
+const NPX = install ? ['-y', 'lighthouse@12'] : ['--offline', 'lighthouse@12'];
 const out = join(root, 'tests/artifacts/lighthouse');
 // Playwright's headless shell (the binary `playwright test` itself uses) paints reliably under lighthouse; the full Chrome for
 // Testing in --headless=new intermittently ends with NO_FCP on macOS. Fall back to it only when the shell is not installed.
@@ -53,6 +57,12 @@ for (let i = 0; i < 50 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:
 if (!up) { console.error(`lighthouse: static server on ${SITE} did not start`); process.exit(2); }
 
 mkdirSync(out, { recursive: true });
+const have = spawnSync('npx', [...NPX, '--version'], { cwd: out, encoding: 'utf8', timeout: 180000 });
+if (have.status !== 0) {
+  stop();
+  console.error(install ? `lighthouse: could not fetch lighthouse@12 (${have.stderr.trim().split('\n').pop()})` : 'lighthouse: lighthouse@12 is not in the npx cache and this audit does not download it.\n  Run `npm run audit:lighthouse:install` once (needs the npm registry), then `npm run audit:lighthouse`.');
+  process.exit(2);
+}
 // Lighthouse has no colour-scheme setting and Chrome flags (--force-dark-mode, --blink-settings) do not flip
 // prefers-color-scheme in headless. Each theme therefore gets a private Chrome profile whose localStorage holds the site's own
 // theme choice ('alire-theme', read by the no-flash script); lighthouse launches Chrome on that profile (--user-data-dir
@@ -73,7 +83,7 @@ for (const theme of ['light', 'dark']) {
   for (const p of PAGES) {
     const url = `http://127.0.0.1:${p.port}${p.path}`;
     const file = join(out, `${p.name}-${theme}.json`);
-    const r = spawnSync('npx', ['-y', 'lighthouse@12', url, '--only-categories=accessibility', '--quiet', '--output=json', `--output-path=${file}`,
+    const r = spawnSync('npx', [...NPX, url, '--only-categories=accessibility', '--quiet', '--output=json', `--output-path=${file}`,
       '--disable-storage-reset', `--chrome-flags=--headless=new --no-sandbox --user-data-dir=${dir}`], { cwd: out, env: { ...process.env, CHROME_PATH: chrome }, encoding: 'utf8', timeout: 180000 });
     if (r.status !== 0) { console.error(r.stderr); console.error(`lighthouse: run failed for ${url} (${theme}), RC ${r.status}`); process.exit(2); }
     const lhr = JSON.parse(readFileSync(file, 'utf8'));

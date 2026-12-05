@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadExternal, pendingFetchClock } from '../../scripts/lib/external.mts';
@@ -8,7 +8,6 @@ import { fixtureFetcher, type Route } from '../../scripts/lib/fetch.mts';
 import routes, { FETCHED_AT, page, pr } from '../fixtures/external/routes.mts';
 import { STALE_AFTER_MS, humanUtc, staleAt, stateText, UNKNOWN_STATE_TEXT } from '../../src/lib/pending.ts';
 
-const BUILT = '2099-01-01T00:00:00Z';
 const F = FETCHED_AT; // 2026-01-07T12:00:00Z; fixture PRs created 2026-01-01T08:00:00Z => "1–7 d"
 const at = (iso: string, deltaMs = 0) => () => new Date(Date.parse(iso) + deltaMs);
 const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', 'Z');
@@ -18,7 +17,7 @@ const H6 = STALE_AFTER_MS;
 test('live fetch writes the cache; later outages serve it with its OWN snapshot_at, stale only > 6 h after it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ext-'));
   try {
-    const a = await loadExternal({ fetcher: fixtureFetcher(routes), builtAt: BUILT, cacheDir: dir, fetchClock: at(F) });
+    const a = await loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: dir, fetchClock: at(F) });
     assert.equal(a.install.status, 'ok');
     assert.deepEqual(a.pending.status, { ok: true, source: 'api' });
     assert.deepEqual([a.pending.snapshot!.snapshot_at, a.pending.checked_at, a.pending.stale], [F, F, false]);
@@ -28,18 +27,18 @@ test('live fetch writes the cache; later outages serve it with its OWN snapshot_
     assert.ok(a.degraded.length > 0 && a.degraded.every((d) => d.since === F), 'a dropped asset is dated by the fetch instant (published in meta.json), never by the build clock');
 
     // exactly 6 h after the snapshot: not stale (strict ">", P4)
-    const b = await loadExternal({ fetcher: down, builtAt: '2099-01-02T00:00:00Z', cacheDir: dir, fetchClock: at(F, H6) });
+    const b = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F, H6) });
     assert.equal(b.install.status, 'cached');
-    assert.equal(b.install.as_of, BUILT);
+    assert.equal(b.install.as_of, F, 'the cache is dated by its FETCH instant');
     assert.deepEqual(b.pending.status, { ok: false, source: 'cache' });
     assert.equal(b.pending.raw, a.pending.raw);
     assert.deepEqual([b.pending.snapshot!.snapshot_at, b.pending.checked_at, b.pending.stale], [F, iso(Date.parse(F) + H6), false]);
     const features = b.degraded.filter((d) => !d.reason.startsWith('dropped'));
-    assert.deepEqual(features.map((d) => [d.feature, d.since]), [['install', BUILT], ['pending', F]]);
+    assert.deepEqual(features.map((d) => [d.feature, d.since]), [['install', iso(Date.parse(F) + H6)], ['pending', iso(Date.parse(F) + H6)]], 'since = first failed fetch, not the last good fetch');
     assert.match(features[1]!.reason, /^refresh unavailable: HTTP 404; source cache$/);
 
     // one second later: the cached fallback is stale (server-side banner)
-    const c = await loadExternal({ fetcher: down, builtAt: '2099-01-02T00:00:00Z', cacheDir: dir, fetchClock: at(F, H6 + 1000) });
+    const c = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F, H6 + 1000) });
     assert.deepEqual([c.pending.status.source, c.pending.snapshot!.snapshot_at, c.pending.stale], ['cache', F, true]);
     assert.equal(c.pending.raw, a.pending.raw, 'the fallback bytes are the cached bytes (own snapshot_at kept)');
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -48,8 +47,8 @@ test('live fetch writes the cache; later outages serve it with its OWN snapshot_
 test('outage without cache => unavailable; pending "checked" at the fetch attempt (an input), never the build time', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ext-'));
   try {
-    const r = await loadExternal({ fetcher: down, builtAt: BUILT, cacheDir: dir, fetchClock: at(F) });
-    assert.deepEqual(r.install, { status: 'unavailable', as_of: '2099-01-01', releases: [] });
+    const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F) });
+    assert.deepEqual(r.install, { status: 'unavailable', as_of: F.slice(0, 10), releases: [] });
     assert.deepEqual(r.pending, { snapshot: null, raw: null, status: { ok: false, source: 'none' }, checked_at: F, stale: false });
     assert.deepEqual(r.degraded.map((d) => [d.feature, d.since]), [['install', F], ['pending', F]], 'no cache: `since` is the fetch instant (an input), not the build clock');
     assert.ok(!existsSync(join(dir, 'pending.json')), 'nothing cached from a failure');
@@ -61,11 +60,11 @@ test('a corrupt cache file is ignored, not trusted; cacheDir null touches no dis
   try {
     writeFileSync(join(dir, 'alr-releases.json'), '{broken');
     writeFileSync(join(dir, 'pending.json'), '{"schema_version":1}');
-    const r = await loadExternal({ fetcher: down, builtAt: BUILT, cacheDir: dir, fetchClock: at(F) });
+    const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F) });
     assert.equal(r.install.status, 'unavailable');
     assert.equal(r.pending.status.source, 'none');
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  const n = await loadExternal({ fetcher: fixtureFetcher(routes), builtAt: BUILT, cacheDir: null, fetchClock: at(F) });
+  const n = await loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: null, fetchClock: at(F) });
   assert.equal(n.install.status, 'ok');
 });
 
@@ -108,12 +107,12 @@ test('cache write failure is not swallowed: the build fails loudly instead of si
   try {
     const blocker = join(dir, 'not-a-dir');
     writeFileSync(blocker, 'x');
-    await assert.rejects(loadExternal({ fetcher: fixtureFetcher(routes), builtAt: BUILT, cacheDir: blocker, fetchClock: at(F) }), (e: NodeJS.ErrnoException) => e.code === 'ENOTDIR' || e.code === 'EEXIST');
+    await assert.rejects(loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: blocker, fetchClock: at(F) }), (e: NodeJS.ErrnoException) => e.code === 'ENOTDIR' || e.code === 'EEXIST');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('D15: same responses + same fetch instant at different build clocks => identical bytes, also across an age-band and the 6 h edge', async () => {
-  const run = (builtAt: string) => loadExternal({ fetcher: fixtureFetcher(routes), builtAt, cacheDir: null, fetchClock: at(F) });
+  const run = (builtAt: string) => loadExternal({ fetcher: fixtureFetcher(routes), builtAt, cacheDir: null, fetchClock: at(F) } as Parameters<typeof loadExternal>[0]); // builtAt is not an input: ignored
   // pair 1 straddles the 7 d threshold of the fixture PRs (created 2026-01-01T08:00:00Z) if ages followed the build
   // clock; pair 2 straddles snapshot_at + 6 h; pair 3 is far apart.
   const clocks = ['2026-01-08T07:59:59Z', '2026-01-08T08:00:01Z', '2026-01-07T17:59:59Z', '2026-01-07T18:00:01Z', '2099-01-01T03:17:41Z'];
@@ -169,4 +168,61 @@ test('pendingFetchClock: wall clock when live, pinned in fixture mode (env over 
   for (const bad of [undefined, '', '2026-02-30T00:00:00Z', '2026-01-07T12:00:00.000Z', '2026-01-07 12:00:00', 42]) {
     assert.throws(() => pendingFetchClock({ fixture: true, env: undefined, fixtureFetchedAt: bad }), /RFC 3339/, String(bad));
   }
+});
+
+const readAll = (dir: string) => Object.fromEntries(readdirSync(dir).sort().map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
+
+test('F1: an outage spanning 3 builds keeps the FIRST since; a success clears it; the next outage gets a new since', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  const T = (n: number) => iso(Date.parse(F) + n * 3_600_000);
+  const sinces = (r: Awaited<ReturnType<typeof loadExternal>>) => r.degraded.filter((d) => !d.reason.startsWith('dropped')).map((d) => [d.feature, d.since]);
+  try {
+    await loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: dir, fetchClock: at(F) }); // good build, cache filled
+    const o1 = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(T(1)) });
+    const o2 = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(T(2)) });
+    const o3 = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(T(3)) });
+    for (const o of [o1, o2, o3]) assert.deepEqual(sinces(o), [['install', T(1)], ['pending', T(1)]]);
+    const ok = await loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: dir, fetchClock: at(T(4)) });
+    assert.deepEqual(sinces(ok), []);
+    assert.ok(!JSON.stringify(JSON.parse(readFileSync(join(dir, 'degraded-state.json'), 'utf8'))).includes('outage'), 'state cleared by the success');
+    const again = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(T(5)) });
+    assert.deepEqual(sinces(again), [['install', T(5)], ['pending', T(5)]]);
+    // no cache at all: a sustained outage keeps its first since too (not a new one every build)
+    const d2 = mkdtempSync(join(tmpdir(), 'ext-'));
+    try {
+      const a = await loadExternal({ fetcher: down, cacheDir: d2, fetchClock: at(F) });
+      const b = await loadExternal({ fetcher: down, cacheDir: d2, fetchClock: at(T(7)) });
+      assert.deepEqual(sinces(a), sinces(b));
+      assert.deepEqual(sinces(b), [['install', F], ['pending', F]]);
+    } finally { rmSync(d2, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('F1: a dropped asset keeps its own since while it stays dropped', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  try {
+    const a = await loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: dir, fetchClock: at(F) });
+    const b = await loadExternal({ fetcher: fixtureFetcher(routes), cacheDir: dir, fetchClock: at(iso(Date.parse(F) + 86_400_000)) });
+    assert.ok(a.degraded.length > 0);
+    assert.deepEqual(b.degraded, a.degraded);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('F2: the build clock never reaches any cache file or published value: different builtAt, same fetch instants => identical cache bytes and results', async () => {
+  const run = async (builtAt: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+    try {
+      const args = (fetcher: ReturnType<typeof fixtureFetcher>, clock: string) => ({ fetcher, builtAt, cacheDir: dir, fetchClock: at(clock) } as Parameters<typeof loadExternal>[0]);
+      const r1 = await loadExternal(args(fixtureFetcher(routes), F));
+      const r2 = await loadExternal(args(down, iso(Date.parse(F) + 3_600_000)));
+      const none = mkdtempSync(join(tmpdir(), 'ext-'));
+      try {
+        const r3 = await loadExternal({ fetcher: down, builtAt, cacheDir: none, fetchClock: at(F) } as Parameters<typeof loadExternal>[0]);
+        return JSON.stringify({ files: readAll(dir), r1, r2, r3, noCacheFiles: readAll(none) });
+      } finally { rmSync(none, { recursive: true, force: true }); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const a = await run('2026-01-08T07:59:59Z'), b = await run('2099-12-31T23:59:59Z');
+  assert.equal(a, b);
+  for (const c of ['2026-01-08T07', '2099-12-31']) assert.ok(!a.includes(c), 'build clock text absent: ' + c);
 });

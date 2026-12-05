@@ -50,7 +50,7 @@ const fetcher: Fetcher = fixtureMod ? fixtureFetcher(fixtureMod.default) : httpF
 const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '../.cache/external');
 // The pending fetch instant is an INPUT (snapshot_at, age bands): wall clock when live, pinned in fixture mode.
 const fetchClock = pendingFetchClock({ fixture: fixtureMod !== null, env: process.env.PENDING_FETCHED_AT, fixtureFetchedAt: fixtureMod?.FETCHED_AT });
-const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir, fetchClock });
+const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, cacheDir, fetchClock });
 
 const out = buildOutputs(crates, git, {
   tombstones,

@@ -71,7 +71,7 @@ test('classify labels the platforms', () => {
 
 const routes = () => ({ [RELEASES_URL]: json(releases) });
 test('loadInstall: live data => ok, nothing dated in the output, slim copy for the cache', async () => {
-  const r = await loadInstall({ fetcher: fixtureFetcher(routes()), builtAt: '2026-12-05T10:00:00Z', cache: null });
+  const r = await loadInstall({ fetcher: fixtureFetcher(routes()), fetchedAt: '2026-12-05T10:00:00Z', cache: null });
   assert.equal(r.data.status, 'ok');
   assert.equal(r.data.as_of, null);
   assert.equal(r.reason, null);
@@ -82,7 +82,7 @@ test('loadInstall: API failure => cached copy (dated, re-validated through the a
   const fetcher = fixtureFetcher({ [RELEASES_URL]: { error: 'down' } });
   const poisoned = JSON.parse(JSON.stringify(releases));
   poisoned.find((x: any) => x.tag_name === 'v2.1.1').assets[0].browser_download_url = 'https://github.com.evil/x/y.zip';
-  const r = await loadInstall({ fetcher, builtAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2026-12-01T00:00:00Z', releases: poisoned } });
+  const r = await loadInstall({ fetcher, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2026-12-01T00:00:00Z', releases: poisoned } });
   assert.equal(r.data.status, 'cached');
   assert.equal(r.data.as_of, '2026-12-01T00:00:00Z');
   assert.equal(r.reason, 'down');
@@ -90,24 +90,24 @@ test('loadInstall: API failure => cached copy (dated, re-validated through the a
   assert.ok(r.dropped.some((d) => d.asset === 'alr-2.1.1-bin-x86_64-linux.zip'));
 });
 
-test('loadInstall: failure and no (usable) cache => explicit unavailable state dated with the build date', async () => {
+test('loadInstall: failure and no (usable) cache => explicit unavailable state dated with the fetch date', async () => {
   const down = fixtureFetcher({});
-  const a = await loadInstall({ fetcher: down, builtAt: '2026-12-05T10:00:00Z', cache: null });
+  const a = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: null });
   assert.deepEqual(a.data, { status: 'unavailable', as_of: '2026-12-05', releases: [] });
   assert.equal(a.reason, 'HTTP 404');
-  const b = await loadInstall({ fetcher: down, builtAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2026-12-01T00:00:00Z', releases: [] } });
+  const b = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2026-12-01T00:00:00Z', releases: [] } });
   assert.equal(b.data.status, 'unavailable');
   assert.equal(b.reason, 'HTTP 404; cached data unusable');
 });
 
 test('loadInstall: malformed or empty API answers are failures, not empty pages', async () => {
   for (const [body, why] of [['not json', 'invalid JSON'], ['{"a":1}', 'unexpected response shape'], ['[]', 'no stable release found']] as const) {
-    const r = await loadInstall({ fetcher: fixtureFetcher({ [RELEASES_URL]: { body } }), builtAt: '2026-12-05T10:00:00Z', cache: null });
+    const r = await loadInstall({ fetcher: fixtureFetcher({ [RELEASES_URL]: { body } }), fetchedAt: '2026-12-05T10:00:00Z', cache: null });
     assert.equal(r.data.status, 'unavailable');
     assert.equal(r.reason, why);
   }
 });
 
 test('loadInstall: a non-fetch error is a bug and propagates', async () => {
-  await assert.rejects(loadInstall({ fetcher: async () => { throw new TypeError('bug'); }, builtAt: '2026-12-05T10:00:00Z', cache: null }), TypeError);
+  await assert.rejects(loadInstall({ fetcher: async () => { throw new TypeError('bug'); }, fetchedAt: '2026-12-05T10:00:00Z', cache: null }), TypeError);
 });

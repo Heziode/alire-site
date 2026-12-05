@@ -74,6 +74,7 @@ mkdirSync(gen, { recursive: true });
 writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
+writeFileSync(join(gen, 'dependents.json'), toJson(out.dependentsJson));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
 writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
 writeFileSync(join(gen, 'install.json'), toJson(ext.install));

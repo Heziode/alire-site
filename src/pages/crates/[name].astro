@@ -10,6 +10,8 @@ import { releaseDate } from '../../lib/dates';
 import SystemPackages from '../../components/crate/SystemPackages.astro';
 import Toolchain from '../../components/crate/Toolchain.astro';
 import Tombstone from '../../components/crate/Tombstone.astro';
+import UsedBy from '../../components/crate/UsedBy.astro';
+import dependentsData from '../../generated/dependents.json';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
 export function getStaticPaths() {
@@ -32,6 +34,7 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
 
 const c = crate ?? {};
+const usedBy: { direct: string[]; transitive: string[] } = (dependentsData.crates as Record<string, { direct: string[]; transitive: string[] }>)[c.name] ?? { direct: [], transitive: [] };
 const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
 const licenses = Array.isArray(c.licenses) ? c.licenses.join(', ') : c.licenses ? String(c.licenses) : null;
 const latest = c.versions?.[0] ?? null;
@@ -130,17 +133,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         </section>
       ) : null}
 
-      <section aria-labelledby="rdeps" class="mb-8">
-        <h2 id="rdeps" class="mb-1 text-lg font-bold">Used by <span class="font-normal text-muted-foreground">({c.dependents.length})</span></h2>
-        <p class="mb-2 text-sm text-muted-foreground" data-method="dependents">Direct dependents of the latest release: crates whose latest release depends on {c.name}.</p>
-        {c.dependents.length === 0 ? <p class="text-muted-foreground">No crate in the index depends on {c.name}.</p> : (
-          <ul class="flex flex-wrap gap-2">
-            {c.dependents.map((n: string) => (
-              <li><a class={`font-mono text-sm ${LINK}`} href={crateHref(n)}>{n}</a></li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <UsedBy name={c.name} direct={usedBy.direct} transitive={usedBy.transitive} method={dependentsData.method} rel={r} />
 
       {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
 

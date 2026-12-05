@@ -1,0 +1,167 @@
+- region /Used by \(\d+ direct, \d+ in total\)/:
+  - heading /Used by \(\d+ direct, \d+ in total\)/ [level=2]
+  - paragraph: "Direct dependents of the latest release: crates whose latest release declares a dependency on this crate, whatever the version constraint, and including conditional dependencies (every case() branch counts). Older releases are ignored. Transitive dependents: crates that reach this crate through any chain of such dependencies, direct ones included. A crate is never listed as its own dependent. Removed crates and virtual crates (such as gnat) are not in the index and link nothing."
+  - heading /Direct \(\d+\)/ [level=3]
+  - list /Direct \(\d+\)/:
+    - listitem:
+      - link "are":
+        - /url: ../crates/are.html
+    - listitem:
+      - link "aws":
+        - /url: ../crates/aws.html
+    - listitem:
+      - link "cheddar":
+        - /url: ../crates/cheddar.html
+    - listitem:
+      - link "dynamo":
+        - /url: ../crates/dynamo.html
+    - listitem:
+      - link "ews":
+        - /url: ../crates/ews.html
+    - listitem:
+      - link "libgpr":
+        - /url: ../crates/libgpr.html
+    - listitem:
+      - link "libgpr2":
+        - /url: ../crates/libgpr2.html
+    - listitem:
+      - link "svd2ada":
+        - /url: ../crates/svd2ada.html
+    - listitem:
+      - link "templates_parser":
+        - /url: ../crates/templates_parser.html
+    - listitem:
+      - link "tiled_code_gen":
+        - /url: ../crates/tiled_code_gen.html
+    - listitem:
+      - link "utilada_xml":
+        - /url: ../crates/utilada_xml.html
+    - listitem:
+      - link "xia":
+        - /url: ../crates/xia.html
+    - listitem:
+      - link "yass":
+        - /url: ../crates/yass.html
+  - heading /Indirect only \(\d+\)/ [level=3]
+  - list /Indirect only \(\d+\)/:
+    - listitem:
+      - link "ada_caser":
+        - /url: ../crates/ada_caser.html
+    - listitem:
+      - link "ada_language_server":
+        - /url: ../crates/ada_language_server.html
+    - listitem:
+      - link "adalang_analyzer":
+        - /url: ../crates/adalang_analyzer.html
+    - listitem:
+      - link "ado":
+        - /url: ../crates/ado.html
+    - listitem:
+      - link "ado_all":
+        - /url: ../crates/ado_all.html
+    - listitem:
+      - link "ado_mysql":
+        - /url: ../crates/ado_mysql.html
+    - listitem:
+      - link "ado_postgresql":
+        - /url: ../crates/ado_postgresql.html
+    - listitem:
+      - link "ado_sqlite":
+        - /url: ../crates/ado_sqlite.html
+    - listitem:
+      - link "aor_jsona":
+        - /url: ../crates/aor_jsona.html
+    - listitem:
+      - link "awa":
+        - /url: ../crates/awa.html
+    - listitem:
+      - link "awa_unit":
+        - /url: ../crates/awa_unit.html
+    - listitem:
+      - link "dependency_graph_extractor":
+        - /url: ../crates/dependency_graph_extractor.html
+    - listitem:
+      - link "emacs_gpr_query":
+        - /url: ../crates/emacs_gpr_query.html
+    - listitem:
+      - link "gnatcoll_projects":
+        - /url: ../crates/gnatcoll_projects.html
+    - listitem:
+      - link "gnatcoll_xref":
+        - /url: ../crates/gnatcoll_xref.html
+    - listitem:
+      - link "gnatdoc":
+        - /url: ../crates/gnatdoc.html
+    - listitem:
+      - link "gnatformat":
+        - /url: ../crates/gnatformat.html
+    - listitem:
+      - link "gnattest":
+        - /url: ../crates/gnattest.html
+    - listitem:
+      - link "gpr_unit_provider":
+        - /url: ../crates/gpr_unit_provider.html
+    - listitem:
+      - link "hostarm":
+        - /url: ../crates/hostarm.html
+    - listitem:
+      - link "keypadder":
+        - /url: ../crates/keypadder.html
+    - listitem:
+      - link "lal_highlight":
+        - /url: ../crates/lal_highlight.html
+    - listitem:
+      - link "lal_refactor":
+        - /url: ../crates/lal_refactor.html
+    - listitem:
+      - link "libadalang":
+        - /url: ../crates/libadalang.html
+    - listitem:
+      - link "libadalang2xml":
+        - /url: ../crates/libadalang2xml.html
+    - listitem:
+      - link "libadalang_tools":
+        - /url: ../crates/libadalang_tools.html
+    - listitem:
+      - link "libgnatdoc":
+        - /url: ../crates/libgnatdoc.html
+    - listitem:
+      - link "libgnatformat":
+        - /url: ../crates/libgnatformat.html
+    - listitem:
+      - link "liblal_refactor":
+        - /url: ../crates/liblal_refactor.html
+    - listitem:
+      - link "matreshka_spikedog_awsd":
+        - /url: ../crates/matreshka_spikedog_awsd.html
+    - listitem:
+      - link "mdshow":
+        - /url: ../crates/mdshow.html
+    - listitem:
+      - link "meadowsweet":
+        - /url: ../crates/meadowsweet.html
+    - listitem:
+      - link "meadowsweet_jintp":
+        - /url: ../crates/meadowsweet_jintp.html
+    - listitem:
+      - link "openai":
+        - /url: ../crates/openai.html
+    - listitem:
+      - link "openapi":
+        - /url: ../crates/openapi.html
+    - listitem:
+      - link "openapi_server":
+        - /url: ../crates/openapi_server.html
+    - listitem:
+      - link "rejuvenation":
+        - /url: ../crates/rejuvenation.html
+    - listitem:
+      - link "rewriters":
+        - /url: ../crates/rewriters.html
+    - listitem:
+      - link "security":
+        - /url: ../crates/security.html
+    - listitem:
+      - link "serverfaces":
+        - /url: ../crates/serverfaces.html
+  - group: /Show the other \d+ of \d+/

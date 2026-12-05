@@ -34,13 +34,13 @@
     - list:
       - listitem:
         - link "#embedded":
-          - /url: ../crates.html?q=%23embedded
+          - /url: ../tags/embedded.html
       - listitem:
         - link "#hal":
-          - /url: ../crates.html?q=%23hal
+          - /url: ../tags/hal.html
       - listitem:
         - link "#nostd":
-          - /url: ../crates.html?q=%23nostd
+          - /url: ../tags/nostd.html
   - term: Project files
   - definition: hal.gpr
   - term: Data

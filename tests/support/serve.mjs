@@ -44,7 +44,7 @@ createServer(async (req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch { return send(400, 'text/plain', 'bad request'); }
   if (!pathname.startsWith(prefix)) {
-    escapes.push(`${req.method} ${req.url}`);
+    escapes.push(`${req.method} ${req.url} (referer: ${req.headers.referer ?? "none"}, sec-purpose: ${req.headers["sec-purpose"] ?? "-"})`);
     return send(404, 'text/plain', 'outside prefix');
   }
   const tail = pathname.slice(prefix.length);

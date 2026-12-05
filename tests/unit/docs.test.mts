@@ -76,22 +76,25 @@ test('renderDocument: off-origin images become text/links (no third-party reques
   assert.match(r.html, /<a href="https:\/\/evil\.example\/p\.png">solo<\/a>/);
 });
 
+const btns = (html: string) => [...html.matchAll(/<button type="button" hidden data-email-obf="([^"]+)"[^>]*>Show email<\/button>/g)].map((m) => decodeObf(m[1]!));
+const render = (source: string) => renderDocument([{ slug: 'introduction', source }], ctx, { index: false });
+
 test('emails: text, code blocks, <addr> and mailto: links become click-to-reveal buttons (crate-page mechanism); nothing plaintext', () => {
-  const src = 'Author: A B <a.b@example.com> and c@example.org, [mail me](mailto:m@example.net).\n\n    Author: X <x@example.es>\n';
-  const r = renderDocument([{ slug: 'introduction', source: src }], ctx, { index: false });
+  const src = 'Author: A B <a.b@uni.es> and c@lab.org, [mail me](mailto:m@post.net).\n\n    Author: X <x@srv.es>\n';
+  const r = render(src);
   assert.deepEqual(emailHits(r.html), []);
   assert.ok(!/mailto:|&#64;|&commat;/i.test(r.html));
-  const obf = [...r.html.matchAll(/<button type="button" hidden data-email-obf="([^"]+)"[^>]*>Show email<\/button>/g)].map((m) => decodeObf(m[1]!));
-  assert.deepEqual(obf, ['a.b@example.com', 'c@example.org', 'm@example.net', 'x@example.es']);
+  assert.deepEqual(btns(r.html), ['a.b@uni.es', 'c@lab.org', 'm@post.net', 'x@srv.es']);
   assert.match(r.html, /Author: A B <button[^>]*>Show email<\/button> and <button/, 'an <autolink> is one button, not two');
   assert.match(r.html, /mail me <button/);
 });
 
-test('emails: an address surviving in an attribute (link title) fails the build loudly', () => {
-  assert.throws(() => renderDocument([{ slug: 'introduction', source: '[x](https://example.com "a@b.com")' }], ctx, { index: false }), /plaintext e-mail address survived rendering \(a@b\.com\)/);
-});
+// ---- one test per form, each on the renderer AND on the gate (same detector: scripts/lib/emails.mts) ----
 
-test('emailHits decodes entities first: &#64; / &#x40; / &commat; masks are still plaintext', () => {
+test('email form: HTML entities (&#64; &#x40; &commat;, double-escaped) -- renderer obfuscates, gate detects', () => {
+  const r = render('Write to a&#64;lab.org or c&#x40;d.org or e&commat;f.net.');
+  assert.deepEqual(btns(r.html), ['a@lab.org', 'c@d.org', 'e@f.net']);
+  assert.deepEqual(emailHits(r.html), []);
   assert.deepEqual(emailHits('a&#64;b.com'), ['a@b.com']);
   assert.deepEqual(emailHits('c&#x40;d.org'), ['c@d.org']);
   assert.deepEqual(emailHits('e&commat;f.net'), ['e@f.net']);
@@ -99,9 +102,84 @@ test('emailHits decodes entities first: &#64; / &#x40; / &commat; masks are stil
   assert.deepEqual(emailHits('no address here, @media, x@y'), []);
 });
 
-test('raw copies: only inventory URLs, each address replaced by a pointer', () => {
+test('email form: percent-encoded -- address in a non-mailto URL drops the href (text kept, warning); in text / mailto -> button; gate URL-decodes', () => {
+  const r = render('[contact form](https://forms.org/c?to=a%40lab.org) and [img](https://x.org/?u=j%C3%B6hn%40ex%C3%A4mple.org) and a%40lab.org and [m](mailto:b%40lab.org)');
+  assert.deepEqual(emailHits(r.html), []);
+  assert.ok(!/%40|forms\.org|ex%C3%A4mple/.test(r.html), r.html);
+  assert.match(r.html, /<a>contact form<\/a>/, 'link text stays, href is gone');
+  assert.deepEqual(btns(r.html), ['a@lab.org', 'b@lab.org']);
+  assert.deepEqual(r.warnings, ['introduction: <a> href holds an e-mail address: attribute dropped', 'introduction: <a> href holds an e-mail address: attribute dropped']);
+  assert.deepEqual(emailHits('<a href="https://f.org/c?to=a%40b.com">x</a>'), ['a@b.com']);
+  assert.deepEqual(emailHits('<a href="?u=j%C3%B6hn%40ex%C3%A4mple.org">'), ['jöhn@exämple.org']);
+  assert.deepEqual(emailHits('?to=a%2540b.com'), ['a@b.com'], 'double-encoded');
+  assert.deepEqual(emailHits('width:100%;color:#40aa00 %zz'), []);
+});
+
+test('email form: internationalized (Unicode local part, IDN and punycode domains) -- renderer obfuscates, gate detects', () => {
+  const r = render('Ask jöhn@exämple.org, 李@例子.中国 or ana@xn--exmple-cua.org.\n\n    maintainer = "zoë@bücher.de"\n');
+  assert.deepEqual(btns(r.html), ['jöhn@exämple.org', '李@例子.中国', 'ana@xn--exmple-cua.org', 'zoë@bücher.de']);
+  assert.deepEqual(emailHits(r.html), []);
+  assert.deepEqual(emailHits('<p>jöhn@exämple.org</p>'), ['jöhn@exämple.org']);
+  assert.deepEqual(emailHits('李@例子.中国'), ['李@例子.中国']);
+  assert.deepEqual(emailHits('ana@xn--exmple-cua.org'), ['ana@xn--exmple-cua.org']);
+  assert.deepEqual(emailHits('x@host.xn--p1ai'), ['x@host.xn--p1ai'], 'punycode TLD');
+});
+
+test('email form: split across inline nodes (alice**@**corp.org) -- the spanned text becomes one button; gate strips inline tags per block', () => {
+  const r = render('Mail alice**@**corp.org or `bob`@corp.org or [carol](https://corp.org/~carol)@corp.org today.\n\n- item *dave@*corp.org\n');
+  assert.deepEqual(btns(r.html), ['alice@corp.org', 'bob@corp.org', 'carol@corp.org', 'dave@corp.org']);
+  assert.match(r.html, /<p>Mail <button[^>]*>Show email<\/button> or <button/);
+  assert.match(r.html, /<li>item <button[^>]*>Show email<\/button><\/li>/);
+  assert.deepEqual(emailHits(r.html), []);
+  assert.deepEqual(emailHits('<p>alice<strong>@</strong>corp.org</p>'), ['alice@corp.org']);
+  assert.deepEqual(emailHits('<p><code>bob</code>@<a href="#x">corp</a>.org</p>'), ['bob@corp.org']);
+  assert.deepEqual(emailHits('<p>alice</p><p>@corp.org</p>'), [], 'block boundaries separate words');
+});
+
+test('email form: headings -> ids, TOC text and page titles carry no address ("[email]"); body heading gets the button', () => {
+  const r = render('# Contact alice@corp.org\n\n## Write bob**@**corp.org\n\n## [Form](https://f.org/?to=c%40corp.org)\n\n## Plain heading\n');
+  assert.deepEqual(r.headings.map((h) => [h.id, h.text]), [['contact-email', 'Contact [email]'], ['write-email', 'Write [email]'], ['formhttpsforgtoemail', 'Form'], ['plain-heading', 'Plain heading']]);
+  assert.match(r.html, /<h1 id="contact-email">Contact <button/);
+  assert.deepEqual(btns(r.html), ['alice@corp.org', 'bob@corp.org']);
+  assert.deepEqual(emailHits(JSON.stringify(r)), [], 'nothing in html, headings, warnings');
+  assert.equal(aepTitle('    AEP: 9\n    Title: Ask jöhn@exämple.org\n'), 'AEP 9: Ask [email]');
+  assert.deepEqual(emailHits(JSON.stringify(buildToc(r.headings))), []);
+});
+
+test('email form: attributes -- URL attributes dropped, title/alt get "[email]", each with a warning; gate decodes attribute values', () => {
+  const r = render('[x](https://example.com "a@b.com") ![pic of z@lab.org](logo.svg) ![x](https://cdn.org/u/y%40lab.org.png)');
+  assert.deepEqual(emailHits(r.html), []);
+  assert.match(r.html, /title="\[email\]"/);
+  assert.match(r.html, /alt="pic of \[email\]"/);
+  assert.ok(r.warnings.some((w) => /<a> title holds an e-mail address: replaced by \[email\]/.test(w)));
+  assert.ok(r.warnings.some((w) => /<img> alt holds an e-mail address/.test(w)));
+  assert.ok(r.warnings.some((w) => /<a> href holds an e-mail address: attribute dropped/.test(w)));
+  assert.ok(r.warnings.every((w) => emailHits(w).length === 0));
+  assert.deepEqual(emailHits('<img alt="x" title="a&#64;b.org">'), ['a@b.org']);
+  assert.deepEqual(emailHits('<a data-x="q%40lab.org">'), ['q@lab.org']);
+});
+
+test('email form: reserved example domains (RFC 2606/6761) stay readable in the renderer and are exempt in the gate', () => {
+  const reserved = ['alice@example.com', 'bob@example.org', 'c@example.net', 'd@mail.example.com', 'e@corp.example', 'f@ci.test', 'g@x.invalid', 'h@box.localhost', 'I@EXAMPLE.COM'];
+  const r = render(`${reserved.join(' ')} [m](mailto:m@example.com)`);
+  assert.deepEqual(btns(r.html), []);
+  for (const a of reserved) assert.ok(r.html.includes(a), a);
+  assert.match(r.html, /<a href="mailto:m@example\.com">m<\/a>/);
+  assert.deepEqual(emailHits(r.html), []);
+  assert.deepEqual(emailHits(reserved.join(' ')), []);
+  assert.equal(hideEmailsInRaw('maintainers = ["alice@example.com"]', 'x.html'), 'maintainers = ["alice@example.com"]');
+  // look-alikes are NOT reserved
+  assert.deepEqual(emailHits('a@example.co b@myexample.com c@example.com.evil.org d@test.org'), ['a@example.co', 'b@myexample.com', 'c@example.com.evil.org', 'd@test.org']);
+  assert.deepEqual(btns(render('a@example.co b@myexample.com').html), ['a@example.co', 'b@myexample.com']);
+});
+
+test('raw copies: only inventory URLs, each address (any form) replaced by a pointer', () => {
   assert.deepEqual(rawDocsInInventory('# c\n/docs/\n/docs/a.md\n/docs/AEPs/b.md\n/docs/img.png\n/crates/x.md\n'), ['AEPs/b.md', 'a.md']);
   assert.equal(hideEmailsInRaw('Author: A <a@b.es> / c@d.org', 'AEPs/aep-0001.html'), 'Author: A <[email hidden — see AEPs/aep-0001.html]> / [email hidden — see AEPs/aep-0001.html]');
+  const raw = 'x a&#64;b.org y [f](https://f.org/?to=c%40d.org) jöhn@exämple.org alice**@**corp.org';
+  const h = hideEmailsInRaw(raw, 'p.html');
+  assert.deepEqual(emailHits(h), []);
+  assert.equal((h.match(/\[email hidden — see p\.html\]/g) ?? []).length, 4, h);
 });
 
 test('images: reference-style off-origin images are not loaded either (full, collapsed, shortcut); local ones resolve; undefined ones stay text', () => {
@@ -230,4 +308,39 @@ test('real docs cache (when present): INDEX_ORDER sections exist and every ancho
   const ids = r.headings.map((h) => h.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.length > 100);
+});
+
+test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnings), raw copies and the log carry no address', () => {
+  const docs = mkdtempSync(join(tmpdir(), 'docsfix-')), out = mkdtempSync(join(tmpdir(), 'docsout-'));
+  mkdirSync(join(docs, 'doc/AEPs'), { recursive: true });
+  for (const s of INDEX_ORDER) writeFileSync(join(docs, 'doc', `${s}.md`), `# ${s}\n`);
+  writeFileSync(join(docs, 'doc/introduction.md'), '# Ask jöhn@exämple.org\n\n## Write bob**@**corp.org\n\nText a%40lab.org, [form](https://f.org/?to=c%40corp.org), [gone](nowhere?to=d@corp.org), sample user@example.com.\n');
+  writeFileSync(join(docs, 'doc/contact-zoe@corp.org-notes.md'), '# Reach zoë@bücher.de\n');
+  writeFileSync(join(docs, 'doc/AEPs/aep-0001.md'), '    AEP: 1\n    Title: Mail amy@corp.org\n    Author: Amy <amy@corp.org>\n\n# Abstract\n');
+  writeFileSync(join(docs, 'status.json'), JSON.stringify({ branch: 'release/2.1', commit: 'f'.repeat(40), synced_at: '2026-12-05T00:00:00Z', builtins: 'appended' }));
+  const inv = join(out, 'inventory.txt');
+  writeFileSync(inv, '/docs/\n/docs/AEPs/aep-0001.md\n/docs/introduction.md\n');
+  const r = spawnSync(process.execPath, [join(root, 'scripts/build-docs.mts')], { env: { ...process.env, ALIRE_DOCS_DIR: docs, DOCS_OUT_DIR: out, DOCS_INVENTORY: inv }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(emailHits(r.stdout + r.stderr), [], 'build log');
+  const json = readFileSync(join(out, 'src/generated/docs.json'), 'utf8');
+  assert.deepEqual(emailHits(json), []);
+  const d = JSON.parse(json);
+  const page = (s: string) => d.pages.find((p: any) => p.slug === s);
+  assert.equal(page('introduction').title, 'Ask [email]');
+  assert.equal(page('AEPs/aep-0001').title, 'AEP 1: Mail [email]');
+  assert.deepEqual(page('introduction').headings.map((h: any) => h.text), ['Ask [email]', 'Write [email]']);
+  assert.deepEqual(d.index.headings.slice(0, 2).map((h: any) => [h.id, h.text]), [['ask-email', 'Ask [email]'], ['write-email', 'Write [email]']]);
+  assert.deepEqual(btns(page('introduction').html), ['jöhn@exämple.org', 'bob@corp.org', 'a@lab.org']);
+  assert.match(page('introduction').html, /user@example\.com/, 'reserved example address stays readable');
+  assert.ok(d.warnings.some((w: string) => /<a> href holds an e-mail address: attribute dropped/.test(w)), d.warnings.join('\n'));
+  assert.ok(d.warnings.some((w: string) => w.includes("link to unknown page 'nowhere?to=[email]'")), d.warnings.join('\n'));
+  // raw copies: inventory URLs only, every address replaced
+  for (const m of ['AEPs/aep-0001.md', 'introduction.md']) {
+    const raw = readFileSync(join(out, 'public/docs', m), 'utf8');
+    assert.deepEqual(emailHits(raw), [], m);
+    assert.match(raw, /\[email hidden — see /);
+  }
+  assert.ok(!d.pages.some((p: any) => p.slug.startsWith('contact-')), 'a file name holding an address is not published');
+  assert.ok(d.warnings.includes('doc/[email]: file name holds an e-mail address: not published'), d.warnings.join('\n'));
 });

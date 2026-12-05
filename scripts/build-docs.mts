@@ -6,12 +6,15 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INDEX_ORDER, aepTitle, firstIdsOf, hideEmailsInRaw, rawDocsInInventory, renderDocument } from './lib/docs.mts';
+import { EMAIL_PLACEHOLDER, INDEX_ORDER, aepTitle, firstIdsOf, hideEmailsInRaw, rawDocsInInventory, renderDocument } from './lib/docs.mts';
+import { decodeAll, emailHits, findEmails, maskEmails } from './lib/emails.mts';
 import { toJson } from './lib/emit.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const docsDir = resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs');
 const docDir = join(docsDir, 'doc');
+// outputs (src/generated/docs.json, public/docs/**) go under DOCS_OUT_DIR (default: the site root; tests use a scratch dir)
+const outRoot = resolve(root, process.env.DOCS_OUT_DIR ?? '.');
 
 function fail(msg: string): never {
   console.error(`build-docs: ${msg}`);
@@ -33,10 +36,19 @@ if (status.builtins !== 'appended') {
 
 const mdFiles: string[] = [];
 const assets: string[] = [];
+const warnings: string[] = [];
+// a file or directory NAME holding an e-mail address would publish it in a URL: such files are not published (reported;
+// links to them then report as links to an unknown page)
+const publishable = (r: string) => {
+  if (findEmails(decodeAll(r)).length === 0) return true;
+  warnings.push(`doc/${maskEmails(r, EMAIL_PLACEHOLDER)}: file name holds an e-mail address: not published`);
+  return false;
+};
 (function walk(rel: string) {
   for (const e of readdirSync(join(docDir, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const r = rel ? `${rel}/${e.name}` : e.name;
     if (e.isDirectory()) walk(r);
+    else if (!publishable(r)) continue;
     else if (e.name.endsWith('.md')) mdFiles.push(r);
     else assets.push(r);
   }
@@ -47,7 +59,6 @@ for (const s of INDEX_ORDER) if (!slugs.includes(s)) fail(`doc/${s}.md (a sectio
 
 const sources = new Map(slugs.map((s) => [s, readFileSync(join(docDir, `${s}.md`), 'utf8')]));
 const ctx = { pages: new Set(slugs), assets: new Set(assets) };
-const warnings: string[] = [];
 let imagesReplaced = 0;
 
 // index page: two passes (the second knows each section's first heading id for fragment-less links)
@@ -79,7 +90,8 @@ for (const l of index.fragmentLinks) {
 for (const p of pages) for (const l of p.links) {
   if (!idsOf.get(l.target)!.has(l.hash)) warnings.push(`${p.slug}: link to ${l.target}#${l.hash} has no such heading`);
 }
-const uniqWarnings = [...new Set(warnings)].sort();
+// warnings quote upstream URLs/fragments: addresses masked before they reach the log or docs.json
+const uniqWarnings = [...new Set(warnings.map((w) => maskEmails(w, EMAIL_PLACEHOLDER)))].sort();
 for (const w of uniqWarnings) console.warn(`build-docs: WARNING ${w}`);
 for (const d of degraded) console.warn(`build-docs: DEGRADED ${d.at} ${d.kind}: ${d.detail}`);
 
@@ -92,19 +104,24 @@ const out = {
   pages: pages.map(({ links: _l, ...p }) => p),
   assets: [...assetsUsed].sort(),
 };
-mkdirSync(join(root, 'src/generated'), { recursive: true });
-writeFileSync(join(root, 'src/generated/docs.json'), toJson(out));
+// Last line of defence: the dist gate's detector on everything this step writes; any hit fails the build (address not printed)
+const json = toJson(out);
+if (emailHits(json).length) fail(`${emailHits(json).length} plaintext e-mail address(es) in docs.json (html, titles, TOC or warnings)`);
+mkdirSync(join(outRoot, 'src/generated'), { recursive: true });
+writeFileSync(join(outRoot, 'src/generated/docs.json'), json);
 
 // Published files under /docs/ (public/docs): (1) non-md files a rendered page references (images), verbatim;
 // (2) raw .md copies ONLY for URLs of tests/legacy-urls.txt (stable-URL invariant), with every e-mail address replaced.
 // Every other raw .md is NOT published (the rendered .html pages carry the content).
-const pub = join(root, 'public/docs');
+const pub = join(outRoot, 'public/docs');
 rmSync(pub, { recursive: true, force: true });
 const publish = (rel: string, write: (to: string) => void) => { mkdirSync(dirname(join(pub, rel)), { recursive: true }); write(join(pub, rel)); };
 for (const a of assetsUsed) publish(a, (to) => copyFileSync(join(docDir, a), to));
-const raw = rawDocsInInventory(readFileSync(join(root, 'tests/legacy-urls.txt'), 'utf8'));
+const raw = rawDocsInInventory(readFileSync(resolve(root, process.env.DOCS_INVENTORY ?? 'tests/legacy-urls.txt'), 'utf8')); // override: tests only
 for (const m of raw) {
   if (!mdFiles.includes(m)) { console.warn(`build-docs: WARNING legacy URL /docs/${m} has no source file in ${status.branch}`); continue; }
-  publish(m, (to) => writeFileSync(to, hideEmailsInRaw(readFileSync(join(docDir, m), 'utf8'), `${m.replace(/\.md$/, '')}.html`)));
+  const text = hideEmailsInRaw(readFileSync(join(docDir, m), 'utf8'), `${m.replace(/\.md$/, '')}.html`);
+  if (emailHits(text).length) fail(`/docs/${m}: ${emailHits(text).length} plaintext e-mail address(es) left in the raw copy`);
+  publish(m, (to) => writeFileSync(to, text));
 }
 console.log(`build-docs: ${pages.length} pages + index, ${index.headings.length} index anchors, ${assetsUsed.size} assets + ${raw.length} raw md published, ${uniqWarnings.length} warnings, ${degraded.length} degradations, ${status.branch} @ ${status.commit.slice(0, 12)}`);

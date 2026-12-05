@@ -12,6 +12,7 @@ import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { rawHtmlAsText } from '../../src/lib/markdown.ts';
 import { encodeEmail } from './obfuscate.mts';
+import { INLINE_TAGS, decodeAll, emailHits, findEmails, maskEmails, scanEmails } from './emails.mts';
 
 /** Sections of the legacy /docs/ page, in order (alire.ada.dev docs/index.md `include_relative` list). */
 export const INDEX_ORDER = ['introduction', 'getting-started', 'toolchains', 'publishing', 'catalog-format-spec', 'settings', 'policies', 'user-changes'];
@@ -46,10 +47,6 @@ function nodeText(n: any): string {
   return (n.children ?? []).map(nodeText).join('');
 }
 
-const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}';
-export const EMAIL = new RegExp(EMAIL_SRC);
-const EMAIL_IN_TEXT = new RegExp(`<(${EMAIL_SRC})>|(${EMAIL_SRC})`, 'g');
-
 /** Same mechanism as the crate pages (rot18 + reverse + base64, revealed by public/assets/site.js on click). */
 function emailButton(addr: string) {
   return {
@@ -58,28 +55,91 @@ function emailButton(addr: string) {
     children: [{ type: 'text', value: 'Show email' }],
   };
 }
+const isButton = (n: any) => n.type === 'element' && n.tagName === 'button' && n.properties?.dataEmailObf !== undefined;
+/** one button per address (several addresses of one encoded token are separated by a space) */
+const buttons = (addrs: string[]): any[] => addrs.flatMap((a, i) => (i ? [{ type: 'text', value: ' ' }, emailButton(a)] : [emailButton(a)]));
 
-/** rehype plugin: every e-mail address in text (also inside code) and every mailto: link becomes a click-to-reveal button. */
-export function obfuscateEmails() {
+/** Neutral stand-in for an address in heading-derived strings (page titles, TOC) and in non-URL attribute values. */
+export const EMAIL_PLACEHOLDER = '[email]';
+/** hast names of the attributes holding a URL: an address in one of them (other than a mailto: link) drops the attribute. */
+const URL_ATTRS = new Set(['href', 'src', 'srcSet', 'cite', 'action', 'formAction', 'poster', 'longDesc', 'background', 'ping', 'itemId', 'codeBase', 'data']);
+
+/** Text of a hast node as the per-block gate reads it: inline elements are transparent, any other element is a break. */
+function flatText(n: any): string {
+  if (n.type === 'text') return n.value;
+  if (n.type === 'element' && !INLINE_TAGS.has(n.tagName)) return '\n';
+  return (n.children ?? []).map(flatText).join('');
+}
+
+/**
+ * Split-node addresses (`alice**@**example.org`): the concatenated text of each run of inline content of a block is
+ * scanned with the shared detector; the children a match spans are replaced by plain text (before / after the address)
+ * + the button. Formatting of those children is lost (accepted). Single-node addresses were replaced by the text pass.
+ */
+function obfuscateRuns(node: any) {
+  if (!Array.isArray(node.children)) return;
+  const out: any[] = [];
+  let run: any[] = [];
+  const flush = () => { out.push(...fixRun(run)); run = []; };
+  for (const c of node.children) {
+    if (c.type === 'text' || (c.type === 'element' && INLINE_TAGS.has(c.tagName))) run.push(c);
+    else { flush(); obfuscateRuns(c); out.push(c); }
+  }
+  flush();
+  node.children = out;
+}
+function fixRun(run: any[]): any[] {
+  for (const s of scanEmails(run.map(flatText).join('')).reverse()) {
+    const texts = run.map(flatText);
+    const offs: number[] = [];
+    let o = 0;
+    for (const t of texts) { offs.push(o); o += t.length; }
+    const i = offs.findLastIndex((x, k) => x <= s.start && texts[k]!.length > 0), j = offs.findLastIndex((x) => x < s.end);
+    const before = texts[i]!.slice(0, s.start - offs[i]!), after = texts[j]!.slice(s.end - offs[j]!);
+    run.splice(i, j - i + 1, ...(before ? [{ type: 'text', value: before }] : []), ...buttons(s.addrs), ...(after ? [{ type: 'text', value: after }] : []));
+  }
+  return run;
+}
+
+/**
+ * rehype plugin. Every e-mail address -- any form the shared detector (scripts/lib/emails.mts) knows: plain, Unicode/IDN,
+ * entity- or percent-encoded, split across inline nodes -- in text (also inside code) and every mailto: link becomes a
+ * click-to-reveal button. An address in any other attribute is removed: URL attributes are dropped (the link text
+ * stays), other attributes (title, alt...) get EMAIL_PLACEHOLDER; each case is reported through `warn`.
+ * Reserved example domains (RFC 2606/6761) are left alone.
+ */
+export function obfuscateEmails(opts: { warn?: (msg: string) => void } = {}) {
+  const warn = opts.warn ?? (() => {});
+  const attrs = (el: any) => {
+    for (const [k, v] of Object.entries(el.properties ?? {})) {
+      if (k === 'dataEmailObf' || typeof v === 'boolean' || typeof v === 'number' || v === null || v === undefined) continue;
+      const val = decodeAll(Array.isArray(v) ? v.join(' ') : String(v));
+      if (findEmails(val).length === 0) continue;
+      if (URL_ATTRS.has(k)) { delete el.properties[k]; warn(`<${el.tagName}> ${k} holds an e-mail address: attribute dropped`); }
+      else { el.properties[k] = maskEmails(val, EMAIL_PLACEHOLDER); warn(`<${el.tagName}> ${k} holds an e-mail address: replaced by ${EMAIL_PLACEHOLDER}`); }
+    }
+  };
   return (tree: any) => {
     const walk = (parent: any) => {
       const out: any[] = [];
       for (const child of parent.children ?? []) {
         if (child.type === 'element' && child.tagName === 'a' && typeof child.properties?.href === 'string' && /^mailto:/i.test(child.properties.href)) {
-          const addr = decodeURIComponent(child.properties.href.slice(7).split('?')[0]!);
+          const addrs = findEmails(decodeAll(child.properties.href.slice(7))).map((f) => f.addr);
           walk(child);
-          const autolink = child.children.length === 1 && child.children[0].type === 'element' && child.children[0].tagName === 'button'; // <a@b.c>: the text WAS the address
-          out.push(...(autolink ? [] : [...child.children, { type: 'text', value: ' ' }]), ...(addr ? [emailButton(addr)] : []));
+          if (addrs.length === 0) { attrs(child); out.push(child); continue; } // reserved example address: an ordinary link
+          const autolink = child.children.length > 0 && child.children.every(isButton); // <a@b.c>: the text WAS the address
+          out.push(...(autolink ? [] : [...child.children, { type: 'text', value: ' ' }]), ...buttons(addrs));
         } else if (child.type === 'text') {
           let last = 0;
-          for (const m of child.value.matchAll(EMAIL_IN_TEXT)) {
-            if (m.index! > last) out.push({ type: 'text', value: child.value.slice(last, m.index) });
-            out.push(emailButton(m[1] ?? m[2]!));
-            last = m.index! + m[0].length;
+          for (const s of scanEmails(child.value)) {
+            if (s.start > last) out.push({ type: 'text', value: child.value.slice(last, s.start) });
+            out.push(...buttons(s.addrs));
+            last = s.end;
           }
           if (last === 0) out.push(child);
           else if (last < child.value.length) out.push({ type: 'text', value: child.value.slice(last) });
         } else {
+          if (child.type === 'element') attrs(child);
           walk(child);
           out.push(child);
         }
@@ -87,11 +147,12 @@ export function obfuscateEmails() {
       parent.children = out;
     };
     walk(tree);
+    obfuscateRuns(tree);
   };
 }
 
-/** Replaces each address of a raw text file by a pointer to the rendered page (F2: raw copies must not expose emails). */
-export const hideEmailsInRaw = (text: string, page: string) => text.replace(new RegExp(EMAIL_SRC, 'g'), `[email hidden — see ${page}]`);
+/** Replaces each address of a raw text file (any form) by a pointer to the rendered page (raw copies must not expose emails). */
+export const hideEmailsInRaw = (text: string, page: string) => maskEmails(text, `[email hidden — see ${page}]`);
 
 const schema = { ...defaultSchema, clobber: [], clobberPrefix: '' } as typeof defaultSchema; // keep kramdown ids verbatim
 
@@ -131,7 +192,7 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     const rel = (t: string) => posix.relative(opts.index ? '.' : posix.dirname(from), t) || '.';
     if (ctx.assets.has(joined)) { assetsUsed.add(joined); return rel(joined) + query + hash; }
     const slug = joined.replace(/\.md$/, '');
-    if (!ctx.pages.has(slug)) { warnings.push(`${from}: link to unknown page '${url}'`); return url; }
+    if (!ctx.pages.has(slug)) { warnings.push(`${from}: link to unknown page '${maskEmails(url, EMAIL_PLACEHOLDER)}'`); return url; }
     if (hash) fragmentLinks.push({ from, target: slug, hash: hash.slice(1) });
     if (opts.index && inDoc.has(slug)) {
       const frag = hash ? hash : opts.firstIds?.get(slug) ? `#${opts.firstIds.get(slug)}` : '';
@@ -145,9 +206,11 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
       const kids = node.children ?? [];
       const a = kids[0]?.position?.start?.offset, b = kids[kids.length - 1]?.position?.end?.offset;
       const raw = a !== undefined && b !== undefined ? source.slice(a, b) : nodeText(node);
-      const id = kramdownId(raw, used);
+      // heading-derived strings (id, TOC, page title) never carry an address: '[email]' stands in (a heading without
+      // an address is untouched, so its kramdown anchor is unchanged); the heading body itself gets the button
+      const id = kramdownId(maskEmails(raw, EMAIL_PLACEHOLDER), used);
       node.data = { ...(node.data ?? {}), hProperties: { id } };
-      headings.push({ depth: node.depth, id, text: nodeText(node).trim(), slug: sectionOf(node.position.start.offset) });
+      headings.push({ depth: node.depth, id, text: maskEmails(nodeText(node).trim(), EMAIL_PLACEHOLDER), slug: sectionOf(node.position.start.offset) });
     });
     visit(tree, ['link', 'definition'], (node: any) => {
       if (typeof node.url === 'string') node.url = rewrite(node.url, sectionOf(node.position?.start?.offset ?? 0));
@@ -195,11 +258,13 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     .use(rehypeSanitize, schema)
     .use(demote)
     .use(focusablePre)
-    .use(obfuscateEmails)
+    .use(obfuscateEmails, { warn: (m: string) => warnings.push(`${sections.length === 1 ? sections[0]!.slug : '/docs/'}: ${m}`) })
     .use(rehypeStringify);
   const out = proc.stringify(proc.runSync(tree) as any);
   const html = String(out);
-  if (EMAIL.test(html)) throw new Error(`docs: a plaintext e-mail address survived rendering (${EMAIL.exec(html)![0]})`);
+  // backstop: the gate's own check (scripts/lib/emails.mts) on the output; the address itself is not printed (CI logs)
+  const left = emailHits(html).length;
+  if (left) throw new Error(`docs: ${left} plaintext e-mail address(es) survived rendering`);
   return { html, headings, warnings, imagesReplaced, assetsUsed: [...assetsUsed].sort(), fragmentLinks };
 }
 
@@ -214,7 +279,7 @@ export function firstIdsOf(headings: { id: string; slug: string }[]): Map<string
 export function aepTitle(source: string): string | null {
   const n = /^\s*AEP:\s*(\d+)\s*$/m.exec(source)?.[1];
   const t = /^\s*Title:\s*(.+?)\s*$/m.exec(source)?.[1];
-  return n && t ? `AEP ${n}: ${t}` : null;
+  return n && t ? maskEmails(`AEP ${n}: ${t}`, EMAIL_PLACEHOLDER) : null;
 }
 
 /** Raw doc files that keep a published URL: the `/docs/<path>.md` lines of the legacy inventory (stable-URL invariant). */

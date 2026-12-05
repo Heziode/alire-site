@@ -36,7 +36,7 @@ test('badge fixtures are byte-identical to dist output', () => {
   }
 });
 
-test('no plaintext email address in any text file of dist (html, md, txt, xml, json, svg, js, css, ...; entities decoded first)', () => {
+test('no plaintext email address in any text file of dist (html, md, txt, xml, json, svg, js, css, ...; Unicode/IDN; raw + per-block text, entity- and percent-decoded; shared detector)', () => {
   const hits: string[] = [];
   let scanned = 0;
   for (const f of walk(dist)) {

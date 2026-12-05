@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { emailHits } from '../support/emails.mts';
 import { SUB, watch } from './helpers';
 
 test('docs index: deep link to a kramdown anchor scrolls to its heading; TOC link follows by keyboard', async ({ page }) => {
@@ -37,7 +38,8 @@ test('docs: no third-party request, no plaintext email, off-origin badge image n
   const w = watch(page, SUB);
   await page.goto(SUB + 'docs/');
   expect(await page.locator('img[src^="http"]').count()).toBe(0);
-  expect(await (await page.request.get(SUB + 'docs/')).text()).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/);
+  // the dist gate's detector (Unicode/IDN, entity- and percent-decoded, per-block text; RFC 2606 example domains exempt)
+  expect(emailHits(await (await page.request.get(SUB + 'docs/')).text())).toEqual([]);
   await page.goto(SUB + 'docs/AEPs/aep-0001.html');
   // addresses are click-to-reveal buttons (same mechanism as the crate pages), keyboard operable
   const btn = page.getByRole('button', { name: 'Show email' }).first();

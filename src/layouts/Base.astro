@@ -45,7 +45,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     <a class="skip-link" href="#main">Skip to content</a>
     <!-- Freshness banner: shown by assets/site.js (from the footer's built time) only when the build is >= 36 h (amber) / 7 d (red) old. No JS: hidden. -->
     <div id="freshness-banner" class="freshness-banner" role="status" hidden></div>
-    <header class="border-b border-border bg-card">
+    <header class="sticky top-0 z-40 border-b border-border bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
           <Wordmark class="h-6 w-auto" />

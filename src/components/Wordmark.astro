@@ -1,14 +1,15 @@
 ---
-// Static ALIRE wordmark (owner logo, brand-logo/Main.dc.html → brand-port/alire-wordmark.svg).
-// Decorative inside the home link, which carries the accessible name.
+// Header wordmark (owner logo, brand-logo/Main.dc.html): "alire" folds to "alr" on scroll (styles/wordmark.css, CSS only).
+// Decorative inside the home link, which carries the accessible name ("Alire home") in both states.
+import '../styles/wordmark.css';
 interface Props { class?: string }
 const { class: cls = '' } = Astro.props;
 ---
 <svg class={cls} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 428.3 100" fill="currentColor" aria-hidden="true" focusable="false">
-  <defs><clipPath id="aw-rcut" clipPathUnits="userSpaceOnUse"><rect x="35.5" y="-10" width="90" height="120"/></clipPath></defs>
+  <defs><clipPath id="aw-lkeep" clipPathUnits="userSpaceOnUse"><polygon points="-10,-10 34.6,-10 34.6,52.82 70.78,110 -10,110"/></clipPath><clipPath id="aw-rcut" clipPathUnits="userSpaceOnUse"><rect x="35.5" y="-10" width="90" height="120"/></clipPath></defs>
   <path d="M0.28 100 37.08 0H70.28L106.94 100H79.93L71.94 74.86H35.21L27.29 100ZM65.62 54.86 53.54 16.6 41.53 54.86Z"/>
-  <path transform="translate(104.22)" d="M9.24 100V0H34.31V78.68H81.74V100Z"/>
-  <path transform="translate(185.53)" d="M5.76 100V79.1H19.86V20.9H5.76V0H59.03V20.9H44.93V79.1H59.03V100Z"/>
-  <g transform="translate(247.32)"><rect x="9.24" y="0" width="26.86" height="100"/><path clip-path="url(#aw-rcut)" d="M9.24 100V0H60.07Q96.11 0 96.11 30Q96.11 53.54 71.67 58.54L98.33 100H70.21L44.86 59.93H34.31V100ZM34.31 40.69H58.19Q64.51 40.69 67.92 37.95Q71.32 35.21 71.32 30Q71.32 24.79 67.81 22.01Q64.31 19.24 57.71 19.24H34.31Z"/></g>
-  <path transform="translate(345.57)" d="M9.24 100V0H81.74V21.32H34.31V37.57H73.96V57.78H34.31V78.68H82.71V100Z"/>
+  <g class="wm-L"><path clip-path="url(#aw-lkeep)" d="M9.24 100V0H34.31V78.68H81.74V100Z"/><path class="wm-ltip" d="M9.24 100V0H34.31V78.68H81.74V100Z"/></g>
+  <g class="wm-I"><g transform="translate(185.53,0)"><path d="M5.76 100V79.1H19.86V20.9H5.76V0H59.03V20.9H44.93V79.1H59.03V100Z"/></g></g>
+  <g class="wm-R"><rect class="wm-stem" x="9.24" y="0" width="26.86" height="100"/><path clip-path="url(#aw-rcut)" d="M9.24 100V0H60.07Q96.11 0 96.11 30Q96.11 53.54 71.67 58.54L98.33 100H70.21L44.86 59.93H34.31V100ZM34.31 40.69H58.19Q64.51 40.69 67.92 37.95Q71.32 35.21 71.32 30Q71.32 24.79 67.81 22.01Q64.31 19.24 57.71 19.24H34.31Z"/></g>
+  <g class="wm-E"><g transform="translate(345.57,0)"><path d="M9.24 100V0H81.74V21.32H34.31V37.57H73.96V57.78H34.31V78.68H82.71V100Z"/></g></g>
 </svg>

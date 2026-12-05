@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import LogoPli from '../components/LogoPli.astro';
 import HomeData from '../components/home/HomeData.astro';
 import home from '../generated/home.json';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
@@ -12,10 +11,7 @@ const r = rootPrefix(Astro.url.pathname);
 ---
 <Base title="Alire — the Ada & SPARK package registry" description="Browse Ada and SPARK crates in the Alire index." wide>
   <section aria-labelledby="hero-title" class="py-8 text-center sm:py-14">
-    <h1 id="hero-title" class="sr-only">Alire, the Ada and SPARK package registry</h1>
-    <div class="mx-auto w-full max-w-xl text-foreground">
-      <LogoPli class="h-auto w-full" />
-    </div>
+    <h1 id="hero-title" class="text-7xl font-extrabold tracking-tight text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>
     <p class="mx-auto mt-8 max-w-2xl text-xl">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
     <form role="search" method="get" action={`${r}search.html`} class="mx-auto mt-8 flex max-w-xl gap-2">
       <label for="hero-search" class="sr-only">Search crates</label>

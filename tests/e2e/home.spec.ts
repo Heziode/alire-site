@@ -133,13 +133,12 @@ test('home: structural aria snapshot of the facet chips and (when there are rele
   `);
 });
 
-test('home: logo animates, and prefers-reduced-motion stops it (static ALR end state)', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('home: the hero writes plain text "alire" (h1), with no logo graphic in the page body', async ({ page }) => {
   await page.goto(SUB);
-  const name = () => page.locator('.pli-L').evaluate((e) => getComputedStyle(e).animationName);
-  expect(await name()).not.toBe('none');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await name()).toBe('none');
+  const h1 = page.getByRole('heading', { level: 1 });
+  await expect(h1).toHaveText(/^alire/);
+  await expect(page.locator('main svg')).toHaveCount(0);
+  expect(await h1.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
 });
 
 test('home: keyboard walk reaches a stat link and Enter opens the search with exactly its count', async ({ page }) => {

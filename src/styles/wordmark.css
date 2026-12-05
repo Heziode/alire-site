@@ -1,0 +1,25 @@
+/* Header wordmark: "alire" folds into "alr" while the page scrolls down and unfolds on the way back up.
+   Fold geometry ported from brand-logo/Main.dc.html (concept pli). Pure CSS: scroll-driven animations
+   (animation-timeline: scroll()), no JS. The SVG keeps its full "alire" width in both states, so the nav never moves.
+   Unsupported browsers, and prefers-reduced-motion: reduce, keep the static "alire" wordmark. */
+.wm-L,.wm-R,.wm-stem{transform-box:fill-box;transform-origin:0 0}
+.wm-I,.wm-E{transform-box:fill-box;transform-origin:50% 100%}
+.wm-L{transform:translateX(104.22px) skewX(0deg)}
+.wm-R{transform:translateX(247.32px) skewX(0deg)}
+@keyframes wm-k-L{to{transform:translateX(75.00px) skewX(20.13deg)}}
+@keyframes wm-k-R{to{transform:translateX(87.77px) skewX(20.13deg)}}
+@keyframes wm-k-tip{to{opacity:0}}
+@keyframes wm-k-stem{to{transform:scaleY(0);opacity:0}}
+@keyframes wm-k-I{to{transform:scale(.2,0);opacity:0}}
+@keyframes wm-k-E{to{transform:translateX(30px) scale(.4);opacity:0}}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wm-L,.wm-R,.wm-stem,.wm-ltip,.wm-I,.wm-E{animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block);animation-range:0 120px}
+    .wm-L{animation-name:wm-k-L}
+    .wm-R{animation-name:wm-k-R}
+    .wm-stem{animation-name:wm-k-stem}
+    .wm-ltip{animation-name:wm-k-tip}
+    .wm-I{animation-name:wm-k-I}
+    .wm-E{animation-name:wm-k-E}
+  }
+}

@@ -1,0 +1,88 @@
+// Fixture route table for the external build data (no network). Used by:
+//   ALIRE_FETCH_FIXTURE=tests/fixtures/external/routes.mts  (fixture site build, determinism build)
+//   tests/unit/*.test.mts (imports the helpers).
+// Every PR-derived free-text field (title, body, branch, label, login, file path) is hostile.
+import type { Route } from '../../../scripts/lib/fetch.mts';
+import { API } from '../../../scripts/lib/pending.mts';
+
+/** Pinned snapshot clock for fixture builds (far future: the page is never "stale at build time", output never varies). */
+export const NOW = '2099-01-01T00:00:00Z';
+export const HOSTILE = '<img src=x onerror=alert(1)> <script>alert(1)</script> </textarea> data:text/html,<b>x</b> {{ site.github }} javascript:alert(1)';
+export const BASE = 'b'.repeat(40);
+export const sha = (n: number) => 'a'.repeat(39) + String(n);
+export const OLD = 'index/fi/fixture_crate_a/fixture_crate_a-1.0.0.toml';
+export const NEW = 'index/fi/fixture_crate_a/fixture_crate_a-2.0.0.toml';
+export const FIRST = 'index/fi/fixture_crate_b/fixture_crate_b-1.0.0.toml';
+export const JOB = 'https://github.com/alire-project/alire-index/actions/runs/10/job/20';
+
+export const json = (v: unknown, headers: Record<string, string> = {}): Route => ({ body: JSON.stringify(v), headers });
+export const page = (endpoint: string, n = 1) => `${API}${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${n}`;
+
+export const pr = (number: number, changes: Record<string, unknown> = {}) => ({
+  number, created_at: '2026-01-01T08:00:00Z', draft: false,
+  head: { sha: sha(number), ref: HOSTILE }, base: { sha: BASE }, user: { login: 'fixture-user-1' },
+  title: HOSTILE, body: HOSTILE, labels: [{ name: HOSTILE }], ...changes,
+});
+export const file = (filename: string, status = 'added') => ({ filename, status, patch: HOSTILE });
+export const check = (head: string, changes: Record<string, unknown> = {}) => ({
+  app: { slug: 'github-actions' }, head_sha: head, html_url: JOB, name: 'native / windows-latest', status: 'completed',
+  conclusion: 'failure', details_url: JOB, ...changes,
+});
+
+/** Base-repo routes shared by every PR fixture. */
+export function baseRoutes(): Record<string, Route> {
+  const manifest = Buffer.from('maintainers-logins = ["fixture-user-1"]').toString('base64');
+  return {
+    [`${API}/contents/index/fi/fixture_crate_a?ref=${BASE}`]: json([{ path: OLD, type: 'file' }]),
+    [`${API}/contents/${OLD}?ref=${BASE}`]: json({ encoding: 'base64', content: manifest }),
+  };
+}
+
+export const releases = [
+  { tag_name: 'nightly', draft: false, prerelease: true, published_at: '2026-01-16T10:19:55Z', assets: [] },
+  { tag_name: 'v3.0.0-rc1', draft: false, prerelease: true, published_at: '2026-06-01T00:00:00Z', assets: [] },
+  { tag_name: 'v9.9.9', draft: true, prerelease: false, published_at: '2026-06-02T00:00:00Z', assets: [] },
+  {
+    tag_name: 'v2.1.1', draft: false, prerelease: false, published_at: '2026-05-29T06:06:40Z',
+    assets: [
+      { name: 'alr-2.1.1-bin-x86_64-linux.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip', size: 12800698, digest: 'sha256:' + '09c66bcd8c35dd4b97b72c3d9b76e44caa6964a2db35aba069f396f00f1f64c7' },
+      { name: 'alr-2.1.1-bin-aarch64-macos.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-aarch64-macos.zip', size: 8816840, digest: null },
+      { name: 'alr-2.1.1-bin-x86_64-windows.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-windows.zip', size: 13399889, digest: 'sha256:xyz' },
+      { name: 'evil-host.zip', browser_download_url: 'https://github.com.evil.example/alire-project/alire/releases/download/v2.1.1/evil-host.zip', size: 1, digest: null },
+      { name: 'evil-http.zip', browser_download_url: 'http://github.com/alire-project/alire/releases/download/v2.1.1/evil-http.zip', size: 1, digest: null },
+      { name: 'evil-org.zip', browser_download_url: 'https://github.com/evil-org/alire/releases/download/v2.1.1/evil-org.zip', size: 1, digest: null },
+      { name: 'evil-tag.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/tag/v2.1.1', size: 1, digest: null },
+      { name: '<img src=x onerror=alert(1)>.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/x.zip', size: 1, digest: null },
+    ],
+  },
+  {
+    tag_name: 'v2.1.0', draft: false, prerelease: false, published_at: '2025-03-04T10:17:22Z',
+    assets: [{ name: 'alr-2.1.0-bin-x86_64-linux.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.0/alr-2.1.0-bin-x86_64-linux.zip', size: 11976137, digest: null }],
+  },
+];
+
+function routes(): Record<string, Route> {
+  const list = '/pulls?state=open&sort=created&direction=asc';
+  const r: Record<string, Route> = {
+    ...baseRoutes(),
+    [`${API.replace('/alire-index', '/alire')}/releases?per_page=30`]: json(releases),
+    [`${API}/contents/index/fi/fixture_crate_b?ref=${BASE}`]: { status: 404, body: '{}' },
+    [page(list)]: json([
+      pr(1), pr(2), pr(3, { labels: [{ name: 'auto-merge: cooling' }, { name: HOSTILE }] }),
+      pr(4, { draft: true }), pr(5), pr(6, { labels: [] }), pr(7, { created_at: '2100-01-01T00:00:00Z' }),
+    ]),
+    [page('/pulls/1/files')]: json([file(FIRST)]),
+    [page('/pulls/2/files')]: json([file(`docs/${HOSTILE}`)]),
+    [page('/pulls/3/files')]: json([file(NEW)]),
+    [page('/pulls/4/files')]: json([file(OLD, 'modified')]),
+    [page('/pulls/5/files')]: json([file('index/fi/fixture_crate_a/fixture_crate_c-1.0.0.toml')]),
+    [page('/pulls/6/files')]: json([file(OLD, 'modified')]),
+    [page('/pulls/7/files')]: json([file(NEW)]),
+    [page('/pulls/6/reviews')]: json([{ user: { id: 8, login: HOSTILE }, state: 'CHANGES_REQUESTED' }]),
+  };
+  for (let n = 1; n <= 7; n++) {
+    r[page(`/commits/${sha(n)}/check-runs?filter=latest`)] = json({ check_runs: n === 1 ? [check(sha(1)), check(sha(1), { html_url: 'https://example.invalid/' })] : [] });
+  }
+  return r;
+}
+export default routes();

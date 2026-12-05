@@ -2,13 +2,15 @@
 // Astro pages import only src/generated JSON.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readIndex } from './lib/manifest.mts';
 import { applyReleaseDates, buildCrates } from './lib/model.mts';
 import { crateFreshness, git as runGit, readIndexGit, readIndexSync } from './lib/git.mts';
 import { readHistory } from './lib/history.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
+import { loadExternal } from './lib/external.mts';
+import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cloneDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
@@ -44,6 +46,15 @@ const out = buildOutputs(crates, git, {
   meta: { builtAt, indexSyncedAt: sync.at, indexSyncedMethod: sync.method, generatorCommit, lastMatchingCheckAt: null },
 });
 
+// External data (alr releases, pending PRs). Fetched BEFORE the output wipe below; the cache lives outside every output
+// dir. ALIRE_FETCH_FIXTURE=<module with a default route table> replaces the network (tests, determinism, fixture
+// site) and disables the cache; its optional NOW export pins the snapshot time. GH_TOKEN is optional (rate limit only); the build works unauthenticated.
+const fixture = process.env.ALIRE_FETCH_FIXTURE;
+const fixtureMod = fixture ? await import(pathToFileURL(resolve(root, fixture)).href) : null;
+const fetcher: Fetcher = fixtureMod ? fixtureFetcher(fixtureMod.default) : httpFetcher;
+const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '../.cache/external');
+const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir, now: fixtureMod?.NOW }); // fixtures pin the snapshot clock (NOW): no wall-clock in fixture output
+
 const gen = join(root, 'src/generated');
 for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges')]) rmSync(d, { recursive: true, force: true });
 
@@ -56,10 +67,16 @@ function write(base: string, files: Map<string, string>) {
 }
 write(join(root, 'public/api/v1'), out.api);
 write(join(root, 'public/badges'), out.badges);
+if (ext.pending.raw !== null) write(join(root, 'public/api/v1'), new Map([['pending.json', ext.pending.raw]]));
 mkdirSync(gen, { recursive: true });
 writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
 writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
+writeFileSync(join(gen, 'install.json'), toJson(ext.install));
+writeFileSync(join(gen, 'pending.json'), toJson({ snapshot: ext.pending.snapshot, status: ext.pending.status, as_of: ext.pending.as_of }));
+// degraded.json: for the ops alert job (reads it after the build). Not under public/: `since` may carry the build time.
+writeFileSync(join(gen, 'degraded.json'), toJson({ degraded: ext.degraded }));
+for (const d of ext.degraded) console.warn(`build-data: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
 console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}, index_synced_at ${sync.at} (${sync.method})`);

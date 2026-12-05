@@ -1,6 +1,7 @@
 // L5 polish on the FIXTURE site (data step with the fixture fetcher, zero network): breadcrumbs, date tooltips, "Copy as Markdown".
 // No literal count or live crate is named (D-J14): the crates come from the fixture's own generated data and README scenarios.
-import { readFileSync } from 'node:fs';
+// One test also reads the production build (dist/readme-md): it is tolerant of the live index publishing no raw copy.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, watch } from './helpers';
@@ -157,17 +158,26 @@ test('P5 README with an address split by inline HTML: rendered, but no raw copy,
   expect(emailHits(await page.content())).toEqual([]);
 });
 
-test('P5 gate: every published raw copy, scanned with the dist email detector, is clean (all sites)', async ({ page }) => {
-  void page;
-  const { readdirSync } = await import('node:fs');
+// Scans every raw copy under <dir>/readme-md with the dist email detector; returns how many files it read.
+// build-data removes public/readme-md and recreates it only when at least one copy passes, so a missing directory is
+// an empty set (0 files), not an error.
+function scanRawCopies(dir: string): number {
+  const root = `${dir}/readme-md`;
+  if (!existsSync(root)) return 0;
   let n = 0;
-  for (const dir of ['dist', '.fixture-build/dist']) {
-    for (const crate of readdirSync(`${dir}/readme-md`)) for (const f of readdirSync(`${dir}/readme-md/${crate}`)) {
-      expect(emailHits(readFileSync(`${dir}/readme-md/${crate}/${f}`, 'utf8')), `${dir}/${crate}/${f}`).toEqual([]);
-      n++;
-    }
+  for (const crate of readdirSync(root)) for (const f of readdirSync(`${root}/${crate}`)) {
+    expect(emailHits(readFileSync(`${root}/${crate}/${f}`, 'utf8')), `${dir}/${crate}/${f}`).toEqual([]);
+    n++;
   }
-  expect(n).toBeGreaterThan(0);
+  return n;
+}
+
+test('P5 gate (fixture build): every published raw copy, scanned with the dist email detector, is clean; the fixture publishes at least one', () => {
+  expect(scanRawCopies('.fixture-build/dist')).toBeGreaterThan(0);
+});
+
+test('P5 gate (production build): every published raw copy, if any, is clean; the live index may publish none (D-J14)', () => {
+  scanRawCopies('dist');
 });
 
 test('P5 text-only README: no button', async ({ page }) => {

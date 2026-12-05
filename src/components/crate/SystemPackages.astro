@@ -1,5 +1,7 @@
 ---
 // "SYSTEM PACKAGE" section: distro package names from the external records. Never an alr with/get block.
+// Branch labels and package names are manifest text: shown through Parts (shared e-mail detector).
+import Parts from './Parts.astro';
 import type { SystemPackageSet } from '../../../scripts/lib/variants.mts';
 interface Props { name: string; packages: SystemPackageSet[]; alsoSource?: boolean }
 const { name, packages, alsoSource = false } = Astro.props;
@@ -16,8 +18,8 @@ const label = (p: SystemPackageSet) => (p.branch === '...' ? (p.on === 'any' ? '
     <dl class="grid gap-x-6 gap-y-2 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-[max-content_1fr]">
       {packages.map((p) => (
         <>
-          <dt class="text-muted-foreground">{label(p)}</dt>
-          <dd class="font-mono">{p.packages.join(' ')}</dd>
+          <dt class="text-muted-foreground"><Parts text={label(p)} /></dt>
+          <dd class="font-mono"><Parts text={p.packages.join(' ')} /></dd>
         </>
       ))}
     </dl>

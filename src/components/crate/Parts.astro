@@ -1,9 +1,11 @@
 ---
 // Text with click-to-reveal addresses (scripts/lib/diff-view.mts Part[]). Text is escaped by Astro; an address is only
-// ever present obfuscated, in data-email-obf, revealed by assets/site.js.
-import type { Part } from '../../../scripts/lib/diff-view.mts';
-interface Props { parts: Part[] }
-const { parts } = Astro.props;
+// ever present obfuscated, in data-email-obf, revealed by assets/site.js. `text` = a raw manifest string, split here by
+// the shared detector (toParts); `parts` = already split.
+import { toParts, type Part } from '../../../scripts/lib/diff-view.mts';
+interface Props { parts?: Part[]; text?: string | null }
+const { parts: given, text } = Astro.props;
+const parts: Part[] = given ?? (text ? toParts(text) : []);
 ---
 {parts.map((p) => typeof p === 'string' ? p : (
   <button type="button" hidden data-email-obf={p.email_obf} class="rounded border border-border px-1.5 py-0.5 font-sans text-xs hover:border-primary">Show email<span class="sr-only"> (address in this value)</span></button>

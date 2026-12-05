@@ -1,8 +1,9 @@
 ---
 // "Changes since <previous version>": manifest key and dependency differences (scripts/lib/manifest-diff.mts, shown through
-// scripts/lib/diff-view.mts: no plaintext address can reach this template). Values are text, never HTML.
+// scripts/lib/diff-view.mts: every value arrives split into parts, except people names, split here by <Parts text>).
+// Values are text, never HTML.
 import Parts from './Parts.astro';
-import { isEmptyView, type DiffView } from '../../../scripts/lib/diff-view.mts';
+import { isEmptyView, maskAttr, type DiffView } from '../../../scripts/lib/diff-view.mts';
 interface Props { diff: DiffView | null; prev: string | null }
 const { diff, prev } = Astro.props;
 const LONG = 120;
@@ -33,13 +34,14 @@ const deps = d?.dependencies;
           <ul class="grid gap-3 text-sm">
             {d.changed.map((c) => {
               if (c.people) {
-                // people: names visible, addresses only behind the click-to-reveal button (site.js), never in the HTML
+                // people: names visible (through the shared detector: a name may hold an address), addresses only behind
+                // the click-to-reveal button (site.js), never in the HTML; screen-reader text gets the masked name
                 const side = (label: string, list: any[]) => (
                   <>
                     <dt class="text-muted-foreground">{label}</dt>
                     <dd class="min-w-0"><ul class="grid gap-1">{list.length === 0 ? <li class="text-muted-foreground">none</li> : list.map((m) => (
-                      <li>{m.name && <span data-user-content>{m.name} </span>}{m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                        class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {m.name}</span> : null}</button>}</li>
+                      <li>{m.name && <span data-user-content><Parts text={m.name} /> </span>}{m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
+                        class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}</li>
                     ))}</ul></dd>
                   </>
                 );

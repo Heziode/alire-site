@@ -50,6 +50,23 @@ test('no plaintext email address in any text file of dist (html, md, txt, xml, j
   assert.deepEqual(hits.slice(0, 50), []);
 });
 
+// The scan above passes only because no real manifest holds an address where a page puts it raw (that is how the
+// release-page <meta name="description"> and people-name leaks went unseen): its coverage of <head>, attribute values and
+// screen-reader text is proven here on a REAL built release page with an address planted in each of those places. The
+// templates themselves are exercised with synthetic manifests in tests/unit/page-emails.test.mts.
+test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <meta> content, an attribute and sr-only text of a built page', () => {
+  const page = readFileSync(join(dist, 'crates/hal/1.0.0.html'), 'utf8');
+  assert.deepEqual(emailHits(page), []);
+  const plant = (re: RegExp, by: string) => { assert.match(page, re); return page.replace(re, by); };
+  const cases = {
+    title: plant(/<title>/, '<title>jo@acme-mail.io '),
+    meta: plant(/<meta name="description" content="/, '<meta name="description" content="jo&#64;acme-mail.io '),
+    attribute: plant(/<article /, '<article data-x="jo%40acme-mail.io" '),
+    srOnly: plant(/<span class="sr-only">/, '<span class="sr-only"> jo@acme-mail.io'),
+  };
+  for (const [where, html] of Object.entries(cases)) assert.deepEqual(emailHits(html), ['jo@acme-mail.io'], where);
+});
+
 test('crate pages ship zero framework JS (only assets/site.js + inline theme script)', () => {
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html'));

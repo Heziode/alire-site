@@ -4,7 +4,7 @@
 // (src/generated/releases.json). The URL is permanent; the page is rebuilt with the site and cached like any other page.
 import Base from '../../../layouts/Base.astro';
 import Parts from '../../../components/crate/Parts.astro';
-import { toParts } from '../../../../scripts/lib/diff-view.mts';
+import { hasEmail, maskAttr, toParts } from '../../../../scripts/lib/diff-view.mts';
 import ReleaseDiff from '../../../components/crate/ReleaseDiff.astro';
 import releases from '../../../generated/releases.json';
 import crates from '../../../generated/crates.json';
@@ -22,7 +22,10 @@ const r = rootPrefix(Astro.url.pathname);
 const known = new Set((crates as any[]).map((c) => c.name));
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
 const releaseHref = (v: string) => `${r}crates/${encodeURIComponent(rel.crate)}/${v}.html`;
-const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
+// Manifest strings: text through <Parts text> (shared detector, addresses -> click-to-reveal), attributes masked (Base.astro
+// masks <title>/<meta>), and a URL holding an address is not linked (its text is shown through Parts instead).
+const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
+const condText = (c?: { on: string; is: string }[]) =>(c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
 const date = releaseDate(rel.date);
 const origin = rel.origin;
 const title = `${rel.crate} ${rel.version} — Alire`;
@@ -65,11 +68,11 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           <h2 id="source" class="mb-2 text-lg font-bold">Source (pinned)</h2>
           <p>
             {origin.kind === 'git' && origin.commit
-              ? <>Git commit <code class="font-mono">{origin.commit.slice(0, 12)}</code></>
-              : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs">{origin.hashes[0]}</code></>}</>
+              ? <>Git commit <code class="font-mono"><Parts text={origin.commit.slice(0, 12)} /></code></>
+              : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs"><Parts text={origin.hashes[0]} /></code></>}</>
               : origin.kind === 'platform-specific' ? <>Per-platform origins (see the crate JSON)</>
               : <>Unpinned origin</>}
-            {origin.source_href && <> · <a class={LINK} data-user-link rel={USER_REL} href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></a></>}
+            {linkable(origin.source_href) && <> · <a class={LINK} data-user-link rel={USER_REL} href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></a></>}
           </p>
         </section>
       )}
@@ -80,9 +83,9 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           <ul class="grid gap-1 sm:grid-cols-2">
             {rel.dependencies.map((d: any) => (
               <li class="font-mono text-sm">
-                {known.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span>{d.name}</span>}
+                {known.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span><Parts text={d.name} /></span>}
                 {d.constraint.length > 0 && <span class="text-muted-foreground break-words"> <Parts parts={d.constraint} /></span>}
-                {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when {condText(d.condition)})</span>}
+                {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when <Parts text={condText(d.condition)} />)</span>}
               </li>
             ))}
           </ul>
@@ -94,39 +97,40 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
 
     <aside aria-label="Release facts" class="min-w-0">
       <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {rel.licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono">{rel.licenses}</dd></div>}
-        {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="font-mono">{rel.executables.join(', ')}</dd></div>}
-        {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono">{rel.project_files.join(', ')}</dd></div>}
-        {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{rel.website_href
+        {rel.licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><Parts text={rel.licenses} /></dd></div>}
+        {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
+        {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
+        {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
           ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={rel.website_href}>{rel.website}</a>
-          : <span class="break-all">{rel.website}</span>}</dd></div>}
+          : <span class="break-all"><Parts text={rel.website} /></span>}</dd></div>}
         {rel.maintainers_logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>
             <dd><ul class="flex flex-wrap gap-2">{rel.maintainers_logins.map((l: string) => (
-              <li class="rounded-full border border-border px-2 py-0.5 font-mono text-xs">@{l}</li>
+              <li class="rounded-full border border-border px-2 py-0.5 font-mono text-xs"><Parts text={`@${l}`} /></li>
             ))}</ul></dd></div>
         )}
         {rel.maintainers.length > 0 && (
           <div><dt class="text-muted-foreground">Contact</dt>
             <dd><ul class="grid gap-1">{rel.maintainers.map((m: any) => (
               <li>
-                {m.name && <span>{m.name} </span>}
+                {m.name && <span><Parts text={m.name} /> </span>}
                 {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {m.name}</span> : null}</button>}
+                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
               </li>
             ))}</ul></dd></div>
         )}
         {rel.authors.length > 0 && (
           <div><dt class="text-muted-foreground">Authors</dt>
-            <dd><ul class="grid gap-1">{rel.authors.map((a: any) => <li>{a.name ?? 'Anonymous'}</li>)}</ul></dd></div>
+            <dd><ul class="grid gap-1">{rel.authors.map((a: any) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
         )}
         {rel.tags.length > 0 && (
           <div><dt class="text-muted-foreground">Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{rel.tags.map((t: string) => (
-              <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={`${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t}</a></li>
+              <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
+                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={`${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t}</a>}</li>
             ))}</ul></dd></div>
         )}
-        {rel.other_keys.length > 0 && <div><dt class="text-muted-foreground">Other manifest keys</dt><dd class="font-mono">{rel.other_keys.join(', ')}</dd></div>}
+        {rel.other_keys.length > 0 && <div><dt class="text-muted-foreground">Other manifest keys</dt><dd class="font-mono"><Parts text={rel.other_keys.join(', ')} /></dd></div>}
         <div><dt class="text-muted-foreground">Data</dt>
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(rel.crate)}.json`}>crate JSON</a> ·
             <a class={LINK} href={`${r}api/v1/releases.json`}>all releases</a> ·

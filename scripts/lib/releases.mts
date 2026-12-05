@@ -7,10 +7,9 @@ import { normalizeDependencies, normalizeOrigin, type Origin } from './deps.mts'
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
 import { safeUrl } from './url.mts';
 import { canonicalJson, diffManifests } from './manifest-diff.mts';
-import { toParts, toView, type DiffView, type Part } from './diff-view.mts';
+import { maskAttr, toParts, toView, type DiffView, type Part } from './diff-view.mts';
 import { constraintText } from './manifest-diff.mts';
 import { atomXml, type AtomEntry } from './atom.mts';
-import { maskEmails } from './emails.mts';
 
 export const SCHEMA_VERSION = '1.0';
 /** Entries in /feeds/releases.xml (newest first). */
@@ -172,7 +171,7 @@ export function releasesFeed(rs: ReleaseRecord[]): { xml: string; entries: numbe
     title: `${r.crate} ${r.version}`,
     updated: r.date,
     href: `../${releaseUrl(r.crate, r.version)}`,
-    summary: r.description === null ? null : maskEmails(r.description, '[email hidden]'),
+    summary: r.description === null ? null : maskAttr(r.description),
     categories: r.tags,
   }));
   const xml = atomXml({

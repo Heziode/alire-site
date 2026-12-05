@@ -6,8 +6,14 @@ import { THEME_INIT } from '../lib/theme-init.mjs';
 import index from '../generated/index.json';
 import freshness from '../generated/freshness.json';
 
+import { maskAttr } from '../../scripts/lib/diff-view.mts';
+
 interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
-const { root, title, description = '', wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
+const { root, wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
+// <title> and <meta name="description"> are text/attribute values (no button possible) and pages fill them from manifest
+// data (crate/release descriptions): every address in them, any form of the shared detector, becomes "[email hidden]".
+const title = maskAttr(Astro.props.title);
+const description = maskAttr(Astro.props.description ?? '');
 const r = root ?? rootPrefix(Astro.url.pathname);
 // Footer freshness (doc 11:235, D15): ABSOLUTE sync and build times in the HTML (the no-JS text); assets/site.js
 // rewrites them to relative text and drives the banner from the built time. These two <time data-volatile> elements

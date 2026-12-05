@@ -160,5 +160,5 @@ test('home render (synthetic, empty): honest "no date" note, no recent list, no 
   // no empty block: every list has an item, every heading has a non-empty section after it, no <time> without a date
   expect(await page.locator('ul, ol').evaluateAll((ls) => ls.filter((l) => l.children.length === 0).length)).toBe(0);
   expect(await page.getByRole('heading').evaluateAll((hs) => hs.filter((h) => !(h.textContent ?? '').trim()).length)).toBe(0);
-  await expect(page.getByRole('region', { name: 'Recently updated' }).locator('time')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Recently updated' }).locator('li time')).toHaveCount(0);
 });

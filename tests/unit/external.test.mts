@@ -82,3 +82,12 @@ test('pending-freshness.js: vanilla, no innerHTML/eval, strict RFC 3339 check, r
   assert.equal(run('2026-12-04 00:00:00', at + 99 * 3600e3), true);
   assert.equal(run(null, at + 99 * 3600e3), true);
 });
+
+test('cache write failure is not swallowed: the build fails loudly instead of silently running without a cache', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  try {
+    const blocker = join(dir, 'not-a-dir');
+    writeFileSync(blocker, 'x');
+    await assert.rejects(loadExternal({ fetcher: fixtureFetcher(routes), builtAt: BUILT, cacheDir: blocker, now: NOW }), (e: NodeJS.ErrnoException) => e.code === 'ENOTDIR' || e.code === 'EEXIST');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

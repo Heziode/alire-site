@@ -6,9 +6,13 @@
 // are exempt everywhere (code samples stay readable).
 
 const CH = '\\p{L}\\p{M}\\p{N}';
-/** local part: letters/marks/digits of any script + . _ % + - ; domain: labels of letters/marks/digits/- ; TLD: >= 2 letters or punycode */
-export const EMAIL_SRC = `[${CH}._%+-]+@(?:[${CH}-]+\\.)+(?:xn--[A-Za-z0-9-]+|\\p{L}[\\p{L}\\p{M}]+)`;
-const emailRe = () => new RegExp(EMAIL_SRC, 'gu');
+// Local part: RFC 5322 dot-atom (atext = letters, digits and ! # $ % & ' * + - / = ? ^ _ ` { | } ~, dot-separated; no
+// leading, trailing or doubled dot), letters/marks/digits of any script (RFC 6531). At most 64 code units (RFC 5321).
+const LOCAL_CHAR = new RegExp(`^[${CH}!#$%&'*+/=?^_\`{|}~.-]$`, 'u');
+// Domain: labels of letters/marks/digits/- (IDN or punycode), TLD >= 2 letters or an xn-- label. At most 253 code units.
+const DOMAIN_CHAR = new RegExp(`^[${CH}.-]$`, 'u');
+const DOMAIN = new RegExp(`^(?:[${CH}-]+\\.)+(?:xn--[A-Za-z0-9-]+|\\p{L}[\\p{L}\\p{M}]+)`, 'u');
+const MAX_LOCAL = 64, MAX_DOMAIN = 253;
 
 /** RFC 2606 (example.com/.net/.org and their subdomains; .example, .test, .invalid, .localhost) + RFC 6761 (localhost). */
 export function isReservedDomain(domain: string): boolean {
@@ -17,11 +21,39 @@ export function isReservedDomain(domain: string): boolean {
 }
 
 export interface Found { index: number; length: number; addr: string }
-/** Non-reserved addresses in already-decoded text. */
+/** code point ending just before `i` (surrogate pairs kept whole) / starting at `i` */
+function before(t: string, i: number): string {
+  const lo = t.charCodeAt(i - 1);
+  return lo >= 0xdc00 && lo <= 0xdfff && i >= 2 && t.charCodeAt(i - 2) >= 0xd800 && t.charCodeAt(i - 2) <= 0xdbff ? t.slice(i - 2, i) : t.slice(i - 1, i);
+}
+const at = (t: string, i: number) => String.fromCodePoint(t.codePointAt(i)!);
+
+/**
+ * Non-reserved addresses in already-decoded text. Linear time: only the '@' positions are visited, and from each one
+ * a bounded scan goes left (local part, <= 64) and right (domain, <= 253); no regex runs over the unbounded text.
+ */
 export function findEmails(text: string): Found[] {
   const out: Found[] = [];
-  for (const m of text.matchAll(emailRe())) {
-    if (!isReservedDomain(m[0].slice(m[0].lastIndexOf('@') + 1))) out.push({ index: m.index!, length: m[0].length, addr: m[0] });
+  let floor = 0; // end of the previous match: a local part never reaches back into it
+  for (let p = text.indexOf('@'); p !== -1; p = text.indexOf('@', p + 1)) {
+    let a = p;
+    while (a > floor && p - a < MAX_LOCAL) { const c = before(text, a); if (!LOCAL_CHAR.test(c)) break; a -= c.length; }
+    let b = p + 1;
+    while (b < text.length && b - p - 1 < MAX_DOMAIN) { const c = at(text, b); if (!DOMAIN_CHAR.test(c)) break; b += c.length; }
+    let local = text.slice(a, p);
+    const dd = local.lastIndexOf('..');
+    if (dd !== -1) local = local.slice(dd + 2);
+    local = local.replace(/^\.+/, '');
+    if (local === '' || local.endsWith('.')) continue;
+    const dm = DOMAIN.exec(text.slice(p + 1, b));
+    if (!dm) continue;
+    const domain = dm[0];
+    const end = p + 1 + domain.length;
+    // a quoted address ('a@b.org', `a@b.org`): the opening quote is not part of it
+    while (/^['`]/.test(local) && text[end] === local[0]) local = local.slice(1);
+    if (local === '') continue;
+    floor = end;
+    if (!isReservedDomain(domain)) out.push({ index: p - local.length, length: local.length + 1 + domain.length, addr: `${local}@${domain}` });
   }
   return out;
 }
@@ -60,8 +92,8 @@ export function blockText(html: string): string {
 }
 
 // A "token": a maximal run of characters that can belong to an address in any of the masked forms above
-// (entity syntax & # ; , percent escapes, Markdown emphasis/code markers * ` ~ inside raw Markdown).
-const TOKEN_RE = new RegExp(`[${CH}._%+@&#;*\`~-]+`, 'gu');
+// (atext, entity syntax & # ; , percent escapes, Markdown emphasis/code markers * ` ~ inside raw Markdown).
+const TOKEN_RE = new RegExp(`[${CH}.!#$%&'*+/=?^_\`{|}~;@-]+`, 'gu');
 export interface Span { start: number; end: number; addrs: string[] }
 /**
  * Spans of `text` that carry a non-reserved address, in any form. A plain address is located precisely; an encoded or

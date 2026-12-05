@@ -109,9 +109,10 @@ test('email form: percent-encoded -- address in a non-mailto URL drops the href 
   assert.match(r.html, /<a>contact form<\/a>/, 'link text stays, href is gone');
   assert.deepEqual(btns(r.html), ['a@lab.org', 'b@lab.org']);
   assert.deepEqual(r.warnings, ['introduction: <a> href holds an e-mail address: attribute dropped', 'introduction: <a> href holds an e-mail address: attribute dropped']);
-  assert.deepEqual(emailHits('<a href="https://f.org/c?to=a%40b.com">x</a>'), ['a@b.com']);
-  assert.deepEqual(emailHits('<a href="?u=j%C3%B6hn%40ex%C3%A4mple.org">'), ['jöhn@exämple.org']);
-  assert.deepEqual(emailHits('?to=a%2540b.com'), ['a@b.com'], 'double-encoded');
+  // '/', '?' and '=' are RFC 5322 atext: the detected local part runs back to the ':' (the gate only needs the hit)
+  assert.deepEqual(emailHits('<a href="https://f.org/c?to=a%40b.com">x</a>'), ['//f.org/c?to=a@b.com']);
+  assert.deepEqual(emailHits('<a href="?u=j%C3%B6hn%40ex%C3%A4mple.org">'), ['?u=jöhn@exämple.org']);
+  assert.deepEqual(emailHits('?to=a%2540b.com'), ['?to=a@b.com'], 'double-encoded');
   assert.deepEqual(emailHits('width:100%;color:#40aa00 %zz'), []);
 });
 
@@ -138,7 +139,7 @@ test('email form: split across inline nodes (alice**@**corp.org) -- the spanned 
 
 test('email form: headings -> ids, TOC text and page titles carry no address ("[email]"); body heading gets the button', () => {
   const r = render('# Contact alice@corp.org\n\n## Write bob**@**corp.org\n\n## [Form](https://f.org/?to=c%40corp.org)\n\n## Plain heading\n');
-  assert.deepEqual(r.headings.map((h) => [h.id, h.text]), [['contact-email', 'Contact [email]'], ['write-email', 'Write [email]'], ['formhttpsforgtoemail', 'Form'], ['plain-heading', 'Plain heading']]);
+  assert.deepEqual(r.headings.map((h) => [h.id, h.text]), [['contact-email', 'Contact [email]'], ['write-email', 'Write [email]'], ['formhttpsemail', 'Form'], ['plain-heading', 'Plain heading']]);
   assert.match(r.html, /<h1 id="contact-email">Contact <button/);
   assert.deepEqual(btns(r.html), ['alice@corp.org', 'bob@corp.org']);
   assert.deepEqual(emailHits(JSON.stringify(r)), [], 'nothing in html, headings, warnings');
@@ -317,8 +318,8 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
   writeFileSync(join(docs, 'doc/introduction.md'), '# Ask jöhn@exämple.org\n\n## Write bob**@**corp.org\n\nText a%40lab.org, [form](https://f.org/?to=c%40corp.org), [gone](nowhere?to=d@corp.org), sample user@example.com.\n');
   writeFileSync(join(docs, 'doc/contact-zoe@corp.org-notes.md'), '# Reach zoë@bücher.de\n');
   writeFileSync(join(docs, 'doc/AEPs/aep-0001.md'), '    AEP: 1\n    Title: Mail amy@corp.org\n    Author: Amy <amy@corp.org>\n\n# Abstract\n');
-  writeFileSync(join(docs, 'status.json'), JSON.stringify({ branch: 'release/2.1', commit: 'f'.repeat(40), synced_at: '2026-12-05T00:00:00Z', builtins: 'appended' }));
-  writeFileSync(join(docs, 'degraded.json'), JSON.stringify({ at: '2026-12-04T00:00:00Z', reason: 'git clone of release/2.1 failed' }));
+  writeFileSync(join(docs, 'degraded.json'), JSON.stringify({ at: '2026-12-04T00:00:00Z', reason: 'git clone of release/2.1 failed: auth for ops@corp.org' }));
+  writeFileSync(join(docs, 'status.json'), JSON.stringify({ branch: 'release/2.1', commit: 'f'.repeat(40), synced_at: '2026-12-05T00:00:00Z', builtins: 'failed: mail admin@corp.org' }));
   mkdirSync(join(out, 'src/generated'), { recursive: true }); // build-data's ops list, written first
   writeFileSync(join(out, 'src/generated/degraded.json'), JSON.stringify({ degraded: [{ feature: 'install', reason: 'x', since: 'y' }] }));
   const inv = join(out, 'inventory.txt');
@@ -337,7 +338,7 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
   assert.deepEqual(btns(page('introduction').html), ['jöhn@exämple.org', 'bob@corp.org', 'a@lab.org']);
   assert.match(page('introduction').html, /user@example\.com/, 'reserved example address stays readable');
   assert.ok(d.warnings.some((w: string) => /<a> href holds an e-mail address: attribute dropped/.test(w)), d.warnings.join('\n'));
-  assert.ok(d.warnings.some((w: string) => w.includes("link to unknown page 'nowhere?to=[email]'")), d.warnings.join('\n'));
+  assert.ok(d.warnings.some((w: string) => w.includes("link to unknown page '[email]'")), d.warnings.join('\n'));
   // raw copies: inventory URLs only, every address replaced
   for (const m of ['AEPs/aep-0001.md', 'introduction.md']) {
     const raw = readFileSync(join(out, 'public/docs', m), 'utf8');
@@ -345,9 +346,48 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
     assert.match(raw, /\[email hidden — see /);
   }
   // degradations: shown on the docs pages and merged into build-data's ops list, same {feature, reason, since} shape
-  const deg = [{ feature: 'docs', reason: 'the documentation could not be refreshed (git clone of release/2.1 failed); showing the last cached copy', since: '2026-12-04T00:00:00Z' }];
+  // addresses in the cache's reasons (N2) are masked on entry: log, docs.json and degraded.json show [email]
+  const deg = [
+    { feature: 'docs', reason: 'the documentation could not be refreshed (git clone of release/2.1 failed: auth for [email]); showing the last cached copy', since: '2026-12-04T00:00:00Z' },
+    { feature: 'docs', reason: 'the settings reference lacks the built-in settings (alr settings --builtins-doc: failed: mail [email])', since: '2026-12-05T00:00:00Z' },
+  ];
+  assert.ok(r.stderr.includes('DEGRADED docs: the documentation could not be refreshed (git clone of release/2.1 failed: auth for [email])'), r.stderr);
+  assert.deepEqual(d.source.builtins, 'failed: mail [email]');
   assert.deepEqual(d.degraded, deg);
   assert.deepEqual(JSON.parse(readFileSync(join(out, 'src/generated/degraded.json'), 'utf8')).degraded, [{ feature: 'install', reason: 'x', since: 'y' }, ...deg]);
   assert.ok(!d.pages.some((p: any) => p.slug.startsWith('contact-')), 'a file name holding an address is not published');
   assert.ok(d.warnings.includes('doc/[email]: file name holds an e-mail address: not published'), d.warnings.join('\n'));
+});
+
+test('detector local part = RFC 5322 atext + Unicode, RFC dot rules (N3): renderer reveals the exact address, gate reports it', () => {
+  const addrs = ["o'brien@corp.org", 'a+tag@corp.org', 'first.last@corp.org', 'x_y@corp.org', '{a}@corp.org', 'q!#$%&*/=?^|~-z@corp.org', 'zoë.ñ@corp.org'];
+  for (const a of addrs) {
+    assert.deepEqual(emailHits(`<p>see ${a} now</p>`), [a], a);
+    const r = render(`see ${a} now`);
+    assert.deepEqual(btns(r.html), [a], a);
+    assert.match(r.html, /<p>see <button[^>]*>Show email<\/button> now<\/p>/, a);
+  }
+  // dot rules: no leading / doubled dot in the address, a trailing dot before @ is no address
+  assert.deepEqual(emailHits('.lead@corp.org a..b@corp.org end.@corp.org'), ['lead@corp.org', 'b@corp.org']);
+  // a quoted address ('…' or `…`): the quotes are not part of it
+  assert.deepEqual(btns(render("set it to 'q@corp.org' or `r@corp.org`.").html), ['q@corp.org', 'r@corp.org']);
+  assert.deepEqual(emailHits("x = 'q@corp.org';"), ['q@corp.org']);
+});
+
+test('detector runs in linear time (N1): 200k chars without "@" and 200k chars of "@" noise each < 100 ms', () => {
+  const cases = {
+    'no @': 'a.b-c_d+e'.repeat(22223).slice(0, 200000),
+    '@ noise': '@'.repeat(200000),
+    'a@ noise': 'a@'.repeat(100000),
+    'dotted@': 'a.b.c.d.e.f.g@'.repeat(14286).slice(0, 200000),
+    'long labels': ('x'.repeat(300) + '@' + 'y'.repeat(300) + '.').repeat(332).slice(0, 200000),
+  };
+  for (const [name, text] of Object.entries(cases)) {
+    for (const [fn, f] of [['emailHits', emailHits], ['hideEmailsInRaw', (t: string) => hideEmailsInRaw(t, 'p.html')]] as const) {
+      const t0 = performance.now();
+      f(text);
+      const ms = performance.now() - t0;
+      assert.ok(ms < 100, `${fn} on ${name}: ${ms.toFixed(1)} ms`);
+    }
+  }
 });

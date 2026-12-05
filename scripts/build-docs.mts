@@ -16,19 +16,28 @@ const docDir = join(docsDir, 'doc');
 // outputs (src/generated/docs.json, public/docs/**) go under DOCS_OUT_DIR (default: the site root; tests use a scratch dir)
 const outRoot = resolve(root, process.env.DOCS_OUT_DIR ?? '.');
 
+// E-mail choke point (owner rule: no plaintext address in any output). Every log line goes through say(); every string
+// read from the docs cache (status.json, degraded.json) goes through scrub() on entry, before it can reach a log line,
+// docs.json or degraded.json. Rendered content is masked by the renderer and re-checked with the gate below.
+const scrub = <T,>(v: T): T => (typeof v === 'string' ? maskEmails(v, EMAIL_PLACEHOLDER) as T
+  : Array.isArray(v) ? v.map(scrub) as T
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)])) as T : v);
+function say(level: 'log' | 'warn' | 'error', msg: string) {
+  console[level](`build-docs: ${maskEmails(msg, EMAIL_PLACEHOLDER)}`);
+}
 function fail(msg: string): never {
-  console.error(`build-docs: ${msg}`);
+  say('error', msg);
   process.exit(1);
 }
 if (!existsSync(docDir) || !existsSync(join(docsDir, 'status.json'))) {
   fail(`no docs cache in ${docsDir} (expected doc/ and status.json): run scripts/sync-docs.sh ${docsDir}`);
 }
 
-const status = JSON.parse(readFileSync(join(docsDir, 'status.json'), 'utf8'));
+const status = scrub(JSON.parse(readFileSync(join(docsDir, 'status.json'), 'utf8')));
 // Same shape as build-data's src/generated/degraded.json entries ({feature, reason, since}); merged into that file below.
 const degraded: { feature: 'docs'; reason: string; since: string }[] = [];
 if (existsSync(join(docsDir, 'degraded.json'))) { // written by sync-docs.sh when the refresh failed: {at, reason}
-  const d = JSON.parse(readFileSync(join(docsDir, 'degraded.json'), 'utf8'));
+  const d = scrub(JSON.parse(readFileSync(join(docsDir, 'degraded.json'), 'utf8')));
   degraded.push({ feature: 'docs', reason: `the documentation could not be refreshed (${d.reason}); showing the last cached copy`, since: d.at });
 }
 if (status.builtins !== 'appended') {
@@ -93,8 +102,8 @@ for (const p of pages) for (const l of p.links) {
 }
 // warnings quote upstream URLs/fragments: addresses masked before they reach the log or docs.json
 const uniqWarnings = [...new Set(warnings.map((w) => maskEmails(w, EMAIL_PLACEHOLDER)))].sort();
-for (const w of uniqWarnings) console.warn(`build-docs: WARNING ${w}`);
-for (const d of degraded) console.warn(`build-docs: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
+for (const w of uniqWarnings) say('warn', `WARNING ${w}`);
+for (const d of degraded) say('warn', `DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
 
 const out = {
   source: { branch: status.branch, commit: status.commit, synced_at: status.synced_at, builtins: status.builtins },
@@ -113,7 +122,9 @@ writeFileSync(join(outRoot, 'src/generated/docs.json'), json);
 // ops alert file of build-data (runs first): the docs degradations join the same list, same shape
 const degradedFile = join(outRoot, 'src/generated/degraded.json');
 const ops = existsSync(degradedFile) ? JSON.parse(readFileSync(degradedFile, 'utf8')) : { degraded: [] };
-writeFileSync(degradedFile, toJson({ ...ops, degraded: [...ops.degraded.filter((d: { feature: string }) => d.feature !== 'docs'), ...degraded] }));
+const opsJson = toJson({ ...ops, degraded: [...ops.degraded.filter((d: { feature: string }) => d.feature !== 'docs'), ...degraded] });
+if (emailHits(opsJson).length) fail(`${emailHits(opsJson).length} plaintext e-mail address(es) in degraded.json`);
+writeFileSync(degradedFile, opsJson);
 
 // Published files under /docs/ (public/docs): (1) non-md files a rendered page references (images), verbatim;
 // (2) raw .md copies ONLY for URLs of tests/legacy-urls.txt (stable-URL invariant), with every e-mail address replaced.
@@ -124,9 +135,9 @@ const publish = (rel: string, write: (to: string) => void) => { mkdirSync(dirnam
 for (const a of assetsUsed) publish(a, (to) => copyFileSync(join(docDir, a), to));
 const raw = rawDocsInInventory(readFileSync(resolve(root, process.env.DOCS_INVENTORY ?? 'tests/legacy-urls.txt'), 'utf8')); // override: tests only
 for (const m of raw) {
-  if (!mdFiles.includes(m)) { console.warn(`build-docs: WARNING legacy URL /docs/${m} has no source file in ${status.branch}`); continue; }
+  if (!mdFiles.includes(m)) { say('warn', `WARNING legacy URL /docs/${m} has no source file in ${status.branch}`); continue; }
   const text = hideEmailsInRaw(readFileSync(join(docDir, m), 'utf8'), `${m.replace(/\.md$/, '')}.html`);
   if (emailHits(text).length) fail(`/docs/${m}: ${emailHits(text).length} plaintext e-mail address(es) left in the raw copy`);
   publish(m, (to) => writeFileSync(to, text));
 }
-console.log(`build-docs: ${pages.length} pages + index, ${index.headings.length} index anchors, ${assetsUsed.size} assets + ${raw.length} raw md published, ${uniqWarnings.length} warnings, ${degraded.length} degradations, ${status.branch} @ ${status.commit.slice(0, 12)}`);
+say('log', `${pages.length} pages + index, ${index.headings.length} index anchors, ${assetsUsed.size} assets + ${raw.length} raw md published, ${uniqWarnings.length} warnings, ${degraded.length} degradations, ${status.branch} @ ${status.commit.slice(0, 12)}`);

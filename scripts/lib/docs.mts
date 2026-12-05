@@ -119,7 +119,25 @@ export function obfuscateEmails(opts: { warn?: (msg: string) => void } = {}) {
       else { el.properties[k] = maskEmails(val, EMAIL_PLACEHOLDER); warn(`<${el.tagName}> ${k} holds an e-mail address: replaced by ${EMAIL_PLACEHOLDER}`); }
     }
   };
+  // GFM email autolinks (<a@b.org>, bare a@b.org) are cut by GFM's narrower local-part rule (o'brien@x -> o' + link to
+  // brien@x): unwrap every mailto: link whose text is its own address back into text, merged with its neighbours, so
+  // the shared detector sees the whole address.
+  const unwrapAutolinks = (parent: any) => {
+    if (!Array.isArray(parent.children)) return;
+    const out: any[] = [];
+    for (const c of parent.children) {
+      const href = c.type === 'element' && c.tagName === 'a' && typeof c.properties?.href === 'string' ? c.properties.href : '';
+      const auto = /^mailto:/i.test(href) && c.children.length === 1 && c.children[0].type === 'text' && decodeAll(href.slice(7)) === c.children[0].value;
+      const node = auto ? { type: 'text', value: c.children[0].value } : c;
+      if (!auto) unwrapAutolinks(c);
+      const prev = out[out.length - 1];
+      if (node.type === 'text' && prev?.type === 'text') out[out.length - 1] = { type: 'text', value: prev.value + node.value };
+      else out.push(node);
+    }
+    parent.children = out;
+  };
   return (tree: any) => {
+    unwrapAutolinks(tree);
     const walk = (parent: any) => {
       const out: any[] = [];
       for (const child of parent.children ?? []) {

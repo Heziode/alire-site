@@ -5,6 +5,16 @@ import { gzipSync } from 'node:zlib';
 import { SUB, ROOT, hydrated, sparkEmbeddedCount, watch } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// Expected counts come from the build's own JSON (api/v1), never from literals: the site is built from whatever index
+// was synced (also the fixture build, scripts/build-fixture.mjs:28), so the numbers move whenever a crate is published.
+type Fac = { value: string; count: number }[];
+async function data(page: Page) {
+  const f = await (await page.request.get(SUB + 'api/v1/facets.json')).json();
+  const hal = await (await page.request.get(SUB + 'api/v1/crates/hal.json')).json();
+  const n = (g: 'tags' | 'is' | 'target' | 'state', v: string) => (f[g] as Fac).find((x) => x.value === v)?.count ?? 0;
+  return { total: f.total as number, n, dependsHal: (hal.dependents as string[]).length };
+}
+const crates = (n: number) => `${n} ${n === 1 ? 'crate' : 'crates'}`;
 const count = (page: Page) => page.getByTestId('result-count').innerText();
 const facets = (page: Page) => page.getByRole('region', { name: 'Filters' });
 const facet = (page: Page, name: RegExp | string) => facets(page).getByRole('button', { name });
@@ -55,27 +65,32 @@ test('search.html hydrates with facets; counts match the query; q round-trips', 
   await page.goto(SUB + 'search.html');
   await hydrated(page);
   await expect(facets(page)).toBeVisible();
-  await expect(page.getByTestId('result-count')).toHaveText('870 crates');
-  await expect(facet(page, /^#embedded 195 crates$/)).toBeVisible();
+  const d = await data(page);
+  expect(d.total).toBeGreaterThan(100);
+  await expect(page.getByTestId('result-count')).toHaveText(crates(d.total));
+  await expect(facet(page, new RegExp(`^#embedded ${d.n('tags', 'embedded')} crates$`))).toBeVisible();
 
   // facet click edits the query, URL and results
   await facet(page, /^#spark /).click();
   await expect(page).toHaveURL(SUB + 'search.html?q=%23spark');
   await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('#spark');
-  await expect(page.getByTestId('result-count')).toHaveText('58 crates');
+  await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'spark')));
   await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
   // counts follow the query: #embedded within #spark = the home-stat intersection
+  const expectedBoth = await sparkEmbeddedCount(page, SUB);
+  await page.goto(SUB + 'search.html?q=%23spark');
+  await hydrated(page);
   const both = await (async () => {
     await facet(page, /^#embedded /).click();
     await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+%23embedded');
     return page.getByTestId('result-count').innerText();
   })();
-  expect(both).toBe('23 crates');
-  await expect(facet(page, /^#embedded 23 crates$/)).toBeVisible();
+  expect(both).toBe(crates(expectedBoth));
+  await expect(facet(page, new RegExp(`^#embedded ${expectedBoth} crates$`))).toBeVisible();
   // toggling off removes the term
   await facet(page, /^#spark /).click();
   await expect(page).toHaveURL(SUB + 'search.html?q=%23embedded');
-  await expect(page.getByTestId('result-count')).toHaveText('195 crates');
+  await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'embedded')));
   w.assertClean();
 });
 
@@ -84,17 +99,17 @@ test('#spark #embedded on the page equals the home stat (grammar ratified)', asy
   await page.goto(SUB + 'search.html?q=%23spark%20%23embedded');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(`${expected} crates`);
-  expect(expected).toBe(23);
 });
 
 test('extended grammar through ?q= (shared link): every qualifier, exact counts', async ({ page }) => {
+  const d = await data(page);
   const cases: [string, string][] = [
-    ['-#embedded', '675 crates'],
-    ['depends:hal', '30 crates'],
-    ['target:arm', '46 crates'],
-    ['is:library', '623 crates'],
-    ['state:prerelease', '4 crates'],
-    ['target:arm -#nostd is:library', '' ],
+    ['-#embedded', crates(d.total - d.n('tags', 'embedded'))],
+    ['depends:hal', crates(d.dependsHal)],
+    ['target:arm', crates(d.n('target', 'arm'))],
+    ['is:library', crates(d.n('is', 'library'))],
+    ['state:prerelease', crates(d.n('state', 'prerelease'))],
+    ['target:arm -#nostd is:library', ''],
     ['state:removed', '0 crates'],
     ['is:bogus', '0 crates'],
   ];
@@ -119,19 +134,24 @@ test('extended grammar through ?q= (shared link): every qualifier, exact counts'
 });
 
 test('legacy /crates.html?q= links keep working, and understand the extended grammar', async ({ page }) => {
+  const d = await data(page);
+  const both = await sparkEmbeddedCount(page, SUB);
   await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText('23 crates');
+  await expect(page.getByTestId('result-count')).toHaveText(crates(both));
+  await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
+  await hydrated(page);
   await expect(facets(page)).toHaveCount(0); // facets live on the search page only
   await page.goto(SUB + 'crates.html?s=hal');
   await hydrated(page);
   await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('hal');
   await page.goto(SUB + 'crates.html?q=depends%3Ahal');
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText('30 crates');
+  await expect(page.getByTestId('result-count')).toHaveText(crates(d.dependsHal));
 });
 
 test('Back/Forward restores query and facet state', async ({ page }) => {
+  const d = await data(page);
   await page.goto(SUB + 'search.html');
   const box = await hydrated(page);
   await facet(page, /^#spark /).click();
@@ -145,7 +165,7 @@ test('Back/Forward restores query and facet state', async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(SUB + 'search.html');
   await expect(box).toHaveValue('');
-  await expect(page.getByTestId('result-count')).toHaveText('870 crates');
+  await expect(page.getByTestId('result-count')).toHaveText(crates(d.total));
   await page.goForward();
   await page.goForward();
   await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+is%3Alibrary');
@@ -189,12 +209,18 @@ test('keyboard-only: / focuses the box, type, Tab reaches a facet, Space toggles
   await page.waitForURL(new RegExp(`/crates/${name}\\.html$`));
 });
 
-test('aria: filters panel', async ({ page }) => {
+test('aria: filters panel structure (roles, names, pressed state; no live-data literals)', async ({ page }) => {
   await page.goto(SUB + 'search.html?q=%23spark+%23embedded');
   await hydrated(page);
-  await expect(facet(page, /^#spark 23 crates$/)).toBeVisible();
-  await expect(page.getByTestId('facets').locator('h3').first()).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Filters' }).locator('div').first()).toMatchAriaSnapshot({ name: 'search-filters-tags.aria.yml' });
+  const panel = facets(page);
+  await expect(panel.getByRole('heading', { level: 2, name: 'Filters' })).toHaveCount(1);
+  await expect(panel.getByRole('heading', { level: 3, name: 'Tags' })).toHaveCount(1);
+  const pressed = panel.getByRole('button', { pressed: true });
+  await expect(pressed).toHaveCount(2); // exactly the two terms in the query
+  await expect(pressed.nth(0)).toHaveAccessibleName(/^#(spark|embedded) \d+ crates$/);
+  await expect(panel.getByRole('button', { pressed: false }).first()).toHaveAccessibleName(/^\S+ \d+ crates$/);
+  // facet buttons are list items of a list
+  await expect(panel.locator('ul > li > button[aria-pressed]').first()).toBeVisible();
 });
 
 const themes = [
@@ -251,8 +277,9 @@ test('JS budget: search.html <= 70 KB gz, crate page 0 B of framework JS', async
 
 test('root deployment: search.html works at /', async ({ page }) => {
   const w = watch(page, ROOT);
+  const d = await data(page);
   await page.goto(ROOT + 'search.html?q=target%3Aarm', { waitUntil: 'networkidle' });
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText('46 crates');
+  await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('target', 'arm')));
   w.assertClean();
 });

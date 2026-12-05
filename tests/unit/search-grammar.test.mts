@@ -1,6 +1,7 @@
 // Extended search grammar (-#tag, depends:, target:, is:, state:, sort:), prebuilt index and facets, asserted on the
-// REAL index: counts are literals for the pinned index commit, name sets are checked against an oracle computed
-// straight from the data-model records (not through derive.ts).
+// REAL index, without depending on its exact contents (the cron build runs these after syncing the live index):
+// result sets are compared with an oracle computed straight from the data-model records (not through derive.ts),
+// plus structural invariants. Literal values appear only on synthetic docs. Observed counts: docs/data-model.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -78,77 +79,68 @@ test('emit: buildOutputs serialises exactly createIndex(derived docs) and the fa
 
 // ---- S1: each qualifier, exact sets ----
 test('-#tag excludes: complement of #tag, exact', () => {
-  assert.equal(names('-#embedded').length, 675);
   assert.deepEqual(sorted('-#embedded'), oracle((c) => !hasTag(c, 'embedded')));
-  assert.equal(names('#embedded').length + names('-#embedded').length, docs.length);
+  const inc = names('#embedded');
+  const exc = names('-#embedded');
+  assert.equal(inc.length + exc.length, docs.length);
+  assert.equal(new Set([...inc, ...exc]).size, docs.length, '#x and -#x are disjoint and cover everything');
   assert.deepEqual(sorted('-#EMBEDDED'), sorted('-#embedded'));
-  assert.equal(names('#spark -#embedded').length, 35);
+  assert.equal(names('#spark -#embedded').length + names('#spark #embedded').length, names('#spark').length);
   assert.deepEqual(sorted('#spark -#embedded'), oracle((c) => hasTag(c, 'spark') && !hasTag(c, 'embedded')));
   assert.equal(names('#spark -#spark').length, 0);
 });
 
-test('#spark #embedded is still 23 (ratified, matches the home stat)', () => {
-  assert.equal(names('#spark #embedded').length, 23);
+test('#spark #embedded equals the home-page stat (same predicate as src/pages/index.astro)', () => {
+  assert.deepEqual(sorted('#spark #embedded'), oracle((c) => hasTag(c, 'spark') && hasTag(c, 'embedded')));
 });
 
 test('depends: direct dependency of the latest release', () => {
-  assert.equal(names('depends:hal').length, 30);
   assert.deepEqual(sorted('depends:hal'), oracle((c) => hasDep(c, 'hal')));
   assert.deepEqual(sorted('DEPENDS:HAL'), sorted('depends:hal'));
-  assert.equal(names('depends:gnat_arm_elf').length, 38);
   assert.deepEqual(sorted('depends:gnat_arm_elf'), oracle((c) => hasDep(c, 'gnat_arm_elf')));
-  assert.equal(names('depends:hal depends:gnat').length, 4); // several = all of them
   assert.deepEqual(sorted('depends:hal depends:gnat'), oracle((c) => hasDep(c, 'hal') && hasDep(c, 'gnat')));
   assert.equal(names('depends:no_such_crate').length, 0);
 });
 
 test('target: tag-named targets plus gnat_<arch>_elf dependencies', () => {
   const t = (arch: string, tag: string = arch) => oracle((c) => hasTag(c, tag) || hasDep(c, `gnat_${arch}_elf`));
-  assert.equal(names('target:arm').length, 46); // 9 tagged + 38 via gnat_arm_elf, 1 both
   assert.deepEqual(sorted('target:arm'), t('arm'));
-  assert.equal(names('target:avr').length, 4);
   assert.deepEqual(sorted('target:avr'), t('avr'));
-  assert.equal(names('target:aarch64').length, 3);
   assert.deepEqual(sorted('target:aarch64'), t('aarch64'));
-  assert.equal(names('target:riscv').length, 3);
   assert.deepEqual(sorted('target:riscv'), oracle((c) => hasTag(c, 'riscv')));
-  for (const [v, n] of [['nostd', 34], ['linux', 28], ['windows', 7], ['macos', 4], ['freebsd', 3]] as const) {
-    assert.equal(names(`target:${v}`).length, n, v);
+  for (const v of ['nostd', 'linux', 'windows', 'macos', 'freebsd']) {
     assert.deepEqual(sorted(`target:${v}`), oracle((c) => hasTag(c, v)), v);
   }
-  assert.equal(names('target:arm target:nostd').length, 7); // several = all of them
+  assert.deepEqual(sorted('target:arm target:nostd'), oracle((c) => (hasTag(c, 'arm') || hasDep(c, 'gnat_arm_elf')) && hasTag(c, 'nostd'))); // several = all of them
   assert.equal(names('target:sparc').length, 0);
 });
 
 test('is: flags', () => {
   const lib = (c: (typeof crates)[number]) => c.variant === 'source' && c.executables.length === 0;
-  const cases: [string, number, (c: (typeof crates)[number]) => boolean][] = [
-    ['spark', 58, (c) => hasTag(c, 'spark')],
-    ['embedded', 195, (c) => hasTag(c, 'embedded')],
-    ['library', 623, lib],
-    ['executable', 150, (c) => c.executables.length > 0],
-    ['binary', 1, (c) => c.versions[0]?.origin?.binary === true],
-    ['external', 91, (c) => c.external],
-    ['system', 88, (c) => c.variant === 'system'],
-    ['toolchain', 9, (c) => c.variant === 'toolchain'],
+  const cases: [string, (c: (typeof crates)[number]) => boolean][] = [
+    ['spark', (c) => hasTag(c, 'spark')],
+    ['embedded', (c) => hasTag(c, 'embedded')],
+    ['library', lib],
+    ['executable', (c) => c.executables.length > 0],
+    ['binary', (c) => c.versions[0]?.origin?.binary === true],
+    ['external', (c) => c.external],
+    ['system', (c) => c.variant === 'system'],
+    ['toolchain', (c) => c.variant === 'toolchain'],
   ];
-  for (const [f, n, pred] of cases) {
-    assert.equal(names(`is:${f}`).length, n, f);
+  for (const [f, pred] of cases) {
     assert.deepEqual(sorted(`is:${f}`), oracle(pred), f);
   }
   assert.deepEqual(sorted('is:spark-declared'), sorted('is:spark'), 'alias');
-  assert.equal(names('is:spark is:embedded').length, 23); // several = all of them, same as #spark #embedded
-  assert.deepEqual(names('is:binary'), ['gprconfig_kb']);
+  assert.deepEqual(sorted('is:spark is:embedded'), sorted('#spark #embedded')); // several = all of them
 });
 
 test('state: stable / prerelease / unreleased / active', () => {
-  assert.equal(names('state:stable').length, 777);
-  assert.deepEqual(names('state:prerelease'), ['esp_idf', 'get_password', 'gnat_native', 'ocarina_lib']);
-  assert.equal(names('state:unreleased').length, 89);
+  assert.deepEqual(sorted('state:stable'), oracle((c) => c.versions.length > 0 && !c.versions[0]!.prerelease));
+  assert.deepEqual(sorted('state:prerelease'), oracle((c) => c.versions.length > 0 && c.versions[0]!.prerelease));
   assert.deepEqual(sorted('state:unreleased'), oracle((c) => c.versions.length === 0));
-  assert.equal(names('state:active').length, 781);
+  assert.deepEqual(sorted('state:active'), oracle((c) => c.versions.length > 0));
   assert.equal(names('state:stable').length + names('state:prerelease').length + names('state:unreleased').length, docs.length);
-  assert.equal(names('state:stable state:prerelease').length, 781); // several = any of them
+  assert.deepEqual(sorted('state:stable state:prerelease'), sorted('state:active')); // several = any of them
 });
 
 test('state: removed crates are not in the index, so state:removed is free text (finds nothing)', () => {
@@ -164,9 +156,9 @@ test('sort: name / name-desc / new / relevance, query beats the argument', () =>
   assert.deepEqual(names('#spark sort:name', 'name-desc'), a, 'sort: in the query wins');
   const byNew = search(ms, docs, 'sort:new');
   assert.equal(byNew.length, docs.length);
-  assert.equal(byNew[0]!.name, 'powerjoular');
   const dated = byNew.filter((d) => d.updated);
-  assert.equal(dated.length, 781);
+  assert.ok(dated.length > 0 && dated.length < byNew.length, 'dated crates first, undated after (the index has both)');
+  assert.equal(byNew.slice(0, dated.length).every((d) => d.updated), true);
   for (let i = 1; i < dated.length; i++) assert.ok(dated[i - 1]!.updated! >= dated[i]!.updated!, 'newest first');
   assert.ok(byNew.slice(dated.length).every((d) => d.updated === null), 'undated crates last');
   assert.deepEqual(names('#spark', 'updated'), search(ms, docs, '#spark sort:updated').map((d) => d.name));
@@ -232,10 +224,8 @@ test('filterDocs: legacy two-field filter still valid, missing attributes mean n
 
 // ---- combinations ----
 test('combinations narrow monotonically and match the oracle', () => {
-  assert.equal(names('@fabien-chouteau depends:hal').length, 10);
-  assert.equal(names('target:arm -#nostd').length, 39);
+  assert.deepEqual(sorted('@fabien-chouteau depends:hal'), oracle((c) => hasDep(c, 'hal') && c.maintainers_logins.some((l) => l.toLowerCase().includes('fabien-chouteau'))));
   assert.deepEqual(sorted('target:arm -#nostd'), oracle((c) => (hasTag(c, 'arm') || hasDep(c, 'gnat_arm_elf')) && !hasTag(c, 'nostd')));
-  assert.equal(names('json is:library').length, 8);
   assert.ok(names('json is:library').every((n) => names('is:library').includes(n) && names('json').includes(n)));
   assert.deepEqual(names('depends:hal #spark').sort(), oracle((c) => hasDep(c, 'hal') && hasTag(c, 'spark')));
   assert.equal(names('#spark @fabien-chouteau @godunko is:library state:stable depends:gnat sort:new -#embedded').every((n) => n.length > 0), true);
@@ -271,23 +261,23 @@ test('facets over all docs equal the emitted facets.json and an oracle', () => {
   assert.deepEqual({ tags: f.tags, is: f.is, target: f.target, state: f.state }, { tags: file.tags, is: file.is, target: file.target, state: file.state });
   assert.equal(file.total, docs.length);
   const count = (arr: { value: string; count: number }[], v: string) => arr.find((x) => x.value === v)?.count;
-  assert.equal(count(f.tags, 'embedded'), 195);
-  assert.equal(count(f.tags, 'spark'), 58);
-  assert.equal(count(f.is, 'library'), 623);
-  assert.equal(count(f.target, 'arm'), 46);
-  assert.equal(count(f.state, 'unreleased'), 89);
+  assert.equal(count(f.is, 'library'), oracle((c) => c.variant === 'source' && c.executables.length === 0).length);
+  assert.equal(count(f.target, 'arm'), oracle((c) => hasTag(c, 'arm') || hasDep(c, 'gnat_arm_elf')).length);
+  assert.equal(count(f.state, 'unreleased'), oracle((c) => c.versions.length === 0).length);
   for (const t of f.tags) assert.equal(t.count, oracle((c) => hasTag(c, t.value)).length, t.value);
   assert.ok(f.tags.every((x, i, a) => i === 0 || a[i - 1]!.count >= x.count), 'most frequent first');
 });
 
 test('facets follow the query: counts are over the current result set', () => {
   const r = search(ms, docs, '#spark #embedded');
+  const n = r.length;
+  assert.ok(n > 0);
   const f = computeFacets(r);
-  assert.equal(f.tags.find((x) => x.value === 'spark')!.count, 23);
-  assert.equal(f.tags.find((x) => x.value === 'embedded')!.count, 23);
-  assert.ok(f.tags.every((x) => x.count <= 23));
-  assert.equal(f.is.find((x) => x.value === 'spark')!.count, 23);
-  assert.equal(f.state.reduce((n, x) => n + x.count, 0), 23);
+  assert.equal(f.tags.find((x) => x.value === 'spark')!.count, n);
+  assert.equal(f.tags.find((x) => x.value === 'embedded')!.count, n);
+  assert.ok(f.tags.every((x) => x.count <= n));
+  assert.equal(f.is.find((x) => x.value === 'spark')!.count, n);
+  assert.equal(f.state.reduce((m, x) => m + x.count, 0), n);
   assert.deepEqual(computeFacets([]), { tags: [], is: [], target: [], state: [] });
 });
 

@@ -5,12 +5,16 @@
 // tests/support/volatile.mjs (which also rejects any malformed or misplaced volatile marker on every page).
 //
 // Isolation: nothing in the working checkout is written (not dist/, public/, src/generated/ nor node_modules/).
-// Both builds run in a scratch clone at a FIXED absolute path, ${TMPDIR:-/tmp}/alire-site-determinism/site, because
+// Both builds run in a scratch clone at a path that is FIXED per checkout, ${TMPDIR:-/tmp}/alire-site-determinism-<h>/site
+// (<h> = first 12 hex of sha256 of the checkout's real path, so two checkouts on one machine do not collide), because
 // Astro's island uid hashes the component's absolute source path (both builds share it, so it cancels out).
-// Scratch guard (resolveScratch): the checkout and the scratch parent are compared by REAL path (a TMPDIR symlinked
-// into the checkout is refused), the scratch directory must not be a symlink, and an existing scratch directory is
-// deleted and recreated ONLY if it carries the marker file .alire-determinism-scratch as a regular file (not a
-// symlink) with the exact expected content (anything else => refuse, exit 2). It is left in place afterwards for
+// Scratch guard (resolveScratch): the checkout and the scratch parent are compared by REAL path, computed BEFORE any
+// directory is created (a TMPDIR symlinked into the checkout, or a not-yet-existing TMPDIR inside it, is refused and
+// nothing is created), the scratch directory must not be a symlink, and an existing scratch directory is deleted and
+// recreated ONLY if it carries the marker file .alire-determinism-scratch as a regular file (not a symlink) with the
+// exact expected content (anything else => refuse, exit 2). Deletion (removeScratch) first renames the validated
+// directory to a unique sibling name (atomic), validates it AGAIN under that name and only then deletes it, so a
+// swap between validation and deletion cannot redirect the deletion. It is left in place afterwards for
 // inspection (<scratch>/dist-a = build A, <scratch>/site/dist = build B). Build A is moved OUT of the clone, not to
 // site/dist-a: Tailwind's automatic source detection scans every non-gitignored file of the project, so an HTML tree
 // left inside the clone would feed extra class candidates into build B's CSS.
@@ -26,9 +30,10 @@
 // the checkout) is passed to the clone as an absolute path and only read.
 // Exit: 0 identical modulo the two allowances; 1 differences (summary on stderr); 2 any usage, environment or
 // operational error (refused scratch, git/npm failure, filesystem error, missing build output, ...).
+import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isIsoUtc, normalizeVolatile } from '../tests/support/volatile.mjs';
 
@@ -52,19 +57,86 @@ export function isInside(parent, child) {
 
 export const markerContent = (realRoot) => `scratch directory of ${join(realRoot, 'scripts/check-determinism.mjs')}; safe to delete\n`;
 
+/** Scratch directory name for a checkout: fixed per checkout, distinct between checkouts (sha256 of the real path). */
+export const scratchName = (realRoot) => `${SCRATCH_NAME}-${createHash('sha256').update(realRoot).digest('hex').slice(0, 12)}`;
+
+/** Real path `p` would have once created: realpath of its nearest existing ancestor + the missing components. Creates nothing. */
+function prospectiveRealPath(p) {
+  const rest = [];
+  let cur = resolve(p);
+  for (;;) {
+    try {
+      lstatSync(cur);
+      break;
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      const up = dirname(cur);
+      if (up === cur) throw e;
+      rest.unshift(basename(cur));
+      cur = up;
+    }
+  }
+  return join(realpathSync(cur), ...rest);
+}
+
+/** Refuses unless `dir` is a plain directory holding the marker as a regular file with the exact expected content. */
+export function assertMarker(dir, realRoot) {
+  const st0 = lstatSync(dir);
+  if (st0.isSymbolicLink() || !st0.isDirectory()) fail(`${dir} is not a plain directory (symlink or other): refusing to delete it`);
+  const marker = join(dir, MARKER);
+  let st;
+  try {
+    st = lstatSync(marker);
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+    fail(`${dir} exists but has no ${MARKER} marker: not created by this script, refusing to delete it`);
+  }
+  if (st.isSymbolicLink() || !st.isFile()) fail(`${marker} is not a regular file (symlink or other): refusing to delete ${dir}`);
+  if (readFileSync(marker, 'utf8') !== markerContent(realRoot)) fail(`${marker} does not have the expected content: refusing to delete ${dir}`);
+}
+
 /**
- * Scratch guard; never deletes anything. Creates the scratch PARENT (tmpdir) if needed, then compares real paths:
- * refuses if the checkout and the parent (or the scratch dir) contain one another, if any existing component of the
- * scratch path below the parent is a symlink or not a directory, or if an existing scratch dir lacks a valid marker
- * (regular file, not a symlink, exact content). Returns { root, scratch, exists } with real paths.
+ * Deletes a scratch directory already validated by resolveScratch, closing the validation-to-deletion window: it is
+ * renamed to a unique sibling (atomic; a symlink swapped in meanwhile is renamed itself, never followed), validated
+ * again under the new name, and only then removed. If the second validation fails the directory is renamed back and
+ * nothing is deleted.
  */
-export function resolveScratch(root, tmpdir, name = SCRATCH_NAME) {
+export function removeScratch(scratch, realRoot) {
+  const moved = `${scratch}.deleting-${process.pid}-${randomBytes(4).toString('hex')}`;
+  renameSync(scratch, moved);
+  try {
+    assertMarker(moved, realRoot);
+  } catch (e) {
+    try {
+      renameSync(moved, scratch);
+    } catch (e2) {
+      fail(`${e.message}; it could not be renamed back from ${moved} (${e2.message}), left as is`);
+    }
+    throw e;
+  }
+  rmSync(moved, { recursive: true, force: true });
+}
+
+/**
+ * Scratch guard; never deletes anything and creates nothing before the checks pass. The overlap check first uses the
+ * PROSPECTIVE real path of the scratch parent (nearest existing ancestor resolved, missing components appended), so a
+ * not-yet-existing TMPDIR inside the checkout is refused without being created; only then is the parent created and
+ * the check repeated on its real path. Refuses if the checkout and the parent (or the scratch dir) contain one
+ * another, if any existing component of the scratch path below the parent is a symlink or not a directory, or if an
+ * existing scratch dir lacks a valid marker. Returns { root, scratch, exists } with real paths.
+ */
+export function resolveScratch(root, tmpdir, name) {
   const realRoot = realpathSync(root);
+  name ??= scratchName(realRoot);
+  const overlap = (parent) => {
+    if (isInside(realRoot, parent) || isInside(parent, realRoot)) {
+      fail(`scratch parent ${tmpdir} (real path ${parent}) overlaps the checkout ${realRoot}`);
+    }
+  };
+  overlap(prospectiveRealPath(tmpdir));
   mkdirSync(tmpdir, { recursive: true });
   const parent = realpathSync(tmpdir);
-  if (isInside(realRoot, parent) || isInside(parent, realRoot)) {
-    fail(`scratch parent ${tmpdir} (real path ${parent}) overlaps the checkout ${realRoot}`);
-  }
+  overlap(parent);
   const parts = name.split(/[\\/]+/).filter(Boolean);
   if (parts.length === 0 || parts.some((p) => p === '.' || p === '..')) fail(`invalid scratch name ${JSON.stringify(name)}`);
   let cur = parent;
@@ -84,18 +156,7 @@ export function resolveScratch(root, tmpdir, name = SCRATCH_NAME) {
   }
   const scratch = join(parent, ...parts);
   if (isInside(realRoot, scratch) || isInside(scratch, realRoot)) fail(`scratch ${scratch} overlaps the checkout ${realRoot}`);
-  if (exists) {
-    const marker = join(scratch, MARKER);
-    let st;
-    try {
-      st = lstatSync(marker);
-    } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
-      fail(`${scratch} exists but has no ${MARKER} marker: not created by this script, refusing to delete it`);
-    }
-    if (st.isSymbolicLink() || !st.isFile()) fail(`${marker} is not a regular file (symlink or other): refusing to delete ${scratch}`);
-    if (readFileSync(marker, 'utf8') !== markerContent(realRoot)) fail(`${marker} does not have the expected content: refusing to delete ${scratch}`);
-  }
+  if (exists) assertMarker(scratch, realRoot);
   return { root: realRoot, scratch, exists };
 }
 
@@ -113,13 +174,17 @@ export function normalizeMeta(text) {
   return { text: text.replace(matches[0][0], () => META_PLACEHOLDER), builtAt: matches[0][1] };
 }
 
-/** Byte-level meta.json comparison modulo the built_at value; returns a list of problems (empty = OK). */
+/**
+ * Byte-level meta.json comparison modulo the built_at value; returns a list of problems (empty = OK). Buffers are
+ * decoded as latin1 (1 byte = 1 char, lossless), so distinct invalid-UTF-8 bytes never compare equal.
+ */
 export function compareMeta(a, b) {
+  const text = (v) => (Buffer.isBuffer(v) ? v.toString('latin1') : v);
   let na;
   let nb;
   try {
-    na = normalizeMeta(a);
-    nb = normalizeMeta(b);
+    na = normalizeMeta(text(a));
+    nb = normalizeMeta(text(b));
   } catch (e) {
     return [`${META}: ${e.message}`];
   }
@@ -136,7 +201,7 @@ function cloneCheckout(ctx) {
   if (dirty && !args.has('--allow-dirty')) {
     fail(`working tree is dirty; commit first, or pass --allow-dirty (npm run test:determinism -- --allow-dirty):\n${dirty}`);
   }
-  if (ctx.exists) rmSync(scratch, { recursive: true, force: true });
+  if (ctx.exists) removeScratch(scratch, root);
   mkdirSync(scratch);
   writeFileSync(join(scratch, MARKER), markerContent(root));
   log(`cloning ${root} @ ${head.slice(0, 12)} into ${clone}`);
@@ -214,7 +279,7 @@ function compare({ distA, distB }) {
     const x = readFileSync(join(distA, f));
     const y = readFileSync(join(distB, f));
     if (f === META) {
-      problems.push(...compareMeta(x.toString('utf8'), y.toString('utf8')));
+      problems.push(...compareMeta(x, y));
       continue;
     }
     if (f.endsWith('.html')) {

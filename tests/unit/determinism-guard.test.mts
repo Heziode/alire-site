@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  MARKER, META_PLACEHOLDER, OperationalError, SCRATCH_NAME, compareMeta, markerContent, normalizeMeta, resolveScratch,
+  MARKER, META_PLACEHOLDER, OperationalError, SCRATCH_NAME, compareMeta, markerContent, normalizeMeta, removeScratch, resolveScratch, scratchName,
 } from '../../scripts/check-determinism.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/check-determinism.mjs', import.meta.url));
@@ -44,7 +44,7 @@ test('guard: scratch directory that is a symlink is refused', () => {
     mkdirSync(tmp);
     mkdirSync(elsewhere);
     writeFileSync(join(elsewhere, MARKER), markerContent(s.root));
-    symlinkSync(elsewhere, join(tmp, SCRATCH_NAME));
+    symlinkSync(elsewhere, join(tmp, scratchName(s.root)));
     refused(() => resolveScratch(s.root, tmp), /is a symlink/);
   } finally {
     s.done();
@@ -55,7 +55,7 @@ test('guard: existing scratch without marker, with a symlinked marker or with a 
   const s = sandbox();
   try {
     const tmp = join(s.base, 'tmp');
-    const scratch = join(tmp, SCRATCH_NAME);
+    const scratch = join(tmp, scratchName(s.root));
     mkdirSync(scratch, { recursive: true });
     refused(() => resolveScratch(s.root, tmp), /has no .* marker/);
 
@@ -77,7 +77,7 @@ test('guard: normal cases are allowed (parent created if missing; existing scrat
   try {
     const tmp = join(s.base, 'new', 'tmp');
     const fresh = resolveScratch(s.root, tmp);
-    assert.deepEqual(fresh, { root: s.root, scratch: join(tmp, SCRATCH_NAME), exists: false });
+    assert.deepEqual(fresh, { root: s.root, scratch: join(tmp, scratchName(s.root)), exists: false });
 
     mkdirSync(fresh.scratch);
     writeFileSync(join(fresh.scratch, MARKER), markerContent(s.root));
@@ -144,12 +144,108 @@ test('exit 2: --compare-only with a valid scratch but missing build output', () 
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'determinism-nobuild-')));
   try {
     const root = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
-    mkdirSync(join(tmp, SCRATCH_NAME));
-    writeFileSync(join(tmp, SCRATCH_NAME, MARKER), markerContent(root));
+    mkdirSync(join(tmp, scratchName(root)));
+    writeFileSync(join(tmp, scratchName(root), MARKER), markerContent(root));
     const r = runScript(['--compare-only'], { TMPDIR: tmp });
     assert.equal(r.status, 2, r.stderr);
     assert.match(r.stderr, /missing .*meta\.json/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ---- round-6 findings -------------------------------------------------------------------------------------------
+
+test('P1: a not-yet-existing TMPDIR inside the checkout (also below a symlink into it) is refused and NOT created', () => {
+  const s = sandbox();
+  try {
+    const inside = join(s.root, 'newtmp', 'deeper');
+    refused(() => resolveScratch(s.root, inside), /overlaps the checkout/);
+    assert.equal(existsSync(join(s.root, 'newtmp')), false, 'nothing created inside the checkout');
+    // same through a symlink whose target is the checkout
+    const link = join(s.base, 'rootlink');
+    symlinkSync(s.root, link);
+    refused(() => resolveScratch(s.root, join(link, 'x', 'y')), /overlaps the checkout/);
+    assert.equal(existsSync(join(s.root, 'x')), false, 'nothing created through the symlink');
+  } finally {
+    s.done();
+  }
+});
+
+test('P2: meta.json is compared byte for byte (distinct invalid UTF-8 bytes never compare equal)', () => {
+  const mk = (byte: number) => Buffer.concat([Buffer.from(`{"a":"`), Buffer.from([byte]), Buffer.from(`","built_at":"${B}"}`)]);
+  const a = Buffer.concat([Buffer.from(`{"a":"`), Buffer.from([0xff]), Buffer.from(`","built_at":"${A}"}`)]);
+  assert.deepEqual(compareMeta(a, mk(0xff)), [], 'same invalid byte, only built_at differs');
+  const problems = compareMeta(a, mk(0xfe));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /differs outside the built_at value/);
+});
+
+test('P2: the scratch directory is per checkout (hash of the real path); same checkout => same name', () => {
+  assert.equal(scratchName('/a/site'), scratchName('/a/site'));
+  assert.notEqual(scratchName('/a/site'), scratchName('/b/site'));
+  assert.match(scratchName('/a/site'), new RegExp(`^${SCRATCH_NAME}-[0-9a-f]{12}$`));
+  const s = sandbox();
+  try {
+    const tmp = join(s.base, 'tmp');
+    const other = join(s.base, 'other');
+    mkdirSync(join(other, 'scripts'), { recursive: true });
+    const r1 = resolveScratch(s.root, tmp);
+    const r2 = resolveScratch(other, tmp);
+    assert.notEqual(r1.scratch, r2.scratch);
+    // a scratch of checkout 1 does not block checkout 2
+    mkdirSync(r1.scratch);
+    writeFileSync(join(r1.scratch, MARKER), markerContent(s.root));
+    assert.equal(resolveScratch(other, tmp).exists, false);
+  } finally {
+    s.done();
+  }
+});
+
+test('P2: removeScratch deletes a valid scratch, and leaves no ".deleting-" sibling', () => {
+  const s = sandbox();
+  try {
+    const scratch = join(s.base, 'scratch');
+    mkdirSync(join(scratch, 'sub'), { recursive: true });
+    writeFileSync(join(scratch, MARKER), markerContent(s.root));
+    writeFileSync(join(scratch, 'sub', 'f'), 'x');
+    removeScratch(scratch, s.root);
+    assert.equal(existsSync(scratch), false);
+    assert.deepEqual(readdirSync(s.base).filter((n) => n.includes('.deleting-')), []);
+  } finally {
+    s.done();
+  }
+});
+
+test('P2: removeScratch re-validates after the rename: a symlink swapped in (to a dir with a valid marker) is refused, target and link untouched', () => {
+  const s = sandbox();
+  try {
+    const victim = join(s.base, 'victim');
+    mkdirSync(victim);
+    writeFileSync(join(victim, MARKER), markerContent(s.root));
+    writeFileSync(join(victim, 'precious'), 'keep');
+    const scratch = join(s.base, 'scratch');
+    symlinkSync(victim, scratch);
+    refused(() => removeScratch(scratch, s.root), /not a plain directory/);
+    assert.equal(readFileSync(join(victim, 'precious'), 'utf8'), 'keep');
+    assert.equal(lstatSync(scratch).isSymbolicLink(), true, 'renamed back');
+    assert.deepEqual(readdirSync(s.base).filter((n) => n.includes('.deleting-')), []);
+  } finally {
+    s.done();
+  }
+});
+
+test('P2: removeScratch with a bad marker after the rename refuses, restores the directory and deletes nothing', () => {
+  const s = sandbox();
+  try {
+    const scratch = join(s.base, 'scratch');
+    mkdirSync(scratch);
+    writeFileSync(join(scratch, MARKER), 'someone else\n');
+    writeFileSync(join(scratch, 'precious'), 'keep');
+    refused(() => removeScratch(scratch, s.root), /expected content/);
+    assert.equal(readFileSync(join(scratch, 'precious'), 'utf8'), 'keep');
+    assert.deepEqual(readdirSync(s.base).filter((n) => n.includes('.deleting-')), []);
+  } finally {
+    s.done();
   }
 });

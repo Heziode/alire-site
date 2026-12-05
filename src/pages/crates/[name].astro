@@ -1,0 +1,150 @@
+---
+// Rich crate page — legacy URL /crates/<name>.html (build.format 'file'). ZERO framework JS.
+import Base from '../../layouts/Base.astro';
+import crates from '../../generated/crates.json';
+import { renderMarkdown } from '../../lib/markdown';
+import { rootPrefix } from '../../lib/paths';
+
+export function getStaticPaths() {
+  return (crates as any[]).map((c) => ({ params: { name: c.name }, props: { crate: c } }));
+}
+
+type Person = { name: string | null; email_obf: string | null };
+const { crate } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const known = new Set((crates as any[]).map((c) => c.name));
+
+const licenses = Array.isArray(crate.licenses) ? crate.licenses.join(', ') : crate.licenses ? String(crate.licenses) : null;
+const latest = crate.versions?.[0] ?? null;
+const origin = latest?.origin ?? null;
+const longHtml = crate.long_description ? renderMarkdown(crate.long_description) : null;
+const maintainers: Person[] = crate.maintainers ?? [];
+const authors: Person[] = crate.authors ?? [];
+const logins: string[] = crate.maintainers_logins ?? [];
+const projectFiles: string[] = Array.isArray(latest?.extra?.['project-files']) ? latest.extra['project-files'] : [];
+const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
+const title = crate.version ? `${crate.name} ${crate.version} — Alire` : `${crate.name} — Alire`;
+---
+<Base title={title} description={crate.description ?? `The ${crate.name} crate in the Alire index`} wide>
+  <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div class="min-w-0">
+      <header class="mb-6">
+        <p class="text-sm text-muted-foreground"><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}crates.html`}>Crates</a> / {crate.name}</p>
+        <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
+          {crate.name}
+          {crate.version && <span class="font-mono text-lg font-semibold text-foreground">{crate.version}</span>}
+          {crate.external && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium">external</span>}
+        </h1>
+        {crate.description && <p class="mt-2 text-lg">{crate.description}</p>}
+      </header>
+
+      <section aria-labelledby="install" class="mb-8">
+        <h2 id="install" class="mb-2 text-lg font-bold">Install</h2>
+        <pre class="rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr with {crate.name}</code>
+<code class="prompt">alr get {crate.name}</code></pre>
+      </section>
+
+      <section aria-labelledby="readme" class="mb-8">
+        <h2 id="readme" class="mb-2 text-lg font-bold">About</h2>
+        {longHtml ? (
+          <div class="prose-md" data-user-content set:html={longHtml} />
+        ) : (
+          <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>
+        )}
+      </section>
+
+      <section aria-labelledby="deps" class="mb-8">
+        <h2 id="deps" class="mb-2 text-lg font-bold">Dependencies <span class="font-normal text-muted-foreground">({crate.dependencies.length})</span></h2>
+        {crate.dependencies.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
+          <ul class="grid gap-1 sm:grid-cols-2">
+            {crate.dependencies.map((d: any) => (
+              <li class="font-mono text-sm">
+                {known.has(d.name) ? <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(d.name)}>{d.name}</a> : <span>{d.name}</span>}
+                {d.version && <span class="text-muted-foreground"> {d.version}</span>}
+                {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when {condText(d.condition)})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="rdeps" class="mb-8">
+        <h2 id="rdeps" class="mb-2 text-lg font-bold">Used by <span class="font-normal text-muted-foreground">({crate.dependents.length})</span></h2>
+        {crate.dependents.length === 0 ? <p class="text-muted-foreground">No crate in the index depends on {crate.name}.</p> : (
+          <ul class="flex flex-wrap gap-2">
+            {crate.dependents.map((n: string) => (
+              <li><a class="font-mono text-sm underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(n)}>{n}</a></li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {crate.versions.length > 0 && (
+        <section aria-labelledby="versions" class="mb-8">
+          <h2 id="versions" class="mb-2 text-lg font-bold">Releases <span class="font-normal text-muted-foreground">({crate.versions.length})</span></h2>
+          <ul class="grid gap-1">
+            {crate.versions.map((v: any) => (
+              <li class="font-mono text-sm">
+                {v.version}
+                {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
+                {!v.available && <span class="font-sans text-xs text-muted-foreground"> unavailable</span>}
+                {v.origin?.source_link && <> · <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={v.origin.source_link}>source<span class="sr-only"> of {crate.name} {v.version}</span></a></>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+
+    <aside aria-label="Crate facts" class="min-w-0">
+      <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
+        {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono">{licenses}</dd></div>}
+        <div>
+          <dt class="text-muted-foreground">Last updated</dt>
+          <dd class="freshness">{crate.last_modified
+            ? <time datetime={crate.last_modified}>{crate.last_modified.slice(0, 10)}</time>
+            : <span>before the indexed history window</span>}</dd>
+        </div>
+        {origin?.source_link && (
+          <div><dt class="text-muted-foreground">Source (pinned)</dt>
+            <dd><a class="break-all underline hover:underline hover:decoration-primary hover:decoration-2" href={origin.source_link}>{origin.repository ?? origin.url}</a>
+              {origin.commit && <span class="block font-mono text-xs text-muted-foreground">@ {origin.commit.slice(0, 12)}</span>}</dd></div>
+        )}
+        {crate.website && <div><dt class="text-muted-foreground">Website</dt><dd><a class="break-all underline hover:underline hover:decoration-primary hover:decoration-2" rel="nofollow ugc noopener noreferrer" href={crate.website}>{crate.website}</a></dd></div>}
+        <div><dt class="text-muted-foreground">Documentation</dt><dd><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={crate.docs_url}>docs.ada.dev/{crate.name}</a></dd></div>
+        {logins.length > 0 && (
+          <div><dt class="text-muted-foreground">Maintainers</dt>
+            <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (
+              <li><a class="chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a></li>
+            ))}</ul></dd></div>
+        )}
+        {maintainers.length > 0 && (
+          <div><dt class="text-muted-foreground">Contact</dt>
+            <dd><ul class="grid gap-1">{maintainers.map((m) => (
+              <li>
+                {m.name && <span>{m.name} </span>}
+                {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
+                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {m.name}</span> : null}</button>}
+              </li>
+            ))}</ul></dd></div>
+        )}
+        {authors.length > 0 && (
+          <div><dt class="text-muted-foreground">Authors</dt>
+            <dd><ul class="grid gap-1">{authors.map((a) => <li>{a.name ?? 'Anonymous'}</li>)}</ul></dd></div>
+        )}
+        {crate.tags.length > 0 && (
+          <div><dt class="text-muted-foreground">Tags</dt>
+            <dd><ul class="flex flex-wrap gap-2">{crate.tags.map((t: string) => (
+              <li><a class="chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={q('#' + t)}>#{t}</a></li>
+            ))}</ul></dd></div>
+        )}
+        {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono">{projectFiles.join(', ')}</dd></div>}
+        <div><dt class="text-muted-foreground">Data</dt>
+          <dd><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/crates/${encodeURIComponent(crate.name)}.json`}>JSON</a> ·
+            <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}badges/${encodeURIComponent(crate.name)}.json`}>badge</a></dd></div>
+      </dl>
+    </aside>
+  </article>
+</Base>

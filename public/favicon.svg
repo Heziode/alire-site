@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img">
+<title>ALR</title>
+<style>.bg{fill:#0D0F0E}.fg{fill:#E6E3D8}.cur{fill:#FFB224}@media (prefers-color-scheme: light){.bg{fill:#E6E3D8}.fg{fill:#0D0F0E}}</style>
+<rect class="bg" width="64" height="64" rx="12"/>
+<g class="fg" transform="translate(4.1 16.5) scale(0.25)">
+<defs><clipPath id="fv-lkeep" clipPathUnits="userSpaceOnUse"><polygon points="-10,-10 34.6,-10 34.6,52.82 70.78,110 -10,110"/></clipPath><clipPath id="fv-rcut" clipPathUnits="userSpaceOnUse"><rect x="35.5" y="-10" width="90" height="120"/></clipPath></defs>
+<path d="M0.28 100 37.08 0H70.28L106.94 100H79.93L71.94 74.86H35.21L27.29 100ZM65.62 54.86 53.54 16.6 41.53 54.86Z"/>
+<g transform="translate(75) skewX(20.13)"><path clip-path="url(#fv-lkeep)" d="M9.24 100V0H34.31V78.68H81.74V100Z"/></g>
+<g transform="translate(87.77) skewX(20.13)"><path clip-path="url(#fv-rcut)" d="M9.24 100V0H60.07Q96.11 0 96.11 30Q96.11 53.54 71.67 58.54L98.33 100H70.21L44.86 59.93H34.31V100ZM34.31 40.69H58.19Q64.51 40.69 67.92 37.95Q71.32 35.21 71.32 30Q71.32 24.79 67.81 22.01Q64.31 19.24 57.71 19.24H34.31Z"/></g>
+<rect class="cur" x="143" y="110" width="80" height="14"/>
+</g>
+</svg>

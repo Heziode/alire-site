@@ -1,0 +1,48 @@
+import { expect, type Page } from '@playwright/test';
+
+export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
+export const ROOT = 'http://127.0.0.1:4322/';
+
+export interface Watch {
+  problems: string[];
+  assertClean(): void;
+}
+
+/** Records every request/response/console message; any request outside `base`, any >=400 (except the
+ *  explicitly expected 404 document), any console error or uncaught page error is a problem. */
+export function watch(page: Page, base: string, expected404: string[] = []): Watch {
+  const problems: string[] = [];
+  const baseUrl = new URL(base);
+  const expected = new Set(expected404.map((p) => new URL(p, base).href));
+  page.on('request', (req) => {
+    const u = new URL(req.url());
+    if (u.origin !== baseUrl.origin || !u.pathname.startsWith(baseUrl.pathname)) problems.push(`escaped request: ${req.method()} ${req.url()}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400 && !expected.has(res.url())) problems.push(`HTTP ${res.status()}: ${res.url()}`);
+  });
+  page.on('console', (m) => {
+    // Chrome logs "Failed to load resource" for the deliberately-missing document itself; ignore only that.
+    if (m.type() === 'error' && !expected.has(m.location().url)) problems.push(`console.error: ${m.text().slice(0, 300)} @ ${m.location().url}`);
+  });
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  return { problems, assertClean: () => expect(problems, problems.join('\n')).toEqual([]) };
+}
+
+export async function escapesRecordedByServer(base: string): Promise<string[]> {
+  const origin = new URL(base).origin;
+  return (await (await fetch(`${origin}/__escapes`)).json()) as string[];
+}
+
+export async function hydrated(page: Page) {
+  const box = page.getByRole('combobox', { name: 'Search crates' });
+  await expect(box).toBeVisible();
+  await expect(page.getByTestId('result-count')).toContainText(/\d+ crates?/);
+  return box;
+}
+
+export async function sparkEmbeddedCount(page: Page, base: string): Promise<number> {
+  await page.goto(base);
+  const t = await page.locator('[data-stat="spark-embedded"] span').first().innerText();
+  return Number(t.replace(/[^\d]/g, ''));
+}

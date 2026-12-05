@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "@fontsource/schibsted-grotesk/400.css";
+@import "@fontsource/schibsted-grotesk/500.css";
+@import "@fontsource/schibsted-grotesk/700.css";
+@import "@fontsource/schibsted-grotesk/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+/* Dark variant is driven by [data-theme="dark"] on <html> (set by the no-flash script). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Brand tokens — BRAND-TOKENS.md (owner-sealed). Terminal Light is the DEFAULT. */
+:root {
+  color-scheme: light;
+  --background: #FBFAF7;
+  --card: #FFFFFF;
+  --foreground: #1A1C1B;
+  --muted-foreground: #6E7370;
+  --border: #E2E1DB;
+  --primary: #B66F00;
+  --primary-foreground: #FFFFFF;
+  --ring: #B66F00;
+  --code-bg: #F3F1EA;
+}
+
+/* Terminal Dark (owner palette). */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0D0F0E;
+  --card: #161A18;
+  --foreground: #E6E3D8;
+  --muted-foreground: #9A9C94;
+  --border: #2A2F2C;
+  --primary: #FFB224;
+  --primary-foreground: #0D0F0E;
+  --ring: #FFB224;
+  --code-bg: #161A18;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-code: var(--code-bg);
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex: 1; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
+  code, kbd, pre, samp { font-family: var(--font-mono); }
+}
+
+/* The `$` prompt motif — accent signature for install commands and code blocks. */
+.prompt::before { content: "$ "; color: var(--primary); font-weight: 600; user-select: none; }
+
+.skip-link { position: absolute; left: -9999px; top: 0; }
+.skip-link:focus { left: 1rem; top: 1rem; z-index: 50; background: var(--card); color: var(--foreground); padding: .5rem 1rem; border: 1px solid var(--border); }
+
+/* Light --primary (#B66F00) is 3.82:1 on --background: text links use --foreground there, amber only in dark. */
+[data-theme="dark"] .prose-md a { color: var(--primary); }
+
+/* Long-description (sanitized markdown). */
+.prose-md { line-height: 1.65; overflow-wrap: anywhere; }
+.prose-md h1, .prose-md h2, .prose-md h3, .prose-md h4 { font-weight: 700; margin: 1.4em 0 .5em; line-height: 1.25; }
+.prose-md h1 { font-size: 1.5rem; } .prose-md h2 { font-size: 1.3rem; } .prose-md h3 { font-size: 1.1rem; }
+.prose-md p, .prose-md ul, .prose-md ol, .prose-md pre, .prose-md table, .prose-md blockquote { margin: .8em 0; }
+.prose-md ul { list-style: disc; padding-left: 1.5rem; } .prose-md ol { list-style: decimal; padding-left: 1.5rem; }
+.prose-md a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
+.prose-md code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
+.prose-md pre { background: var(--code-bg); border: 1px solid var(--border); padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.prose-md pre code { background: none; padding: 0; }
+.prose-md blockquote { border-left: 3px solid var(--border); padding-left: 1rem; color: var(--muted-foreground); }
+.prose-md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.prose-md th, .prose-md td { border: 1px solid var(--border); padding: .3rem .6rem; }
+.prose-md img { max-width: 100%; }

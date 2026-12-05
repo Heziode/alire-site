@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Pinned index snapshot; build-data.mts reads ../.cache/alire-index.
+      - name: Clone alire-index (stable-1.4.0, depth 50)
+        run: git clone --depth 50 --branch stable-1.4.0 https://github.com/alire-project/alire-index.git ../.cache/alire-index
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:gates
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-artifacts
+          path: |
+            test-results
+            tests/artifacts
+          if-no-files-found: ignore

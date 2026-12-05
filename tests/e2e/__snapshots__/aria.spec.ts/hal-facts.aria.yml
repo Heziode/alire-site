@@ -1,0 +1,46 @@
+- complementary "Crate facts":
+  - term: License
+  - definition: BSD-3-Clause
+  - term: Last updated
+  - definition: /.+/
+  - term: Source (pinned)
+  - definition:
+    - link "https://github.com/Fabien-Chouteau/hal":
+      - /url: https://github.com/Fabien-Chouteau/hal/tree/084c64129b8993181d4078397bf022c7ea886c79
+    - text: "@ 084c64129b89"
+  - term: Documentation
+  - definition:
+    - link "docs.ada.dev/hal":
+      - /url: https://docs.ada.dev/hal/
+  - term: Maintainers
+  - definition:
+    - list:
+      - listitem:
+        - link "@Fabien-Chouteau":
+          - /url: ../crates.html?q=%40Fabien-Chouteau
+  - term: Contact
+  - definition:
+    - list:
+      - listitem:
+        - button "Show email"
+  - term: Tags
+  - definition:
+    - list:
+      - listitem:
+        - link "#embedded":
+          - /url: ../crates.html?q=%23embedded
+      - listitem:
+        - link "#hal":
+          - /url: ../crates.html?q=%23hal
+      - listitem:
+        - link "#nostd":
+          - /url: ../crates.html?q=%23nostd
+  - term: Project files
+  - definition: hal.gpr
+  - term: Data
+  - definition:
+    - link "JSON":
+      - /url: ../api/v1/crates/hal.json
+    - text: ·
+    - link "badge":
+      - /url: ../badges/hal.json

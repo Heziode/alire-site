@@ -1,0 +1,45 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+
+function git(cwd: string, args: string[]): string {
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } catch (e) {
+    throw new Error(`git ${args.join(' ')} failed in ${cwd}: ${((e as any).stderr ?? (e as Error).message).toString().trim()}`);
+  }
+}
+
+export interface IndexGitInfo {
+  commit: string;
+  committed_at: string;
+  branch: string;
+  shallow: Set<string>;
+}
+
+export function readIndexGit(cloneDir: string): IndexGitInfo {
+  const [commit, committed_at] = git(cloneDir, ['log', '-1', '--format=%H %cI']).split(' ') as [string, string];
+  const branch = git(cloneDir, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  let gitPath = git(cloneDir, ['rev-parse', '--git-path', 'shallow']);
+  if (!isAbsolute(gitPath)) gitPath = join(cloneDir, gitPath);
+  const shallow = new Set(existsSync(gitPath) ? readFileSync(gitPath, 'utf8').split('\n').filter(Boolean) : []);
+  return { commit, committed_at, branch, shallow };
+}
+
+export interface Freshness {
+  last_modified: string | null;
+  freshness: 'in-window' | 'outside-window' | 'untracked';
+}
+
+/** Pure classification of the `git log -1 --format="%H %cI" -- <crate dir>` output. */
+export function classifyFreshness(logOutput: string, shallow: Set<string>): Freshness {
+  if (!logOutput) return { last_modified: null, freshness: 'untracked' };
+  const [hash, date] = logOutput.split(' ') as [string, string];
+  // In a shallow clone the boundary commit shows every file as added: a hit there means "no commit in window".
+  if (shallow.has(hash)) return { last_modified: null, freshness: 'outside-window' };
+  return { last_modified: date, freshness: 'in-window' };
+}
+
+export function crateFreshness(cloneDir: string, info: IndexGitInfo, crate: string, prefix: string): Freshness {
+  return classifyFreshness(git(cloneDir, ['log', '-1', '--format=%H %cI', '--', `index/${prefix}/${crate}`]), info.shallow);
+}

@@ -1,0 +1,15 @@
+- banner:
+  - link "Alire home":
+    - /url: ./
+  - navigation "Main":
+    - list:
+      - listitem:
+        - link "Crates":
+          - /url: ./crates.html
+      - listitem:
+        - link "Tags":
+          - /url: ./tags.html
+  - search:
+    - text: Search crates
+    - searchbox "Search crates"
+  - button "Dark theme"

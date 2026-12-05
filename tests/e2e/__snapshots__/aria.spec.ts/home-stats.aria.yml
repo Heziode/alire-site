@@ -1,0 +1,8 @@
+- region "Index statistics":
+  - list:
+    - listitem: /\d+ crates/
+    - listitem: /\d+,\d+ releases/
+    - listitem: /\d+ maintainers/
+    - listitem:
+      - link /\d+ SPARK \+ Embedded crates/:
+        - /url: ./crates.html?q=%23spark%20%23embedded

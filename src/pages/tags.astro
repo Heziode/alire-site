@@ -1,0 +1,20 @@
+---
+// /tags.html — every tag with its crate count; each links to the search with `#tag` (AND grammar).
+import Base from '../layouts/Base.astro';
+import crates from '../generated/crates.json';
+import { rootPrefix } from '../lib/paths';
+
+const r = rootPrefix(Astro.url.pathname);
+const counts = new Map<string, number>();
+for (const c of crates as any[]) for (const t of c.tags) counts.set(t.toLowerCase(), (counts.get(t.toLowerCase()) ?? 0) + 1);
+const tags = [...counts].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+---
+<Base title="Tags — Alire" description={`All ${tags.length} tags used by crates in the Alire index.`} wide>
+  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Tags</h1>
+  <p class="mb-6 text-muted-foreground">{tags.length} tags. Combine several in the search box: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
+  <ul class="flex flex-wrap gap-2">
+    {tags.map(([t, n]) => (
+      <li><a class="chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm hover:border-primary" href={`${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t} <span class="text-muted-foreground">{n}</span></a></li>
+    ))}
+  </ul>
+</Base>

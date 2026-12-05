@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import Monogram from '../components/Monogram.astro';
+import { rootPrefix } from '../lib/paths';
+const r = rootPrefix(Astro.url.pathname);
+---
+<Base title="Page not found — Alire">
+  <div class="py-12 text-center">
+    <Monogram class="mx-auto h-16 w-auto text-foreground" />
+    <h1 class="mt-8 text-3xl font-extrabold">Page not found</h1>
+    <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr search --crates</code></pre>
+    <p class="mt-6">Try the <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}crates.html`}>crate list</a> or go back to the <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={r}>home page</a>.</p>
+  </div>
+</Base>

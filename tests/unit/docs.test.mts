@@ -323,6 +323,9 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
   writeFileSync(join(docs, 'status.json'), JSON.stringify({ branch: 'release/2.1', commit: 'f'.repeat(40), synced_at: '2026-12-05T00:00:00Z', builtins: 'failed: mail admin@corp.org' }));
   mkdirSync(join(out, 'src/generated'), { recursive: true }); // build-data's ops list, written first
   writeFileSync(join(out, 'src/generated/degraded.json'), JSON.stringify({ degraded: [{ feature: 'install', reason: 'x', since: 'y' }] }));
+  // build-data's meta.json already lists its own degradations (install); build-docs must replace only the docs ones
+  mkdirSync(join(out, 'public/api/v1'), { recursive: true });
+  writeFileSync(join(out, 'public/api/v1/meta.json'), JSON.stringify({ schema_version: '1.0', built_at: 'b', degraded: [{ feature: 'install', reason: 'x', since: 'y' }, { feature: 'docs', reason: 'stale', since: 's' }], methods: {} }) + '\n');
   const inv = join(out, 'inventory.txt');
   writeFileSync(inv, '/docs/\n/docs/AEPs/aep-0001.md\n/docs/introduction.md\n');
   const r = spawnSync(process.execPath, [join(root, 'scripts/build-docs.mts')], { env: { ...process.env, ALIRE_DOCS_DIR: docs, DOCS_OUT_DIR: out, DOCS_INVENTORY: inv }, encoding: 'utf8' });
@@ -356,6 +359,8 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
   assert.deepEqual(d.source.builtins, 'failed: mail [email]');
   assert.deepEqual(d.degraded, deg);
   assert.deepEqual(JSON.parse(readFileSync(join(out, 'src/generated/degraded.json'), 'utf8')).degraded, [{ feature: 'install', reason: 'x', since: 'y' }, ...deg]);
+  const metaRaw = readFileSync(join(out, 'public/api/v1/meta.json'), 'utf8');
+  assert.equal(metaRaw, JSON.stringify({ schema_version: '1.0', built_at: 'b', degraded: [{ feature: 'install', reason: 'x', since: 'y' }, ...deg], methods: {} }) + '\n', 'meta.json: same merged list as degraded.json, other fields and their order untouched');
   assert.ok(!d.pages.some((p: any) => p.slug.startsWith('contact-')), 'a file name holding an address is not published');
   assert.ok(d.warnings.includes('doc/[email]: file name holds an e-mail address: not published'), d.warnings.join('\n'));
 });

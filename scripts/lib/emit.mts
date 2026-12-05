@@ -36,6 +36,8 @@ export interface MetaInput {
   generatorCommit: string | null;
   /** Last crate-CI check matching the served revision. 1a has no CI evidence: always null (doc 11:231, 11:386). */
   lastMatchingCheckAt?: string | null;
+  /** Features running on a last-good copy or a fallback ({feature, reason, since}); default none. Written to meta.json `degraded`. */
+  degraded?: { feature: string; reason: string; since: string }[];
 }
 
 export interface EmitOptions {
@@ -137,7 +139,7 @@ export function buildOutputs(
       built_at: m.builtAt,
       generator_commit: m.generatorCommit,
       counts: { crates: crates.length, releases, tombstones: tombstones.length },
-      degraded: [], // no upstream fetch exists in 1a, so none can fail; null above = "not wired", not "degraded"
+      degraded: m.degraded ?? [], // null above = "not wired", not "degraded"; build-docs appends the docs entry (same list as src/generated/degraded.json)
       methods: { index_synced_at: m.indexSyncedMethod, release_dates: 'index-first-add', dependents: 'latest-release-direct' },
       served_revision: git.commit,
       last_matching_check_at: check,

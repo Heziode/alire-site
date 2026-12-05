@@ -125,6 +125,9 @@ const ops = existsSync(degradedFile) ? JSON.parse(readFileSync(degradedFile, 'ut
 const opsJson = toJson({ ...ops, degraded: [...ops.degraded.filter((d: { feature: string }) => d.feature !== 'docs'), ...degraded] });
 if (emailHits(opsJson).length) fail(`${emailHits(opsJson).length} plaintext e-mail address(es) in degraded.json`);
 writeFileSync(degradedFile, opsJson);
+// meta.json (written by build-data) carries the same merged list, so the public status and the ops alert never disagree
+const metaFile = join(outRoot, 'public/api/v1/meta.json');
+if (existsSync(metaFile)) writeFileSync(metaFile, toJson({ ...JSON.parse(readFileSync(metaFile, 'utf8')), degraded: JSON.parse(opsJson).degraded }));
 
 // Published files under /docs/ (public/docs): (1) non-md files a rendered page references (images), verbatim;
 // (2) raw .md copies ONLY for URLs of tests/legacy-urls.txt (stable-URL invariant), with every e-mail address replaced.

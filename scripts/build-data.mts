@@ -41,11 +41,6 @@ const tombstones = buildTombstones(history, new Set(crates.map((c) => c.name)), 
 const sync = readIndexSync(cloneDir);
 let generatorCommit: string | null = null;
 try { generatorCommit = runGit(root, ['rev-parse', 'HEAD']); } catch { /* not a git checkout: unknown, never invented */ }
-const out = buildOutputs(crates, git, {
-  tombstones,
-  meta: { builtAt, indexSyncedAt: sync.at, indexSyncedMethod: sync.method, generatorCommit, lastMatchingCheckAt: null },
-});
-
 // External data (alr releases, pending PRs). Fetched BEFORE the output wipe below; the cache lives outside every output
 // dir. ALIRE_FETCH_FIXTURE=<module with a default route table> replaces the network (tests, determinism, fixture
 // site) and disables the cache. GH_TOKEN is optional (rate limit only); the build works unauthenticated.
@@ -56,6 +51,11 @@ const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '
 // The pending fetch instant is an INPUT (snapshot_at, age bands): wall clock when live, pinned in fixture mode.
 const fetchClock = pendingFetchClock({ fixture: fixtureMod !== null, env: process.env.PENDING_FETCHED_AT, fixtureFetchedAt: fixtureMod?.FETCHED_AT });
 const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir, fetchClock });
+
+const out = buildOutputs(crates, git, {
+  tombstones,
+  meta: { builtAt, indexSyncedAt: sync.at, indexSyncedMethod: sync.method, generatorCommit, lastMatchingCheckAt: null, degraded: ext.degraded },
+});
 
 const gen = join(root, 'src/generated');
 for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges')]) rmSync(d, { recursive: true, force: true });

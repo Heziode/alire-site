@@ -53,6 +53,11 @@ test('meta.json = doc 11 BuildMeta (11:228-232): field order, types, nullability
   // no sync evidence -> index_synced_at null, method "unknown" (D15), never the build time
   const m3 = JSON.parse(buildOutputs(crates, git, { meta: { ...metaIn('2026-12-05T10:00:00Z'), indexSyncedAt: null, indexSyncedMethod: 'unknown' } }).api.get('meta.json')!);
   assert.deepEqual([m3.index_synced_at, m3.methods.index_synced_at, m3.built_at], [null, 'unknown', '2026-12-05T10:00:00Z']);
+  // degraded: exact {feature, reason, since} entries from the build (install/pending), in order, nothing else
+  const deg = [{ feature: 'install', reason: 'releases API unavailable: HTTP 503; state stale', since: '2026-12-04T10:00:00Z' }, { feature: 'pending', reason: 'rate limited; source cache', since: '2026-12-05T09:00:00Z' }];
+  const m4 = JSON.parse(buildOutputs(crates, git, { meta: { ...metaIn('2026-12-05T10:00:00Z'), degraded: deg } }).api.get('meta.json')!);
+  assert.deepEqual(m4.degraded, deg);
+  assert.deepEqual(Object.keys(m4), Object.keys(m), 'field order unchanged with a degraded list');
 });
 
 test('snapshotEligibility: unverified without a check; current strictly before check + 48 h; expired from then on', () => {

@@ -119,11 +119,11 @@ jobs:
           key: external-${{ github.run_id }}
           restore-keys: |
             external-
+      # Refresh the docs cache (clone + `alr settings --builtins-doc`); on failure it keeps the last good copy and records
+      # a dated degraded.json, which build-docs turns into a `docs` degradation (meta.json + src/generated/degraded.json).
+      - run: scripts/sync-docs.sh ../.cache/alire-docs
+      # meta.json "degraded" = src/generated/degraded.json (install + pending from build-data, docs appended by build-docs).
       - run: npm run build
-      # TODO-integration (after the docs/install/pending branches are merged): fill meta.json "degraded" (today []
-      # in scripts/lib/emit.mts) from src/generated/degraded.json, and run the docs sync (scripts/sync-docs.sh) before
-      # the build so ../.cache/alire-docs is populated. The report job below already opens one `degraded` issue per
-      # feature from that file.
       - run: npm run test:unit
       - name: Lints (dates, claims, third-party, sinks)
         run: npm run lint:dist

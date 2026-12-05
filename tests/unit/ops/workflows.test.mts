@@ -109,7 +109,9 @@ test('build.yml: triggers, per-job permissions (doc 11:238-257), alert is `if: f
   assert.match(j.build, /\.cache\/external/);
   assert.match(j.build, /\.cache\/alire-docs/);
   assert.ok(j.build.indexOf('actions/cache@') < j.build.indexOf('npm run build'), 'cache restored before the build');
-  assert.match(j.build, /TODO-integration.*degraded/s);
+  assert.ok(!/TODO-integration/.test(j.build), 'no integration TODO left in the build job');
+  assert.match(j.build, /run: scripts\/sync-docs\.sh \.\.\/\.cache\/alire-docs/);
+  assert.ok(j.build.indexOf('scripts/sync-docs.sh') < j.build.indexOf('npm run build'), 'docs synced before the build');
   assert.match(j.build, /name: degraded/);
   assert.match(j.report, /alert\.mjs degraded work\/degraded\/degraded\.json/);
   assert.match(j.snapshot, /git push origin data/);

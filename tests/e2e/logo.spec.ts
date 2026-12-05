@@ -1,5 +1,6 @@
-// T7-logo: the header wordmark folds "alire" -> "alr" while scrolling down and unfolds back at the top (CSS scroll-driven
-// animation, no JS). No live data is used: the page is made scrollable by the test itself (D-J14).
+// T7-logo: the header wordmark is "alire" at the top of the page and "alr" as soon as the page is scrolled away from it,
+// two discrete states switched by public/assets/site.js (html.wm-folded) with a CSS transition. No live data is used:
+// the page is made scrollable by the test itself (D-J14).
 import { test, expect, type Page } from '@playwright/test';
 import { SUB } from './helpers';
 
@@ -10,8 +11,10 @@ const tall = (page: Page) => page.evaluate(() => { document.body.style.minHeight
 const scrollTo = (page: Page, y: number) => page.evaluate((v) => window.scrollTo(0, v), y);
 const navX = (page: Page) => page.getByRole('navigation', { name: 'Main' }).evaluate((e) => e.getBoundingClientRect().x);
 const homeLink = (page: Page) => page.getByRole('banner').getByRole('link', { name: 'Alire home' });
+const folded = (page: Page) => expect.poll(() => opacity(page)).toBe(0);
+const unfolded = (page: Page) => expect.poll(() => opacity(page)).toBe(1);
 
-test('header logo: alire at the top, folded to alr when scrolled down, alire again back at the top; name and nav stay put', async ({ page }) => {
+test('header logo: alire at the top, alr when scrolled (also stopped at 60px and 300px), alire again only back at the top; name and nav stay put', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(SUB);
   await tall(page);
@@ -19,35 +22,47 @@ test('header logo: alire at the top, folded to alr when scrolled down, alire aga
   expect(await opacity(page)).toBe(1);
   const x0 = await navX(page);
 
+  await scrollTo(page, 60); // no intermediate state: fully folded once the transition has run
+  await folded(page);
   await scrollTo(page, 600);
-  await expect.poll(() => opacity(page)).toBe(0);
-  await expect(homeLink(page)).toHaveCount(1);
+  await folded(page);
+  await scrollTo(page, 300); // scrolling up but not at the top: still folded
+  await page.waitForTimeout(600);
+  expect(await opacity(page)).toBe(0);
   await expect(homeLink(page)).toBeInViewport(); // sticky header: the folded logo is on screen while scrolled
   expect(await navX(page)).toBe(x0);
 
   await scrollTo(page, 0);
-  await expect.poll(() => opacity(page)).toBe(1);
+  await unfolded(page);
   expect(await navX(page)).toBe(x0);
   await expect(homeLink(page)).toHaveAccessibleName('Alire home');
 });
 
-test('header logo: mid-scroll is a partial fold (scroll-linked, reversible)', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto(SUB);
-  await tall(page);
-  await scrollTo(page, 60);
-  await expect.poll(async () => { const o = await opacity(page); return o > 0 && o < 1; }).toBe(true);
-});
-
-test('header logo: prefers-reduced-motion keeps the static "alire" wordmark (no animation; same path as an unsupported browser)', async ({ page }) => {
+test('header logo: prefers-reduced-motion switches state instantly (no transition)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(SUB);
   await tall(page);
+  expect(await letterE(page).evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
   await scrollTo(page, 600);
-  for (const sel of ['.wm-L', '.wm-R', '.wm-I', '.wm-E', '.wm-stem', '.wm-ltip'])
-    expect(await page.locator(`header ${sel}`).evaluate((e) => getComputedStyle(e).animationName), sel).toBe('none');
-  expect(await opacity(page)).toBe(1);
+  await folded(page);
   await expect(homeLink(page)).toHaveAccessibleName('Alire home');
+  await scrollTo(page, 0);
+  await unfolded(page);
+});
+
+test('header logo: with motion allowed the fold is a transition', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(SUB);
+  expect(await letterE(page).evaluate((e) => getComputedStyle(e).transitionDuration)).not.toBe('0s');
+});
+
+test.describe('no JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('header logo: stays "alire" with no script, and the name is intact', async ({ page }) => {
+    await page.goto(SUB);
+    expect(await opacity(page)).toBe(1);
+    await expect(homeLink(page)).toHaveAccessibleName('Alire home');
+  });
 });
 
 test('header logo: folding and unfolding cause no layout shift', async ({ page }) => {
@@ -61,8 +76,13 @@ test('header logo: folding and unfolding cause no layout shift', async ({ page }
   await page.goto(SUB);
   await tall(page);
   await scrollTo(page, 600);
-  await expect.poll(() => opacity(page)).toBe(0);
+  await folded(page);
   await scrollTo(page, 0);
-  await expect.poll(() => opacity(page)).toBe(1);
+  await unfolded(page);
   expect(await page.evaluate(() => (window as unknown as Win).__cls)).toBeLessThan(0.01);
+});
+
+test('header logo: the page loads the one site script once, and no other script (no framework JS)', async ({ page }) => {
+  await page.goto(SUB + 'status.html');
+  expect(await page.locator('script[src]').evaluateAll((s) => s.map((e) => e.getAttribute('src')))).toHaveLength(1);
 });

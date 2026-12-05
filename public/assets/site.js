@@ -4,6 +4,11 @@
   'use strict';
   var root = document.documentElement;
 
+  // ---- Header wordmark: folded ("alr") as soon as the page is scrolled past 8 px, "alire" only back at the top ----
+  function fold() { root.classList.toggle('wm-folded', window.scrollY > 8); }
+  window.addEventListener('scroll', fold, { passive: true });
+  fold();
+
   // ---- Theme toggle (light default; choice persisted) ----
   function current() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
   function paint(btn) { btn.setAttribute('aria-pressed', current() === 'dark' ? 'true' : 'false'); }

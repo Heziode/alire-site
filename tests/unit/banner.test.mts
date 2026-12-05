@@ -35,7 +35,9 @@ function run(now: number, times: { kind: 'built' | 'synced'; iso: string }[]) {
   };
   class FixedDate extends Date { static override now() { return now; } }
   const errors: unknown[] = [];
-  const ctx = vm.createContext({ document, Date: FixedDate, localStorage: { getItem: () => null, setItem: () => {} }, console: { error: (...a: unknown[]) => errors.push(a) }, atob, TextDecoder, Uint8Array, Array });
+  const win = { scrollY: 0, addEventListener: () => {} };
+  (document.documentElement as Fake & { classList?: unknown }).classList = { toggle: () => {} };
+  const ctx = vm.createContext({ document, window: win, Date: FixedDate, localStorage: { getItem: () => null, setItem: () => {} }, console: { error: (...a: unknown[]) => errors.push(a) }, atob, TextDecoder, Uint8Array, Array });
   vm.runInContext(SOURCE, ctx);
   assert.deepEqual(errors, []);
   return { banner, els };
@@ -101,8 +103,27 @@ test('banner: no built element at all (only a synced one) -> no banner; the sync
 
 test('banner: the page has no banner element -> nothing thrown', () => {
   const els = [fake({ datetime: BUILT, 'data-volatile': 'built' }, BUILT)];
-  const document = { documentElement: fake(), querySelectorAll: (s: string) => (s === '[data-freshness] time[data-volatile]' ? els : []), getElementById: () => null, querySelector: () => null, addEventListener: () => {} };
+  const documentElement = Object.assign(fake(), { classList: { toggle: () => {} } });
+  const document = { documentElement, querySelectorAll: (s: string) => (s === '[data-freshness] time[data-volatile]' ? els : []), getElementById: () => null, querySelector: () => null, addEventListener: () => {} };
   class FixedDate extends Date { static override now() { return BUILT_MS + 9 * D; } }
-  vm.runInContext(SOURCE, vm.createContext({ document, Date: FixedDate, localStorage: { getItem: () => null, setItem: () => {} }, atob, TextDecoder, Uint8Array, Array }));
+  vm.runInContext(SOURCE, vm.createContext({ document, window: { scrollY: 0, addEventListener: () => {} }, Date: FixedDate, localStorage: { getItem: () => null, setItem: () => {} }, atob, TextDecoder, Uint8Array, Array }));
   assert.equal(els[0]!.textContent, '9 d ago');
+});
+
+// Header wordmark fold (same script): two discrete states around an 8 px threshold, applied at load and on every scroll.
+test('wordmark fold: folded only above 8 px of scroll, set at load and on scroll, passive listener', () => {
+  const classes = new Set<string>();
+  let onScroll: (() => void) | undefined;
+  let passive: unknown;
+  const win = { scrollY: 0, addEventListener: (t: string, f: () => void, o: unknown) => { if (t === 'scroll') { onScroll = f; passive = o; } } };
+  const documentElement = { getAttribute: () => 'light', setAttribute: () => {}, classList: { toggle: (c: string, on: boolean) => { if (on) classes.add(c); else classes.delete(c); } } };
+  const document = { documentElement, querySelectorAll: () => [], getElementById: () => null, querySelector: () => null, addEventListener: () => {} };
+  const ctx = vm.createContext({ document, window: win, Date, localStorage: { getItem: () => null, setItem: () => {} }, console, atob, TextDecoder, Uint8Array, Array });
+  vm.runInContext(SOURCE, ctx);
+  assert.deepEqual([...classes], [], 'top: alire');
+  assert.equal((passive as { passive: boolean }).passive, true);
+  for (const [y, folded] of [[8, false], [9, true], [60, true], [300, true], [8, false], [0, false]] as const) {
+    win.scrollY = y; onScroll!();
+    assert.equal(classes.has('wm-folded'), folded, `scrollY ${y}`);
+  }
 });

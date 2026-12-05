@@ -2,7 +2,7 @@
 // data comes from tests/fixtures/external/routes.mts: hostile PR fields, look-alike download URLs, pinned clock.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { FIX, watch } from './helpers';
+import { FIX, SUB, watch } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PREFIX = 'https://github.com/alire-project/alire/releases/download/';
@@ -46,12 +46,14 @@ test('pending.html: rows, states, escaped PR-derived data, fresh banner hidden, 
   w.assertClean();
 });
 
-test('pending.html: the staleness banner appears when the reader clock is more than 6 h past the snapshot', async ({ page }) => {
+test('pending.html: the staleness banner appears when the reader clock is more than 6 h past the build that fetched the snapshot', async ({ page }) => {
   const w = watch(page, FIX);
-  await page.clock.install({ time: new Date('2099-01-01T05:59:00Z') });
   await page.goto(FIX + 'publish/pending.html');
+  const built = Date.parse((await page.locator('footer time[data-volatile="built"]').getAttribute('datetime'))!);
+  await page.clock.install({ time: new Date(built + 5.9 * 3600e3) });
+  await page.reload();
   await expect(page.locator('#pending-stale')).toBeHidden();
-  await page.clock.setFixedTime(new Date('2099-01-01T06:00:01Z'));
+  await page.clock.setFixedTime(new Date(built + 6.1 * 3600e3));
   await page.reload();
   await expect(page.locator('#pending-stale')).toBeVisible();
   await expect(page.locator('#pending-stale')).toContainText('more than 6 hours old');
@@ -92,5 +94,14 @@ test('keyboard: Tab reaches the theme toggle and then a download link (install) 
     expect(hit, `${path}: ${seen.join(' | ')}`).toBe(true);
     expect(seen).toContain('toggle');
     await expect(page.locator(':focus')).toBeVisible();
+  }
+});
+
+test('crates.html links to the pending page (relative, works under a subpath)', async ({ page }) => {
+  for (const base of [FIX, SUB]) {
+    await page.goto(base + 'crates.html');
+    await page.getByRole('link', { name: 'Pending submissions' }).click();
+    await expect(page).toHaveURL(base + 'publish/pending.html');
+    await expect(page.getByRole('heading', { level: 1, name: 'Pending submissions' })).toBeVisible();
   }
 });

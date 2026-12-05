@@ -9,8 +9,19 @@ export const RELEASES_URL = 'https://api.github.com/repos/alire-project/alire/re
 export const DOWNLOAD_PREFIX = 'https://github.com/alire-project/alire/releases/download/';
 /** Prefix allowlist AND a tail of safe path segments (no query, fragment, userinfo, "." / ".." segments, whitespace). */
 const ALLOWED = /^https:\/\/github\.com\/alire-project\/alire\/releases\/download\/(?:[A-Za-z0-9._~%+-]+\/)*[A-Za-z0-9._~%+-]+$/;
-export const isAllowedDownloadUrl = (u: unknown): u is string =>
-  typeof u === 'string' && ALLOWED.test(u) && !u.slice(DOWNLOAD_PREFIX.length).split('/').some((s) => s === '.' || s === '..');
+/**
+ * Allowlist. Beyond the prefix + safe-character tail: no percent-encoded dot/slash/backslash (browsers normalize
+ * "%2e%2e" to ".." and would climb out of /releases/download/), no dot segments, and the URL must survive WHATWG
+ * parsing unchanged with its pathname still under the download prefix.
+ */
+export const isAllowedDownloadUrl = (u: unknown): u is string => {
+  if (typeof u !== 'string' || !ALLOWED.test(u) || /%(2e|2f|5c)/i.test(u)) return false;
+  if (u.slice(DOWNLOAD_PREFIX.length).split('/').some((s) => s === '.' || s === '..')) return false;
+  try {
+    const p = new URL(u);
+    return p.href === u && p.pathname.startsWith(new URL(DOWNLOAD_PREFIX).pathname);
+  } catch { return false; }
+};
 
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const TAG = /^v?(\d+\.\d+\.\d+)$/; // stable tags only: no prerelease suffix, not "nightly"

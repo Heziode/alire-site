@@ -12,7 +12,7 @@ export const STATE_TEXT: Record<string, string> = {
 export const UNKNOWN_STATE_TEXT = 'State not recognised — see the PR';
 /** state text without the failed-state suffix; "failed" is composed in the page from platforms + job link. */
 export const stateText = (state: string) => (Object.hasOwn(STATE_TEXT, state) ? STATE_TEXT[state]! : UNKNOWN_STATE_TEXT);
-/** Server-side staleness: snapshot older than 6 h at build time (P4 used site.time). */
-export const isStale = (snapshotAt: string, builtAt: string) => Date.parse(builtAt) - Date.parse(snapshotAt) > STALE_AFTER_MS;
+/** snapshot_at of a snapshot with no open PR (it is derived from PR updated_at, never from a clock). */
+export const EPOCH = '1970-01-01T00:00:00Z';
 /** "2026-12-04 12:00 UTC" from an RFC 3339 UTC second timestamp. */
 export const humanUtc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;

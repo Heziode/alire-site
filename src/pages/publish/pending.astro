@@ -4,14 +4,12 @@
 // escaped by Astro; only crate/version/enums/PR number and github.com URLs of fixed shape exist in the snapshot.
 import Base from '../../layouts/Base.astro';
 import pending from '../../generated/pending.json';
-import freshness from '../../generated/freshness.json';
 import { rootPrefix } from '../../lib/paths';
-import { KIND_TEXT, humanUtc, isStale, stateText } from '../../lib/pending';
+import { EPOCH, KIND_TEXT, humanUtc, stateText } from '../../lib/pending';
 
 const r = rootPrefix(Astro.url.pathname);
 const snap = (pending as any).snapshot as null | { snapshot_at: string; rows: any[]; other_open_count: number };
 const refreshFailed = !(pending as any).status.ok;
-const stale = snap ? isStale(snap.snapshot_at, freshness.built_at) : false;
 const asOf: string = (pending as any).as_of;
 const live = 'https://github.com/alire-project/alire-index/pulls?q=is%3Apr+is%3Aopen';
 const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
@@ -21,9 +19,9 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
   <p class="mb-4"><a class={link} href={live}>GitHub live view ↗</a></p>
   {snap ? (
     <Fragment>
-      <p class="mb-4">Snapshot <time id="pending-snapshot" datetime={snap.snapshot_at}>{humanUtc(snap.snapshot_at)}</time></p>
+      <p class="mb-4">{snap.snapshot_at === EPOCH ? 'No pull request activity recorded in this snapshot.' : <Fragment>Latest pull request activity in this snapshot: <time datetime={snap.snapshot_at}>{humanUtc(snap.snapshot_at)}</time></Fragment>}</p>
       {refreshFailed && <p class="mb-4 rounded-md border border-border p-3" data-testid="pending-refresh-failed">The live refresh failed during the last build; this is the last good snapshot.</p>}
-      <p id="pending-stale" class="mb-4 rounded-md border border-border p-3" hidden={!stale}>This snapshot is more than 6 hours old. Check the GitHub live view for current submissions.</p>
+      <p id="pending-stale" class="mb-4 rounded-md border border-border p-3" hidden>This snapshot is more than 6 hours old. Check the GitHub live view for current submissions.</p>
       <script is:inline src={`${r}assets/pending-freshness.js`} defer></script>
       {snap.rows.length > 0 && (
         <div class="overflow-x-auto">

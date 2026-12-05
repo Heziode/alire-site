@@ -48,12 +48,12 @@ const out = buildOutputs(crates, git, {
 
 // External data (alr releases, pending PRs). Fetched BEFORE the output wipe below; the cache lives outside every output
 // dir. ALIRE_FETCH_FIXTURE=<module with a default route table> replaces the network (tests, determinism, fixture
-// site) and disables the cache; its optional NOW export pins the snapshot time. GH_TOKEN is optional (rate limit only); the build works unauthenticated.
+// site) and disables the cache. GH_TOKEN is optional (rate limit only); the build works unauthenticated.
 const fixture = process.env.ALIRE_FETCH_FIXTURE;
 const fixtureMod = fixture ? await import(pathToFileURL(resolve(root, fixture)).href) : null;
 const fetcher: Fetcher = fixtureMod ? fixtureFetcher(fixtureMod.default) : httpFetcher;
 const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '../.cache/external');
-const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir, now: fixtureMod?.NOW }); // fixtures pin the snapshot clock (NOW): no wall-clock in fixture output
+const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir });
 
 const gen = join(root, 'src/generated');
 for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges')]) rmSync(d, { recursive: true, force: true });

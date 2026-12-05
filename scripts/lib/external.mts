@@ -23,11 +23,11 @@ function writeAtomic(p: string, text: string) {
 }
 
 /** cacheDir null = no cache read or write (fixture builds). */
-export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtAt: string; cacheDir: string | null; now?: string }): Promise<External> {
+export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtAt: string; cacheDir: string | null }): Promise<External> {
   const { fetcher, token, builtAt, cacheDir } = o;
-  // Snapshot clock: the real time of the fetch (it is upstream data, like a release date), NOT the build clock: the
-  // build time must stay confined to meta.json and the footer (D15). Fixtures pin it.
-  const now = o.now ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  // `now` = the build clock (BUILT_AT): it bands PR ages and bounds snapshot validity. It is never written out:
+  // snapshot_at comes from the responses (pending.mts), so identical responses + identical BUILT_AT => identical bytes.
+  const now = builtAt;
   const degraded: Degraded[] = [];
   const iPath = cacheDir && join(cacheDir, 'alr-releases.json');
   const pPath = cacheDir && join(cacheDir, 'pending.json');

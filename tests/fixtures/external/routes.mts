@@ -5,8 +5,6 @@
 import type { Route } from '../../../scripts/lib/fetch.mts';
 import { API } from '../../../scripts/lib/pending.mts';
 
-/** Pinned snapshot clock for fixture builds (far future: the page is never "stale at build time", output never varies). */
-export const NOW = '2099-01-01T00:00:00Z';
 export const HOSTILE = '<img src=x onerror=alert(1)> <script>alert(1)</script> </textarea> data:text/html,<b>x</b> {{ site.github }} javascript:alert(1)';
 export const BASE = 'b'.repeat(40);
 export const sha = (n: number) => 'a'.repeat(39) + String(n);
@@ -19,7 +17,7 @@ export const json = (v: unknown, headers: Record<string, string> = {}): Route =>
 export const page = (endpoint: string, n = 1) => `${API}${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${n}`;
 
 export const pr = (number: number, changes: Record<string, unknown> = {}) => ({
-  number, created_at: '2026-01-01T08:00:00Z', draft: false,
+  number, created_at: '2026-01-01T08:00:00Z', updated_at: `2026-01-0${number}T08:00:00Z`, draft: false,
   head: { sha: sha(number), ref: HOSTILE }, base: { sha: BASE }, user: { login: 'fixture-user-1' },
   title: HOSTILE, body: HOSTILE, labels: [{ name: HOSTILE }], ...changes,
 });
@@ -69,7 +67,7 @@ function routes(): Record<string, Route> {
     [`${API}/contents/index/fi/fixture_crate_b?ref=${BASE}`]: { status: 404, body: '{}' },
     [page(list)]: json([
       pr(1), pr(2), pr(3, { labels: [{ name: 'auto-merge: cooling' }, { name: HOSTILE }] }),
-      pr(4, { draft: true }), pr(5), pr(6, { labels: [] }), pr(7, { created_at: '2100-01-01T00:00:00Z' }),
+      pr(4, { draft: true }), pr(5), pr(6, { labels: [] }), pr(7, { created_at: '2100-01-01T00:00:00Z', updated_at: '2100-01-01T00:00:00Z' }),
     ]),
     [page('/pulls/1/files')]: json([file(FIRST)]),
     [page('/pulls/2/files')]: json([file(`docs/${HOSTILE}`)]),

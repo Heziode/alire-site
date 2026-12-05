@@ -5,6 +5,7 @@
 // shape); titles, bodies, branches, labels, logins and file paths never do.
 import { parse as parseToml } from 'smol-toml';
 import { FetchError, type Fetcher } from './fetch.mts';
+import { EPOCH } from '../../src/lib/pending.ts';
 
 export const REPO = 'alire-project/alire-index';
 export const API = `https://api.github.com/repos/${REPO}`;
@@ -249,8 +250,13 @@ export async function buildSnapshot(api: GitHub, now: Date): Promise<Snapshot> {
   const rows: Row[] = [];
   let other = 0;
   const seen = new Set<number>();
+  // snapshot_at is DERIVED FROM THE RESPONSES (latest updated_at among the open PRs; the epoch when there are none),
+  // never from a clock: identical responses give identical bytes whatever the build time (D15). `now` only bands ages.
+  let latest = EPOCH;
   for await (const pr of api.pages('/pulls?state=open&sort=created&direction=asc')) {
     let row: Row | null;
+    const u = pr?.updated_at;
+    try { if (timestamp(u) <= now.getTime() && u > latest) latest = u; } catch (e) { if (!(e instanceof DataError)) throw e; }
     try {
       const number = pr.number;
       if (Number.isInteger(number) && seen.has(number)) continue;
@@ -264,7 +270,7 @@ export async function buildSnapshot(api: GitHub, now: Date): Promise<Snapshot> {
     if (row === null) other++;
     else rows.push(row);
   }
-  return { schema_version: 1, snapshot_at: now.toISOString().replace(/\.\d{3}Z$/, 'Z'), rows, other_open_count: other };
+  return { schema_version: 1, snapshot_at: latest, rows, other_open_count: other };
 }
 
 const ROW_KEYS = ['crate', 'version', 'kind', 'age_band', 'state', 'who_acts', 'failing_platforms', 'failing_job_url', 'pr_number', 'pr_url'].sort();

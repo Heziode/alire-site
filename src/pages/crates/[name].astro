@@ -66,7 +66,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
 ) : (
 <Base title={title} description={description} wide>
   <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant={variant}>
-    <div class="min-w-0">
+    <div class="min-w-0 lg:col-start-1 lg:row-start-1">
       <header class="mb-6">
         <p class="text-sm text-muted-foreground"><a class={LINK} href={`${r}crates.html`}>Crates</a> / {c.name}</p>
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
@@ -144,28 +144,9 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
 
       {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
 
-      {c.versions.length > 0 && (
-        <section aria-labelledby="versions" class="mb-8">
-          <h2 id="versions" class="mb-2 text-lg font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
-          <ul class="grid gap-1">
-            {c.versions.map((v: any) => {
-              const d = releaseDate(v.added_on);
-              return (
-                <li class="font-mono text-sm" data-release={v.version}>
-                  <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
-                  {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
-                  {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
-                  <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>
-                  {v.origin?.source_href && <> · <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a></>}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
     </div>
 
-    <aside aria-label="Crate facts" class="min-w-0">
+    <aside aria-label="Crate facts" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
         {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono">{licenses}</dd></div>}
         <div>
@@ -225,6 +206,28 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
             <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
       </dl>
     </aside>
+
+    <!-- After the aside in the DOM on purpose: the long release list must not sit between the main column and the facts in the Tab
+         order (keyboard.spec.ts reaches "Show email" within 80 Tab stops). Same grid column (below the main column) on wide screens. -->
+  {c.versions.length > 0 && (
+    <section aria-labelledby="versions" class="mb-8 min-w-0 lg:col-start-1">
+      <h2 id="versions" class="mb-2 text-lg font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
+      <ul class="grid gap-1">
+        {c.versions.map((v: any) => {
+          const d = releaseDate(v.added_on);
+          return (
+            <li class="font-mono text-sm" data-release={v.version}>
+              <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
+              {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
+              {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
+              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>
+              {v.origin?.source_href && <> · <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a></>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )}
   </article>
 </Base>
 )}

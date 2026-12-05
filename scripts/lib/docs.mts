@@ -122,6 +122,11 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     });
   };
 
+  // scrollable code blocks must be keyboard-reachable (WCAG 2.1.1; axe scrollable-region-focusable)
+  const focusablePre = () => (tree: any) => {
+    visit(tree, 'element', (n: any) => { if (n.tagName === 'pre') n.properties = { ...n.properties, tabIndex: 0 }; });
+  };
+
   const parser = unified().use(remarkParse).use(remarkGfm);
   const tree = parser.parse(source);
   const proc = unified()
@@ -131,6 +136,7 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     .use(remarkRehype)
     .use(rehypeSanitize, schema)
     .use(demote)
+    .use(focusablePre)
     .use(rehypeStringify);
   const out = proc.stringify(proc.runSync(tree) as any);
   return { html: maskEmails(String(out)), headings, warnings, imagesReplaced, fragmentLinks };

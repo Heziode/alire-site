@@ -30,6 +30,8 @@ const states: { name: string; path: string; prepare?: (page: Page) => Promise<vo
   { name: 'tags.html', path: 'tags.html' },
   { name: 'install.html', path: 'install.html' },
   { name: 'publish/pending.html', path: 'publish/pending.html' },
+  { name: 'docs/ (legacy single page with TOC)', path: 'docs/' },
+  { name: 'docs/getting-started.html', path: 'docs/getting-started.html' },
   { name: '404', path: 'no-such-page.html' },
 ];
 

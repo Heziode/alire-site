@@ -95,7 +95,7 @@
 .docs-toc { font-size: .875rem; padding-bottom: 1rem; }
 .docs-toc .toc-list { padding-left: 1rem; list-style: disc; }
 .docs-toc > .toc-list, .docs-toc > ul:first-child { padding-left: 0; list-style: none; }
-.docs-toc a { text-decoration: underline; text-underline-offset: 2px; }
+.docs-toc a { display: inline-block; padding-block: .25rem; text-decoration: underline; text-underline-offset: 2px; } /* WCAG 2.2 target size >= 24px */
 .docs-content { min-width: 0; }
 .prose-md h5, .prose-md h6 { font-weight: 700; margin: 1.2em 0 .4em; }
 .prose-md pre { tab-size: 4; }

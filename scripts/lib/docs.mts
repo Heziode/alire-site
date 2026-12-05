@@ -11,6 +11,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { rawHtmlAsText } from '../../src/lib/markdown.ts';
+import { highlightCode, sortedCounts } from '../../src/lib/highlight.ts';
 import { encodeEmail } from './obfuscate.mts';
 import { INLINE_TAGS, decodeAll, emailHits, maskEmails, scanEmails } from './emails.mts';
 
@@ -266,6 +267,7 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     visit(tree, 'element', (n: any) => { if (n.tagName === 'pre') n.properties = { ...n.properties, tabIndex: 0 }; });
   };
 
+  const unknownLanguages = new Map<string, number>();
   const parser = unified().use(remarkParse).use(remarkGfm);
   const tree = parser.parse(source);
   const proc = unified()
@@ -274,11 +276,13 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     .use(remarkDocs)
     .use(remarkRehype)
     .use(rehypeSanitize, schema)
+    .use(highlightCode, { unknown: unknownLanguages })
     .use(demote)
     .use(focusablePre)
     .use(obfuscateEmails, { warn: (m: string) => warnings.push(`${sections.length === 1 ? sections[0]!.slug : '/docs/'}: ${m}`) })
     .use(rehypeStringify);
   const out = proc.stringify(proc.runSync(tree) as any);
+  for (const [id, n] of Object.entries(sortedCounts(unknownLanguages))) warnings.push(`${sections.length === 1 ? sections[0]!.slug : '/docs/'}: code language "${id}" has no grammar: ${n} block(s) left plain`);
   const html = String(out);
   // backstop: the gate's own check (scripts/lib/emails.mts) on the output; the address itself is not printed (CI logs)
   const left = emailHits(html).length;

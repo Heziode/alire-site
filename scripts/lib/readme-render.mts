@@ -1,6 +1,7 @@
 // README bytes -> sanitized HTML, in a worker thread with a timeout. The parser and the sanitizer are the ones of
 // src/lib/markdown.ts (remark, rehype-raw, rehype-sanitize); this file only adds the isolation.
 import { Worker } from 'node:worker_threads';
+import { sortedCounts } from '../../src/lib/highlight.ts';
 import { renderReadmeMarkdown, renderReadmeText } from '../../src/lib/markdown.ts';
 
 /** Largest HTML a single README may produce (the source is capped at 512 KB; a pathological table could multiply it). */
@@ -16,14 +17,16 @@ export interface RenderJob {
   /** the forge's raw-file prefix at the pinned commit (relative images are rewritten under it), or null: they stay links */
   imageBase?: string | null;
 }
-export type RenderResult = { html: string } | { error: string };
+/** `unknownLanguages`: count per code-fence language without a grammar (those blocks stay plain), sorted by id. */
+export type RenderResult = { html: string; unknownLanguages?: Record<string, number> } | { error: string };
 
 /** Synchronous render (also what the worker runs). Throws on parser/stack errors; callers treat that as `sanitizer_rejected`. */
-export function renderJob(job: RenderJob): { html: string } {
+export function renderJob(job: RenderJob): { html: string; unknownLanguages: Record<string, number> } {
   if (job.text.includes('\u0000')) throw new Error('binary content (NUL byte)');
-  const html = job.kind === 'markdown' ? renderReadmeMarkdown(job.text, job.base, job.imageBase ?? null) : renderReadmeText(job.text);
+  const unknown = new Map<string, number>();
+  const html = job.kind === 'markdown' ? renderReadmeMarkdown(job.text, job.base, job.imageBase ?? null, unknown) : renderReadmeText(job.text);
   if (Buffer.byteLength(html) > HTML_MAX_BYTES) throw new Error(`rendered output over ${HTML_MAX_BYTES} bytes`);
-  return { html };
+  return { html, unknownLanguages: sortedCounts(unknown) };
 }
 
 export class RenderPool {

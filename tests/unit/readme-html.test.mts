@@ -51,7 +51,8 @@ test('R2 javascript:, vbscript: and data: URLs are removed', () => {
 
 test('R2 allowed tags and attributes are kept; the language class of a code block is the one class kept', () => {
   const src = '<table><thead><tr><th>h</th></tr></thead><tbody><tr><td>c</td></tr></tbody></table><blockquote>q</blockquote><ul><li>i</li></ul><ol><li>o</li></ol><hr><figure><figcaption>c</figcaption></figure><sup>1</sup><sub>2</sub><span>s</span><div>d</div><pre><code class="language-ada">x</code></pre>a<br>b';
-  assert.equal(md(src), src);
+  // the ada block is highlighted (lot 4A): the one token carries its light and dark class; the rest of the document is unchanged
+  assert.equal(md(src), src.replace('<pre><code class="language-ada">x</code></pre>', '<pre class="shiki"><code class="language-ada"><span class="sd-e1e4e8 sl-24292e">x</span></code></pre>'));
   assert.equal(md('<code class="foo">a</code><code class="language-A!">b</code><code class="language-c++">c</code>'), '<p><code>a</code><code>b</code><code class="language-c++">c</code></p>');
   assert.equal(md('<h1>t</h1><h6>s</h6>'), '<h3 id="user-content-t">t</h3><h6 id="user-content-s">s</h6>');
 });

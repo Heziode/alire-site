@@ -285,6 +285,22 @@ test('lint-dist (D-J28): a leftover dist/readme-assets/ fails, its absence passe
     assert.match(r.stdout, /^readme-assets:1: readme-assets: dist\/readme-assets\/ must not exist/m);
   } finally { ok.done(); bad.done(); }
 });
+test('lint-dist (lot 4A): no shiki runtime in dist: a .wasm file or script code naming it fails; highlighted markup (class="shiki") passes', () => {
+  const src = { 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' };
+  const ok = fixture({ 'dist/a.html': page('<pre class="shiki"><code>x</code></pre><script>var a=1</script>'), 'dist/_astro/a.js': 'var shikiTheme=1', ...src });
+  const wasm = fixture({ 'dist/a.html': page('<p>x</p>'), 'dist/_astro/onig.wasm': 'x', ...src });
+  const js = fixture({ 'dist/a.html': page('<p>x</p>'), 'dist/_astro/a.js': 'import "vscode-textmate"', ...src });
+  const inline = fixture({ 'dist/a.html': page('<p>x</p><script>createHighlighter()</script>'), ...src });
+  const run = (f: { dir: string }) => cli('lint-dist.mjs', join(f.dir, 'dist'), join(f.dir, 'pub'), join(f.dir, 'src'));
+  try {
+    assert.equal(run(ok).status, 0);
+    for (const [f, what] of [[wasm, /_astro\/onig\.wasm:1: no-shiki-runtime: no \.wasm/], [js, /_astro\/a\.js:1: no-shiki-runtime: script code mentions "vscode-textmate"/], [inline, /a\.html:1: no-shiki-runtime: script code mentions "createHighlighter"/]] as const) {
+      const r = run(f);
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, what);
+    }
+  } finally { ok.done(); wasm.done(); js.done(); inline.done(); }
+});
 test('lint-dist runner: worst exit code wins (2 > 1 > 0) and every linter runs', () => {
   const ok = fixture({ 'dist/a.html': page('<p>x</p><script>var a=1</script>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
   const bad = fixture({ 'dist/a.html': page('<p>proven</p>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });

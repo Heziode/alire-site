@@ -86,6 +86,8 @@ export interface ReadmeResult {
   counts: Record<ReadmeStatus, number>;
   requests: number;
   purged: string[];
+  /** code-fence language id -> blocks left plain because no grammar is loaded (all READMEs rendered by this build), sorted by id */
+  unknownLanguages: Record<string, number>;
 }
 
 const TEXT_EXT = /\.(md|markdown)$/i;
@@ -115,9 +117,10 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
   const status: ReadmeResult['status'] = {};
   const counts = Object.fromEntries(READMES_STATUSES.map((s) => [s, 0])) as Record<ReadmeStatus, number>;
   let requests = 0;
+  const unknownLanguages = new Map<string, number>();
   const set = (crate: string, s: ReadmeStatus, commit: string | null, reason: string | null = null) => { status[crate] = { status: s, commit, reason }; counts[s]++; };
   // keys in crate order, whatever order the statuses were decided in (the file is published: same inputs, same bytes)
-  const result = (): ReadmeResult => ({ pages: new Map([...pages].sort(([a], [b]) => (a < b ? -1 : 1))), status: Object.fromEntries(Object.entries(status).sort(([a], [b]) => (a < b ? -1 : 1))), counts, requests, purged });
+  const result = (): ReadmeResult => ({ pages: new Map([...pages].sort(([a], [b]) => (a < b ? -1 : 1))), status: Object.fromEntries(Object.entries(status).sort(([a], [b]) => (a < b ? -1 : 1))), counts, requests, purged, unknownLanguages: Object.fromEntries([...unknownLanguages].sort(([x], [y]) => (x < y ? -1 : 1))) });
 
   // Kill switch / override: link-only pages, no fetch, no cache read, no render.
   const live = o.config.render;
@@ -218,6 +221,7 @@ export async function buildReadmes(o: BuildReadmesOptions): Promise<ReadmeResult
       warn(`${t.crate}@${t.commit.slice(0, 12)}: README sanitizer_rejected (${res.error})`);
       continue;
     }
+    for (const [id, n] of Object.entries(res.unknownLanguages ?? {})) unknownLanguages.set(id, (unknownLanguages.get(id) ?? 0) + n);
     const entry: ReadmeEntry = { repository: t.repository, commit: t.commit, file, kind, sha256: sha(raw), bytes: raw.length, html: res.html };
     rendering.set(`${t.crate}/${t.commit}`, { entry });
     const per = pages.get(t.crate) ?? {};

@@ -171,7 +171,7 @@ for (const [crate, entries] of readme.pages) {
   writeFileSync(join(gen, 'readme', `${crate}.json`), toJson(entries));
 }
 writeFileSync(join(gen, 'readme-status.json'), toJson({
-  render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, crates: readme.status,
+  render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, unknown_languages: readme.unknownLanguages, crates: readme.status,
   ...(readmeScenarios ? { fixture_scenarios: readmeScenarios } : {}),
 }));
 // degraded.json: for the ops alert job (reads it after the build). Not under public/: `since` may carry the build time.
@@ -179,4 +179,6 @@ writeFileSync(join(gen, 'degraded.json'), toJson({ degraded: ext.degraded }));
 for (const d of ext.degraded) console.warn(`build-data: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
 console.log(`build-data: crate-ci ${ci.meta.source} snapshot ${ci.meta.snapshot_at ?? 'none'}, ${Object.keys(ci.pages.crates).length} crates with results`);
 console.log(`build-data: readme ${readme.counts.rendered} rendered, ${Object.entries(readme.counts).filter(([k, n]) => k !== 'rendered' && n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'no other status'}; ${readme.requests} request(s), ${readme.purged.length} cache entr${readme.purged.length === 1 ? 'y' : 'ies'} deleted`);
+const unknownLangs = Object.entries(readme.unknownLanguages);
+console.log(`build-data: readme code languages without grammar (blocks left plain; also in src/generated/readme-status.json): ${unknownLangs.map(([id, n]) => `${id}=${n}`).join(' ') || 'none'}`);
 console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}, index_synced_at ${sync.at} (${sync.method})`);

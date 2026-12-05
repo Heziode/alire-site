@@ -107,6 +107,34 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   w.assertClean();
 });
 
+// Lot 4A: the ```ada block is highlighted at build time. Token colours come from classes + CSS keyed on the site's own [data-theme], so
+// the theme toggle recolours without a re-render; no style attribute (the CSP forbids them) and no script beyond the site's own.
+test('benign README: the ada block is highlighted, tokens differ between light and dark, switching the theme recolours them live', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname); });
+  await page.addInitScript(() => localStorage.setItem('alire-theme', 'light'));
+  await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+  const code = page.locator('[data-readme] pre.shiki code.language-ada');
+  await expect(code).toHaveCount(1);
+  const keyword = code.locator('span', { hasText: /^with$/ });
+  await expect(keyword).toHaveCount(1);
+  expect(await page.locator('[data-readme] pre.shiki [style], [data-readme] pre.shiki[style]').count()).toBe(0);
+  const colour = (l: typeof keyword) => l.evaluate((e) => getComputedStyle(e).color);
+  const plainColour = () => code.evaluate((e) => getComputedStyle(e).color);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await colour(keyword)).toBe('rgb(215, 58, 73)'); // github-light keyword #d73a49
+  const lightPlain = await plainColour();
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); // what the site's toggle does: no reload, no re-render
+  expect(await colour(keyword)).toBe('rgb(249, 117, 131)'); // github-dark keyword #f97583
+  expect(await colour(keyword)).not.toBe('rgb(215, 58, 73)');
+  expect(await plainColour()).not.toBe(lightPlain);
+  // the tokens carry both theme classes; the text is the source
+  await expect(keyword).toHaveClass(/\bsl-d73a49\b.*\bsd-f97583\b|\bsd-f97583\b.*\bsl-d73a49\b/);
+  await expect(code).toContainText('Ada.Text_IO.Put_Line ("hello");');
+  // zero shiki in the browser: no script outside the site's own assets, none mentioning shiki
+  expect(scripts.filter((s) => /shiki|textmate|oniguruma/i.test(s))).toEqual([]);
+});
+
 // The relative image `![logo](docs/logo.png)` is `img "logo"` (D-J28: the forge raw URL at the pinned commit).
 test('benign README, aria snapshot of the README region', async ({ page }) => {
   await page.goto(url(byLabel('benign')));

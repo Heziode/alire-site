@@ -5,6 +5,7 @@
 @import "@fontsource/schibsted-grotesk/800.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/600.css";
+@import "./shiki.css"; /* build-time syntax highlighting (src/lib/highlight.ts): token colours */
 
 /* Dark variant is driven by [data-theme="dark"] on <html> (set by the no-flash script). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

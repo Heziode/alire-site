@@ -2,7 +2,7 @@
 // any found violations, else 0.   usage: node tools/lint-dist.mjs [dist-dir] [public-dir] [src-dir]
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { isMain, runCli } from './lib/common.mjs';
+import { isMain, readText, rel, runCli, walk } from './lib/common.mjs';
 import { lint as dates } from './check-dates.mjs';
 import { lint as claims } from './lint-claims.mjs';
 import { lint as third } from './check-third-party.mjs';
@@ -13,6 +13,18 @@ export function noReadmeAssets([dist]) {
   return existsSync(join(dist, 'readme-assets')) ? [{ file: 'readme-assets', line: 1, rule: 'readme-assets', message: 'dist/readme-assets/ must not exist (the self-hosted README image pipeline was removed, D-J28)' }] : [];
 }
 
+/** Lot 4A: code is highlighted at build time; no shiki / TextMate / Oniguruma code or WASM may be served (zero shiki JS in the browser). */
+const SHIKI_RUNTIME = /vscode-textmate|oniguruma|@shikijs|createHighlighter|createJavaScriptRegexEngine|shiki-themes/;
+export function noShikiRuntime([dist]) {
+  const out = walk(dist, /\.wasm$/).map((f) => ({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: 'no .wasm file may be published (Oniguruma / shiki run at build time only)' }));
+  for (const f of walk(dist, /\.(m?js|html)$/)) {
+    const t = readText(f);
+    const m = SHIKI_RUNTIME.exec(f.endsWith('.html') ? [...t.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((x) => x[1]).join('\n') : t);
+    if (m) out.push({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: `script code mentions "${m[0]}": shiki must not ship to the browser` });
+  }
+  return out;
+}
+
 export function lintDist(dist = 'dist', pub = 'public', src = 'src', io = {}) {
   const codes = [
     runCli('check-dates', dates, [dist], io),
@@ -20,6 +32,7 @@ export function lintDist(dist = 'dist', pub = 'public', src = 'src', io = {}) {
     runCli('check-third-party', third, [dist], io),
     runCli('lint-sinks', sinks, [dist, pub, src], io),
     runCli('no-readme-assets', noReadmeAssets, [dist], io),
+    runCli('no-shiki-runtime', noShikiRuntime, [dist], io),
   ];
   return codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 }

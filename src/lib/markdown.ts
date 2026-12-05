@@ -21,6 +21,7 @@ import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { obfuscateEmails } from '../../scripts/lib/docs.mts';
 import { isImageHostAllowed } from './readme-forges.ts';
+import { highlightCode } from './highlight.ts';
 
 export function rawHtmlAsText() {
   return (tree: any) => {
@@ -74,6 +75,7 @@ const processor = unified()
   .use(rawHtmlAsText)
   .use(remarkRehype)
   .use(rehypeSanitize)
+  .use(highlightCode)
   .use(userLinkRel)
   .use(remoteImagesAsLinks)
   .use(obfuscateEmails)
@@ -290,7 +292,7 @@ function readmeRel() {
   };
 }
 
-function makeReadmeProcessor(base: string, imageBase: string | null) {
+function makeReadmeProcessor(base: string, imageBase: string | null, unknown?: Map<string, number>) {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -300,6 +302,7 @@ function makeReadmeProcessor(base: string, imageBase: string | null) {
     .use(headingIds)
     .use(rehypeSanitize, readmeSchema)
     .use(uniqueIds)
+    .use(highlightCode, { unknown })
     .use(prefixFragments)
     .use(pinRelativeLinks, base)
     .use(readmeImages, base, imageBase)
@@ -312,9 +315,10 @@ function makeReadmeProcessor(base: string, imageBase: string | null) {
  * A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/").
  * `imageBase`: the forge's raw-file prefix at the same commit (rawImageBase, src/lib/readme-forges.ts), or null: relative images then
  * stay links to the pinned file.
+ * `unknown`: receives the count of each code-fence language that has no grammar (src/lib/highlight.ts); those blocks stay plain.
  */
-export function renderReadmeMarkdown(src: string, base: string, imageBase: string | null = null): string {
-  return String(makeReadmeProcessor(base, imageBase).processSync(src));
+export function renderReadmeMarkdown(src: string, base: string, imageBase: string | null = null, unknown?: Map<string, number>): string {
+  return String(makeReadmeProcessor(base, imageBase, unknown).processSync(src));
 }
 
 const textProcessor = unified().use(obfuscateEmails).use(rehypeStringify);

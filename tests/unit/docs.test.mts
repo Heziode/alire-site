@@ -4,7 +4,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { INDEX_ORDER, aepTitle, kramdownId, maskEmails, renderDocument, type Ctx } from '../../scripts/lib/docs.mts';
+import { INDEX_ORDER, aepTitle, hideEmailsInRaw, kramdownId, rawDocsInInventory, renderDocument, type Ctx } from '../../scripts/lib/docs.mts';
+import { decodeObf } from './helpers.mts';
+import { emailHits } from '../support/emails.mts';
 import { buildToc } from '../../src/lib/toc.ts';
 import { rootPrefix } from '../../src/lib/paths.ts';
 import { root } from './helpers.mts';
@@ -74,8 +76,49 @@ test('renderDocument: off-origin images become text/links (no third-party reques
   assert.match(r.html, /<a href="https:\/\/evil\.example\/p\.png">solo<\/a>/);
 });
 
-test('maskEmails: "@" of an address becomes an entity, nothing else changes', () => {
-  assert.equal(maskEmails('Author: A &#x3C;a.b@example.com> and @user'), 'Author: A &#x3C;a.b&#64;example.com> and @user');
+test('emails: text, code blocks, <addr> and mailto: links become click-to-reveal buttons (crate-page mechanism); nothing plaintext', () => {
+  const src = 'Author: A B <a.b@example.com> and c@example.org, [mail me](mailto:m@example.net).\n\n    Author: X <x@example.es>\n';
+  const r = renderDocument([{ slug: 'introduction', source: src }], ctx, { index: false });
+  assert.deepEqual(emailHits(r.html), []);
+  assert.ok(!/mailto:|&#64;|&commat;/i.test(r.html));
+  const obf = [...r.html.matchAll(/<button type="button" hidden data-email-obf="([^"]+)"[^>]*>Show email<\/button>/g)].map((m) => decodeObf(m[1]!));
+  assert.deepEqual(obf, ['a.b@example.com', 'c@example.org', 'm@example.net', 'x@example.es']);
+  assert.match(r.html, /Author: A B <button[^>]*>Show email<\/button> and <button/, 'an <autolink> is one button, not two');
+  assert.match(r.html, /mail me <button/);
+});
+
+test('emails: an address surviving in an attribute (link title) fails the build loudly', () => {
+  assert.throws(() => renderDocument([{ slug: 'introduction', source: '[x](https://example.com "a@b.com")' }], ctx, { index: false }), /plaintext e-mail address survived rendering \(a@b\.com\)/);
+});
+
+test('emailHits decodes entities first: &#64; / &#x40; / &commat; masks are still plaintext', () => {
+  assert.deepEqual(emailHits('a&#64;b.com'), ['a@b.com']);
+  assert.deepEqual(emailHits('c&#x40;d.org'), ['c@d.org']);
+  assert.deepEqual(emailHits('e&commat;f.net'), ['e@f.net']);
+  assert.deepEqual(emailHits('g&amp;#64;h.io'), ['g@h.io']);
+  assert.deepEqual(emailHits('no address here, @media, x@y'), []);
+});
+
+test('raw copies: only inventory URLs, each address replaced by a pointer', () => {
+  assert.deepEqual(rawDocsInInventory('# c\n/docs/\n/docs/a.md\n/docs/AEPs/b.md\n/docs/img.png\n/crates/x.md\n'), ['AEPs/b.md', 'a.md']);
+  assert.equal(hideEmailsInRaw('Author: A <a@b.es> / c@d.org', 'AEPs/aep-0001.html'), 'Author: A <[email hidden — see AEPs/aep-0001.html]> / [email hidden — see AEPs/aep-0001.html]');
+});
+
+test('images: reference-style off-origin images are not loaded either (full, collapsed, shortcut); local ones resolve; undefined ones stay text', () => {
+  const src = [
+    '![badge][b] and ![b][] and ![b]', '', '[![nested][b]](https://alire.ada.dev/crates/hal.html)', '',
+    '![local][l]', '', '![missing][nope]', '', '[b]: https://img.shields.io/x.svg', '[l]: alr-logo.svg',
+  ].join('\n');
+  const r = renderDocument([{ slug: 'introduction', source: src }], ctx, { index: false });
+  assert.ok(!/<img[^>]*src="https?:|shields\.io\/x\.svg"[^>]*>(?!<\/a>)/.test(r.html.replace(/<a href="https:\/\/img\.shields\.io[^>]*>[^<]*<\/a>/g, '')), r.html);
+  assert.ok(!/<img[^>]*shields/.test(r.html), r.html);
+  assert.equal(r.imagesReplaced, 4);
+  assert.match(r.html, /<a href="https:\/\/img\.shields\.io\/x\.svg">badge<\/a>/);
+  assert.match(r.html, /<a href="https:\/\/alire\.ada\.dev\/crates\/hal\.html">nested<\/a>/);
+  assert.match(r.html, /<img src="alr-logo\.svg" alt="local">/);
+  assert.deepEqual(r.assetsUsed, ['alr-logo.svg']);
+  assert.deepEqual(r.warnings, []);
+  assert.match(r.html, /!\[missing\]\[nope\]/, 'undefined reference stays literal text (CommonMark)');
 });
 
 test('aepTitle: from the indented header block; null without one', () => {

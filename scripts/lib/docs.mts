@@ -11,6 +11,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { rawHtmlAsText } from '../../src/lib/markdown.ts';
+import { encodeEmail } from './obfuscate.mts';
 
 /** Sections of the legacy /docs/ page, in order (alire.ada.dev docs/index.md `include_relative` list). */
 export const INDEX_ORDER = ['introduction', 'getting-started', 'toolchains', 'publishing', 'catalog-format-spec', 'settings', 'policies', 'user-changes'];
@@ -21,6 +22,8 @@ export interface RenderResult {
   headings: (Heading & { slug: string })[];
   warnings: string[];
   imagesReplaced: number;
+  /** doc-relative paths of non-md files the rendered output references */
+  assetsUsed: string[];
   /** internal links with a fragment: [page-relative target slug or '' for the index, fragment] */
   fragmentLinks: { from: string; target: string; hash: string }[];
 }
@@ -43,9 +46,52 @@ function nodeText(n: any): string {
   return (n.children ?? []).map(nodeText).join('');
 }
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
-/** Anti-harvesting friction (NOT security, same spirit as scripts/lib/obfuscate.mts): '@' as an entity; renders identically. */
-export const maskEmails = (html: string) => html.replace(EMAIL, (m) => m.replace('@', '&#64;'));
+const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}';
+export const EMAIL = new RegExp(EMAIL_SRC);
+const EMAIL_IN_TEXT = new RegExp(`<(${EMAIL_SRC})>|(${EMAIL_SRC})`, 'g');
+
+/** Same mechanism as the crate pages (rot18 + reverse + base64, revealed by public/assets/site.js on click). */
+function emailButton(addr: string) {
+  return {
+    type: 'element', tagName: 'button',
+    properties: { type: 'button', hidden: true, dataEmailObf: encodeEmail(addr), className: ['rounded', 'border', 'border-border', 'px-1.5', 'py-0.5', 'text-xs', 'hover:border-primary'] },
+    children: [{ type: 'text', value: 'Show email' }],
+  };
+}
+
+/** rehype plugin: every e-mail address in text (also inside code) and every mailto: link becomes a click-to-reveal button. */
+export function obfuscateEmails() {
+  return (tree: any) => {
+    const walk = (parent: any) => {
+      const out: any[] = [];
+      for (const child of parent.children ?? []) {
+        if (child.type === 'element' && child.tagName === 'a' && typeof child.properties?.href === 'string' && /^mailto:/i.test(child.properties.href)) {
+          const addr = decodeURIComponent(child.properties.href.slice(7).split('?')[0]!);
+          walk(child);
+          const autolink = child.children.length === 1 && child.children[0].type === 'element' && child.children[0].tagName === 'button'; // <a@b.c>: the text WAS the address
+          out.push(...(autolink ? [] : [...child.children, { type: 'text', value: ' ' }]), ...(addr ? [emailButton(addr)] : []));
+        } else if (child.type === 'text') {
+          let last = 0;
+          for (const m of child.value.matchAll(EMAIL_IN_TEXT)) {
+            if (m.index! > last) out.push({ type: 'text', value: child.value.slice(last, m.index) });
+            out.push(emailButton(m[1] ?? m[2]!));
+            last = m.index! + m[0].length;
+          }
+          if (last === 0) out.push(child);
+          else if (last < child.value.length) out.push({ type: 'text', value: child.value.slice(last) });
+        } else {
+          walk(child);
+          out.push(child);
+        }
+      }
+      parent.children = out;
+    };
+    walk(tree);
+  };
+}
+
+/** Replaces each address of a raw text file by a pointer to the rendered page (F2: raw copies must not expose emails). */
+export const hideEmailsInRaw = (text: string, page: string) => text.replace(new RegExp(EMAIL_SRC, 'g'), `[email hidden — see ${page}]`);
 
 const schema = { ...defaultSchema, clobber: [], clobberPrefix: '' } as typeof defaultSchema; // keep kramdown ids verbatim
 
@@ -74,6 +120,7 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
   const headings: (Heading & { slug: string })[] = [];
   const fragmentLinks: RenderResult['fragmentLinks'] = [];
   let imagesReplaced = 0;
+  const assetsUsed = new Set<string>();
   const used = new Map<string, number>();
 
   const rewrite = (url: string, from: string): string => {
@@ -82,7 +129,7 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     const path = m[1]!, query = m[2] ?? '', hash = m[3] ?? '';
     const joined = posix.normalize(posix.join(posix.dirname(from), path));
     const rel = (t: string) => posix.relative(opts.index ? '.' : posix.dirname(from), t) || '.';
-    if (ctx.assets.has(joined)) return rel(joined) + query + hash;
+    if (ctx.assets.has(joined)) { assetsUsed.add(joined); return rel(joined) + query + hash; }
     const slug = joined.replace(/\.md$/, '');
     if (!ctx.pages.has(slug)) { warnings.push(`${from}: link to unknown page '${url}'`); return url; }
     if (hash) fragmentLinks.push({ from, target: slug, hash: hash.slice(1) });
@@ -106,11 +153,22 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
       if (typeof node.url === 'string') node.url = rewrite(node.url, sectionOf(node.position?.start?.offset ?? 0));
     });
     // Off-origin images (shields.io badges) are not loaded: no third-party requests. Replaced by their alt text.
-    visit(tree, 'image', (node: any, i: number | undefined, parent: any) => {
-      if (!/^(https?:)?\/\//i.test(node.url) || i === undefined || !parent) return;
-      imagesReplaced++;
-      const label = { type: 'text', value: node.alt || 'image' };
-      parent.children[i] = parent.type === 'link' ? label : { type: 'link', url: node.url, children: [label] };
+    // Reference-style images (![alt][ref] / ![ref]) are resolved against their definition first, then handled alike.
+    const defs = new Map<string, string>();
+    visit(tree, 'definition', (d: any) => { if (!defs.has(d.identifier)) defs.set(d.identifier, d.url); });
+    const offOrigin = (u: string) => /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(u);
+    visit(tree, ['image', 'imageReference'], (node: any, i: number | undefined, parent: any) => {
+      if (i === undefined || !parent) return;
+      const url = node.type === 'image' ? node.url : defs.get(node.identifier);
+      const alt = node.alt || 'image';
+      if (url === undefined) return; // mdast only builds imageReference nodes for defined references
+      if (offOrigin(url)) {
+        imagesReplaced++;
+        const label = { type: 'text', value: alt };
+        parent.children[i] = parent.type === 'link' || parent.type === 'linkReference' ? label : { type: 'link', url, children: [label] };
+      } else {
+        parent.children[i] = { type: 'image', url: node.type === 'image' ? rewrite(url, sectionOf(node.position?.start?.offset ?? 0)) : url, alt: node.alt, title: node.title };
+      }
     });
   };
 
@@ -137,9 +195,12 @@ export function renderDocument(sections: Section[], ctx: Ctx, opts: { index: boo
     .use(rehypeSanitize, schema)
     .use(demote)
     .use(focusablePre)
+    .use(obfuscateEmails)
     .use(rehypeStringify);
   const out = proc.stringify(proc.runSync(tree) as any);
-  return { html: maskEmails(String(out)), headings, warnings, imagesReplaced, fragmentLinks };
+  const html = String(out);
+  if (EMAIL.test(html)) throw new Error(`docs: a plaintext e-mail address survived rendering (${EMAIL.exec(html)![0]})`);
+  return { html, headings, warnings, imagesReplaced, assetsUsed: [...assetsUsed].sort(), fragmentLinks };
 }
 
 /** First heading id per section (for index links that carry no fragment): from a first render of the index. */
@@ -154,4 +215,9 @@ export function aepTitle(source: string): string | null {
   const n = /^\s*AEP:\s*(\d+)\s*$/m.exec(source)?.[1];
   const t = /^\s*Title:\s*(.+?)\s*$/m.exec(source)?.[1];
   return n && t ? `AEP ${n}: ${t}` : null;
+}
+
+/** Raw doc files that keep a published URL: the `/docs/<path>.md` lines of the legacy inventory (stable-URL invariant). */
+export function rawDocsInInventory(inventory: string): string[] {
+  return inventory.split('\n').map((l) => l.trim()).filter((l) => /^\/docs\/.+\.md$/.test(l)).map((l) => l.slice('/docs/'.length)).sort();
 }

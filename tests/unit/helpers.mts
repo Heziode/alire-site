@@ -12,3 +12,6 @@ function load() {
   return { manifests, crates: buildCrates(manifests) };
 }
 export const real = () => (cache ??= load());
+
+/** Inverse of scripts/lib/obfuscate.mts encodeEmail (test helper; same as public/assets/site.js decodeEmail). */
+export { decodeEmail as decodeObf } from '../../scripts/lib/obfuscate.mts';

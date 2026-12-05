@@ -3,10 +3,10 @@
 //   -> src/generated/docs.json (rendered HTML + TOC + provenance + degradation) and public/docs/** (verbatim copy of
 //      doc/, like legacy `cp -R doc/. docs/`: images, PDFs, the raw .md files).
 // Fails loudly (exit 1) when the cache is missing or a section of the legacy index page is absent.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INDEX_ORDER, aepTitle, firstIdsOf, renderDocument } from './lib/docs.mts';
+import { INDEX_ORDER, aepTitle, firstIdsOf, hideEmailsInRaw, rawDocsInInventory, renderDocument } from './lib/docs.mts';
 import { toJson } from './lib/emit.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,6 +56,7 @@ const pass1 = renderDocument(indexSections, ctx, { index: true });
 const index = renderDocument(indexSections, ctx, { index: true, firstIds: firstIdsOf(pass1.headings) });
 warnings.push(...index.warnings);
 imagesReplaced += index.imagesReplaced;
+const assetsUsed = new Set(index.assetsUsed);
 
 const pages = slugs.map((slug) => {
   // AEPs: the page title comes from the Title:/AEP: header block, their own <h1>s (Abstract, Rationale...) are sections
@@ -64,6 +65,7 @@ const pages = slugs.map((slug) => {
   const r = renderDocument([{ slug, source: src }], ctx, { index: false, demote: aep !== null });
   warnings.push(...r.warnings);
   imagesReplaced += r.imagesReplaced;
+  for (const a of r.assetsUsed) assetsUsed.add(a);
   const h1 = aep ? undefined : r.headings.find((h) => h.depth === 1);
   return { slug, title: aep ?? h1?.text ?? slug, has_h1: Boolean(h1), in_index: INDEX_ORDER.includes(slug), html: r.html, headings: r.headings.map(({ depth, id, text }) => ({ depth, id, text })), links: r.fragmentLinks };
 });
@@ -88,12 +90,21 @@ const out = {
   off_origin_images_replaced: imagesReplaced,
   index: { html: index.html, headings: index.headings.map(({ depth, id, text }) => ({ depth, id, text })) },
   pages: pages.map(({ links: _l, ...p }) => p),
-  assets,
+  assets: [...assetsUsed].sort(),
 };
 mkdirSync(join(root, 'src/generated'), { recursive: true });
 writeFileSync(join(root, 'src/generated/docs.json'), toJson(out));
 
+// Published files under /docs/ (public/docs): (1) non-md files a rendered page references (images), verbatim;
+// (2) raw .md copies ONLY for URLs of tests/legacy-urls.txt (stable-URL invariant), with every e-mail address replaced.
+// Every other raw .md is NOT published (the rendered .html pages carry the content).
 const pub = join(root, 'public/docs');
 rmSync(pub, { recursive: true, force: true });
-cpSync(docDir, pub, { recursive: true });
-console.log(`build-docs: ${pages.length} pages + index, ${index.headings.length} index anchors, ${assets.length} assets, ${uniqWarnings.length} warnings, ${degraded.length} degradations, ${status.branch} @ ${status.commit.slice(0, 12)}`);
+const publish = (rel: string, write: (to: string) => void) => { mkdirSync(dirname(join(pub, rel)), { recursive: true }); write(join(pub, rel)); };
+for (const a of assetsUsed) publish(a, (to) => copyFileSync(join(docDir, a), to));
+const raw = rawDocsInInventory(readFileSync(join(root, 'tests/legacy-urls.txt'), 'utf8'));
+for (const m of raw) {
+  if (!mdFiles.includes(m)) { console.warn(`build-docs: WARNING legacy URL /docs/${m} has no source file in ${status.branch}`); continue; }
+  publish(m, (to) => writeFileSync(to, hideEmailsInRaw(readFileSync(join(docDir, m), 'utf8'), `${m.replace(/\.md$/, '')}.html`)));
+}
+console.log(`build-docs: ${pages.length} pages + index, ${index.headings.length} index anchors, ${assetsUsed.size} assets + ${raw.length} raw md published, ${uniqWarnings.length} warnings, ${degraded.length} degradations, ${status.branch} @ ${status.commit.slice(0, 12)}`);

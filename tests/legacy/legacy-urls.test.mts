@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeVolatile } from '../support/volatile.mjs';
+import { emailHits } from '../support/emails.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -35,13 +36,16 @@ test('badge fixtures are byte-identical to dist output', () => {
   }
 });
 
-test('no plaintext email address in dist html/json', () => {
-  const re = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+test('no plaintext email address in any text file of dist (html, md, txt, xml, json, svg, js, css, ...; entities decoded first)', () => {
   const hits: string[] = [];
+  let scanned = 0;
   for (const f of walk(dist)) {
-    if (!/\.(html|json)$/.test(f)) continue;
-    for (const m of readFileSync(f, 'utf8').matchAll(re)) hits.push(`${f.slice(dist.length + 1)}: ${m[0]}`);
+    const buf = readFileSync(f);
+    if (buf.includes(0)) continue; // binary (images, fonts, pdf)
+    scanned++;
+    for (const m of emailHits(buf.toString('utf8'))) hits.push(`${f.slice(dist.length + 1)}: ${m}`);
   }
+  assert.ok(scanned > 1000, `${scanned} text files scanned`);
   // Reported, never exempted silently: any hit fails the gate.
   assert.deepEqual(hits.slice(0, 50), []);
 });
@@ -320,7 +324,11 @@ test('/docs/: legacy single page at docs/index.html with kramdown anchors, one p
     if (!ids.includes(a)) assert.fail(`legacy anchor #${a} missing`);
   }
   for (const f of ['getting-started', 'settings', 'private-crates', 'unicode', 'upgrading', 'AEPs/aep-0001']) assert.ok(isFile(`docs/${f}.html`), `docs/${f}.html`);
-  assert.ok(isFile('docs/alr-logo.svg') && isFile('docs/settings.md'), 'doc/ is copied verbatim (cp -R doc/. docs/)');
+  // raw doc files: only URLs of the inventory (here: none under /docs/ besides the index); nothing else is published
+  const rawPublished = walk(join(dist, 'docs')).filter((f) => !f.endsWith('.html')).map((f) => f.slice(join(dist, 'docs').length + 1));
+  const inventoryRaw = lines('tests/legacy-urls.txt').filter((u) => /^\/docs\/.+\.md$/.test(u)).map((u) => u.slice(6));
+  assert.deepEqual(rawPublished.filter((f) => f.endsWith('.md')).sort(), inventoryRaw.sort(), 'raw .md under /docs/ = inventory URLs only');
+  assert.ok(!isFile('docs/settings.md') && !isFile('docs/AEPs/aep-0001.md'), 'raw copies outside the inventory are not published');
   assert.ok(!/<img[^>]*\bsrc="https?:/i.test(idx) && !/<script(?![^>]*\bsrc=)[^>]*>(?!\s*\(function)/.test(idx), 'no off-origin image, no foreign inline script');
   assert.ok(!/(href|src)="\/(?!\/)/.test(idx), 'no root-absolute URL');
 });

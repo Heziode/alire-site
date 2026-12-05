@@ -9,7 +9,7 @@ import { loadInstall, type InstallData } from './install.mts';
 import { isoSeconds, refreshPending, type PendingSource, type Snapshot } from './pending.mts';
 import { staleAt } from '../../src/lib/pending.ts';
 
-export interface Degraded { feature: 'install' | 'pending'; reason: string; since: string }
+export interface Degraded { feature: 'install' | 'pending' | 'degraded-state'; reason: string; since: string }
 export interface PendingData {
   snapshot: Snapshot | null;
   raw: string | null;
@@ -33,6 +33,19 @@ function writeAtomic(p: string, text: string) {
 }
 
 const ISO_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/** degraded-state.json: a plain object whose every value is a real RFC 3339 UTC instant with seconds; anything else = null. */
+function parseState(raw: string): Record<string, string> | null {
+  let j: unknown;
+  try { j = JSON.parse(raw); } catch { return null; }
+  if (j === null || typeof j !== 'object' || Array.isArray(j)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(j)) {
+    if (typeof v !== 'string' || !ISO_SECONDS.test(v) || new Date(Date.parse(v)).toISOString().replace('.000Z', 'Z') !== v) return null;
+    out[k] = v;
+  }
+  return out;
+}
 
 /**
  * The clock source of the pending fetch. Live builds: the wall clock (the real fetch instant). Fixture builds
@@ -70,7 +83,18 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheD
   const sPath = cacheDir && join(cacheDir, 'degraded-state.json');
   let prev: Record<string, string> = {};
   const sraw = sPath ? readOpt(sPath) : null;
-  if (sraw !== null) { try { const j = JSON.parse(sraw); if (j && typeof j === 'object') prev = Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === 'string' && ISO_SECONDS.test(v as string))) as Record<string, string>; } catch { prev = {}; } }
+  if (sPath && sraw !== null) {
+    // All-or-nothing: a state file that is not exactly {key: RFC 3339 UTC seconds, ...} is corrupt. It is moved aside (kept for
+    // inspection), the build goes on (a corrupt cache must not block the site) and the loss is published as a degradation.
+    const parsed = parseState(sraw);
+    if (parsed) prev = parsed;
+    else {
+      const aside = `${sPath}.corrupt-${observedAt}`;
+      renameSync(sPath, aside);
+      console.warn(`external: WARNING degradation state file was corrupt; moved to ${aside}; "since" values restart at ${observedAt}`);
+      degraded.push({ feature: 'degraded-state', reason: 'degradation state file was corrupt; since values restarted', since: observedAt });
+    }
+  }
   const seen: Record<string, string> = {};
   const since = (key: string) => (seen[key] = prev[key] ?? observedAt);
 

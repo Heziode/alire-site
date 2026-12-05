@@ -226,3 +226,44 @@ test('F2: the build clock never reaches any cache file or published value: diffe
   assert.equal(a, b);
   for (const c of ['2026-01-08T07', '2099-12-31']) assert.ok(!a.includes(c), 'build clock text absent: ' + c);
 });
+
+test('F1: a corrupt degraded-state.json (truncated, wrong types, one bad entry among good) is moved aside, warned about, published as a degradation; since restarts; valid state is untouched', async () => {
+  const T = (n: number) => iso(Date.parse(F) + n * 3_600_000);
+  const good = JSON.stringify({ 'install:outage': T(-5), 'pending:outage': T(-5) });
+  const cases: [string, string][] = [
+    ['truncated JSON', '{"install:outage":"2026-01-0'],
+    ['empty file', ''],
+    ['array', '[]'],
+    ['null', 'null'],
+    ['wrong value type', JSON.stringify({ 'install:outage': 5 })],
+    ['not an instant', JSON.stringify({ 'install:outage': 'yesterday' })],
+    ['impossible date', JSON.stringify({ 'install:outage': '2026-02-30T00:00:00Z' })],
+    ['one bad entry among good ones', JSON.stringify({ 'install:outage': T(-5), 'pending:outage': 'soon' })],
+  ];
+  const warn = console.warn; const warnings: string[] = [];
+  console.warn = (...a: unknown[]) => { warnings.push(a.join(' ')); };
+  try {
+    for (const [name, content] of cases) {
+      const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+      try {
+        writeFileSync(join(dir, 'degraded-state.json'), content);
+        warnings.length = 0;
+        const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F) });
+        assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [{ feature: 'degraded-state', reason: 'degradation state file was corrupt; since values restarted', since: F }], name);
+        assert.equal(readFileSync(join(dir, `degraded-state.json.corrupt-${F}`), 'utf8'), content, name + ': original kept aside');
+        assert.ok(warnings.some((w) => /corrupt/.test(w) && w.includes(F)), name + ': loud warning');
+        assert.deepEqual(r.degraded.filter((d) => d.feature !== 'degraded-state').map((d) => d.since), [F, F], name + ': since restarted, none of the old values survive');
+        assert.deepEqual(JSON.parse(readFileSync(join(dir, 'degraded-state.json'), 'utf8')), { 'install:outage': F, 'pending:outage': F }, name + ': fresh valid state written');
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+    try {
+      writeFileSync(join(dir, 'degraded-state.json'), good);
+      warnings.length = 0;
+      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F) });
+      assert.ok(!r.degraded.some((d) => d.feature === 'degraded-state') && warnings.length === 0);
+      assert.deepEqual(r.degraded.map((d) => d.since), [T(-5), T(-5)]);
+      assert.ok(!readdirSync(dir).some((f) => f.includes('corrupt')));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { console.warn = warn; }
+});

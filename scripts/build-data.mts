@@ -133,6 +133,10 @@ const feed = releasesFeed(releases);
 if (feed.skippedUndated > 0) console.warn(`build-data: ${feed.skippedUndated} release(s) without a known date are not in feeds/releases.xml (older than the index history window)`);
 
 const gen = join(root, 'src/generated');
+// Transition (D-J28): builds before it published README image copies under public/readme-assets/, which is git-ignored no more. A copy
+// left in a working tree or a CI cache would be deployed WITHOUT the headers that used to sandbox it (those rules are gone), so it is
+// removed here, and lint:dist refuses a dist that still has one. Safe to delete this line once no checkout predates D-J28.
+rmSync(join(root, 'public/readme-assets'), { recursive: true, force: true });
 for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges'), join(root, 'public/feeds')]) rmSync(d, { recursive: true, force: true });
 
 function write(base: string, files: Map<string, string>) {

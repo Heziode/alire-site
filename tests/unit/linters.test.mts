@@ -275,6 +275,16 @@ test('lint-sinks: CLI exit 1 with file:line, 2 when nothing to scan or dir missi
 });
 
 // ---------------------------------------------------------------- runner
+test('lint-dist (D-J28): a leftover dist/readme-assets/ fails, its absence passes', () => {
+  const ok = fixture({ 'dist/a.html': page('<p>x</p>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
+  const bad = fixture({ 'dist/a.html': page('<p>x</p>'), 'dist/readme-assets/png/aa.png': 'x', 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
+  try {
+    assert.equal(cli('lint-dist.mjs', join(ok.dir, 'dist'), join(ok.dir, 'pub'), join(ok.dir, 'src')).status, 0);
+    const r = cli('lint-dist.mjs', join(bad.dir, 'dist'), join(bad.dir, 'pub'), join(bad.dir, 'src'));
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^readme-assets:1: readme-assets: dist\/readme-assets\/ must not exist/m);
+  } finally { ok.done(); bad.done(); }
+});
 test('lint-dist runner: worst exit code wins (2 > 1 > 0) and every linter runs', () => {
   const ok = fixture({ 'dist/a.html': page('<p>x</p><script>var a=1</script>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
   const bad = fixture({ 'dist/a.html': page('<p>proven</p>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });

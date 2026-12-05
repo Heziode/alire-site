@@ -120,6 +120,17 @@ test('R3 an unlinked image without alt is decorative (alt="")', () => {
   assert.equal(md('<img src="https://github.com/a.png">'), `<img src="https://github.com/a.png" alt="" ${IMG}>`);
 });
 
+// ---- addresses: the shared detector (scripts/lib/emails.mts, D-J11) also covers what L1 made reachable -------------------------------------
+test('F1 an address in img alt, an href, an img src or text never survives; a reserved example address is exempt project-wide (D-J11)', () => {
+  const A = 'bob@acme-widgets.io';
+  assert.equal(md(`<img src="https://github.com/a.png" alt="${A}">`), `<img src="https://github.com/a.png" alt="[email]" ${IMG}>`);
+  assert.equal(md(`<img src="https://github.com/${A}/a.png" alt="x">`), `<img alt="x" ${IMG}>`);
+  assert.equal(md(`<img src="docs/${A}.png" alt="x">`), `<img alt="x" ${IMG}>`);
+  assert.equal(md(`<a href="https://github.com/${A}">x</a>`), `<p><a ${REL}>x</a></p>`);
+  for (const src of [`<a href="mailto:${A}">x</a>`, `![${A}](https://github.com/a.png "${A}")`, `text ${A}`, `<span>${A}</span>`]) assert.ok(!md(src).includes('acme-widgets'), src);
+  assert.equal(md('alice@example.org'), '<p>alice@example.org</p>');
+});
+
 // ---- allowed hosts and CSP --------------------------------------------------------------------------------------------
 test('image host list: exact hosts, subdomains of sourceforge.io only', () => {
   for (const h of IMAGE_HOSTS) assert.ok(isImageHostAllowed(h), h);

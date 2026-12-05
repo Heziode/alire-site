@@ -258,6 +258,10 @@ test('declared input timestamp: PENDING_FETCHED_AT must be the single pending.js
   const page = (at: string, n = 1) => `<main>${`<p>Snapshot <time id="pending-snapshot" datetime="${at}">x</time></p>`.repeat(n)}</main>`;
   const files = (j: string | null, p: string | null) => (rel: string) => (rel === PENDING_JSON ? j : rel === PENDING_PAGE ? p : null);
   assert.deepEqual(checkInputTimestamps(files(json(v), page(v)), v), []);
+  // the shared <Time> component adds the absolute UTC tooltip after datetime: still the one element, same value
+  const titled = (at: string) => `<main><p>Snapshot <time id="pending-snapshot" datetime="${at}" title="x UTC">x</time></p></main>`;
+  assert.deepEqual(checkInputTimestamps(files(json(v), titled(v)), v), []);
+  assert.ok(checkInputTimestamps(files(json(v), titled('2026-12-05T10:00:00Z')), v).some((x) => /pending-snapshot/.test(x)), 'a titled element with another value still fails');
   const bad: [string, string | null, string | null, RegExp][] = [
     ['json missing', null, page(v), /pending\.json: missing/],
     ['page missing', json(v), null, /pending\.html: missing/],

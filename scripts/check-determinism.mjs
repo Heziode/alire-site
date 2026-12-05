@@ -79,7 +79,7 @@ export function checkInputTimestamps(read, value = INPUT_TIMESTAMPS.PENDING_FETC
   const html = read(PENDING_PAGE);
   if (html === null) problems.push(`${label}${PENDING_PAGE}: missing`);
   else {
-    const found = [...html.matchAll(/<time id="pending-snapshot" datetime="([^"]*)">/g)].map((m) => m[1]);
+    const found = [...html.matchAll(/<time id="pending-snapshot" datetime="([^"]*)"(?: title="[^"]*")?>/g)].map((m) => m[1]);
     if (found.length !== 1 || found[0] !== value || html.split('pending-snapshot').length - 1 !== 1) {
       problems.push(`${label}${PENDING_PAGE}: expected exactly one <time id="pending-snapshot" datetime="${value}">, found ${JSON.stringify(found)}`);
     }

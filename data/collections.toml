@@ -1,0 +1,31 @@
+# Curated collections shown on the home page. THIS FILE IS EDITABLE: change it with a normal pull request,
+# no account or service is involved. The site reads it at build time (scripts/lib/home.mts parseCollections).
+#
+#   [[collection]]
+#   id          = "lowercase-id"            # [a-z0-9-], unique
+#   title       = "Short title"             # at most 80 characters
+#   description = "One sentence."           # optional, at most 280 characters, no e-mail address
+#   crates      = ["crate_a", "crate_b"]    # crate names of the index, at most 12
+#
+# A crate name that is not in the index is skipped with a build warning (never an error); a collection with no
+# valid crate left is dropped with a warning. Collections are editorial picks, not rankings. Nothing here claims
+# a crate is proved or certified: the SPARK facet only reports what a manifest declares.
+# This is a small starter list; replace it freely.
+
+[[collection]]
+id = "spark-declared"
+title = "SPARK-declared crates"
+description = "Crates whose manifest carries the spark tag. A declaration by the maintainers, not a proof."
+crates = ["sparknacl", "spark_unbound"]
+
+[[collection]]
+id = "embedded-and-bare-metal"
+title = "Embedded and bare-metal"
+description = "Crates tagged embedded and nostd, a place to start for microcontroller projects."
+crates = ["hal", "embedded_components"]
+
+[[collection]]
+id = "testing-and-logging"
+title = "Testing and logging"
+description = "Everyday tooling for an Ada project."
+crates = ["aunit", "gnatcov", "simple_logging"]

@@ -17,6 +17,15 @@ const sample = paged.reduce((a, b) => (b.count > a.count ? b : a)); // most popu
 const crateWord = (n: number) => (n === 1 ? '1 crate' : `${n} crates`);
 const AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+test('dette/008: tags are normalized once (trim + lowercase), so facets, tag pages and slugs share one key', () => {
+  expect(new Set(facets.map((f) => f.value)).size, 'one facet entry per tag').toBe(facets.length);
+  for (const f of facets) {
+    expect(f.value, JSON.stringify(f.value)).toBe(f.value.trim().toLowerCase());
+    const s = tagSlug(f.value);
+    expect(s === null || s === f.value, `${JSON.stringify(f.value)}: its slug is the facet value itself, or it has none`).toBe(true);
+  }
+});
+
 test('dist holds exactly one page per eligible facet tag, each listing exactly the facet count', () => {
   const eligible = facets.filter((f) => tagSlug(f.value) !== null);
   const files = readdirSync('dist/tags').filter((f) => f !== 'index.html').sort();

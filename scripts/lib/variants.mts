@@ -90,3 +90,42 @@ export function toolchainInfo(
   const t = targetFromName(name);
   return { provides: [...provides].sort(), targets: t ? [t] : [], hosts: originHosts(latestData?.origin) };
 }
+
+/**
+ * The OS names the site expands a case(os) `...` (any other OS) branch over. Only used when the manifest says
+ * "everything else is available": the OSes named in the table are never touched by the expansion.
+ */
+export const OS_UNIVERSE: readonly string[] = ['freebsd', 'linux', 'macos', 'windows'];
+const OS_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * Operating systems a manifest DECLARES the crate available on (the `os:` search facet), from the latest release's
+ * `available` value. Interpreted only when it is exactly `{ "case(os)": { <os>|<os>: <bool>, "...": <bool> } }`:
+ *   - a key lists names separated by `|` (compared lowercase); `true` = available there, `false` = not;
+ *   - `"..." = true` makes every OS of OS_UNIVERSE that the table does not name available;
+ *   - `os-unknown` (alr's "OS not detected") is not an operating system and is never reported;
+ *   - a nested value (e.g. `case(host-arch)`) is not interpreted: that OS is neither available nor excluded by the
+ *     expansion, it is simply not reported (unknown).
+ * Everything else (no `available`, `true`, `false`, a distribution case, a table mixing selectors, a non-boolean
+ * expression) returns [] = "any / unknown": the facet never guesses. Sorted, deduplicated.
+ */
+export function availableOs(available: unknown): string[] {
+  const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isRec(available)) return [];
+  const keys = Object.keys(available);
+  const table = keys.length === 1 && keys[0] === 'case(os)' ? available['case(os)'] : null;
+  if (!isRec(table)) return [];
+  const yes = new Set<string>();
+  const named = new Set<string>();
+  let rest: boolean | null = null;
+  for (const [k, v] of Object.entries(table)) {
+    for (const n of k.split('|').map((s) => s.trim().toLowerCase())) {
+      if (n === '...') { if (typeof v === 'boolean') rest = v; continue; }
+      if (!OS_NAME.test(n) || n === 'os-unknown') continue; // os-unknown is alr's "OS not detected", not an operating system
+      named.add(n);
+      if (v === true) yes.add(n);
+    }
+  }
+  if (rest === true) for (const u of OS_UNIVERSE) if (!named.has(u)) yes.add(u);
+  return [...yes].sort();
+}

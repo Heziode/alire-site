@@ -144,13 +144,13 @@ test('crate page: chips link to existing tag pages only; an address-bearing tag 
   const html = await container.renderToString(page, { props: { crate: synthetic, tombstone: null, tagPages }, request: request() });
   const chips = chipsOf(html);
   assert.equal(chips.length, 5, 'one chip per tag');
-  assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/tags\/embedded\.html">#Embedded<\/a>$/, 'page exists: page link');
+  assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/tags\/embedded\.html">#embedded<\/a>$/, 'page exists: page link');
   assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/search\.html\?q=%23bad%20tag">#bad tag<\/a>$/, 'not URL-safe: search link');
   assert.match(chips[2]!, /^<a class="tag-chip[^"]*" href="\.\.\/search\.html\?q=%23zz-no-page">#zz-no-page<\/a>$/, 'URL-safe, no page in this build: search link');
   // `#jo@...` is one address token for the shared detector, so the `#` is inside the masked part
   assert.match(chips[3]!, /^<span class="tag-chip[^"]*">#?<button[^>]*data-email-obf="[^"]+"/, 'address-bearing tag: masked non-link');
   assert.ok(!chips[3]!.includes('href='), 'address-bearing tag: no href');
-  assert.equal(chips[4], chips[0]!.replace('embedded.html">#Embedded', `${fresh}.html">#${fresh}`), 'the injected set decides, not the live one');
+  assert.equal(chips[4], chips[0]!.replace('embedded.html">#embedded', `${fresh}.html">#${fresh}`), 'the injected set decides, not the live one');
   assert.ok(!/href="[^"]*acme-mail/.test(html), 'no link holds the address');
   assert.ok(!/href="[^"]*%40/.test(html), 'no link holds the encoded address');
   assert.deepEqual(emailHits(html), [], 'no plaintext address');

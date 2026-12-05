@@ -19,6 +19,7 @@ export type CrateDoc = {
   /** Attributes below exist in the prebuilt index (derive.ts); a doc without them simply has none. */
   depends?: string[];
   targets?: string[];
+  os?: string[];
   flags?: string[];
   state?: string;
   updated?: string | null;
@@ -31,7 +32,7 @@ export const SORT_KEYS: readonly SortKey[] = ['relevance', 'name-asc', 'name-des
  * Query grammar (docs/data-model.md "Search"). Terms are separated by one space; qualifier names and values are
  * case-insensitive; every other term is free text. A qualifier that is malformed (empty value) or whose value is not
  * in its fixed vocabulary (is:, state:, sort:) is NOT an error: the whole term degrades to free text.
- *   #tag  -#tag  @login  depends:<crate>  target:<target>  is:<flag>  state:<state>  sort:<key>
+ *   #tag  -#tag  @login  depends:<crate>  target:<target>  os:<os>  is:<flag>  state:<state>  sort:<key>
  */
 export type Filters = {
   tags: string[];
@@ -39,6 +40,8 @@ export type Filters = {
   notTags?: string[];
   depends?: string[];
   targets?: string[];
+  /** `os:<os>`: crates whose manifest declares them available on that OS (derive.ts `os`). All must match. */
+  os?: string[];
   is?: string[];
   states?: string[];
 };
@@ -60,11 +63,11 @@ export const STATE_ALIASES: Readonly<Record<string, readonly string[]>> = { acti
 /** Own-property lookup: vocabularies are plain objects, and `constructor`/`__proto__`/`toString` must not resolve to inherited members. */
 const own = <T>(o: Readonly<Record<string, T>>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
 
-const QUALIFIERS = new Set(['depends', 'target', 'is', 'state', 'sort']);
+const QUALIFIERS = new Set(['depends', 'target', 'os', 'is', 'state', 'sort']);
 
 /** Full parse. Never throws. */
 export function parseQueryFull(q: string): FullQuery {
-  const out: FullQuery = { text: '', tags: [], logins: [], notTags: [], depends: [], targets: [], is: [], states: [] };
+  const out: FullQuery = { text: '', tags: [], logins: [], notTags: [], depends: [], targets: [], os: [], is: [], states: [] };
   const rest: string[] = [];
   for (const term of q.split(' ')) {
     if (term.startsWith('#')) {
@@ -96,6 +99,9 @@ function applyQualifier(out: FullQuery, term: string): boolean {
       return true;
     case 'target':
       out.targets.push(value);
+      return true;
+    case 'os':
+      out.os.push(value);
       return true;
     case 'is': {
       const f = own(IS_ALIASES, value) ?? value;
@@ -131,7 +137,8 @@ export function filterDocs<T extends CrateDoc>(docs: T[], p: Filters): T[] {
     if (p.notTags && p.notTags.some((t) => dt.includes(t))) return false;
     if (p.depends && !p.depends.every((x) => (d.depends ?? []).includes(x))) return false;
     if (p.targets && !p.targets.every((x) => (d.targets ?? []).includes(x))) return false;
-    if (p.is && !p.is.every((x) => (d.flags ?? []).includes(x))) return false;
+    if (p.os && !p.os.every((x) => (d.os ?? []).includes(x))) return false;
+    if (p.is &&!p.is.every((x) => (d.flags ?? []).includes(x))) return false;
     if (p.states && p.states.length > 0 && !p.states.includes(d.state ?? '')) return false;
     if (p.logins.length === 0) return true;
     const dl = d.logins.map((l) => l.toLowerCase());
@@ -140,7 +147,7 @@ export function filterDocs<T extends CrateDoc>(docs: T[], p: Filters): T[] {
 }
 
 /** The ONE set of index options: createIndex (build + tests) and loadIndex (browser) must agree, or loadJSON misreads. */
-export const DOC_KEYS = ['id', 'name', 'description', 'tags', 'logins', 'version', 'depends', 'targets', 'flags', 'state', 'updated'] as const;
+export const DOC_KEYS = ['id', 'name', 'description', 'tags', 'logins', 'version', 'depends', 'targets', 'os', 'flags', 'state', 'updated'] as const;
 export const INDEX_OPTIONS = {
   idField: 'id',
   fields: ['name', 'description'],

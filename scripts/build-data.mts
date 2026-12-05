@@ -1,6 +1,6 @@
 // Data pipeline: alire-index TOML -> src/generated/*.json + public/api/v1/** + public/badges/**.
 // Astro pages import only src/generated JSON.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readIndex } from './lib/manifest.mts';
@@ -10,6 +10,7 @@ import { readHistory } from './lib/history.mts';
 import { buildReleases, releasesFeed, releasesJson } from './lib/releases.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
+import { homeFacts, parseCollections, type Collection } from './lib/home.mts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
 import { CACHE_FILE, SYNC_OUTCOME_ENV, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
@@ -39,6 +40,19 @@ for (const c of crates) {
 const history = readHistory(cloneDir, git.shallow);
 applyReleaseDates(crates, history.adds);
 const tombstones = buildTombstones(history, new Set(crates.map((c) => c.name)), readTombstoneOverrides(join(root, 'config/tombstones.toml')));
+
+// Home page: generated facts + the editable curated collections (data/collections.toml). A bad entry is a warning and is
+// skipped (scripts/lib/home.mts parseCollections); a missing file means no collections section.
+const collectionsFile = resolve(root, process.env.ALIRE_COLLECTIONS_FILE ?? 'data/collections.toml');
+let collections: Collection[] = [];
+if (existsSync(collectionsFile)) {
+  const parsed = parseCollections(readFileSync(collectionsFile, 'utf8'), new Map(crates.map((c) => [c.name, c.description])));
+  for (const w of parsed.warnings) console.warn(`build-data: collections: ${w}`);
+  collections = parsed.collections;
+} else {
+  console.warn(`build-data: collections: ${collectionsFile} not found, no collections shown`);
+}
+const home = homeFacts(crates, git, collections);
 
 const sync = readIndexSync(cloneDir);
 let generatorCommit: string | null = null;
@@ -95,6 +109,7 @@ if (ext.pending.raw !== null) write(join(root, 'public/api/v1'), new Map([['pend
 mkdirSync(gen, { recursive: true });
 writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
+writeFileSync(join(gen, 'home.json'), toJson(home));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'dependents.json'), toJson(out.dependentsJson));
 writeFileSync(join(gen, 'releases.json'), toJson(releases));

@@ -16,7 +16,7 @@
     type CrateDoc,
     type SortKey,
   } from '../../lib/search/grammar.ts';
-  import { computeFacets, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
+  import { computeFacets, facetLabel, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
   import { PAGE_SIZE, clampPage, pageItems, totalPages } from '../../lib/pagination.ts';
 
   let {
@@ -68,6 +68,7 @@
     { key: 'tags', label: 'Tags' },
     { key: 'is', label: 'Type' },
     { key: 'target', label: 'Target' },
+    { key: 'os', label: 'OS (declared)' },
     { key: 'state', label: 'State' },
   ];
   const FACET_LIMIT = 12;
@@ -78,7 +79,7 @@
   const facetData = $derived.by(() => {
     if (!rawFacets) return null;
     const p = parseQueryFull(query);
-    const chosen: Record<FacetGroup, string[]> = { tags: p.tags, is: p.is, target: p.targets, state: p.states };
+    const chosen: Record<FacetGroup, string[]> = { tags: p.tags, is: p.is, target: p.targets, state: p.states, os: p.os };
     const out = {} as typeof rawFacets;
     for (const g of GROUPS) {
       const list = [...rawFacets[g.key]];
@@ -337,7 +338,7 @@
                     class="focus-visible:ring-ring rounded-full border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-2 {on
                       ? 'border-primary bg-code text-foreground font-semibold'
                       : 'border-border text-muted-foreground hover:text-foreground'}"
-                    >{g.key === 'tags' ? '#' : ''}{f.value} <span class="font-mono">{f.count}<span class="sr-only"> crates</span></span></button
+                    >{facetLabel(g.key, f.value)} <span class="font-mono">{f.count}<span class="sr-only"> crates</span></span></button
                   >
                 </li>
               {/each}

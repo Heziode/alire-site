@@ -43,7 +43,7 @@ test('prebuilt index holds every live crate, with the extended attributes', () =
   assert.equal(docs.length, crates.length);
   assert.deepEqual(docs.map((d) => d.name), crates.map((c) => c.name).sort());
   const hal = docs.find((d) => d.name === 'hal')!;
-  assert.deepEqual(Object.keys(hal).sort(), ['depends', 'description', 'flags', 'id', 'logins', 'name', 'state', 'tags', 'targets', 'updated', 'version']);
+  assert.deepEqual(Object.keys(hal).sort(), ['depends', 'description', 'flags', 'id', 'logins', 'name', 'os', 'state', 'tags', 'targets', 'updated', 'version']);
 });
 
 // ---- S2: loadJSON == freshly built index ----
@@ -71,7 +71,7 @@ test('emit: buildOutputs serialises exactly createIndex(derived docs) and the fa
   const derived = crates.map(deriveSearchDoc);
   assert.equal(o.api.get('search-minisearch.json'), JSON.stringify(createIndex(derived)) + '\n');
   const f = JSON.parse(o.api.get('facets.json')!);
-  assert.deepEqual(Object.keys(f), ['schema_version', 'total', 'tags', 'is', 'target', 'state']);
+  assert.deepEqual(Object.keys(f), ['schema_version', 'total', 'tags', 'is', 'target', 'state', 'os']);
   assert.equal(f.total, crates.length);
   assert.equal(o.api.get('search-minisearch.json'), buildOutputs(crates, git).api.get('search-minisearch.json'), 'deterministic');
   // tombstones never enter the index
@@ -211,7 +211,7 @@ test('legacy parseQuery shape is unchanged; extended terms are consumed, not lef
   assert.deepEqual(parseQuery('foo #Spark @Bob bar #'), { text: 'foo bar', tags: ['spark'], logins: ['bob'] });
   assert.deepEqual(parseQuery('-#x depends:hal is:spark json'), { text: 'json', tags: [], logins: [] });
   assert.deepEqual(parseQueryFull('-#X depends:HAL target:ARM is:Spark-Declared state:Active sort:NEW json'), {
-    text: 'json', tags: [], logins: [], notTags: ['x'], depends: ['hal'], targets: ['arm'], is: ['spark'], states: ['stable', 'prerelease'], sort: 'updated',
+    text: 'json', tags: [], logins: [], notTags: ['x'], depends: ['hal'], targets: ['arm'], os: [], is: ['spark'], states: ['stable', 'prerelease'], sort: 'updated',
   });
 });
 
@@ -279,7 +279,7 @@ test('facets follow the query: counts are over the current result set', () => {
   assert.ok(f.tags.every((x) => x.count <= n));
   assert.equal(f.is.find((x) => x.value === 'spark')!.count, n);
   assert.equal(f.state.reduce((m, x) => m + x.count, 0), n);
-  assert.deepEqual(computeFacets([]), { tags: [], is: [], target: [], state: [] });
+  assert.deepEqual(computeFacets([]), { tags: [], is: [], target: [], state: [], os: [] });
 });
 
 test('clicking a facet = editing the query (grammar is the source of truth)', () => {
@@ -308,7 +308,7 @@ test('constructor / __proto__ / toString / hasOwnProperty / valueOf degrade to f
       const q = `${name}:${v}`;
       let p!: ReturnType<typeof parseQueryFull>;
       assert.doesNotThrow(() => { p = parseQueryFull(q); }, q);
-      assert.deepEqual(p, { text: q, tags: [], logins: [], notTags: [], depends: [], targets: [], is: [], states: [] }, q);
+      assert.deepEqual(p, { text: q, tags: [], logins: [], notTags: [], depends: [], targets: [], os: [], is: [], states: [] }, q);
       assert.equal(Object.hasOwn(p, 'sort'), false, q);
       assert.deepEqual(names(q), [], q); // free text matching nothing, no throw, no filter applied
     }

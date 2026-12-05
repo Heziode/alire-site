@@ -3,7 +3,7 @@ import { compareVersions, isPrerelease } from './semver.mts';
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
 import { safeUrl } from './url.mts';
 import { normalizeDependencies, normalizeOrigin, type Dependency, type Origin } from './deps.mts';
-import { systemPackages, toolchainInfo, type SystemPackageSet, type ToolchainInfo } from './variants.mts';
+import { availableOs, systemPackages, toolchainInfo, type SystemPackageSet, type ToolchainInfo } from './variants.mts';
 
 const KNOWN = new Set([
   'name', 'version', 'description', 'long-description', 'licenses', 'maintainers', 'maintainers-logins',
@@ -52,6 +52,8 @@ export interface CrateRecord {
   executables: string[];
   /** True when the latest release declares the `spark` tag (the only SPARK declaration manifests have; not proof). */
   uses_spark_declared: boolean;
+  /** OSes the latest release declares itself available on (case(os) only, see availableOs); [] = any / unknown. */
+  os_available: string[];
   /** max(#maintainers, #maintainers-logins) of the latest release. */
   maintainer_count: number;
   /** Distro package names from `[[external]] kind = "system"` (empty for non-external crates). */
@@ -66,6 +68,9 @@ export interface CrateRecord {
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? [v] : []);
+/** Tags are normalized once, here (dette/008): trimmed, lowercased, empty ones dropped, duplicates removed (first occurrence
+ *  kept), so facets.json, the tag pages and tagSlug() all see one key per tag. */
+export const normalizeTags = (v: unknown): string[] => [...new Set(strs(v).map((t) => t.trim().toLowerCase()).filter((t) => t !== ''))];
 
 function versionRecord(m: Manifest): VersionRecord {
   const extra: Record<string, unknown> = {};
@@ -97,7 +102,7 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
     const versions = releases.map(versionRecord);
     const externals = ext && Array.isArray(ext.data.external) ? ext.data.external : [];
     const toolchain = toolchainInfo(name, latest?.data, externals);
-    const tags = strs(d.tags);
+    const tags = normalizeTags(d.tags);
     const maintainers = strs(d.maintainers).map((x) => parseMaintainer(x));
     const logins = strs(d['maintainers-logins']);
     crates.push({
@@ -125,7 +130,8 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
       source_link: versions[0]?.origin?.source_link ?? null,
       variant: toolchain ? 'toolchain' : latest ? 'source' : 'system',
       executables: strs(latest?.data.executables),
-      uses_spark_declared: tags.some((t) => t.toLowerCase() === 'spark'),
+      uses_spark_declared: tags.includes('spark'),
+      os_available: availableOs(latest?.data.available),
       maintainer_count: Math.max(maintainers.length, logins.length),
       system_packages: systemPackages(externals),
       toolchain,

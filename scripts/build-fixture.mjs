@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.fixture-build');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const f of ['src', 'public', 'scripts', 'config', 'astro.config.mjs', 'package.json', 'tsconfig.json']) {
+for (const f of ['src', 'public', 'scripts', 'config', 'data', 'astro.config.mjs', 'package.json', 'tsconfig.json']) {
   cpSync(join(root, f), join(out, f), { recursive: true });
 }
 // build-docs.mts publishes raw docs only for URLs of the legacy inventory

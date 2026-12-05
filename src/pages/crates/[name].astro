@@ -86,7 +86,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
           <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-crate-type>{typeLabel}</span>
           {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><Parts text={licenses} /></span>}
-          {c.uses_spark_declared && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-spark>Uses SPARK (declared)</span>}
+          {c.uses_spark_declared && <a class="rounded border border-border px-2 py-0.5 text-sm font-medium hover:border-primary" data-spark href={`${r}search.html?q=is%3Aspark-declared`}>Uses SPARK (declared)</a>}
         </h1>
         {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
       </header>

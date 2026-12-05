@@ -3,6 +3,8 @@
 //  - depends : names of the direct dependencies of the latest release (conditional ones included, like "Used by").
 //  - targets : see TARGET_TAGS / the gnat_<arch>_elf rule below.
 //  - flags   : see IS_FLAGS.
+//  - os      : OSes the latest release's manifest declares itself available on (CrateSource.os_available, computed by
+//              scripts/lib/variants.mts availableOs from `case(os)`); [] = no declaration or one the site does not interpret.
 //  - state   : see STATES.
 //  - updated : date the latest release was first added to the index (null when it predates the clone window).
 import type { CrateDoc } from './grammar.ts';
@@ -17,6 +19,8 @@ export interface CrateSource {
   dependencies: { name: string }[];
   variant: 'source' | 'system' | 'toolchain';
   executables: string[];
+  /** Optional so older fixtures keep working; absent = no OS declaration. */
+  os_available?: string[];
   external: boolean;
   versions: { prerelease: boolean; added_on: string | null; origin: { binary: boolean } | null }[];
 }
@@ -68,6 +72,7 @@ export function deriveSearchDoc(c: CrateSource): CrateDoc {
     version: c.version as string,
     depends,
     targets,
+    os: uniqSorted((c.os_available ?? []).map((o) => o.toLowerCase())),
     flags,
     state: !latest ? 'unreleased' : latest.prerelease ? 'prerelease' : 'stable',
     updated: latest?.added_on ?? null,

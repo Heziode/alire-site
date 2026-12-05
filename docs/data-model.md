@@ -141,11 +141,16 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
   feed id `tag:alire.ada.dev,2020-09-01:feeds/releases`; links are relative to the feed URL (RFC 4287 resolves them against it).
   The sitemap's `/feeds/updates.atom` and the per-crate/per-tag feeds are not built.
 * **Release pages** `/crates/<crate>/<version>.html` (`src/pages/crates/[name]/[version].astro`, data `src/generated/releases.json` = one record per
-  release): manifest facts, pinned source, dependencies, previous-release link and the diff vs the previous version in version order
-  (`scripts/lib/manifest-diff.mts`: added/removed/changed manifest keys, dependencies added/removed/changed keyed by (name, condition); `version` and
-  `depends-on` are not reported as key changes). The first release says so. Non-island (no framework JS); emails stay click-to-reveal. There is NO
-  "next release" link and no "latest" claim (they change when a release is published; the pages are served immutable), only a link to the crate
-  page. `scripts/write-headers.mjs` `CACHE_RULES` sends `Cache-Control: public, max-age=31536000, immutable` for `/crates/:name/:version`, with `! Cache-Control` on `/crates/:name/index.html` (the stub is not a release page). `/crates/<name>.html` and `/crates/page-N.html` have one segment after `/crates/` and never match. A version named `index` is refused at build time (it would be the stub). If a manifest is ever corrected in place, `cacheKey` changes and that URL must be purged.
+  release). The URL is permanent (never reused); the page is NOT byte-immutable and gets the same cache policy as every other HTML page (no
+  per-path rule in `_headers`). It shows manifest facts, pinned source, dependencies, and, relative to the releases of the crate present in the index
+  AT BUILD TIME: the previous and next release links, a "Not the latest version" banner (`role="note"`, text, with the link to the latest) on every
+  release but the newest, and the diff vs the previous version in version order (`scripts/lib/manifest-diff.mts`: added/removed/changed manifest
+  keys, dependencies added/removed/changed keyed by (name, condition); non-string constraints are kept and shown as canonical JSON; `version` and
+  `depends-on` are not reported as key changes). The first release says so. Non-island: the same scripts as crate pages (shared `assets/site.js` +
+  inline theme init from Base.astro), no framework JS. Every text of the diff (and the release description, dependency constraints) goes through the
+  shared e-mail detector (`scripts/lib/emails.mts`) in `scripts/lib/diff-view.mts`: addresses become click-to-reveal buttons, in the generated JSON
+  too; maintainers/authors changes show names + buttons. A version named `index` is refused at build time (it would be the stub). `cacheKey` in
+  releases.json lets consumers detect a changed manifest.
 
 ## Assumptions (UNSPECIFIED in docs)
 * Field names/shape of crate JSON, index.json, tags.json, stats.json, search-index.json (docs 02/03 are absent).

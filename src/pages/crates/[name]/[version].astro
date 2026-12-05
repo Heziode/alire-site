@@ -1,8 +1,10 @@
 ---
 // Release page /crates/<name>/<version>.html (build.format 'file'). ZERO JS beyond assets/site.js (click-to-reveal emails).
-// Content = this release's manifest + its diff vs the previous version (src/generated/releases.json). No "next" link or
-// "latest" claim: those change when a newer release is published, and these pages are served immutable (write-headers.mjs).
+// Content = this release's manifest + previous/next/latest and the diff vs the previous version, all as of the build
+// (src/generated/releases.json). The URL is permanent; the page is rebuilt with the site and cached like any other page.
 import Base from '../../../layouts/Base.astro';
+import Parts from '../../../components/crate/Parts.astro';
+import { toParts } from '../../../../scripts/lib/diff-view.mts';
 import ReleaseDiff from '../../../components/crate/ReleaseDiff.astro';
 import releases from '../../../generated/releases.json';
 import crates from '../../../generated/crates.json';
@@ -24,11 +26,17 @@ const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x
 const date = releaseDate(rel.date);
 const origin = rel.origin;
 const title = `${rel.crate} ${rel.version} — Alire`;
+const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
 ---
 <Base title={title} description={description} wide>
   <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant="release" data-cache-key={rel.cacheKey}>
     <div class="min-w-0">
+      {!isLatest && (
+        <div role="note" aria-label="Not the latest version" class="mb-6 rounded-md border-2 border-foreground bg-card px-4 py-3" data-latest-banner>
+          <p><strong>Not the latest version.</strong> This page describes {rel.crate} {rel.version}. The latest version is <a class={LINK} href={releaseHref(rel.latest)} data-latest-link>{rel.crate} {rel.latest}</a>.</p>
+        </div>
+      )}
       <header class="mb-6">
         <p class="text-sm text-muted-foreground"><a class={LINK} href={`${r}crates.html`}>Crates</a> / <a class={LINK} href={crateHref(rel.crate)}>{rel.crate}</a> / {rel.version}</p>
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
@@ -37,12 +45,13 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           {rel.prerelease && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-prerelease>pre-release</span>}
           {!rel.available && <span class="rounded border border-border px-2 py-0.5 text-sm font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
         </h1>
-        {rel.description && <p class="mt-2 text-lg" data-user-content>{rel.description}</p>}
+        {rel.description && <p class="mt-2 text-lg" data-user-content><Parts parts={toParts(rel.description)} /></p>}
         <p class="mt-2 text-sm text-muted-foreground" data-release-date>Added to the index: {date.iso ? <time datetime={date.iso}>{date.text}</time> : <span>{date.text}</span>}</p>
       </header>
 
       <nav aria-label="Release navigation" class="mb-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {rel.prev ? <a class={LINK} rel="prev" href={releaseHref(rel.prev)}>← Previous release <span class="font-mono">{rel.prev}</span></a> : <span class="text-muted-foreground">First release of {rel.crate}</span>}
+        {rel.next ? <a class={LINK} rel="next" href={releaseHref(rel.next)}>Next release <span class="font-mono">{rel.next}</span> →</a> : <span class="text-muted-foreground" data-no-next>No newer release when this site was built</span>}
         <a class={LINK} href={crateHref(rel.crate)}>All releases and the latest version of {rel.crate}</a>
       </nav>
 
@@ -72,7 +81,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
             {rel.dependencies.map((d: any) => (
               <li class="font-mono text-sm">
                 {known.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span>{d.name}</span>}
-                {d.version && <span class="text-muted-foreground"> {d.version}</span>}
+                {d.constraint.length > 0 && <span class="text-muted-foreground break-words"> <Parts parts={d.constraint} /></span>}
                 {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when {condText(d.condition)})</span>}
               </li>
             ))}

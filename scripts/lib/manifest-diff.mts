@@ -9,8 +9,9 @@ export interface KeyChange { key: string; from: unknown; to: unknown }
 export interface DependencyChange {
   name: string;
   condition: { on: string; is: string }[];
-  from: string | null;
-  to: string | null;
+  /** Constraint text: the version string, or the canonical JSON of a non-string (raw) constraint. */
+  from: string;
+  to: string;
 }
 export interface ManifestDiff {
   /** Manifest keys present only in the newer release (sorted, code-point order). */
@@ -39,6 +40,8 @@ export function canonicalJson(v: unknown): string {
   return JSON.stringify(v) ?? 'null';
 }
 
+/** What a dependency constraint reads as: its string, or the canonical (sorted-key) JSON of a non-string value. */
+export const constraintText = (d: Dependency): string => (d.raw !== undefined ? canonicalJson(d.raw) : d.version ?? '');
 const depId = (d: Dependency) => canonicalJson([d.name, d.condition ?? []]);
 // A constraint is its string, or the raw non-string value (normalizeDependencies keeps it in `raw`).
 const depConstraint = (d: Dependency) => canonicalJson(d.raw !== undefined ? { raw: d.raw } : { version: d.version });
@@ -56,7 +59,7 @@ export function diffDependencies(prev: unknown, cur: unknown): ManifestDiff['dep
   const changed: (DependencyChange & { _k: Dependency })[] = [];
   for (const [k, d] of b) {
     const o = a.get(k);
-    if (o && depConstraint(o) !== depConstraint(d)) changed.push({ name: d.name, condition: d.condition ?? [], from: o.version, to: d.version, _k: d });
+    if (o && depConstraint(o) !== depConstraint(d)) changed.push({ name: d.name, condition: d.condition ?? [], from: constraintText(o), to: constraintText(d), _k: d });
   }
   changed.sort((x, y) => order(x._k, y._k));
   return { added, removed, changed: changed.map(({ _k, ...c }) => c) };

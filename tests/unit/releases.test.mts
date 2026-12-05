@@ -6,7 +6,7 @@ import { atomXml, xmlEscape } from '../../scripts/lib/atom.mts';
 import { badgeJson, stateBadgeJson } from '../../scripts/lib/badge.mts';
 import { buildOutputs } from '../../scripts/lib/emit.mts';
 import { decodeEmail } from '../../scripts/lib/obfuscate.mts';
-import { CACHE_RULES, buildHeadersFile } from '../../scripts/write-headers.mjs';
+import { toParts } from '../../scripts/lib/diff-view.mts';
 import { parseXml } from '../support/xml.mts';
 import { real } from './helpers.mts';
 
@@ -37,9 +37,10 @@ test('buildReleases: first version has no prev/diff; later ones diff against the
   assert.equal(f12!.diff, null);
   assert.equal(f13!.prev, '1.2.0');
   assert.equal(f13!.prerelease, true);
-  assert.deepEqual(f13!.diff!.dependencies.removed, [{ name: 'bar', version: '^1' }]);
+  assert.deepEqual(f13!.diff!.dependencies.removed, [['bar ^1']]);
   assert.equal(f110!.prev, '1.3.0-rc1', 'prereleases are in the sequence; 1.10.0 sorts after 1.3.0-rc1 numerically');
-  assert.deepEqual(f110!.diff!.changed, [{ key: 'description', from: 'old', to: 'new' }]);
+  assert.deepEqual(f110!.diff!.changed, [{ label: ['description'], attr: 'description', people: null, from: ['"old"'], to: ['"new"'], length: 5 }]);
+  assert.deepEqual(rs.map((r) => [r.version, r.prev, r.next, r.latest]), [['0.1.0', null, null, '0.1.0'], ['1.2.0', null, '1.3.0-rc1', '1.10.0'], ['1.3.0-rc1', '1.2.0', '1.10.0', '1.10.0'], ['1.10.0', '1.3.0-rc1', null, '1.10.0']]);
 });
 
 test('missing date is explicit null (never a build time); available=false and cacheKey', () => {
@@ -197,12 +198,6 @@ test('emit: state badge for every live crate (active) and every tombstone (remov
   assert.equal([...o.badges.keys()].some((k) => k.includes('/')), false, 'legacy badge map holds <crate>.json only');
 });
 
-test('cache headers: release pages immutable, CSP rule kept', () => {
-  assert.equal(CACHE_RULES.length, 2);
-  const f = buildHeadersFile("default-src 'self'");
-  assert.equal(f, "/*\n  Content-Security-Policy: default-src 'self'\n\n/crates/:name/:version\n  Cache-Control: public, max-age=31536000, immutable\n\n/crates/:name/index.html\n  ! Cache-Control\n");
-});
-
 test('real index: every release gets a record; ordering and cacheKeys are deterministic', () => {
   const { manifests } = real();
   const a = buildReleases(manifests, new Map());
@@ -233,8 +228,51 @@ test('diff of maintainers/authors never carries a plaintext address (obfuscated,
   ], new Map());
   const d = rs[1]!.diff!;
   assert.equal(JSON.stringify(d).includes('@example'), false);
-  assert.deepEqual(d.changed.map((c) => c.key), ['maintainers'], 'unchanged authors are not reported');
-  const c = d.changed[0]! as { from: { name: string; email_obf: string }[]; to: { name: string; email_obf: string }[] };
+  assert.deepEqual(d.changed.map((c) => c.attr), ['maintainers'], 'unchanged authors are not reported');
+  const c = d.changed[0]!.people! as { from: { name: string; email_obf: string }[]; to: { name: string; email_obf: string }[] };
   assert.deepEqual(c.from.map((m) => [m.name, decodeEmail(m.email_obf)]), [['Ann', 'ann@example.org']]);
   assert.deepEqual(c.to.map((m) => [m.name, decodeEmail(m.email_obf)]), [['Ann', 'ann@example.net'], ['Bob', 'bob@example.org']]);
+});
+
+const MAIL = 'jo@acme-mail.io'; // not an RFC 2606 reserved domain, so the shared detector must catch it
+const revealed = (ps: unknown[]) => ps.flatMap((p) => (typeof p === 'object' && p ? [decodeEmail((p as { email_obf: string }).email_obf)] : []));
+
+test('toParts: addresses of every form become obfuscated parts that round-trip; text stays; reserved example domains stay text', () => {
+  assert.deepEqual(toParts('plain'), ['plain']);
+  const p = toParts(`see ${MAIL} or jo&#64;acme-mail.io now`);
+  assert.equal(typeof p[0], 'string');
+  assert.deepEqual(revealed(p), [MAIL, MAIL]);
+  assert.equal(JSON.stringify(p).includes('acme-mail'), false);
+  assert.deepEqual(toParts('x@example.org'), ['x@example.org']);
+});
+
+test('diff: an address in description, in a nested table value, in a raw dependency constraint is never stored or shown in plaintext', () => {
+  const rs = buildReleases([
+    mk('foo', '1.0.0', 'description = "old"\nwebsite = "https://a.example"\n[[depends-on]]\nlibx = "^1"\n'),
+    mk('foo', '1.1.0', `description = "mail ${MAIL}"\nwebsite = "https://a.example"\n[origin]\nurl = "git+https://h.example/r.git"\ncommit = "c"\n[extra-notes]\ncontact = {who = "${MAIL}", list = ["${MAIL}"]}\n[depends-on.libx]\nnote = "${MAIL}"\n`),
+  ], new Map());
+  const d = rs[1]!.diff!;
+  const s = JSON.stringify(d);
+  assert.equal(s.includes('acme-mail.io'), false, s);
+  assert.equal(s.includes('@'), false);
+  const byKey = new Map(d.changed.map((c) => [c.attr, c]));
+  assert.deepEqual(revealed(byKey.get('description')!.to), [MAIL]);
+  assert.deepEqual(d.added.filter((k) => typeof k[0] === 'string').map((k) => k[0]), ['extra-notes', 'origin']);
+  const dep = d.dependencies.changed[0]!;
+  assert.deepEqual(revealed(dep.to), [MAIL], 'raw (non-string) constraint');
+  assert.equal(dep.from[0], '^1');
+  assert.equal(JSON.stringify({ ...rs[1], description: null }).includes('acme-mail.io'), false, 'nothing else of the record (the generated JSON) carries it, nested table included');
+});
+
+test('diff: a key NAME that is an address is hidden too (label parts, no attribute)', () => {
+  const rs = buildReleases([mk('foo', '1.0.0', 'x = 1\n'), mk('foo', '1.1.0', `"${MAIL}" = 2\nx = 1\n`)], new Map());
+  const d = rs[1]!.diff!;
+  assert.equal(JSON.stringify(d).includes('acme-mail'), false);
+  assert.deepEqual(revealed(d.added[0]!), [MAIL]);
+});
+
+test('feed: an address in a description is masked in the summary (the dist gate scans xml too)', () => {
+  const xml = releasesFeed([rec('a', '1.0.0', '2024-01-01T00:00:00Z', `ask ${MAIL} please`)]).xml;
+  assert.equal(xml.includes('acme-mail'), false);
+  assert.equal(parseXml(xml).children.find((c) => c.name === 'entry')!.children.find((c) => c.name === 'summary')!.text, 'ask [email hidden] please');
 });

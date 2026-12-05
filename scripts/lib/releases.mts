@@ -3,11 +3,14 @@
 import { createHash } from 'node:crypto';
 import type { Manifest } from './manifest.mts';
 import { compareVersions, isPrerelease } from './semver.mts';
-import { normalizeDependencies, normalizeOrigin, type Dependency, type Origin } from './deps.mts';
+import { normalizeDependencies, normalizeOrigin, type Origin } from './deps.mts';
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
 import { safeUrl } from './url.mts';
-import { canonicalJson, diffManifests, type ManifestDiff } from './manifest-diff.mts';
+import { canonicalJson, diffManifests } from './manifest-diff.mts';
+import { toParts, toView, type DiffView, type Part } from './diff-view.mts';
+import { constraintText } from './manifest-diff.mts';
 import { atomXml, type AtomEntry } from './atom.mts';
+import { maskEmails } from './emails.mts';
 
 export const SCHEMA_VERSION = '1.0';
 /** Entries in /feeds/releases.xml (newest first). */
@@ -17,7 +20,10 @@ const URL_SAFE_VERSION = /^[A-Za-z0-9._+-]+$/;
 /** Tag URI authority/date: a stable namespace for feed ids, independent of the host serving the site. */
 const TAG_PREFIX = 'tag:alire.ada.dev,2020-09-01:';
 
-/** Everything a release page shows. Depends only on this release's manifest and (for `diff`) its predecessor's. */
+/**
+ * Everything a release page shows. The manifest facts depend on this release alone; `prev`, `next`, `latest` and `diff` are
+ * relative to the releases of the crate PRESENT IN THE INDEX AT BUILD TIME  (a newer or backfilled release changes them).
+ */
 export interface ReleaseRecord {
   crate: string;
   version: string;
@@ -30,8 +36,12 @@ export interface ReleaseRecord {
   cacheKey: string;
   /** Previous release of the crate in version order (prereleases and withdrawn included), null for the first. */
   prev: string | null;
-  /** Diff vs `prev`; null exactly when `prev` is null. */
-  diff: ManifestDiff | null;
+  /** Next release in version order, null for the newest. */
+  next: string | null;
+  /** Newest release of the crate in version order (what the crate page calls the latest version). */
+  latest: string;
+  /** Diff vs `prev` in display form (every shown text e-mail-safe, see diff-view.mts); null exactly when `prev` is null. */
+  diff: DiffView | null;
   description: string | null;
   licenses: string | null;
   tags: string[];
@@ -42,7 +52,9 @@ export interface ReleaseRecord {
   website_href: string | null;
   executables: string[];
   project_files: string[];
-  dependencies: Dependency[];
+  /** Shown form: constraint text (non-string constraints as canonical JSON) with addresses hidden. */
+  dependencies: { name: string; constraint: Part[]; condition: { on: string; is: string }[] }[];
+  /** `raw` (per-platform origin tables) is dropped: the page does not show it. */
   origin: Origin | null;
   /** Manifest keys not modelled above (build-switches, actions, ...), sorted, names only. */
   other_keys: string[];
@@ -59,6 +71,7 @@ const redactPeople = (d: Record<string, any>, warn: (m: string) => void): Record
   for (const k of PEOPLE_KEYS) if (k in o) o[k] = strs(o[k]).map((x) => parseMaintainer(x, warn));
   return o;
 };
+const dropRaw = (o: Origin | null): Origin | null => { if (o === null) return null; const { raw: _raw, ...rest } = o; return rest; };
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? [v] : []);
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -94,7 +107,9 @@ export function buildReleases(manifests: Manifest[], dates: Map<string, string>,
         date: dates.get(`${crate}@${m.version}`) ?? null,
         cacheKey: createHash('sha256').update(canonicalJson(d)).digest('hex'),
         prev: prev ? prev.version! : null,
-        diff: prev ? diffManifests(redactPeople(prev.data, warn), redactPeople(d, warn)) : null,
+        next: i + 1 < ms.length ? ms[i + 1]!.version! : null,
+        latest: ms[ms.length - 1]!.version!,
+        diff: prev ? toView(diffManifests(redactPeople(prev.data, warn), redactPeople(d, warn)), PEOPLE_KEYS) : null,
         description: str(d.description),
         licenses: Array.isArray(lic) ? lic.join(', ') : lic ? String(lic) : null,
         tags: strs(d.tags),
@@ -105,8 +120,8 @@ export function buildReleases(manifests: Manifest[], dates: Map<string, string>,
         website_href: safeUrl(d.website),
         executables: strs(d.executables),
         project_files: strs(d['project-files']),
-        dependencies: normalizeDependencies(d['depends-on']),
-        origin: normalizeOrigin(d.origin),
+        dependencies: normalizeDependencies(d['depends-on']).map((x) => ({ name: x.name, constraint: toParts(constraintText(x)), condition: x.condition ?? [] })),
+        origin: dropRaw(normalizeOrigin(d.origin)),
         other_keys: Object.keys(d).filter((k) => !MODELLED.has(k)).sort(cmp),
       });
     });
@@ -157,7 +172,7 @@ export function releasesFeed(rs: ReleaseRecord[]): { xml: string; entries: numbe
     title: `${r.crate} ${r.version}`,
     updated: r.date,
     href: `../${releaseUrl(r.crate, r.version)}`,
-    summary: r.description,
+    summary: r.description === null ? null : maskEmails(r.description, '[email hidden]'),
     categories: r.tags,
   }));
   const xml = atomXml({

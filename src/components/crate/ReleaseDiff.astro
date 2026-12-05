@@ -1,23 +1,20 @@
 ---
-// "Changes since <previous version>": manifest key and dependency differences (scripts/lib/manifest-diff.mts).
-// Values are manifest data: always rendered as text, never as HTML.
-import { isEmptyDiff, type ManifestDiff } from '../../../scripts/lib/manifest-diff.mts';
-interface Props { diff: ManifestDiff | null; prev: string | null }
+// "Changes since <previous version>": manifest key and dependency differences (scripts/lib/manifest-diff.mts, shown through
+// scripts/lib/diff-view.mts: no plaintext address can reach this template). Values are text, never HTML.
+import Parts from './Parts.astro';
+import { isEmptyView, type DiffView } from '../../../scripts/lib/diff-view.mts';
+interface Props { diff: DiffView | null; prev: string | null }
 const { diff, prev } = Astro.props;
-const dep = (d: { name: string; version: string | null; condition?: { on: string; is: string }[] }) =>
-  `${d.name}${d.version ? ` ${d.version}` : ''}${d.condition?.length ? ` (when ${d.condition.map((c) => `${c.on} = ${c.is}`).join(' and ')})` : ''}`;
-const cond = (c: { on: string; is: string }[]) => (c.length ? ` (when ${c.map((x) => `${x.on} = ${x.is}`).join(' and ')})` : '');
-const show = (v: unknown) => JSON.stringify(v);
 const LONG = 120;
-const isPeople = (c: { key: string; from: unknown; to: unknown }) => (c.key === 'maintainers' || c.key === 'authors') && Array.isArray(c.from) && Array.isArray(c.to);
 const d = diff;
 const deps = d?.dependencies;
 ---
 <section aria-labelledby="changes" class="mb-8" data-section="changes">
   <h2 id="changes" class="mb-2 text-lg font-bold">Changes since {prev ?? 'the previous release'}</h2>
+  {prev !== null && <p class="mb-3 text-sm text-muted-foreground">Compared with {prev}, the previous version of this crate in the index when this site was built. A release published later does not change this comparison, but a release added in between would.</p>}
   {d === null || prev === null ? (
     <p class="text-muted-foreground" data-diff="first">This is the first release of the crate in the index: there is no earlier release to compare with.</p>
-  ) : isEmptyDiff(d) ? (
+  ) : isEmptyView(d) ? (
     <p class="text-muted-foreground" data-diff="none">The manifest is identical to {prev} except for the version.</p>
   ) : (
     <div class="grid gap-5" data-diff="changes">
@@ -25,8 +22,8 @@ const deps = d?.dependencies;
         <div>
           <h3 class="mb-1 text-base font-semibold">Manifest keys</h3>
           <ul class="grid gap-1 text-sm">
-            {d.added.map((k) => <li data-diff-added><span class="font-semibold">Added:</span> <code class="font-mono">{k}</code></li>)}
-            {d.removed.map((k) => <li data-diff-removed><span class="font-semibold">Removed:</span> <code class="font-mono">{k}</code></li>)}
+            {d.added.map((k) => <li data-diff-added><span class="font-semibold">Added:</span> <code class="font-mono"><Parts parts={k} /></code></li>)}
+            {d.removed.map((k) => <li data-diff-removed><span class="font-semibold">Removed:</span> <code class="font-mono"><Parts parts={k} /></code></li>)}
           </ul>
         </div>
       )}
@@ -35,7 +32,7 @@ const deps = d?.dependencies;
           <h3 class="mb-1 text-base font-semibold">Changed values</h3>
           <ul class="grid gap-3 text-sm">
             {d.changed.map((c) => {
-              if (isPeople(c)) {
+              if (c.people) {
                 // people: names visible, addresses only behind the click-to-reveal button (site.js), never in the HTML
                 const side = (label: string, list: any[]) => (
                   <>
@@ -46,19 +43,17 @@ const deps = d?.dependencies;
                     ))}</ul></dd>
                   </>
                 );
-                return <li data-diff-changed={c.key}><code class="font-mono">{c.key}</code><dl class="mt-1 grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">{side('Before', c.from as any[])}{side('After', c.to as any[])}</dl></li>;
+                return <li data-diff-changed={c.attr}><code class="font-mono"><Parts parts={c.label} /></code><dl class="mt-1 grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">{side('Before', c.people.from)}{side('After', c.people.to)}</dl></li>;
               }
-              const from = show(c.from), to = show(c.to);
-              const long = from.length > LONG || to.length > LONG;
               const body = (
                 <dl class="mt-1 grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
-                  <dt class="text-muted-foreground">Before</dt><dd class="min-w-0 break-words font-mono text-xs" data-user-content>{from}</dd>
-                  <dt class="text-muted-foreground">After</dt><dd class="min-w-0 break-words font-mono text-xs" data-user-content>{to}</dd>
+                  <dt class="text-muted-foreground">Before</dt><dd class="min-w-0 break-words font-mono text-xs" data-user-content><Parts parts={c.from} /></dd>
+                  <dt class="text-muted-foreground">After</dt><dd class="min-w-0 break-words font-mono text-xs" data-user-content><Parts parts={c.to} /></dd>
                 </dl>
               );
-              return long
-                ? <li data-diff-changed={c.key}><details><summary><code class="font-mono">{c.key}</code> (long value, expand to compare)</summary>{body}</details></li>
-                : <li data-diff-changed={c.key}><code class="font-mono">{c.key}</code>{body}</li>;
+              return c.length > LONG
+                ? <li data-diff-changed={c.attr}><details><summary><code class="font-mono"><Parts parts={c.label} /></code> (long value, expand to compare)</summary>{body}</details></li>
+                : <li data-diff-changed={c.attr}><code class="font-mono"><Parts parts={c.label} /></code>{body}</li>;
             })}
           </ul>
         </div>
@@ -67,10 +62,10 @@ const deps = d?.dependencies;
         <div>
           <h3 class="mb-1 text-base font-semibold">Dependencies</h3>
           <ul class="grid gap-1 text-sm">
-            {deps.added.map((x) => <li data-dep-added><span class="font-semibold">Added:</span> <code class="font-mono" data-user-content>{dep(x)}</code></li>)}
-            {deps.removed.map((x) => <li data-dep-removed><span class="font-semibold">Removed:</span> <code class="font-mono" data-user-content>{dep(x)}</code></li>)}
+            {deps.added.map((x) => <li data-dep-added><span class="font-semibold">Added:</span> <code class="font-mono" data-user-content><Parts parts={x} /></code></li>)}
+            {deps.removed.map((x) => <li data-dep-removed><span class="font-semibold">Removed:</span> <code class="font-mono" data-user-content><Parts parts={x} /></code></li>)}
             {deps.changed.map((x) => (
-              <li data-dep-changed><span class="font-semibold">Changed:</span> <code class="font-mono" data-user-content>{x.name}{cond(x.condition)}</code>: {x.from ?? 'non-string constraint'} → {x.to ?? 'non-string constraint'}</li>
+              <li data-dep-changed><span class="font-semibold">Changed:</span> <code class="font-mono" data-user-content><Parts parts={x.name} /></code>: <code class="break-words font-mono text-xs"><Parts parts={x.from} /></code> → <code class="break-words font-mono text-xs"><Parts parts={x.to} /></code></li>
             ))}
           </ul>
         </div>

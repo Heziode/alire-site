@@ -64,7 +64,11 @@ test('conditional dependencies: same name under another condition is a different
   assert.deepEqual(e.changed, [{ name: 'libudev', condition: [{ on: 'os', is: 'linux' }], from: '^1', to: '^2' }]);
 });
 
-test('non-string constraint (raw) changing is a change with null from/to', () => {
-  const d = diffDependencies({ foo: { x: 1 } }, { foo: { x: 2 } });
-  assert.deepEqual(d.changed, [{ name: 'foo', condition: [], from: null, to: null }]);
+test('non-string constraint (raw) changing keeps both values, canonical (sorted keys), exact', () => {
+  const d = diffDependencies({ foo: { z: 1, a: [2] } }, { foo: { z: 2, a: [2], b: 'x' } });
+  assert.deepEqual(d.changed, [{ name: 'foo', condition: [], from: '{"a":[2],"z":1}', to: '{"a":[2],"b":"x","z":2}' }]);
+  // same raw value, other key order: no change
+  assert.deepEqual(diffDependencies({ foo: { z: 1, a: 2 } }, { foo: { a: 2, z: 1 } }).changed, []);
+  // string -> raw
+  assert.deepEqual(diffDependencies({ foo: '^1' }, { foo: { x: 1 } }).changed, [{ name: 'foo', condition: [], from: '^1', to: '{"x":1}' }]);
 });

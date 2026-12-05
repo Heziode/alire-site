@@ -1,14 +1,13 @@
 // Release pages, releases.json, Atom feed, state badges and cache headers in the BUILT site (dist/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 import { decodeEmail } from '../../scripts/lib/obfuscate.mts';
 import { FEED_LIMIT } from '../../scripts/lib/releases.mts';
 import { parseXml } from '../support/xml.mts';
-import { headersFor } from '../../scripts/write-headers.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -37,27 +36,20 @@ test('every release in releases.json has a page at its (relative, host-neutral) 
   assert.ok(!/https?:\/\//.test(JSON.stringify(rel)), 'no absolute URL in releases.json');
 });
 
-const shape = (html: string) => {
-  const scripts: string[] = [];
-  let main = false;
-  const visit = (n: any) => {
-    if (n.nodeName === 'script') scripts.push(n.attrs.find((a: any) => a.name === 'src')?.value ?? '(inline)');
-    if (n.nodeName === 'main') main = true;
-    for (const c of n.childNodes ?? []) visit(c);
-  };
-  visit(parse(html));
-  return { scripts, main, islands: html.includes('<astro-island') };
-};
-
-test('release pages are non-island: only assets/site.js + the inline theme script, 0 B framework JS', () => {
+// The rule crate pages obey (legacy-urls.test.mts "crate pages ship zero framework JS"), applied unchanged to release pages:
+// no astro-island, no _astro/ chunk, only assets/site.js (the shared theme + click-to-reveal script, loaded by Base.astro
+// on every reading page) and exactly one inline script (the theme init). Release pages sit one level deeper, hence `(../)*`.
+test('release pages obey the crate-page script rule: no island, no _astro js, only assets/site.js + the theme init', () => {
   const bad: string[] = [];
   for (const r of rel.releases) {
     const html = readFileSync(join(dist, 'api/v1', r.url), 'utf8');
-    const s = shape(html);
-    if (!s.main) bad.push(`${r.url}: no <main>`);
-    if (s.islands) bad.push(`${r.url}: astro-island`);
-    if (/_astro\/[^"']*\.js/.test(html)) bad.push(`${r.url}: _astro js`);
-    if (JSON.stringify(s.scripts) !== JSON.stringify(['(inline)', '../../assets/site.js'])) bad.push(`${r.url}: scripts ${s.scripts.join(',')}`);
+    if (html.includes('<astro-island')) bad.push(`${r.url}: astro-island`);
+    for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
+      if (!/^(\.\.\/)*assets\/site\.js$/.test(m[1]!)) bad.push(`${r.url}: script src=${m[1]}`);
+    }
+    if (/_astro\/[^"']*\.js/.test(html)) bad.push(`${r.url}: references _astro js`);
+    const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)].length;
+    if (inline !== 1) bad.push(`${r.url}: ${inline} inline scripts (expected only the theme init)`);
   }
   assert.deepEqual(bad.slice(0, 20), []);
 });
@@ -120,15 +112,34 @@ test('state badges: <crate>/state.json for every crate; legacy <crate>.json unto
   assert.equal(JSON.parse(read('badges/hal.json')).message, JSON.parse(read('api/v1/crates/hal.json')).version);
 });
 
-test('_headers: release pages immutable, CSP kept for everything', () => {
+test('_headers: no per-path rule: release pages get exactly the headers of /crates/<name>.html (CSP only, no immutable cache rule)', () => {
   const h = read('_headers');
-  assert.match(h, /^\/\*\n {2}Content-Security-Policy: /);
-  assert.match(h, /\n\/crates\/:name\/:version\n {2}Cache-Control: public, max-age=31536000, immutable\n\n\/crates\/:name\/index\.html\n {2}! Cache-Control\n$/);
-  // which real files of dist get the immutable header (platform semantics emulated by headersFor)
-  const immutable = (p: string) => headersFor('/' + p)['Cache-Control'] === 'public, max-age=31536000, immutable';
-  const walkFiles = (d: string, base = ''): string[] => readdirSync(join(d, base), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkFiles(d, `${base}${e.name}/`) : [`${base}${e.name}`]);
-  const files = walkFiles(dist).filter((f) => f.endsWith('.html'));
-  const got = files.filter(immutable).sort();
-  const want = rel.releases.map((r) => r.url.slice('../../'.length)).sort();
-  assert.deepEqual(got, want, 'exactly the release pages are immutable (not crates/<name>.html, crates/page-N.html, stubs, docs, ...)');
+  assert.match(h, /^\/\*\n {2}Content-Security-Policy: [^\n]+\n$/, 'one rule, for /*');
+  assert.doesNotMatch(h, /Cache-Control/i);
+});
+
+test('release pages: "Not the latest version" banner with the exact latest link; next link; none on the latest', () => {
+  const latest = (JSON.parse(read('api/v1/crates/hal.json')) as { version: string }).version;
+  const old = read('crates/hal/0.4.0.html');
+  assert.match(old, /data-latest-banner/);
+  assert.match(old, /role="note"/);
+  assert.match(old, /Not the latest version\./);
+  assert.match(old, new RegExp(`<a [^>]*href="\\.\\./\\.\\./crates/hal/${latest.replace(/\./g, '\\.')}\\.html"[^>]*data-latest-link[^>]*>hal ${latest.replace(/\./g, '\\.')}</a>`));
+  assert.match(old, /rel="next" href="\.\.\/\.\.\/crates\/hal\/1\.0\.0\.html"/);
+  const cur = read(`crates/hal/${latest}.html`);
+  assert.doesNotMatch(cur, /data-latest-banner|Not the latest/);
+  assert.doesNotMatch(cur, /rel="next"/);
+  assert.match(cur, /data-no-next/);
+  // every release: banner iff not the newest of its crate
+  const byCrate = new Map<string, string>();
+  for (const r of rel.releases) {
+    const c = JSON.parse(read(`api/v1/crates/${r.crate}.json`)) as { version: string };
+    byCrate.set(r.crate, c.version);
+  }
+  const wrong: string[] = [];
+  for (const r of rel.releases) {
+    const html = readFileSync(join(dist, 'api/v1', r.url), 'utf8');
+    if (html.includes('data-latest-banner') !== (byCrate.get(r.crate) !== r.version)) wrong.push(r.url);
+  }
+  assert.deepEqual(wrong.slice(0, 20), []);
 });

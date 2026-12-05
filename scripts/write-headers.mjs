@@ -69,37 +69,6 @@ export function buildCsp({ scriptHashes, styleHashes }) {
   ].join('; ');
 }
 
-/**
- * Cache rules, per path pattern (Cloudflare/Netlify _headers placeholders: "*" is a splat).
- * Release pages /crates/<name>/<version>.html are served immutable: a page is a function of that release's manifest
- * (and of its diff vs the previous version) and published releases are immutable in the index. If a manifest is ever
- * corrected in place, api/v1/releases.json `cacheKey` changes while the URL does not: purge that URL then.
- */
-export const CACHE_RULES = [
-  // ":name" matches exactly one path segment: /crates/<name>.html and /crates/page-N.html have none after /crates/.
-  { pattern: '/crates/:name/:version', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
-  // The extension-less stub crates/<name>/index.html also matches the rule above; "! Header" detaches it again.
-  { pattern: '/crates/:name/index.html', detach: ['Cache-Control'] },
-];
-
-const patternRe = (p) => new RegExp('^' + p.split('*').map((part) => part.split(/(:[A-Za-z]+)/).map((t, i) => (i % 2 ? '[^/]+' : t.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))).join('')).join('.*') + '$');
-
-/** Headers CACHE_RULES give a path, evaluated like _headers (rules in order, matching headers added, "!" detaches). */
-export function headersFor(path) {
-  const out = {};
-  for (const r of CACHE_RULES) {
-    if (!patternRe(r.pattern).test(path)) continue;
-    Object.assign(out, r.headers ?? {});
-    for (const h of r.detach ?? []) delete out[h];
-  }
-  return out;
-}
-
-export function buildHeadersFile(csp) {
-  const rules = CACHE_RULES.map((r) => `${r.pattern}\n${[...Object.entries(r.headers ?? {}).map(([k, v]) => `  ${k}: ${v}`), ...(r.detach ?? []).map((h) => `  ! ${h}`)].join('\n')}\n`);
-  return [`/*\n  Content-Security-Policy: ${csp}\n`, ...rules].join('\n');
-}
-
 export async function computeCsp(dist) {
   const { scripts, styles, styleAttrs } = await scanInline(dist);
   if (styleAttrs > 0) {
@@ -116,7 +85,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // output dir: argv, else dist
   const dist = resolve(root, process.argv[2] ?? 'dist');
   const { csp, scripts, styles } = await computeCsp(dist);
-  await writeFile(join(dist, '_headers'), buildHeadersFile(csp));
+  await writeFile(join(dist, '_headers'), `/*\n  Content-Security-Policy: ${csp}\n`);
   console.log(`[write-headers] ${scripts.size} inline script hash(es), ${styles.size} inline style hash(es):`);
   for (const [h, e] of scripts) console.log(`  script ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);
   for (const [h, e] of styles) console.log(`  style  ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);

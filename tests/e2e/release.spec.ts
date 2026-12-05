@@ -40,6 +40,21 @@ test('release page: previous link navigates; the first release has no previous l
   w.assertClean();
 });
 
+test('banner "Not the latest version" with the latest link on an older release; none on the latest; next link', async ({ page }) => {
+  const w = watch(page, SUB);
+  await page.goto(SUB + 'crates/hal/0.4.0.html');
+  const banner = page.getByRole('note', { name: 'Not the latest version' });
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Not the latest version.');
+  await expect(banner.getByRole('link', { name: 'hal 1.0.0' })).toHaveAttribute('href', '../../crates/hal/1.0.0.html');
+  await expect(page.getByRole('navigation', { name: 'Release navigation' }).getByRole('link', { name: /Next release 1\.0\.0/ })).toHaveAttribute('href', '../../crates/hal/1.0.0.html');
+  await banner.getByRole('link', { name: 'hal 1.0.0' }).click();
+  await page.waitForURL(PAGE);
+  await expect(page.getByRole('note', { name: 'Not the latest version' })).toHaveCount(0);
+  await expect(page.getByText('No newer release when this site was built')).toBeVisible();
+  w.assertClean();
+});
+
 test('crate page links its releases; release page links back', async ({ page }) => {
   await page.goto(SUB + 'crates/hal.html');
   await page.getByRole('link', { name: '1.0.0', exact: true }).click();
@@ -55,7 +70,7 @@ test('release page aria snapshot: release facts and navigation', async ({ page }
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const path of ['crates/hal/1.0.0.html', 'crates/hal/0.1.0.html', 'crates/gnatcoll/23.0.0.html']) {
+  for (const path of ['crates/hal/1.0.0.html', 'crates/hal/0.4.0.html', 'crates/hal/0.1.0.html', 'crates/gnatcoll/23.0.0.html']) {
     test(`axe: ${path} (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(SUB + path, { waitUntil: 'networkidle' });

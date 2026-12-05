@@ -1,5 +1,5 @@
 - navigation "Release navigation":
   - link "← Previous release 0.4.0":
-    - /url: ../../releases/hal/0.4.0.html
+    - /url: ../../crates/hal/0.4.0.html
   - link "All releases and the latest version of hal":
     - /url: ../../crates/hal.html

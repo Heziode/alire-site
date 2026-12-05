@@ -99,6 +99,9 @@ Before <script>alert(1)</script> after.
 `;
 
 /** Relative images, in Markdown and in HTML: on a github.com origin each must become https://github.com/<o>/<r>/raw/<sha>/<path>. */
+/** An address split by inline HTML: the Markdown copy must not be published (fail closed). */
+export const SPLIT_ADDRESS_MD = '# Split\n\nWrite to alice<span>@</span>corp.org for help.\n';
+
 export const RELATIVE_IMAGES_MD = `# Pictures
 
 ![Markdown picture](docs/shot.png)

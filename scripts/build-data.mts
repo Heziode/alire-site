@@ -16,6 +16,7 @@ import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
 import { ReadmeCache, fixtureRawFetcher, httpRawFetcher, type RawFetcher } from './lib/readme.mts';
 import { createHash } from 'node:crypto';
 import { maskAttr } from './lib/diff-view.mts';
+import { emailHits } from './lib/emails.mts';
 import { buildReadmes, loadReadmeConfig, readmeCandidates } from './lib/readme-build.mts';
 import { RenderPool } from './lib/readme-render.mts';
 import { CACHE_FILE, SYNC_OUTCOME_ENV, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
@@ -193,6 +194,9 @@ const readmeMd: Record<string, string[]> = {};
       if (!raw && rawCache) { const r = rawCache.read(crate, commit); if (r.state === 'ok' && r.raw) raw = r.raw; }
       if (!raw || createHash('sha256').update(raw).digest('hex') !== e.sha256) continue;
       const text = maskAttr(new TextDecoder('utf-8').decode(raw).replace(/^\uFEFF/, ''));
+      // Fail closed: the dist gate's detector (emailHits: inline tags stripped, entities decoded) must find nothing left, else no copy at all.
+      const left = emailHits(text);
+      if (left.length > 0) { console.warn(`build-data: readme: ${crate}@${commit.slice(0, 12)}: raw Markdown copy not published (an address survives masking)`); continue; }
       write(join(root, 'public/readme-md', crate), new Map([[`${commit}.md`, text]]));
       (readmeMd[crate] ??= []).push(commit);
     }

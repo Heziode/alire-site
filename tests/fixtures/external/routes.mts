@@ -93,7 +93,7 @@ export default routes();
 import { parseManifest } from '../../../scripts/lib/manifest.mts';
 import type { FixtureReadmeRoute } from '../../../scripts/lib/readme.mts';
 import type { Candidate } from '../../../scripts/lib/readme-build.mts';
-import { AZIP_MD, BENIGN_MD, HOSTILE_MD, NESTED_MD, RELATIVE_IMAGES_MD, SCRIPT_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
+import { AZIP_MD, BENIGN_MD, HOSTILE_MD, NESTED_MD, RELATIVE_IMAGES_MD, SCRIPT_MD, SPLIT_ADDRESS_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
 
 /** scenario label -> what the fixture serves for the crate's README files (index 0 = README.md ... 4 = README) */
 export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string, FixtureReadmeRoute>> = {
@@ -114,6 +114,8 @@ export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string,
   script_html: (u) => ({ [u[0]!]: { body: SCRIPT_MD } }),
   // D-J28: relative images (Markdown and HTML) point at the forge raw URL at the pinned commit
   relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),
+  // L5: an address split by inline HTML survives the plain masker; no raw .md copy, no button
+  split_address: (u) => ({ [u[0]!]: { body: SPLIT_ADDRESS_MD } }),
 };
 export const readmeCrateName = (label: string): string => `fixture_readme_${label}`;
 export const README_LINK_ONLY_CRATE = readmeCrateName('link_only_override');

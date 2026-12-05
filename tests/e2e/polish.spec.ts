@@ -118,6 +118,15 @@ test('P5 benign README: button after JS, click copies the RAW markdown (not HTML
   await ctx.close();
 });
 
+test('P2 home: the as-of dates in the facets and recent sections are <time> with a UTC title', async ({ page }) => {
+  await page.goto(FIX);
+  for (const id of ['facets', 'recent']) {
+    const t = page.locator(`section[aria-labelledby="${id}"] p time`);
+    await expect(t).toHaveCount(1);
+    await expect(t).toHaveAttribute('title', TITLE);
+  }
+});
+
 test('P5 raw copies never carry a non-reserved address, and exist only for markdown READMEs', async ({ page }) => {
   const idx = gen('readme-md.json') as Record<string, string[]>;
   expect(Object.keys(idx).length).toBeGreaterThan(0);
@@ -134,6 +143,31 @@ test('P5 raw copies never carry a non-reserved address, and exist only for markd
     }
   }
   expect(checked).toBeGreaterThan(0);
+});
+
+test('P5 README with an address split by inline HTML: rendered, but no raw copy, no index entry, no button', async ({ page }) => {
+  const c = byLabel('split_address');
+  const idx = gen('readme-md.json') as Record<string, string[]>;
+  expect(Object.hasOwn(idx, c)).toBe(false);
+  const commit = status.crates[c]!.commit!;
+  expect((await page.request.get(`${FIX}readme-md/${c}/${commit}.md`)).status()).toBe(404);
+  await page.goto(crateUrl(c));
+  await expect(page.locator('[data-readme]')).toHaveCount(1);
+  await expect(page.locator('[data-copy-md]')).toHaveCount(0);
+  expect(emailHits(await page.content())).toEqual([]);
+});
+
+test('P5 gate: every published raw copy, scanned with the dist email detector, is clean (all sites)', async ({ page }) => {
+  void page;
+  const { readdirSync } = await import('node:fs');
+  let n = 0;
+  for (const dir of ['dist', '.fixture-build/dist']) {
+    for (const crate of readdirSync(`${dir}/readme-md`)) for (const f of readdirSync(`${dir}/readme-md/${crate}`)) {
+      expect(emailHits(readFileSync(`${dir}/readme-md/${crate}/${f}`, 'utf8')), `${dir}/${crate}/${f}`).toEqual([]);
+      n++;
+    }
+  }
+  expect(n).toBeGreaterThan(0);
 });
 
 test('P5 text-only README: no button', async ({ page }) => {

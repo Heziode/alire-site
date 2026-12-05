@@ -154,9 +154,9 @@ test('loadCrateCi: every unusable tree degrades with its own reason, never throw
     mkdirSync(join(root, 'nostatus'));
     none(join(root, 'nostatus'), 'the synced tree has no status/ directory');
     tree(join(root, 'nomarker'), null);
-    none(join(root, 'nomarker'), `snapshot date marker ${SNAPSHOT_MARKER} is missing or not an RFC 3339 UTC instant`);
+    none(join(root, 'nomarker'), `snapshot date marker ${SNAPSHOT_MARKER} is missing or not an RFC 3339 UTC instant (a sync that failed or was interrupted leaves none)`);
     tree(join(root, 'badmarker'), '2026-02-30T00:00:00Z');
-    none(join(root, 'badmarker'), `snapshot date marker ${SNAPSHOT_MARKER} is missing or not an RFC 3339 UTC instant`);
+    none(join(root, 'badmarker'), `snapshot date marker ${SNAPSHOT_MARKER} is missing or not an RFC 3339 UTC instant (a sync that failed or was interrupted leaves none)`);
     // a format change: entries exist but none parses -> degraded, not "no results"
     const warns: string[] = [];
     mkdirSync(join(root, 'junk', 'status', 'zz'), { recursive: true });

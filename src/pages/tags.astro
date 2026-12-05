@@ -1,20 +1,25 @@
 ---
-// /tags.html — every tag with its crate count; each links to the search with `#tag` (AND grammar).
+// /tags.html — every tag with its crate count; each links to its static page /tags/<tag>.html (D-J18).
+// A tag with no page (not URL-safe, see src/lib/tags.ts) falls back to the search deep link, never to a broken URL.
 import Base from '../layouts/Base.astro';
 import crates from '../generated/crates.json';
 import { rootPrefix } from '../lib/paths';
+import { groupByTag, refineHref } from '../lib/tags';
 
 const r = rootPrefix(Astro.url.pathname);
-const counts = new Map<string, number>();
-for (const c of crates as any[]) for (const t of c.tags) counts.set(t.toLowerCase(), (counts.get(t.toLowerCase()) ?? 0) + 1);
-const tags = [...counts].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+const { tags: grouped, skipped } = groupByTag(crates as any[]);
+const unsafe = skipped.map((t) => ({ raw: t, n: (crates as any[]).filter((c) => c.tags.includes(t)).length }));
+const items = [
+  ...grouped.map((g) => ({ label: g.slug, n: g.crates.length, href: `${r}tags/${g.slug}.html` })),
+  ...unsafe.map((u) => ({ label: u.raw, n: u.n, href: refineHref(r, u.raw) })),
+];
 ---
-<Base title="Tags — Alire" description={`All ${tags.length} tags used by crates in the Alire index.`} wide>
+<Base title="Tags — Alire" description={`All ${items.length} tags used by crates in the Alire index.`} wide>
   <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Tags</h1>
-  <p class="mb-6 text-muted-foreground">{tags.length} tags. Combine several in the search box: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
-  <ul class="flex flex-wrap gap-2">
-    {tags.map(([t, n]) => (
-      <li><a class="tag-chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm hover:border-primary" href={`${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t} <span class="text-muted-foreground">{n}</span></a></li>
+  <p class="mb-6 text-muted-foreground">{items.length} tags. Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}search.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
+  <ul class="flex flex-wrap gap-2" data-testid="tag-list">
+    {items.map((it) => (
+      <li><a class="tag-chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm hover:border-primary" href={it.href}>#{it.label} <span class="text-muted-foreground">{it.n}</span></a></li>
     ))}
   </ul>
 </Base>

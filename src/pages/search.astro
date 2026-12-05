@@ -29,7 +29,7 @@ const code = 'font-mono';
   </details>
   <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./search.html" facets />
   <noscript>
-    <p class="border-border bg-card mb-4 rounded-md border p-4">Searching and filtering need JavaScript. Without it, browse <a class="underline" href={`${r}crates.html`}>the full crate list</a> (the first page is below) or the <a class="underline" href={`${r}tags.html`}>tags</a>.</p>
+    <p class="border-border bg-card mb-4 rounded-md border p-4">Searching and filtering need JavaScript. Without it, browse <a class="underline" href={`${r}crates.html`}>the full crate list</a> (the first page is below) or the <a class="underline" href={`${r}tags.html`}>tag pages</a>, one static list of crates per tag.</p>
   </noscript>
   <StaticList id="crates-static" crates={crates} page={1} rel="./" />
 </Base>

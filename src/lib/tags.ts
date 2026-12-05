@@ -1,0 +1,53 @@
+/**
+ * Tag pages (/tags/<slug>.html): one static page per tag of the index (D-J18).
+ *
+ * Alire tags are lowercase [a-z0-9-] words; the search lowercases them (src/lib/search/facets.ts), and so does this
+ * module, so `Ada` and `ada` are one page. The slug IS the lowercased tag: that keeps `#<tag>` and the URL the same
+ * word. A tag whose lowercased form is not a URL-safe word is never turned into a path: it is returned in `skipped`
+ * (the caller warns at build time) and its link stays the search deep link.
+ */
+export const TAG_SLUG = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The slug of a tag, or null when the tag cannot be a URL path segment (empty, `../x`, `<script>`, unicode, ...). */
+export function tagSlug(tag: string): string | null {
+  const s = tag.trim().toLowerCase();
+  // `index` is the legacy /tags/ meta-refresh stub (public/tags/index.html): a page of that name would shadow it.
+  return TAG_SLUG.test(s) && s !== RESERVED ? s : null;
+}
+const RESERVED = 'index';
+
+export interface TagCrate { name: string; description: string | null }
+export interface TagGroup { slug: string; crates: TagCrate[] }
+export interface TagIndex {
+  /** One entry per slug, sorted by slug (code-unit order); crates sorted by name, each crate once. */
+  tags: TagGroup[];
+  /** Raw tags that have no page, sorted and deduplicated. */
+  skipped: string[];
+}
+
+export function groupByTag(crates: { name: string; description?: string | null; tags: string[] }[]): TagIndex {
+  const bySlug = new Map<string, Map<string, TagCrate>>();
+  const skipped = new Set<string>();
+  for (const c of crates) {
+    for (const raw of c.tags) {
+      const slug = tagSlug(raw);
+      if (slug === null) { skipped.add(raw); continue; }
+      let members = bySlug.get(slug);
+      if (!members) bySlug.set(slug, (members = new Map()));
+      members.set(c.name, { name: c.name, description: c.description ?? null });
+    }
+  }
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    tags: [...bySlug].sort((a, b) => cmp(a[0], b[0])).map(([slug, m]) => ({ slug, crates: [...m.values()].sort((a, b) => cmp(a.name, b.name)) })),
+    skipped: [...skipped].sort(cmp),
+  };
+}
+
+/** Warns once per build, from the page that owns the tag list. Never throws: an odd tag must not block the deploy. */
+export function warnSkipped(skipped: string[]): void {
+  if (skipped.length) console.warn(`tags: ${skipped.length} tag(s) without a page (not URL-safe): ${skipped.map((t) => JSON.stringify(t)).join(', ')}`);
+}
+
+/** Deep link to the search page holding `#<tag>` (the "Refine this search" link). `r` is the root prefix. */
+export const refineHref = (r: string, tag: string) => `${r}search.html?q=${encodeURIComponent('#' + tag)}`;

@@ -113,6 +113,14 @@ jobs:
         with:
           name: snapshot
           path: snapshot
+      - name: Degraded features written by the build (src/generated/degraded.json, absent = nothing to report)
+        run: |
+          mkdir -p degraded
+          if [ -f src/generated/degraded.json ]; then cp src/generated/degraded.json degraded/degraded.json; else echo '[]' > degraded/degraded.json; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: degraded
+          path: degraded
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
@@ -167,7 +175,7 @@ jobs:
 
   # Degraded features and planned alerts (also on success: `degraded` issues do not fail the build, S6).
   report:
-    needs: fetch
+    needs: [fetch, build]
     if: always() && needs.fetch.outputs.deploy != ''
     runs-on: ubuntu-latest
     permissions:
@@ -186,6 +194,16 @@ jobs:
           name: plan
           path: work/out
       - run: node scripts/ops/alert.mjs plan work/out/plan.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # One `degraded` issue per feature from the build's own list (only when the build ran).
+      - if: needs.build.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: degraded
+          path: work/degraded
+      - if: needs.build.result == 'success'
+        run: node scripts/ops/alert.mjs degraded work/degraded/degraded.json
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

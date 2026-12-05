@@ -96,6 +96,8 @@ test('build.yml: triggers, per-job permissions (doc 11:238-257), alert is `if: f
   assert.match(j.build, /scripts\/ops\/size-budget\.mjs dist/);
   assert.match(j.build, /npm run test:unit/);
   assert.match(j.alert, /needs: \[fetch, build, deploy, snapshot, report\]/);
+  assert.match(j.build, /src\/generated\/degraded\.json/);
+  assert.match(j.report, /alert\.mjs degraded work\/degraded\/degraded\.json/);
   assert.match(j.snapshot, /github-actions\[bot\]/);
   assert.match(j.snapshot, /git push origin data/);
 });

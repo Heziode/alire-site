@@ -1,0 +1,138 @@
+# RUNBOOK
+
+Operations of the Alire crate registry site. Roles: PO (product owner), BO (build owner); either can act alone in an
+emergency, the incident restore needs both. Names and logins live in `config/ops.toml` (the values marked
+`TODO-human` there must be replaced before anything below is enabled).
+
+Nothing in this file has been executed against GitHub by the agent that wrote it. Rehearse it (section 2) before the
+cut-over.
+
+## 0. Before first enabling the workflows (one time, human)
+
+1. Replace every `TODO-human` value in `config/ops.toml` (PO, BO, at least two org owners).
+2. Verify the pinned SHAs of `actions/download-artifact`, `actions/upload-pages-artifact` and `actions/deploy-pages`
+   in `.github/workflows/*.yml` against the upstream release tags (they were written offline). Keep every action
+   pinned to a full commit SHA.
+3. Set the docs list URL in `config/ops.toml` (`upstream.docs_list_url`) when the docs feature is wired; empty means
+   "not wired".
+4. Until the cut-over, point `upstream.live_meta_url` at the preview URL; step 6 of the cut-over switches it to
+   `https://alire.ada.dev/api/v1/meta.json`.
+5. Create the `data` branch protections described in `ops/ruleset.json` (reviewed PR only on `main`, only
+   `github-actions[bot]` may push `data`, no force-push). The first `build` run creates `data`.
+
+## 1. Re-enable workflows first
+
+GitHub disables scheduled workflows after 60 days without repository activity. If the site banner is amber or red and
+nobody knows why, do this before anything else:
+
+1. Repository, Actions tab: if a banner says scheduled workflows are disabled, press "Enable".
+2. For each of `build`, `watchdog`: Actions, select the workflow, "Enable workflow" if it shows as disabled.
+3. Run `build` with "Run workflow" (branch `main`). A green run proves the chain: fetch, build, deploy, snapshot.
+4. The `snapshot` job commits to the `data` branch, which counts as activity and restarts the 60-day clock.
+
+## 2. BO rehearsal (acceptance criterion 6: PENDING HUMAN)
+
+The BO performs this alone, using only this file. The PO observes and may not help. Record start and end times.
+
+| # | Step | Expected result |
+|---|------|-----------------|
+| 1 | Disable `build` (Actions, workflow menu, "Disable workflow"), then re-enable it using section 1 | `build` shows enabled again |
+| 2 | Re-run the last deploy: Actions, last successful `build` run, "Re-run all jobs" | all jobs green, site unchanged |
+| 3 | Emergency rebuild (GR-07): Actions, `build`, "Run workflow", branch `main` | a new run starts and goes green; `meta.json` `built_at` is new |
+| 4 | Look at the alert path: open the issue list filtered by label `site-build-failing` | you know where L2 issues appear and who they are assigned to |
+| 5 | Incident drill (section 5) on the fixture, publish and restore | status page served, then normal site back |
+
+Criterion 6 is met only when the BO finished steps 1 to 3 without help. Write "done, BO, no PO help, <elapsed>" in the
+decision log. The agent that wrote this file marks criterion 6 "pending human".
+
+## 3. Alerts (who opens what)
+
+All alerts are issues in this repository, opened by `github-actions[bot]`, found by label AND author (never by title).
+An issue with the right labels written by anyone else is ignored by the automation.
+
+| Label | Raised by | Meaning | What to do |
+|-------|-----------|---------|------------|
+| `site-build-failing` + `alert` | `build` alert job, plan step | The build failed or the index failed validation; the previous deployment stays live | Open the run linked in the issue. Index problem: fix upstream or wait; if the index has deletions and unparseable manifests see section 5. Otherwise fix and re-run `build`. Close the issue when green |
+| `site-stale` (+ `red` after 7 days) | `watchdog` | Live `meta.json` older than 36 h (amber) or 7 d (red, org owners mentioned) | Check `build` runs; section 1 first |
+| `degraded` + `degraded:<feature>` | `build` report job | An upstream (alr releases, docs list, pending PR list) failed repeatedly; the site shows the last good dated value | Check the upstream. The site keeps building. Close when recovered |
+| `index-branch` | `build` report job | A new index branch was announced but was not followed (parse failure or crate count outside +-10 %) | Inspect the branch; to adopt it deliberately, edit `index_branch` in `config/ops.toml` |
+| `info` + `index-branch-followed` | `build` report job | A new index branch was followed automatically | Read and close |
+| `domain-expiry` | `watchdog` weekly | `ada.dev` expires within 60 days | Ask the DNS custodian to renew |
+| `quarterly-checklist` | `watchdog`, 1st of Jan/Apr/Jul/Oct | L6 | PO and BO each comment with the measured hours, tick the items, close |
+
+Upstream outage rule: any upstream change that stops index data reaching the site for more than 36 hours is a design
+defect: fix the generator, do not only add a line here.
+
+## 4. Quarterly checklist (L6)
+
+Both PO and BO comment on the issue with hours spent on operations in the quarter, then confirm: workflows enabled and
+last 30 days green; `ops/ruleset.json` still matches the repository settings; alert issues acknowledged within 72 h;
+`config/ops.toml` owners are still the right people; the section 2 rehearsal is repeated by whoever did not do it last.
+
+## 5. Incident procedure (acceptance criterion 22; BO performs it from this file alone)
+
+When to use it: the index holds deletions AND unparseable manifests (or any state where serving crate data would be
+wrong) and the normal build refuses to deploy. The plan step says so in the L2 issue ("consider the incident site").
+Use it only on a human decision.
+
+Publish (record the start time):
+
+1. Open (or use) the L2 issue and note its number, say `#N`.
+2. Actions, `deploy-incident`, "Run workflow": mode `publish`, issue `N`, since = the UTC start of the incident,
+   e.g. `2026-12-05T10:00:00Z`.
+3. The workflow takes the former crate names from `crates.txt` on the `data` branch, copies the hand-written
+   `incident/status.html` to `/`, `/crates.html`, `/tags.html`, `/404.html` and, for every former crate,
+   `/crates/<name>.html` and `/crates/<name>/index.html`, runs the date, claims and third-party linters, and deploys.
+4. Verify: open one former crate URL. It must show the dated status page, with no crate list, no search, no install
+   command and no badge text.
+5. Write the incident elapsed time (start to verified) in the decision log.
+
+Restore (after the cause is fixed and a normal build would pass):
+
+1. The OTHER operator (not the one who will press the button) comments on the incident issue with a line starting
+   with `ACK` (capital letters), for example `ACK: index repaired, build verified on the fork`.
+2. Actions, `deploy-incident`, "Run workflow": mode `restore`, issue `N`. The workflow refuses unless an ACK from the
+   other operator exists; then it starts `build`.
+3. Verify the live `meta.json` `built_at` is new and a crate page is back. Close the incident issue.
+4. Record the restore elapsed time. Both times go into the decision log.
+
+If the workflow cannot run (Actions down): disable the Pages deployment by unpublishing the site only after removing
+nothing from DNS (rule R12: never remove the DNS record before unpublishing); escalate to an org owner.
+
+## 6. Cut-over checklist (all human; the agent executed none)
+
+Production stays on increment 0 until every item is done, in order. Stopping at any point is safe: until step 6 the old
+site keeps serving every legacy URL.
+
+1. `ada.dev` is verified as a Pages domain for the org (one TXT record) and "Enforce HTTPS" is on (R12; there is no
+   default, record the setting).
+2. The output-encoding contract is green (criterion 8: autoescape unit test, `npm run lint:dist`, CSP, hostile fixtures).
+3. The 90-day gate criteria (a) to (c) are met: alerts acknowledged within 72 h; one quarterly checklist closed by PO
+   and BO with hours; one real BO recovery.
+4. The D4(1) outcome is recorded in the decision log.
+5. The BO rehearsal (section 2) was completed without PO help.
+6. Switch the Pages source to GitHub Actions (or merge to `main`), and set `upstream.live_meta_url` in
+   `config/ops.toml` to `https://alire.ada.dev/api/v1/meta.json`.
+7. Confirm the `GH_PAGES_UPDATE` secret is deleted.
+
+## 7. Retirement (takedown) stub
+
+Any org owner can retire the catalog in 30 minutes or less. Disable the schedules (`build` and `watchdog`: Actions,
+"Disable workflow"), replace the site banner with the text below, keep every URL and the DNS binding, and keep
+`deploy-incident` for the static page:
+
+> This catalog was last generated on `<date>`. Use `alr search` for live data.
+
+Steps: (1) disable `build` and `watchdog`; (2) run `deploy-incident` mode `publish` with since = `<date>` and a short
+issue describing the retirement (the status page carries the dated notice and keeps every crate URL answering);
+(3) leave the DNS record in place; (4) record the date and who did it. Re-activating is section 1 plus
+`deploy-incident` mode `restore`.
+
+## 8. Reference
+
+- Workflows: `.github/workflows/build.yml` (every 3 h at minute 17, on dispatch, on push to `main`),
+  `watchdog.yml` (hourly at minute 7), `deploy-incident.yml` (manual only). Top-level `permissions: {}`, per-job least
+  privilege, no secrets, every action pinned to a commit SHA.
+- Scripts: `scripts/ops/` (`alert.mjs`, `plan.mjs`, `watchdog.mjs`, `index-probe.mjs`, `build-incident.mjs`,
+  `ack.mjs`, `size-budget.mjs`); linters in `tools/`; thresholds in `config/thresholds.toml`.
+- Local checks: `npm run lint:dist` (after `npm run build`), `npm run test:unit` (ops tests are mocked).

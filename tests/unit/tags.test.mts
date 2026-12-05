@@ -100,3 +100,21 @@ test('tag page template: escaped description, masked address, relative links, si
   const one = await container.renderToString(page, { props: { group: { slug: 'x', crates: [{ name: 'only', description: null }] } }, request: new Request('http://localhost/tags/x.html') });
   assert.match(one, /data-testid="tag-count"[^>]*>1 crate · /);
 });
+
+test('crate page: tag chips link to the tag page, an unpaged tag keeps the search link; a README/source URL holding an address is a non-link fallback (dette/007 c)', async () => {
+  const MAIL = 'jo@acme-mail.io';
+  const crates = JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as any[];
+  const hal = crates.find((c) => c.name === 'hal');
+  assert.ok(hal, 'src/generated/crates.json has hal (run npm run build first)');
+  const bad = `${MAIL}`;
+  const latest = { ...hal.versions[0], origin: { ...hal.versions[0].origin, readme_href: `https://h.io/u/${MAIL}/README.md`, source_href: `https://h.io/u/${MAIL}.git`, source_link: true } };
+  const synthetic = { ...hal, tags: ['Embedded', 'bad tag', bad], versions: [latest, ...hal.versions.slice(1)] };
+  const page = (await server.ssrLoadModule('/src/pages/crates/[name].astro')).default;
+  const html = await container.renderToString(page, { props: { crate: synthetic, tombstone: null }, request: new Request('http://localhost/crates/hal.html') });
+  assert.match(html, /<a [^>]*href="\.\.\/tags\/embedded\.html"[^>]*>#Embedded<\/a>/);
+  assert.match(html, /<a [^>]*href="\.\.\/crates\.html\?q=%23bad%20tag"[^>]*>#bad tag<\/a>/);
+  assert.ok(!/href="[^"]*acme-mail/.test(html), 'no link holds the address');
+  assert.deepEqual(emailHits(html), [], 'no plaintext address');
+  assert.match(html, /README at pinned commit: <span class="break-all"[^>]*>https:<button[^>]*data-email-obf=/);
+  assert.match(html, /source: https:<button[^>]*data-email-obf=/);
+});

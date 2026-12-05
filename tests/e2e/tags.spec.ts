@@ -112,3 +112,19 @@ for (const th of themes) {
     }
   });
 }
+
+test('crate page tag chips resolve to existing dist/tags files (structural)', () => {
+  const pages = ['crates/hal.html', 'crates/gnatcoll.html'];
+  let seen = 0;
+  for (const p of pages) {
+    const html = readFileSync(`dist/${p}`, 'utf8');
+    for (const m of html.matchAll(/<a [^>]*class="tag-chip[^"]*"[^>]*href="([^"]+)"|<a [^>]*href="([^"]+)"[^>]*class="tag-chip[^"]*"/g)) {
+      const href = m[1] ?? m[2]!;
+      if (!href.includes('tags/')) continue; // @login chips link to the search
+      const file = href.replace(/^\.\.\//, '');
+      expect(readdirSync('dist/tags'), `${p} -> ${href}`).toContain(file.replace(/^tags\//, ''));
+      seen++;
+    }
+  }
+  expect(seen).toBeGreaterThan(0);
+});

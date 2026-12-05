@@ -72,16 +72,19 @@ test('benign README on the crate page: frame, structure, links pinned to the com
 test('benign README, aria snapshot of the README region', async ({ page }) => {
   await page.goto(url(byLabel('benign')));
   await expect(page.locator('[data-readme]')).toMatchAriaSnapshot(`
-    - paragraph: /^README from https:\\/\\/github\\.com\\/\\S+@[0-9a-f]{12}, written by the author, not checked by Alire\\.$/
+    - paragraph:
+      - text: /^README from https:\\/\\/github\\.com\\/\\S+@$/
+      - code: /^[0-9a-f]{12}$/
+      - text: ", written by the author, not checked by Alire."
     - heading "Fixture Project" [level=3]
     - paragraph:
       - text: A short intro with
       - strong: bold
-      - text: /, /
+      - text: ","
       - emphasis: italic
-      - text: /, /
+      - text: ","
       - code: inline code
-      - text: /, a /
+      - text: ", a"
       - link "relative link":
         - /url: /^https:\\/\\/github\\.com\\/.+\\/blob\\/[0-9a-f]{40}\\/docs\\/guide\\.md$/
       - text: and an
@@ -89,7 +92,7 @@ test('benign README, aria snapshot of the README region', async ({ page }) => {
         - /url: "#user-content-usage"
       - text: .
     - heading "Usage" [level=4]
-    - code: /with Ada\\.Text_IO;/
+    - code: with Ada.Text_IO; procedure Main is begin Ada.Text_IO.Put_Line ("hello"); end Main;
     - table:
       - rowgroup:
         - row "Feature Supported":
@@ -106,7 +109,8 @@ test('benign README, aria snapshot of the README region', async ({ page }) => {
       - listitem: "[x] a checked item"
       - listitem: "[ ] an open item"
     - paragraph:
-      - link "logo"
+      - link "logo":
+        - /url: /^https:\\/\\/github\\.com\\/.+\\/blob\\/[0-9a-f]{40}\\/docs\\/logo\\.png$/
     - paragraph:
       - text: "Contact:"
       - button "Show email"

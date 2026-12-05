@@ -16,6 +16,7 @@ import {
   loadIndex,
   parseQuery,
   parseQueryFull,
+  readQueryParam,
   readSortParam,
   search,
   withoutSortQualifier,
@@ -298,4 +299,41 @@ test('clicking a facet = editing the query (grammar is the source of truth)', ()
   const f = computeFacets(search(ms, docs, '#embedded')).tags.find((x) => x.value === 'spark')!;
   assert.equal(names(toggleTerm('#embedded', facetTerm('tags', 'spark'))).length, f.count);
   assert.ok(f.count < base.length);
+});
+
+// ---- inherited Object.prototype members must never be vocabulary ----
+test('constructor / __proto__ / toString / hasOwnProperty / valueOf degrade to free text for every qualifier', () => {
+  for (const name of ['is', 'state', 'sort']) {
+    for (const v of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+      const q = `${name}:${v}`;
+      let p!: ReturnType<typeof parseQueryFull>;
+      assert.doesNotThrow(() => { p = parseQueryFull(q); }, q);
+      assert.deepEqual(p, { text: q, tags: [], logins: [], notTags: [], depends: [], targets: [], is: [], states: [] }, q);
+      assert.equal(Object.hasOwn(p, 'sort'), false, q);
+      assert.deepEqual(names(q), [], q); // free text matching nothing, no throw, no filter applied
+    }
+  }
+  // depends:/target: take any value; the inherited names are plain strings there
+  for (const v of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    assert.deepEqual(parseQueryFull(`depends:${v}`).depends, [v.toLowerCase()]);
+    assert.deepEqual(parseQueryFull(`target:${v}`).targets, [v.toLowerCase()]);
+    assert.deepEqual(names(`depends:${v}`), []);
+    assert.deepEqual(names(`target:${v}`), []);
+  }
+  // legitimate values next to them still work
+  assert.deepEqual(parseQueryFull('state:constructor state:active sort:valueOf sort:new').states, ['stable', 'prerelease']);
+  assert.equal(parseQueryFull('sort:__proto__ sort:new').sort, 'updated');
+});
+
+test('the same values arriving from a URL (?q= / ?sort=) do not throw or select anything', () => {
+  for (const v of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    assert.equal(readSortParam(`?sort=${v}`), undefined, v);
+    for (const name of ['is', 'state', 'sort']) {
+      const q = readQueryParam(`?q=${name}%3A${v}`);
+      assert.equal(q, `${name}:${v}`);
+      assert.equal(parseQueryFull(q).text, q);
+      assert.doesNotThrow(() => search(ms, docs, q, readSortParam(`?sort=${v}`)));
+      assert.equal(effectiveSort(q, 'relevance'), 'relevance');
+    }
+  }
 });

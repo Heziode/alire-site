@@ -3,6 +3,7 @@
   import { Input } from '../../lib/components/ui/input/index.ts';
   import {
     allDocs,
+    parseQueryFull,
     loadIndex,
     withoutSortQualifier,
     readQueryParam,
@@ -71,8 +72,24 @@
   ];
   const FACET_LIMIT = 12;
   let expanded = $state<Record<string, boolean>>({});
-  const facetData = $derived(facets && status === 'ready' ? computeFacets(results) : null);
-  // The first FACET_LIMIT values plus every value already in the query (so an active facet never disappears); the rest is behind "Show all".
+  const rawFacets = $derived(facets && status === 'ready' ? computeFacets(results) : null);
+  // Values already in the query always render (pressed, count 0 when no result has them), so an empty result set
+  // never takes the controls away: the user can always un-press.
+  const facetData = $derived.by(() => {
+    if (!rawFacets) return null;
+    const p = parseQueryFull(query);
+    const chosen: Record<FacetGroup, string[]> = { tags: p.tags, is: p.is, target: p.targets, state: p.states };
+    const out = {} as typeof rawFacets;
+    for (const g of GROUPS) {
+      const list = [...rawFacets[g.key]];
+      for (const v of new Set(chosen[g.key])) {
+        if (hasTerm(query, facetTerm(g.key, v)) && !list.some((f) => f.value === v)) list.push({ value: v, count: 0 });
+      }
+      out[g.key] = list;
+    }
+    return out;
+  });
+  // The first FACET_LIMIT values plus every value already in the query; the rest is behind "Show all".
   const showFacets = $derived(!!facetData && GROUPS.some((g) => facetData[g.key].length > 0));
   const shownFacets = (g: FacetGroup) => {
     const all = facetData ? facetData[g] : [];

@@ -283,3 +283,40 @@ test('root deployment: search.html works at /', async ({ page }) => {
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('target', 'arm')));
   w.assertClean();
 });
+
+test('selected facets stay (pressed, count 0) when the result set is empty, and un-pressing restores results', async ({ page }) => {
+  // two tags no crate has together, found in the build's own index.json (no literals)
+  const idx = await (await page.request.get(SUB + 'api/v1/index.json')).json();
+  const sets = new Map<string, Set<string>>();
+  for (const c of idx.crates as { name: string; tags: string[] }[]) for (const t of c.tags) (sets.get(t.toLowerCase()) ?? sets.set(t.toLowerCase(), new Set()).get(t.toLowerCase())!).add(c.name);
+  const top = [...sets.entries()].sort((a, b) => b[1].size - a[1].size || (a[0] < b[0] ? -1 : 1)).slice(0, 12).map(([t]) => t);
+  let pair: [string, string] | undefined;
+  for (const a of top) for (const b of top) if (!pair && a < b && ![...sets.get(a)!].some((n) => sets.get(b)!.has(n))) pair = [a, b];
+  expect(pair, 'the index has two frequent tags with no crate in common').toBeTruthy();
+  const [a, b] = pair!;
+  await page.goto(SUB + 'search.html?q=' + encodeURIComponent(`#${a}`));
+  const box = await hydrated(page);
+  await box.fill(`#${a} #${b}`); // #b is not offered inside #a (count 0), so it is typed
+  await box.press('Enter');
+  await expect(page.getByTestId('result-count')).toHaveText('0 crates');
+  for (const t of [a, b]) {
+    const f = facet(page, new RegExp(`^#${t} 0 crates$`));
+    await expect(f).toBeVisible();
+    await expect(f).toHaveAttribute('aria-pressed', 'true');
+  }
+  await facet(page, new RegExp(`^#${b} 0 crates$`)).click();
+  await expect(page.getByTestId('result-count')).toHaveText(crates(sets.get(a)!.size));
+  await expect(facet(page, new RegExp(`^#${a} ${sets.get(a)!.size} crates$`))).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('inherited-property qualifier values in a shared link degrade to text and the island keeps working', async ({ page }) => {
+  const w = watch(page, SUB);
+  for (const q of ['state:constructor', 'sort:__proto__', 'is:toString', 'state:hasOwnProperty']) {
+    await page.goto(SUB + 'search.html?q=' + encodeURIComponent(q));
+    const box = await hydrated(page);
+    await expect(box).toHaveValue(q);
+    await expect(page.getByTestId('result-count')).toHaveText('0 crates');
+    await expect(facets(page)).toHaveCount(0); // nothing selected, nothing to show for an empty set
+  }
+  w.assertClean();
+});

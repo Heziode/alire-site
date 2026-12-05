@@ -57,6 +57,9 @@ export const SORT_QUALIFIER: Readonly<Record<string, SortKey>> = {
 /** `state:` aliases: a query value that stands for several doc states. */
 export const STATE_ALIASES: Readonly<Record<string, readonly string[]>> = { active: ['stable', 'prerelease'] };
 
+/** Own-property lookup: vocabularies are plain objects, and `constructor`/`__proto__`/`toString` must not resolve to inherited members. */
+const own = <T>(o: Readonly<Record<string, T>>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
+
 const QUALIFIERS = new Set(['depends', 'target', 'is', 'state', 'sort']);
 
 /** Full parse. Never throws. */
@@ -95,19 +98,19 @@ function applyQualifier(out: FullQuery, term: string): boolean {
       out.targets.push(value);
       return true;
     case 'is': {
-      const f = IS_ALIASES[value] ?? value;
+      const f = own(IS_ALIASES, value) ?? value;
       if (!IS_FLAGS.includes(f)) return false;
       out.is.push(f);
       return true;
     }
     case 'state': {
-      const s = STATE_ALIASES[value] ?? (STATES.includes(value) ? [value] : null);
+      const s = own(STATE_ALIASES, value) ?? (STATES.includes(value) ? [value] : null);
       if (!s) return false;
       out.states.push(...s);
       return true;
     }
     default: {
-      const k = SORT_QUALIFIER[value];
+      const k = own(SORT_QUALIFIER, value);
       if (!k) return false;
       out.sort = k; // the last valid sort: wins
       return true;

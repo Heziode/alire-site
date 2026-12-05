@@ -1,0 +1,211 @@
+# Scheduled build and deploy (doc 11:238-257). No secrets: only the workflow GITHUB_TOKEN, least privilege per job.
+# Public repository assumed: fetch/alert check out with no `contents` permission (anonymous read of a public repo).
+# Action pins: checkout/setup-node/upload-artifact are the pins already used by ci.yml. download-artifact,
+# upload-pages-artifact and deploy-pages were written OFFLINE from memory: a human must verify each SHA against the
+# upstream tag before enabling this workflow (RUNBOOK.md, cut-over step 0).
+name: build
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  # Clone the index, GET the upstreams (unauthenticated), validate, decide (scripts/ops/plan.mjs).
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {}
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Load previous state from the data branch
+        run: |
+          mkdir -p work/out
+          rc=0
+          git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
+          case "$rc" in
+            0) git fetch --quiet --depth 1 origin data && git show FETCH_HEAD:state.json > work/state.json ;;
+            2) echo '{}' > work/state.json ;;   # first run: no data branch yet
+            *) echo "git ls-remote failed with $rc" >&2; exit "$rc" ;;
+          esac
+      - name: Fetch upstreams (alr releases, docs list)
+        run: node scripts/ops/fetch-upstreams.mjs work/upstream.json
+      - name: Sync the alire-index (full history for merge dates)
+        run: |
+          branch=$(node scripts/ops/plan.mjs --print-branch --state work/state.json)
+          scripts/sync-index.sh work/index "$branch" 100000
+      - name: Plan (validate index, follow announced branch, degrade table)
+        id: plan
+        run: node scripts/ops/plan.mjs --state work/state.json --upstream work/upstream.json --index-dir work/index --candidate-dir work/candidate --out work/out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: plan
+          path: work/out
+          if-no-files-found: ignore
+      - name: Stop when the plan says do not deploy (L2 alert follows)
+        if: steps.plan.outputs.deploy != 'true'
+        run: |
+          echo "plan: deploy=false, see the plan artifact" >&2
+          exit 1
+      - name: Package the index for the build job
+        run: |
+          mv "${{ steps.plan.outputs.index_dir }}" work/alire-index
+          tar czf work/index.tgz -C work alire-index
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: index
+          path: work/index.tgz
+
+  build:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: index
+          path: work
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: plan
+          path: work/out
+      - run: mkdir -p ../.cache && tar xzf work/index.tgz -C ../.cache
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:unit
+      - name: Lints (dates, claims, third-party, sinks)
+        run: npm run lint:dist
+      - name: Size budget
+        run: node scripts/ops/size-budget.mjs dist
+      - name: Snapshot files for the data branch
+        run: |
+          mkdir -p snapshot
+          cp dist/api/v1/meta.json snapshot/meta.json
+          cp work/out/state.json snapshot/state.json
+          jq -r '.crates[].name' dist/api/v1/index.json > snapshot/crates.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapshot
+          path: snapshot
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+
+  # L5 keep-alive and state: commit meta.json, state.json, crates.txt to the `data` branch as github-actions[bot].
+  snapshot:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: snapshot
+          path: snapshot
+      - name: Commit to the data branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rc=0
+          git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
+          case "$rc" in
+            0) git fetch --quiet --depth 1 origin data && git switch --quiet -C data FETCH_HEAD ;;
+            2) git switch --quiet --orphan data && git rm -rfq . ;;
+            *) echo "git ls-remote failed with $rc" >&2; exit "$rc" ;;
+          esac
+          cp snapshot/meta.json snapshot/state.json snapshot/crates.txt .
+          day=$(date -u +%Y-%m-%d)
+          mkdir -p "snapshots/$day"
+          [ -e "snapshots/$day/meta.json" ] || cp snapshot/meta.json "snapshots/$day/meta.json"
+          git add meta.json state.json crates.txt snapshots
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -q -m "data: snapshot $(date -u +%Y-%m-%dT%H:%M:%SZ)"; fi
+          git push origin data
+
+  # Degraded features and planned alerts (also on success: `degraded` issues do not fail the build, S6).
+  report:
+    needs: fetch
+    if: always() && needs.fetch.outputs.deploy != ''
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: plan
+          path: work/out
+      - run: node scripts/ops/alert.mjs plan work/out/plan.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # L2: any failure opens (or updates) exactly one `site-build-failing` issue assigned to PO+BO.
+  alert:
+    needs: [fetch, build, deploy, snapshot, report]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/ops/alert.mjs build-failing --run-url "$RUN_URL"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

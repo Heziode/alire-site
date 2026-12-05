@@ -1,0 +1,100 @@
+# Incident site (criterion 22, doc 11:270-272). Manual only. `publish` replaces the live site with the hand-written
+# incident/ status page (every former crate URL answers with it); `restore` re-runs build.yml, but only when the OTHER
+# operator acknowledged the incident issue (a comment starting with ACK). No secrets: workflow GITHUB_TOKEN only.
+# Action pins: see the note in build.yml (upload-pages-artifact, deploy-pages need human verification).
+name: deploy-incident
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: publish the incident site, or restore the normal site
+        type: choice
+        options: [publish, restore]
+        required: true
+      issue:
+        description: incident issue number
+        type: string
+        required: true
+      since:
+        description: "incident start, UTC, e.g. 2026-12-05T10:00:00Z (publish only)"
+        type: string
+        required: false
+
+permissions: {}
+
+jobs:
+  assemble:
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Former crate names from the data branch
+        run: |
+          git fetch --quiet --depth 1 origin data
+          git show FETCH_HEAD:crates.txt > crates.txt
+      - name: Assemble incident-dist from incident/
+        env:
+          SINCE: ${{ inputs.since }}
+          ISSUE: ${{ inputs.issue }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$ISSUE" in ''|*[!0-9]*) echo "issue must be a number" >&2; exit 2 ;; esac
+          node scripts/ops/build-incident.mjs --crates crates.txt --since "$SINCE" --issue-url "https://github.com/$REPO/issues/$ISSUE" --out incident-dist
+      - name: Lints
+        run: |
+          node tools/check-dates.mjs incident-dist
+          node tools/lint-claims.mjs incident-dist
+          node tools/check-third-party.mjs incident-dist
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: incident-dist
+
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+
+  restore:
+    if: inputs.mode == 'restore'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Require the other operator's ACK
+        run: node scripts/ops/ack.mjs "$ISSUE" "$ACTOR"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          ACTOR: ${{ github.actor }}
+      - name: Re-run the normal build
+        run: gh workflow run build.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,29 @@
+# Operations config read by scripts/ops/* (doc 11:238-272). Thresholds (36 h / 7 d / +-10 %) live in thresholds.toml.
+# Every value marked TODO-human must be replaced by a person before the workflows are enabled (RUNBOOK.md, cut-over).
+
+[people]
+# GitHub logins that issues are assigned to (PO = product owner, BO = build owner). TODO-human.
+product_owner = "TODO-human-product-owner-login"
+build_owner = "TODO-human-build-owner-login"
+# At least two org owners, mentioned when the live site is red (> 7 d stale). TODO-human.
+org_owners = ["TODO-human-org-owner-1", "TODO-human-org-owner-2"]
+
+[upstream]
+index_url = "https://github.com/alire-project/alire-index.git"
+index_branch = "stable-1.4.0"
+alr_releases_url = "https://api.github.com/repos/alire-project/alire/releases/latest"
+# docs.ada.dev crate list endpoint. TODO-human: the URL is not fixed by the spec; empty = feature not wired yet.
+docs_list_url = ""
+# The LIVE site (preview URL until cut-over: set to the Pages preview URL, then to https://alire.ada.dev/ at step 6).
+live_meta_url = "https://alire.ada.dev/api/v1/meta.json"
+rdap_url = "https://rdap.org/domain/ada.dev"
+
+[degrade]
+# S6: consecutive misses before a `degraded` issue is opened, per feature (doc 11:316-321).
+default_misses = 3
+# PR API failure: keep last pending.json, 6 h banner, issue at once.
+misses = { pending = 1 }
+
+[domain]
+# R12: open an issue when the domain expires within this many days.
+expiry_warn_days = 60

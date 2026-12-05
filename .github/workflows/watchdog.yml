@@ -1,0 +1,35 @@
+# Hourly watchdog (doc 11:258-272): L3 live staleness, R21 deletion probe, R12 weekly domain expiry, L6 quarterly
+# checklist. No secrets; the workflow GITHUB_TOKEN only. Alert lookups are by label AND github-actions[bot] author.
+# `actions: write` is what lets the GITHUB_TOKEN dispatch build.yml (workflow_dispatch) on a detected deletion.
+name: watchdog
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/ops/watchdog.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -315,7 +315,7 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   assert.ok(!hal.includes('Uses SPARK'));
 });
 
-test('/docs/: legacy single page at docs/index.html with kramdown anchors, one page per doc, verbatim assets', () => {
+test('/docs/: legacy single page at docs/index.html with kramdown anchors, one page per doc, no unlisted raw copies', () => {
   const idx = readFileSync(join(dist, 'docs/index.html'), 'utf8');
   assert.ok(!existsSync(join(dist, 'docs.html')), 'the route output docs.html was moved to docs/index.html');
   const ids = [...idx.matchAll(/<h[2-6] id="([^"]+)"/g)].map((m) => m[1]!);
@@ -325,7 +325,7 @@ test('/docs/: legacy single page at docs/index.html with kramdown anchors, one p
   }
   for (const f of ['getting-started', 'settings', 'private-crates', 'unicode', 'upgrading', 'AEPs/aep-0001']) assert.ok(isFile(`docs/${f}.html`), `docs/${f}.html`);
   // raw doc files: only URLs of the inventory (here: none under /docs/ besides the index); nothing else is published
-  const rawPublished = walk(join(dist, 'docs')).filter((f) => !f.endsWith('.html')).map((f) => f.slice(join(dist, 'docs').length + 1));
+  const rawPublished = [...walk(join(dist, 'docs'))].filter((f) => !f.endsWith('.html')).map((f) => f.slice(join(dist, 'docs').length + 1));
   const inventoryRaw = lines('tests/legacy-urls.txt').filter((u) => /^\/docs\/.+\.md$/.test(u)).map((u) => u.slice(6));
   assert.deepEqual(rawPublished.filter((f) => f.endsWith('.md')).sort(), inventoryRaw.sort(), 'raw .md under /docs/ = inventory URLs only');
   assert.ok(!isFile('docs/settings.md') && !isFile('docs/AEPs/aep-0001.md'), 'raw copies outside the inventory are not published');

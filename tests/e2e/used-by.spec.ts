@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { SUB, watch } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-// xmlada: 13 direct, 63 transitive in the pinned index (tests/unit/dependents.test.mts): the indirect list is cut and has a <details>.
+// xmlada: at index a690a2d (2026-12-05) 13 direct, 63 transitive: the indirect list exceeds the cap of 40 and has a <details>; the no-JS test fails loudly if a future index drops it below.
 // ada_caser: no dependents.
 const MANY = 'crates/xmlada.html';
 const NONE = 'crates/ada_caser.html';

@@ -1,11 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { computeDependents, buildDependents, DEPENDENTS_METHOD } from '../../scripts/lib/dependents.mts';
 import { buildCrates } from '../../scripts/lib/model.mts';
 import { parseManifest } from '../../scripts/lib/manifest.mts';
 import { buildOutputs } from '../../scripts/lib/emit.mts';
-import { real, cloneDir } from './helpers.mts';
+import { real } from './helpers.mts';
 
 const g = (o: Record<string, string[]>) => new Map(Object.entries(o));
 const view = (m: ReturnType<typeof computeDependents>) => Object.fromEntries([...m].map(([k, v]) => [k, [v.direct, v.transitive]]));
@@ -77,19 +76,27 @@ test('dependents.json: deterministic, shape, method sentence, every live crate p
   }
 });
 
-// Real-index spot check. Numbers obtained by running buildDependents(buildCrates(readIndex(<clone>/index))) on the clone
-// at the pinned commit (this test prints the commit it ran against on failure); they are exact for that commit only.
-// When the clone moves, refresh the numbers from a fresh run and update PINNED.
-const PINNED = 'a690a2df10ef1a5bd8bc613eeb768e65873bac97';
-test('real index spot check (gnatcoll 31/59, hal 30/61, xmlada 13/63, aaa 10/11, ada_caser 0/0)', () => {
-  const head = execFileSync('git', ['-C', cloneDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  assert.equal(head, PINNED, `index clone moved to ${head}: recompute the spot-check numbers and update PINNED`);
-  const m = buildDependents(real().crates);
-  const n = (c: string) => [m.get(c)!.direct.length, m.get(c)!.transitive.length];
-  assert.deepEqual(n('gnatcoll'), [31, 59]);
-  assert.deepEqual(n('hal'), [30, 61]);
-  assert.deepEqual(n('xmlada'), [13, 63]);
-  assert.deepEqual(n('aaa'), [10, 11]);
-  assert.deepEqual(n('ada_caser'), [0, 0]);
-  assert.ok(m.get('gnatcoll')!.direct.includes('ada_caser'));
+// Real-index check: invariants that hold on ANY index (the build workflow runs this against the live, moving index).
+test('real index invariants: direct = per-crate dependents minus self, transitive = closure, no self, every live crate', () => {
+  const crates = real().crates;
+  const m = buildDependents(crates);
+  assert.deepEqual([...m.keys()], crates.map((c) => c.name));
+  const edges = new Map(crates.map((c) => [c.name, new Set(c.dependencies.map((d) => d.name))]));
+  for (const c of crates) {
+    const d = m.get(c.name)!;
+    assert.deepEqual(d.direct, c.dependents.filter((x) => x !== c.name), `${c.name}: direct`);
+    assert.ok(d.direct.every((x) => d.transitive.includes(x)), `${c.name}: direct within transitive`);
+    assert.ok(!d.transitive.includes(c.name), `${c.name}: not its own dependent`);
+    assert.deepEqual(d.transitive, [...d.transitive].sort(), `${c.name}: sorted`);
+    // closure: every transitive dependent is direct or depends directly on a member of transitive; and nothing is missed
+    const set = new Set(d.transitive);
+    for (const x of d.transitive) {
+      assert.ok(d.direct.includes(x) || [...edges.get(x)!].some((y) => set.has(y)), `${c.name}: ${x} has a path`);
+    }
+    for (const x of crates) {
+      if (x.name !== c.name && !set.has(x.name)) {
+        assert.ok(![...edges.get(x.name)!].some((y) => y === c.name || set.has(y)), `${c.name}: ${x.name} is missing from the closure`);
+      }
+    }
+  }
 });

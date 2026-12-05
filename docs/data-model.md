@@ -42,6 +42,8 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
   (same as `direct` except that it keeps a crate that depends on itself); legacy crate JSON is unchanged. The crate page reads `src/generated/dependents.json`
   (same content) and shows both counts, the direct list and the indirect-only list; a list longer than 40 shows the first 40 and the rest in a `<details>`
   (no JS, the full count is always in the heading and the summary). Output is deterministic (tested byte-for-byte).
+  Observation, not a test (index a690a2d, 2026-12-05; direct/transitive): gnatcoll 31/59, hal 30/61, xmlada 13/63, aaa 10/11, ada_caser 0/0. Obtained with
+  `buildDependents(buildCrates(readIndex(<clone>/index)))`. `tests/unit/dependents.test.mts` checks invariants only, because the live index moves.
 * `last_modified` / `freshness`: `git log -1 --format="%H %cI" -- index/<pp>/<crate>`. If that commit is a shallow-clone
   boundary commit the answer is `null` + `"outside-window"`; no commit at all gives `null` + `"untracked"`; otherwise `"in-window"`.
 * `versions[].added_on`: RFC 3339 date of the commit that FIRST added the release manifest (`git log --name-status`, one pass over

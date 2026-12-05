@@ -34,7 +34,14 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
 
 const c = crate ?? {};
-const usedBy: { direct: string[]; transitive: string[] } = (dependentsData.crates as Record<string, { direct: string[]; transitive: string[] }>)[c.name] ?? { direct: [], transitive: [] };
+type Used = { direct: string[]; transitive: string[] };
+// Tombstones have no Used-by section. A live crate missing from dependents.json is a build error, never "no dependents".
+let usedBy: Used = { direct: [], transitive: [] };
+if (crate) {
+  const u = (dependentsData.crates as Record<string, Used>)[crate.name];
+  if (!u) throw new Error(`dependents.json has no entry for live crate "${crate.name}": the data step and the page disagree`);
+  usedBy = u;
+}
 const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
 const licenses = Array.isArray(c.licenses) ? c.licenses.join(', ') : c.licenses ? String(c.licenses) : null;
 const latest = c.versions?.[0] ?? null;

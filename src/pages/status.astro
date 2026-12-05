@@ -12,13 +12,13 @@ import pending from '../generated/pending.json';
 import degradedFile from '../generated/degraded.json';
 import { rootPrefix } from '../lib/paths';
 import { humanUtc } from '../lib/pending';
-import { installRow, pendingRow, type InstallInput, type PendingInput } from '../lib/status';
+import { indexRow, installRow, pendingRow, type InstallInput, type PendingInput } from '../lib/status';
 
 const r = rootPrefix(Astro.url.pathname);
 const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 const p = pending as unknown as PendingInput;
 const rows = [
-  { name: 'Alire index', state: `Branch ${index.index_branch}; the sync time is in the footer of this page`, dataAt: index.generated_at as string, age: null as string | null },
+  indexRow(index.index_branch, index.generated_at, p.checked_at),
   pendingRow(p),
   installRow(install as unknown as InstallInput, p.checked_at),
 ];

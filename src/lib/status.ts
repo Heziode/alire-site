@@ -54,27 +54,44 @@ export interface InstallInput {
   as_of: string | null;
 }
 
+export const AGE_UNAVAILABLE = 'unavailable (date invalid or in the future)';
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/**
+ * A data source row never throws: a bad date is a property of that source, shown as such, and must not fail the build.
+ * An invalid `dataAt` is not displayed (null); an invalid or future one has age AGE_UNAVAILABLE.
+ */
+function dated(name: string, state: string, dataAt: string | null, fetchedAt: string): SourceRow {
+  if (dataAt === null) return { name, state, dataAt: null, age: null };
+  if (!INSTANT.test(dataAt) || !Number.isFinite(Date.parse(dataAt))) return { name, state, dataAt: null, age: AGE_UNAVAILABLE };
+  try { return { name, state, dataAt, age: ageBetween(dataAt, fetchedAt) }; } catch (e) {
+    if (e instanceof RangeError) return { name, state, dataAt, age: AGE_UNAVAILABLE };
+    throw e;
+  }
+}
+
+/** Alire index: the head commit's date and how old it was when this build fetched (the instant of the external fetches). */
+export function indexRow(branch: string, headCommitAt: string, fetchedAt: string): SourceRow {
+  return dated('Alire index', `Branch ${branch}; the sync time is in the footer of this page`, headCommitAt, fetchedAt);
+}
+
 /** Pending snapshot: its own time, and how old it already was when this build attempted the fetch. */
 export function pendingRow(p: PendingInput): SourceRow {
-  const name = 'Pending submissions';
-  const state = PENDING_SOURCE_TEXT[p.status.source];
-  if (!p.snapshot) return { name, state, dataAt: null, age: null };
-  return { name, state, dataAt: p.snapshot.snapshot_at, age: ageBetween(p.snapshot.snapshot_at, p.checked_at) };
+  return dated('Pending submissions', PENDING_SOURCE_TEXT[p.status.source], p.snapshot ? p.snapshot.snapshot_at : null, p.checked_at);
 }
 
 /**
  * alr releases: "ok" = fetched live by this build (data date = the fetch instant `checked_at`, the same instant as the
- * pending fetch); "cached" = last good copy dated `as_of`; "unavailable" = none
- * (`as_of` is then only a DATE, the day of the attempt, so no age is derived).
+ * pending fetch); "cached" = last good copy dated `as_of` (a missing or bad date shows as unavailable); "unavailable" =
+ * none (`as_of` is then only a DATE, the day of the attempt, so no age is derived).
  */
 export function installRow(i: InstallInput, checkedAt: string): SourceRow {
   const name = 'alr releases';
   if (i.status === 'unavailable') return { name, state: 'Unavailable: the GitHub releases API could not be read and no earlier copy exists', dataAt: null, age: null };
-  if (i.status === 'cached') {
-    if (i.as_of === null) throw new RangeError('cached install data without as_of');
-    return { name, state: 'Last good copy kept from an earlier build (the GitHub API was unavailable)', dataAt: i.as_of, age: ageBetween(i.as_of, checkedAt) };
-  }
-  return { name, state: 'Live: fetched from the GitHub API during this build', dataAt: checkedAt, age: ageBetween(checkedAt, checkedAt) };
+  if (i.status === 'cached') return i.as_of === null
+    ? { name, state: 'Last good copy kept from an earlier build (the GitHub API was unavailable)', dataAt: null, age: AGE_UNAVAILABLE }
+    : dated(name, 'Last good copy kept from an earlier build (the GitHub API was unavailable)', i.as_of, checkedAt);
+  return dated(name, 'Live: fetched from the GitHub API during this build', checkedAt, checkedAt);
 }
 
 export const dateText = (iso: string | null) => (iso === null ? 'none' : humanUtc(iso));

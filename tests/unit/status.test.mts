@@ -2,7 +2,12 @@
 // (no live index, no real clock, D-J14).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PENDING_SOURCE_TEXT, ageBetween, installRow, pendingRow } from '../../src/lib/status.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadExternal } from '../../scripts/lib/external.mts';
+import { fixtureFetcher } from '../../scripts/lib/fetch.mts';
+import { AGE_UNAVAILABLE, PENDING_SOURCE_TEXT, ageBetween, indexRow, installRow, pendingRow } from '../../src/lib/status.ts';
 
 const T = '2026-12-01T00:00:00Z';
 const plus = (ms: number) => new Date(Date.parse(T) + ms).toISOString().replace('.000Z', 'Z');
@@ -43,5 +48,35 @@ test('installRow: live = fetch instant; cached = its own as_of and the age at fe
   // "unavailable" carries only a DATE in as_of (D15: never the build time): no age may be derived from it
   assert.deepEqual(installRow({ status: 'unavailable', as_of: '2026-12-01' }, plus(5 * D)),
     { name: 'alr releases', state: 'Unavailable: the GitHub releases API could not be read and no earlier copy exists', dataAt: null, age: null });
-  assert.throws(() => installRow({ status: 'cached', as_of: null }, T), /cached install data without as_of/);
+  // a bad data source degrades its row, it never throws (the build must survive)
+  const cachedText = 'Last good copy kept from an earlier build (the GitHub API was unavailable)';
+  assert.deepEqual(installRow({ status: 'cached', as_of: null }, T), { name: 'alr releases', state: cachedText, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(installRow({ status: 'cached', as_of: '2026-13-45T00:00:00Z' }, T), { name: 'alr releases', state: cachedText, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(installRow({ status: 'cached', as_of: plus(H) }, T), { name: 'alr releases', state: cachedText, dataAt: plus(H), age: AGE_UNAVAILABLE }, 'future');
+});
+
+test('pendingRow: invalid or future snapshot time degrades the row (no throw)', () => {
+  const base = { status: { ok: false, source: 'cache' as const }, checked_at: T };
+  assert.deepEqual(pendingRow({ ...base, snapshot: { snapshot_at: 'soon' } }), { name: 'Pending submissions', state: PENDING_SOURCE_TEXT.cache, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(pendingRow({ ...base, snapshot: { snapshot_at: plus(MIN) } }), { name: 'Pending submissions', state: PENDING_SOURCE_TEXT.cache, dataAt: plus(MIN), age: AGE_UNAVAILABLE });
+});
+
+test('indexRow: age of the head commit at the fetch instant; invalid or future date = explicit unavailable', () => {
+  const state = 'Branch b; the sync time is in the footer of this page';
+  assert.deepEqual(indexRow('b', T, plus(3 * H)), { name: 'Alire index', state, dataAt: T, age: '3 h' });
+  assert.deepEqual(indexRow('b', T, T), { name: 'Alire index', state, dataAt: T, age: 'less than 1 min' });
+  assert.deepEqual(indexRow('b', plus(S), T), { name: 'Alire index', state, dataAt: plus(S), age: AGE_UNAVAILABLE });
+  assert.deepEqual(indexRow('b', 'not a date', T), { name: 'Alire index', state, dataAt: null, age: AGE_UNAVAILABLE });
+});
+
+test('actual fallback path: API down + a releases cache dated in the future -> the build goes on, the status row says unavailable', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'status-cache-'));
+  try {
+    writeFileSync(join(dir, 'alr-releases.json'), JSON.stringify({ fetched_at: plus(5 * D), releases: [{ tag_name: 'v2.1.0', draft: false, prerelease: false, published_at: T, assets: [] }] }));
+    const ext = await loadExternal({ fetcher: fixtureFetcher({}), cacheDir: dir, fetchClock: () => new Date(Date.parse(T)) });
+    assert.equal(ext.install.status, 'unavailable');
+    assert.deepEqual(installRow(ext.install, ext.pending.checked_at).age, null);
+    assert.deepEqual(pendingRow(ext.pending).age, null);
+    assert.ok(ext.degraded.some((d) => d.feature === 'install' && /cached copy rejected/.test(d.reason)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

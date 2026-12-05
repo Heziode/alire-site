@@ -111,3 +111,16 @@ test('loadInstall: malformed or empty API answers are failures, not empty pages'
 test('loadInstall: a non-fetch error is a bug and propagates', async () => {
   await assert.rejects(loadInstall({ fetcher: async () => { throw new TypeError('bug'); }, fetchedAt: '2026-12-05T10:00:00Z', cache: null }), TypeError);
 });
+
+test('loadInstall: a cache dated in the future of the fetch, or not a real instant, is not a last-good copy -> unavailable (never a throw)', async () => {
+  const down = fixtureFetcher({});
+  const releases = [{ tag_name: 'v2.1.0', draft: false, prerelease: false, published_at: '2026-05-29T06:06:40Z', assets: [] }];
+  for (const fetched_at of ['2026-12-05T10:00:01Z', '2026-13-45T00:00:00Z', '2026-02-30T00:00:00Z']) {
+    const r = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at, releases } });
+    assert.equal(r.data.status, 'unavailable', fetched_at);
+    assert.equal(r.data.as_of, '2026-12-05');
+    assert.match(r.reason!, /cached copy rejected/);
+  }
+  const ok = await loadInstall({ fetcher: down, fetchedAt: '2026-12-05T10:00:00Z', cache: { fetched_at: '2026-12-05T10:00:00Z', releases } });
+  assert.equal(ok.data.status, 'cached', 'equal to the fetch instant is allowed');
+});

@@ -50,12 +50,22 @@ test('status.html: reachable from the footer on the subpath, structure, no conso
   w.assertClean();
 });
 
+test('status.html (no JS needed): the index row carries a date and an age at the fetch instant', async ({ page }) => {
+  await page.goto(SUB + 'status.html');
+  const row = page.locator('main tbody tr').nth(0);
+  await expect(row.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  await expect(row.locator('td').nth(2)).toHaveText(/^(less than 1 min|\d+ (min|h|d)|unavailable \(date invalid or in the future\))$/);
+});
+
 test.describe('no JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('every build-time figure is in the HTML; the page ships no script of its own', async ({ page }) => {
     await page.goto(FIX + 'status.html');
     const rows = page.locator('main tbody tr');
     await expect(rows).toHaveCount(3);
+    // the index head commit is newer than the fixture's pinned fetch instant: an explicit unavailable state, not a made-up age
+    await expect(rows.nth(0)).toContainText('Alire index');
+    await expect(rows.nth(0).locator('td').nth(2)).toHaveText('unavailable (date invalid or in the future)');
     await expect(rows.nth(1)).toContainText('Pending submissions');
     await expect(rows.nth(1)).toContainText('Live: fetched from the GitHub API during this build');
     await expect(rows.nth(1).locator('time')).toHaveAttribute('datetime', FETCHED_AT);

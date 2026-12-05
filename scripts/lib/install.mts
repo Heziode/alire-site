@@ -98,10 +98,12 @@ export async function loadInstall(opts: { fetcher: Fetcher; token?: string; fetc
     if (!(e instanceof FetchError)) throw e;
     reason = e.message;
   }
-  if (cache && RFC3339.test(cache.fetched_at) && Array.isArray(cache.releases)) {
+  // The cache date must be a real instant (round-trips) and not after this fetch: anything else is not a dated last-good copy.
+  const dated = (v: unknown) => typeof v === 'string' && RFC3339.test(v) && Number.isFinite(Date.parse(v)) && new Date(Date.parse(v)).toISOString().replace('.000Z', 'Z') === v && Date.parse(v) <= Date.parse(fetchedAt);
+  if (cache && dated(cache.fetched_at) && Array.isArray(cache.releases)) {
     const { releases, dropped } = normalizeReleases(cache.releases);
     if (releases.length > 0) return { data: { status: 'cached', as_of: cache.fetched_at, releases }, dropped, slim: null, reason, cachedAt: cache.fetched_at };
     reason += '; cached data unusable';
-  }
+  } else if (cache) reason += '; cached copy rejected (invalid or future date, or bad shape)';
   return { data: { status: 'unavailable', as_of: fetchedAt.slice(0, 10), releases: [] }, dropped: [], slim: null, reason, cachedAt: null };
 }

@@ -14,6 +14,29 @@ const themes: { name: string; scheme: 'light' | 'dark'; expected: 'light' | 'dar
 const states: { name: string; path: string; prepare?: (page: Page) => Promise<void> }[] = [
   { name: 'home', path: '' },
   {
+    name: 'home with suggestions open and an active option',
+    path: '',
+    prepare: async (page) => {
+      const box = page.getByRole('combobox', { name: 'Search crates' });
+      await expect(box).toBeVisible();
+      await box.fill('ha');
+      await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
+      await box.press('ArrowDown');
+      await expect(page.getByRole('listbox', { name: 'Crate suggestions' }).getByRole('option', { selected: true })).toHaveCount(1);
+    },
+  },
+  {
+    name: 'search.html with suggestions open and an active option',
+    path: 'search.html',
+    prepare: async (page) => {
+      const box = await hydrated(page);
+      await box.fill('ha');
+      await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
+      await box.press('ArrowDown');
+      await expect(page.getByRole('listbox', { name: 'Crate suggestions' }).getByRole('option', { selected: true })).toHaveCount(1);
+    },
+  },
+  {
     name: 'crates.html with results and dropdown open',
     path: 'crates.html?q=%23spark%20%23embedded',
     prepare: async (page) => {

@@ -25,7 +25,10 @@
     staticListId = 'crates-static',
     facets = false,
     action = `${base}crates.html`,
-  }: { indexUrl: string; base?: string; staticListId?: string; facets?: boolean; action?: string } = $props();
+    compact = false,
+  }: { indexUrl: string; base?: string; staticListId?: string; facets?: boolean; action?: string; compact?: boolean } = $props();
+  // compact = the home page variant: only the autocomplete box. No result list, sort, facets or ?q= history; Enter without
+  // a selected suggestion opens `action` (the search page) with the query, exactly like the no-JS form does.
 
   const DROPDOWN_MAX = 8;
 
@@ -43,6 +46,11 @@
   // SSR/no-JS renders only a plain GET form (below); the combobox UI exists only after mount.
   let live = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // The suggestions follow this query, updated by the 250 ms debounce (or at once by a commit / Arrow / Enter), so the
+  // list does not re-rank on every keystroke. Result list, facets and counts follow `query` directly.
+  let dropQuery = $state('');
+  // Shortcut hint text: decided after mount (SSR cannot know the platform).
+  let mod = $state('Ctrl+/');
   // History model (see writeUrl): true while the current history entry was created by typing and may still be replaced.
   let entryOpen = false;
 
@@ -51,8 +59,8 @@
   const optId = (i: number) => `crate-opt-${uid}-${i}`;
 
   // Same function feeds dropdown and page list, so their order is identical.
-  const results = $derived(ms ? search(ms, docs, query, sort) : []);
-  const dropdown = $derived(results.slice(0, DROPDOWN_MAX));
+  const results = $derived(ms && !compact ? search(ms, docs, query, sort) : []);
+  const dropdown = $derived(ms && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, compact ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
   const pages = $derived(totalPages(results.length));
   // ?page beyond the last page shows the last page (the URL is only rewritten on the next commit).
   const curPage = $derived(clampPage(page, pages));
@@ -116,6 +124,7 @@
    * Result: type q1, Enter, type q2, Enter -> two entries; Back shows q1, Forward shows q2.
    */
   function writeUrl(commit: boolean) {
+    if (compact) return;
     const next = writeQueryParam(location.search, query, sort, page);
     if (next !== location.search) {
       const url = `${location.pathname}${next}${location.hash}`;
@@ -126,16 +135,27 @@
       entryOpen = false;
     }
   }
+  // 250 ms after the last keystroke: refresh the suggestions and (search pages) the URL.
   function scheduleSync() {
     if (!mounted) return;
     clearTimeout(timer);
-    timer = setTimeout(() => writeUrl(false), 250);
+    timer = setTimeout(() => {
+      dropQuery = query;
+      writeUrl(false);
+    }, 250);
   }
   function commit() {
     clearTimeout(timer);
+    dropQuery = query;
     writeUrl(true);
   }
+  // Home variant: hand the query to the search page (?q=, read there with the full grammar).
+  function openSearch() {
+    const q = query.trim();
+    if (q) location.assign(`${action}${writeQueryParam('', q)}`);
+  }
   function readUrl() {
+    if (compact) return;
     query = readQueryParam(location.search);
     sort = readSortParam(location.search) ?? 'relevance';
     page = readPageParam(location.search);
@@ -144,6 +164,7 @@
     clearTimeout(timer);
     entryOpen = false;
     readUrl();
+    dropQuery = query;
     open = false;
     active = -1;
   }
@@ -163,6 +184,15 @@
   const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
   const pageHref =(n: number) => `${location.pathname}${writeQueryParam(location.search, query, sort, n)}${location.hash}`;
 
+  function clearQuery() {
+    query = '';
+    page = 1;
+    open = false;
+    active = -1;
+    commit();
+    inputEl?.focus();
+  }
+
   function onInput() {
     open = true;
     active = -1;
@@ -175,8 +205,9 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    const n = dropdown.length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      dropQuery = query; // arrows act on what the input says now, not on a list one debounce behind
+      const n = dropdown.length;
       if (hasText && status === 'ready' && n > 0) {
         e.preventDefault();
         open = true;
@@ -193,6 +224,7 @@
         commit();
         open = false;
         active = -1;
+        if (compact) openSearch();
       }
     } else if (e.key === 'Escape') {
       open = false;
@@ -205,7 +237,9 @@
     if (!isSlash) return;
     const t = e.target as HTMLElement | null;
     const editable = !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
-    if (editable || e.altKey) return; // never hijack typing
+    // Cmd+/ (Mac) and Ctrl+/ work from anywhere, even inside another field; a bare "/" never hijacks typing.
+    const chord = (e.metaKey || e.ctrlKey) && !e.altKey;
+    if (!chord && (editable || e.altKey)) return;
     e.preventDefault();
     inputEl?.focus();
     inputEl?.select();
@@ -221,6 +255,8 @@
 
   onMount(async () => {
     readUrl();
+    dropQuery = query;
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘/';
     mounted = true;
     live = true;
     try {
@@ -240,20 +276,37 @@
   const liveText = $derived(
     status !== 'ready'
       ? ''
-      : `${results.length} ${results.length === 1 ? 'crate' : 'crates'} found`,
+      : compact
+        ? showPanel
+          ? `${dropdown.length} ${dropdown.length === 1 ? 'suggestion' : 'suggestions'}`
+          : ''
+        : `${results.length} ${results.length === 1 ? 'crate' : 'crates'} found`,
   );
 </script>
 
 <svelte:window onkeydown={onGlobalKey} onpopstate={onPopState} />
 
-{#if !live}
+{#if !live && compact}
+  <form role="search" method="get" {action} class="mx-auto mt-8 flex max-w-xl gap-2">
+    <label for="hero-search" class="sr-only">Search crates</label>
+    <input id="hero-search" name="q" type="search" placeholder="Search crates, #tag, @maintainer"
+           class="border-border bg-card placeholder:text-muted-foreground min-w-0 flex-1 rounded-md border px-4 py-2.5 text-base" />
+    <button type="submit" class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground rounded-md px-4 py-2.5 font-semibold hover:opacity-90">Search</button>
+  </form>
+{:else if !live}
   <form method="get" {action} class="flex gap-2">
     <Input type="search" name="q" aria-label="Search crates" placeholder="Search crates, #tag, @maintainer" />
     <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
   </form>
 {:else}
-<div class="space-y-4" onfocusout={onFocusOut}>
-  <div class="relative">
+<div class={compact ? 'mx-auto mt-8 max-w-xl text-left' : 'space-y-4'} role={compact ? 'search' : undefined} onfocusout={onFocusOut}>
+  <div class={compact ? 'flex gap-2' : ''}>
+  <div class="relative min-w-0 flex-1">
+    <div
+      class="border-border focus-within:ring-ring flex items-center rounded-md border shadow-xs focus-within:ring-2 {compact
+        ? 'bg-card'
+        : 'bg-background h-10'}"
+    >
     <Input
       bind:ref={inputEl}
       bind:value={query}
@@ -266,12 +319,27 @@
       aria-activedescendant={showPanel && active >= 0 ? optId(active) : undefined}
       autocomplete="off"
       spellcheck="false"
-      placeholder="Search crates, #tag, @maintainer  (press / to focus)"
+      placeholder="Search crates, #tag, @maintainer"
+      class="h-full flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 {compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : ''}"
       oninput={onInput}
       onkeydown={onKeydown}
       onfocus={() => (open = true)}
       onblur={commit}
     />
+    <!-- Shown only while this is the last child (no clear button): the hint gives way to the x as soon as there is text. -->
+    <span class="text-muted-foreground mr-3 hidden text-xs md:last:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
+    {#if query !== ''}
+      <button
+        type="button"
+        aria-label="Clear search"
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+        onmousedown={(e) => e.preventDefault()}
+        onclick={clearQuery}
+      >
+        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+      </button>
+    {/if}
+    </div>
     <ul
       id={listId}
       role="listbox"
@@ -284,20 +352,37 @@
           id={optId(i)}
           role="option"
           aria-selected={i === active}
-          class="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm {i === active
+          class="cursor-pointer px-3 py-2 text-sm {i === active
             ? 'bg-code text-foreground shadow-[inset_4px_0_0_var(--primary)]'
             : ''}"
           onmousedown={(e) => e.preventDefault()}
           onclick={() => location.assign(href(c.name))}
           onmousemove={() => (active = i)}
         >
-          <span class="font-medium">{c.name}</span>
-          <span class="font-mono text-xs opacity-80">{c.version}</span>
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="font-medium">{c.name}</span>
+            <span class="font-mono text-xs opacity-80">{c.version}</span>
+          </div>
+          {#if c.description}<p class="truncate text-xs opacity-80" data-user-content>{c.description}</p>{/if}
+          {#if c.tags.length}
+            <p class="mt-0.5 truncate font-mono text-xs opacity-80">{#each c.tags.slice(0, 4) as t, ti (t)}{ti > 0 ? ' ' : ''}#{t}{/each}</p>
+          {/if}
         </li>
       {/each}
     </ul>
   </div>
+  {#if compact}
+    <button
+      type="button"
+      class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground focus-visible:ring-ring rounded-md px-4 py-2.5 font-semibold outline-none hover:opacity-90 focus-visible:ring-2"
+      onclick={() => (commit(), openSearch())}>Search</button
+    >
+  {/if}
+  </div>
 
+  <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
+
+  {#if !compact}
   <div class="flex flex-wrap items-center justify-between gap-3">
     <p class="text-muted-foreground text-sm" data-testid="result-count">
       {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{/if}
@@ -316,8 +401,6 @@
       </select>
     </label>
   </div>
-
-  <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 
   <div class={showFacets ? 'grid gap-8 md:grid-cols-[16rem_minmax(0,1fr)]' : ''}>
   {#if facetData && showFacets}
@@ -437,5 +520,6 @@
   {/if}
   </div>
   </div>
+  {/if}
 </div>
 {/if}

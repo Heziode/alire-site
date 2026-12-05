@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import CrateSearch from '../components/search/CrateSearch.svelte';
 import HomeData from '../components/home/HomeData.astro';
 import home from '../generated/home.json';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
@@ -13,12 +14,7 @@ const r = rootPrefix(Astro.url.pathname);
   <section aria-labelledby="hero-title" class="py-8 text-center sm:py-14">
     <h1 id="hero-title" class="text-7xl font-extrabold tracking-tight text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>
     <p class="mx-auto mt-8 max-w-2xl text-xl">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
-    <form role="search" method="get" action={`${r}search.html`} class="mx-auto mt-8 flex max-w-xl gap-2">
-      <label for="hero-search" class="sr-only">Search crates</label>
-      <input id="hero-search" name="q" type="search" placeholder="Search crates, #tag, @maintainer"
-             class="min-w-0 flex-1 rounded-md border border-border bg-card px-4 py-2.5 text-base placeholder:text-muted-foreground" />
-      <button type="submit" class="rounded-md bg-foreground px-4 py-2.5 font-semibold text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground">Search</button>
-    </form>
+    <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}search.html`} />
     <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr init --bin my_project</code></pre>
   </section>
 

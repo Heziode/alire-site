@@ -1,0 +1,323 @@
+// L4B: live search autocomplete (the Svelte island) on the home page and the search page.
+// Live-index rule (D-J14): no literal count, no pinned commit, no named crate. The oracle is recomputed from the published
+// index (api/v1/search-minisearch.json) with the same grammar code the island runs.
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { SUB, watch } from './helpers';
+import { allDocs, loadIndex, search } from '../../src/lib/search/grammar.ts';
+
+const ms = loadIndex(readFileSync('dist/api/v1/search-minisearch.json', 'utf8'));
+const docs = allDocs(ms);
+const expectedFor = (q: string, sort: 'relevance' | 'name-asc' = 'relevance') => search(ms, docs, q, sort).slice(0, 8).map((d) => d.name);
+const Q = 'ha';
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+const pages = [
+  { name: 'home', path: '', compact: true },
+  { name: 'search page', path: 'search.html', compact: false },
+];
+
+const box = (page: Page) => page.getByRole('combobox', { name: 'Search crates' });
+const list = (page: Page) => page.getByRole('listbox', { name: 'Crate suggestions' });
+const options = (page: Page) => list(page).getByRole('option');
+const names = (page: Page) => options(page).locator('span.font-medium').allInnerTexts();
+
+async function ready(page: Page, path: string) {
+  await page.goto(SUB + path);
+  // The island is live once the combobox exists; the index is loaded once typing produces suggestions (checked per test).
+  await expect(box(page)).toBeVisible();
+  await expect(box(page)).toHaveAttribute('aria-controls', /./);
+  await page.waitForLoadState('networkidle');
+}
+
+test('oracle precondition: the fixture index has at least 3 crates matching "ha" (else add fixture crates whose names start with "ha")', () => {
+  expect(expectedFor(Q).length).toBeGreaterThanOrEqual(3);
+});
+
+for (const p of pages) {
+  test.describe(p.name, () => {
+    test('ARIA contract: closed state, then open with options; ids wire up; aria-expanded tracks the list', async ({ page }) => {
+      const w = watch(page, SUB);
+      await ready(page, p.path);
+      const b = box(page);
+      await expect(b).toHaveAttribute('aria-autocomplete', 'list');
+      await expect(b).toHaveAttribute('aria-expanded', 'false');
+      await expect(b).not.toHaveAttribute('aria-activedescendant', /./);
+      const listId = (await b.getAttribute('aria-controls'))!;
+      // aria-controls resolves to the (hidden) listbox even while closed
+      expect(await page.evaluate((id) => document.getElementById(id)?.getAttribute('role'), listId)).toBe('listbox');
+      await expect(list(page)).toBeHidden();
+
+      await b.pressSequentially(Q, { delay: 20 });
+      await expect(options(page).first()).toBeVisible();
+      await expect(b).toHaveAttribute('aria-expanded', 'true');
+      expect(await list(page).getAttribute('id')).toBe(listId);
+      expect(await names(page)).toEqual(expectedFor(Q));
+      const n = await options(page).count();
+      expect(n).toBeGreaterThanOrEqual(3);
+      expect(n).toBeLessThanOrEqual(8);
+      for (let i = 0; i < n; i++) {
+        await expect(options(page).nth(i)).toHaveAttribute('aria-selected', 'false');
+        await expect(options(page).nth(i)).toHaveAttribute('id', /./);
+      }
+      await expect(b).not.toHaveAttribute('aria-activedescendant', /./);
+
+      // no matches: aria-expanded goes back to false
+      await b.fill('zzzzqqqq_no_such_crate');
+      await expect(b).toHaveAttribute('aria-expanded', 'false');
+      await expect(list(page)).toBeHidden();
+      w.assertClean();
+    });
+
+    test('debounce: nothing before 250 ms after the last keystroke, >= 3 options within 500 ms after that', async ({ page }) => {
+      await ready(page, p.path);
+      await box(page).pressSequentially(Q, { delay: 20 });
+      const t0 = Date.now();
+      let elapsed = -1;
+      while (Date.now() - t0 < 250 + 500) {
+        if (await list(page).isVisible()) {
+          elapsed = Date.now() - t0;
+          break;
+        }
+        await page.waitForTimeout(10);
+      }
+      expect(elapsed, 'suggestions never appeared').toBeGreaterThanOrEqual(0);
+      expect(elapsed).toBeGreaterThanOrEqual(230); // debounce is not bypassed (250 ms minus polling slack)
+      expect(elapsed).toBeLessThanOrEqual(250 + 500);
+      expect(await options(page).count()).toBeGreaterThanOrEqual(3);
+    });
+
+    test('option content: name, version, description on one truncated line, tags; top 8 at most', async ({ page }) => {
+      await ready(page, p.path);
+      await box(page).fill(Q);
+      await expect(options(page).first()).toBeVisible();
+      const top = search(ms, docs, Q, 'relevance').slice(0, 8);
+      for (const [i, d] of top.entries()) {
+        const o = options(page).nth(i);
+        await expect(o).toContainText(d.name);
+        await expect(o).toContainText(d.version);
+        if (d.description) {
+          const line = o.locator('p[data-user-content]');
+          await expect(line).toHaveText(d.description);
+          const css = await line.evaluate((e) => { const c = getComputedStyle(e); return [c.textOverflow, c.whiteSpace, c.overflow]; });
+          expect(css).toEqual(['ellipsis', 'nowrap', 'hidden']);
+        }
+        for (const t of d.tags.slice(0, 4)) await expect(o).toContainText(`#${t}`);
+      }
+      expect(await options(page).count()).toBe(top.length);
+    });
+
+    test('ArrowDown/ArrowUp move aria-activedescendant and wrap both ways; scrolled into view', async ({ page }) => {
+      await ready(page, p.path);
+      const b = box(page);
+      await b.fill(Q);
+      await expect(options(page).first()).toBeVisible();
+      const n = await options(page).count();
+      const id = (i: number) => options(page).nth(i).getAttribute('id');
+      const selected = async () => {
+        const s = await options(page).evaluateAll((os) => os.map((o) => o.getAttribute('aria-selected')));
+        return s.map((v, i) => (v === 'true' ? i : -1)).filter((i) => i >= 0);
+      };
+
+      await b.press('ArrowDown');
+      await expect(b).toHaveAttribute('aria-activedescendant', (await id(0))!);
+      expect(await selected()).toEqual([0]);
+      await b.press('ArrowUp'); // first -> wraps to last
+      await expect(b).toHaveAttribute('aria-activedescendant', (await id(n - 1))!);
+      expect(await selected()).toEqual([n - 1]);
+      await b.press('ArrowDown'); // last -> wraps to first
+      await expect(b).toHaveAttribute('aria-activedescendant', (await id(0))!);
+      await b.press('ArrowDown');
+      await expect(b).toHaveAttribute('aria-activedescendant', (await id(1))!);
+      await expect(b).toBeFocused();
+      // nothing is typed into the input by the arrows
+      await expect(b).toHaveValue(Q);
+      // active option is inside the viewport of the scrolling list
+      const inView = await options(page).nth(1).evaluate((o) => {
+        const r = o.getBoundingClientRect(), l = o.parentElement!.getBoundingClientRect();
+        return r.top >= l.top - 1 && r.bottom <= l.bottom + 1;
+      });
+      expect(inView).toBe(true);
+    });
+
+    test('Enter on the active option opens the crate page; focus is still in the input when the page is left', async ({ page }) => {
+      const w = watch(page, SUB);
+      await ready(page, p.path);
+      const b = box(page);
+      await b.fill(Q);
+      await expect(options(page).first()).toBeVisible();
+      await page.evaluate(() => addEventListener('pagehide', () => sessionStorage.setItem('l4b-focus', document.activeElement?.getAttribute('role') ?? 'none')));
+      await b.press('ArrowDown');
+      await b.press('ArrowDown');
+      const name = expectedFor(Q)[1];
+      await b.press('Enter');
+      await page.waitForURL(`${SUB}crates/${name}.html`);
+      expect(await page.evaluate(() => sessionStorage.getItem('l4b-focus'))).toBe('combobox');
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+      w.assertClean();
+    });
+
+    test('click on an option opens the crate page; mousedown does not take focus from the input', async ({ page }) => {
+      await ready(page, p.path);
+      const b = box(page);
+      await b.fill(Q);
+      await expect(options(page).first()).toBeVisible();
+      const target = options(page).nth(2);
+      await target.hover();
+      await page.mouse.down();
+      await expect(b).toBeFocused();
+      await expect(list(page)).toBeVisible();
+      await page.mouse.up();
+      await page.waitForURL(`${SUB}crates/${expectedFor(Q)[2]}.html`);
+    });
+
+    test('Escape closes the list and keeps the text; a second Escape does not clear (as the prototype)', async ({ page }) => {
+      await ready(page, p.path);
+      const b = box(page);
+      await b.fill(Q);
+      await expect(options(page).first()).toBeVisible();
+      await b.press('ArrowDown');
+      await b.press('Escape');
+      await expect(list(page)).toBeHidden();
+      await expect(b).toHaveAttribute('aria-expanded', 'false');
+      await expect(b).not.toHaveAttribute('aria-activedescendant', /./);
+      await expect(b).toHaveValue(Q);
+      await b.press('Escape');
+      await expect(b).toHaveValue(Q);
+      await expect(b).toBeFocused();
+      // typing again reopens
+      await b.pressSequentially('l');
+      await expect(options(page).first()).toBeVisible();
+    });
+
+    test('Enter with no active option: encoded query goes to the search page (home) / stays and closes the list (search page)', async ({ page }) => {
+      await ready(page, p.path);
+      const b = box(page);
+      const q = 'ha #spark & é';
+      await b.fill(q);
+      await b.press('Enter');
+      if (p.compact) {
+        await page.waitForURL(`${SUB}search.html?${new URLSearchParams({ q })}`);
+        await expect(box(page)).toHaveValue(q); // the search page reads the same ?q=
+      } else {
+        await expect(b).toHaveAttribute('aria-expanded', 'false');
+        await expect(page).toHaveURL(`${SUB}search.html?${new URLSearchParams({ q })}`);
+        await expect(b).toHaveValue(q);
+      }
+    });
+
+    test('Enter with an empty box does nothing (no navigation)', async ({ page }) => {
+      await ready(page, p.path);
+      await box(page).press('Enter');
+      await page.waitForTimeout(300);
+      expect(page.url()).toBe(SUB + p.path);
+    });
+
+    test('clear button: accessible name, hides the shortcut hint, empties the box, keeps focus, closes the list', async ({ page }) => {
+      await ready(page, p.path);
+      const b = box(page);
+      const clear = page.getByRole('button', { name: 'Clear search' });
+      const hint = page.getByTestId('shortcut-hint');
+      await expect(clear).toHaveCount(0);
+      await expect(hint).toBeVisible();
+      await expect(hint).toHaveText(/^(⌘\/|Ctrl\+\/)$/);
+      await b.fill(Q);
+      await expect(options(page).first()).toBeVisible();
+      await expect(clear).toBeVisible();
+      await expect(hint).toBeHidden(); // md:last:inline-flex: the hint gives way to the clear button
+      await clear.click();
+      await expect(b).toHaveValue('');
+      await expect(b).toBeFocused();
+      await expect(b).toHaveAttribute('aria-expanded', 'false');
+      await expect(list(page)).toBeHidden();
+      await expect(clear).toHaveCount(0);
+      await expect(hint).toBeVisible();
+    });
+
+    test('Ctrl/Cmd+/ focuses the input from the page body and from another field; bare / focuses it from the body', async ({ page }) => {
+      await ready(page, p.path);
+      const b = box(page);
+      await page.locator('h1').first().click();
+      await expect(b).not.toBeFocused();
+      await page.keyboard.press('ControlOrMeta+/');
+      await expect(b).toBeFocused();
+      await page.locator('#site-search').focus();
+      await expect(b).not.toBeFocused();
+      await page.keyboard.press('ControlOrMeta+/');
+      await expect(b).toBeFocused();
+      await page.locator('h1').first().click();
+      await page.keyboard.press('/');
+      await expect(b).toBeFocused();
+      await expect(b).toHaveValue(''); // the "/" itself is not typed
+    });
+  });
+}
+
+test('home: typing does not touch the URL or history (the box hands over to the search page on Enter only)', async ({ page }) => {
+  await ready(page, '');
+  const len = await page.evaluate(() => history.length);
+  await box(page).pressSequentially(Q, { delay: 20 });
+  await expect(options(page).first()).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(page.url()).toBe(SUB);
+  expect(await page.evaluate(() => history.length)).toBe(len);
+  // leaving the box (blur) writes nothing either
+  await page.locator('h1').first().click();
+  expect(page.url()).toBe(SUB);
+});
+
+test('home: the Search button hands the query to the search page', async ({ page }) => {
+  await ready(page, '');
+  await box(page).fill('hal');
+  await page.getByRole('button', { name: 'Search', exact: true }).first().click();
+  await page.waitForURL(`${SUB}search.html?q=hal`);
+});
+
+test('search page: ?q= is kept in sync (debounced), Back/Forward restores query and suggestions', async ({ page }) => {
+  await ready(page, 'search.html');
+  const b = box(page);
+  await b.pressSequentially(Q, { delay: 20 });
+  await expect(page).toHaveURL(`${SUB}search.html?q=${Q}`, { timeout: 250 + 500 });
+  await b.press('Enter'); // commit: the typed entry is final
+  await b.fill('');
+  await b.pressSequentially('hal', { delay: 20 });
+  await expect(page).toHaveURL(`${SUB}search.html?q=hal`, { timeout: 250 + 500 });
+  await page.goBack();
+  await expect(b).toHaveValue(Q);
+  await page.goForward();
+  await expect(b).toHaveValue('hal');
+  await b.press('ArrowDown');
+  await expect(options(page).first()).toBeVisible();
+  expect(await names(page)).toEqual(expectedFor('hal', 'relevance'));
+});
+
+test('search page: ?s= deep link (the prototype parameter) fills the box and the suggestions work', async ({ page }) => {
+  await page.goto(`${SUB}search.html?s=${Q}`);
+  await expect(box(page)).toHaveValue(Q);
+  await page.waitForLoadState('networkidle');
+  await box(page).press('ArrowDown');
+  await expect(options(page).first()).toBeVisible();
+});
+
+test('the header search on a crate page stays a plain GET form with no island', async ({ page }) => {
+  const html = await (await page.request.get(SUB + 'crates/hal.html')).text();
+  expect(html).not.toContain('<astro-island');
+  await page.goto(SUB + 'crates/hal.html');
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  const form = page.locator('header form[role="search"]');
+  await expect(form).toHaveAttribute('method', 'get');
+  await expect(form).toHaveAttribute('action', '../search.html');
+});
+
+test.describe('pages without the island ship no framework JS', () => {
+  for (const path of ['install.html', 'tags.html', 'publish/pending.html', 'docs/', 'crates/hal.html']) {
+    test(path, async ({ page }) => {
+      const res = await page.request.get(SUB + path);
+      expect(res.status()).toBe(200);
+      const html = await res.text();
+      expect(html).not.toContain('<astro-island');
+      expect(html).not.toMatch(/_astro\/[^"']*\.js/);
+    });
+  }
+});

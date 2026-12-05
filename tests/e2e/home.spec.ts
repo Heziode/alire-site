@@ -46,9 +46,14 @@ test.describe('no JavaScript', () => {
     w.assertClean();
   });
 
-  test('home: zero framework JS, links resolve under the subpath', async ({ page }) => {
+  test('home: the only island is the search box (a plain GET form to search.html without JS), links resolve under the subpath', async ({ page }) => {
     await page.goto(SUB);
-    expect(await page.locator('astro-island').count()).toBe(0);
+    // L4B: the hero search is the autocomplete island; everything else on the page is static HTML.
+    expect(await page.locator('astro-island').count()).toBe(1);
+    const form = page.locator('astro-island form[role="search"][method="get"]');
+    await expect(form).toHaveAttribute('action', './search.html');
+    await expect(form.locator('input[name="q"]')).toBeVisible();
+    await expect(page.getByRole('combobox')).toHaveCount(0);
     const hrefs = await page.locator('main a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const h of hrefs) expect(h.startsWith(SUB), h).toBe(true);

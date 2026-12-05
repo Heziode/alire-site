@@ -9,7 +9,8 @@
 // Site-authored SOURCES are checked too (compiled site components live inside _astro/ and would otherwise escape):
 // .js/.mjs/.ts/.mts/.svelte/.astro under the given roots (default includes src). The same banned sinks apply to the
 // whole file text, plus the template sinks Svelte `{@html ...}` and Astro `set:html=`. A template sink is accepted only
-// when the same or the previous line carries `lint-sinks-allow: <reason>` (reason mandatory): that is how sanitizer
+// with its own `lint-sinks-allow: <reason>` marker (reason mandatory) on the same line, or on the previous line when that
+// line holds no sink; one marker exempts exactly one sink occurrence (see scan()): that is how sanitizer
 // output produced in the same build (doc 11:270-272) and build-time constants are audited in place.
 // The scan is textual and conservative: a sink named inside a comment or string is reported too (fix the code, do not
 // weaken the rule).
@@ -29,19 +30,29 @@ export const SINKS = [
   ['string setTimeout/setInterval', /\bset(?:Timeout|Interval)\s*\(\s*(?:['"`]|String\s*\()/],
 ];
 
-const TEMPLATE_SINKS = [['{@html}', /\{\s*@html\b/], ['set:html', /\bset:html\s*=/]];
-const ALLOW = /lint-sinks-allow:\s*(?!\*\/|-->)\S/;
+const TEMPLATE_SINKS = [['{@html}', /\{\s*@html\b/g], ['set:html', /\bset:html\s*=/g]];
+const ALLOW = /lint-sinks-allow:\s*(?!\*\/|-->)\S/g;
 
+/** Template sink occurrences of one line, in column order. */
+const templateSinks = (l) => TEMPLATE_SINKS.flatMap(([name, re]) => [...l.matchAll(re)].map((m) => ({ name, at: m.index }))).sort((a, b) => a.at - b.at);
+const markers = (l) => [...l.matchAll(ALLOW)].length;
+
+// One marker exempts exactly ONE template sink occurrence: markers on a line with template sinks cover that line's
+// sinks in column order (first marker -> first sink, ...); markers on a line without any sink cover, in order, the sinks
+// of the NEXT line only. Every further sink on that line needs its own marker. JS sinks are never exemptible.
 function scan(text, baseLine, file, out, { template = false } = {}) {
   const lines = text.split('\n');
   lines.forEach((l, i) => {
     for (const [name, re] of SINKS) if (re.test(l)) out.push({ file, line: baseLine + i, rule: 'sink', message: `${name} in shipped JS` });
     if (!template) return;
-    for (const [name, re] of TEMPLATE_SINKS) {
-      if (re.test(l) && !ALLOW.test(l) && !(i > 0 && ALLOW.test(lines[i - 1]))) {
-        out.push({ file, line: baseLine + i, rule: 'sink', message: `${name} without a "lint-sinks-allow: <reason>" audit marker` });
-      }
-    }
+    const found = templateSinks(l);
+    if (!found.length) return;
+    const prev = i > 0 ? lines[i - 1] : '';
+    const carried = templateSinks(prev).length === 0 && !SINKS.some(([, re]) => re.test(prev)) ? markers(prev) : 0;
+    const budget = markers(l) + carried;
+    found.slice(budget).forEach(({ name }) => {
+      out.push({ file, line: baseLine + i, rule: 'sink', message: `${name} without its own "lint-sinks-allow: <reason>" audit marker (one marker exempts one sink)` });
+    });
   });
 }
 

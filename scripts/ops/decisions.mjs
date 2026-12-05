@@ -36,14 +36,20 @@ export function decideIndexBranch({ current, announced, candidate, previousCrate
 
 /**
  * Criterion 22 (F2): while an incident is published no scheduled/push/dispatch build may replace the incident site.
- * State is data/incident.json: { active: true, issue, since, actor }; absent or {} = no incident. Fail closed: a non-empty
- * object whose `active` is not literally false blocks.
+ * State is data/incident.json: { active: true, issue, since, published_by } or, after a restore,
+ * { active: false, issue, cleared_by }. Fail closed: ONLY an absent file (`undefined`) means "no incident". A present value
+ * must be a JSON object with a boolean `active`; anything else (null, array, string, {}, non-boolean `active`) blocks.
  */
 export function incidentBlocksDeploy(incident) {
-  if (!incident || typeof incident !== 'object' || Array.isArray(incident)) {
-    return incident === undefined || incident === null ? { blocked: false } : { blocked: true, reason: 'incident.json is not an object (treated as an active incident)' };
+  if (incident === undefined) return { blocked: false };
+  if (incident === null || typeof incident !== 'object' || Array.isArray(incident)) {
+    const got = incident === null ? 'null' : Array.isArray(incident) ? 'an array' : `a ${typeof incident}`;
+    return { blocked: true, reason: `incident.json is not a JSON object (got ${got}); treated as an active incident, fix the flag on the data branch` };
   }
-  if (Object.keys(incident).length === 0 || incident.active === false) return { blocked: false };
+  if (typeof incident.active !== 'boolean') {
+    return { blocked: true, reason: 'incident.json has no boolean `active`; treated as an active incident, fix the flag on the data branch' };
+  }
+  if (incident.active === false) return { blocked: false };
   return { blocked: true, reason: `incident active since ${incident.since ?? 'unknown'} (issue #${incident.issue ?? '?'}); restore it with deploy-incident (mode restore, needs the other operator's ACK)` };
 }
 
@@ -112,10 +118,11 @@ export function quarterlyId(now) {
 
 /**
  * Criterion 22: restoring the normal site after an incident needs the OTHER operator's acknowledgement on the
- * incident issue: a comment starting with `ACK` by PO or BO who is not the person triggering the restore.
+ * incident issue: a comment starting with `ACK` by PO or BO who is neither the person triggering the restore (`actor`)
+ * nor, when given, the operator who published the incident (`publisher`, read from the active flag).
  * comments: [{ user: {login}, body }].
  */
-export function incidentAcknowledged({ comments, actor, operators }) {
+export function incidentAcknowledged({ comments, actor, operators, publisher }) {
   const ops = new Set(operators);
-  return comments.some((c) => ops.has(c.user?.login) && c.user.login !== actor && /^\s*ACK\b/.test(c.body ?? ''));
+  return comments.some((c) => ops.has(c.user?.login) && c.user.login !== actor && (publisher === undefined || c.user.login !== publisher) && /^\s*ACK\b/.test(c.body ?? ''));
 }

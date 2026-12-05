@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p work/out
           echo '{}' > work/state.json
-          echo '{}' > work/incident.json
+          rm -f work/incident.json   # absent = no incident; a present file is judged fail-closed by plan.mjs
           rc=0
           git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
           case "$rc" in

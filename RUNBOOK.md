@@ -92,11 +92,15 @@ Publish (record the start time):
 
 Restore (after the cause is fixed and a normal build would pass):
 
-1. The OTHER operator (not the one who will press the button) comments on the incident issue with a line starting
-   with `ACK` (capital letters), for example `ACK: index repaired, build verified on the fork`.
-2. Actions, `deploy-incident`, "Run workflow": mode `restore`, issue `N`. The workflow refuses unless an ACK from the
-   other operator exists; then it clears the flag on the `data` branch and starts `build`. Until then every build stays
-   blocked.
+1. The OTHER operator comments on the incident issue with a line starting with `ACK` (capital letters), for example
+   `ACK: index repaired, build verified on the fork`. The ACK must come from an operator who did NOT publish the incident
+   and will NOT press the restore button: in practice the operator who published presses restore, the other one ACKs.
+2. Actions, `deploy-incident`, "Run workflow": mode `restore`, issue `N`, where `N` is the issue named in the active
+   `incident.json` on the `data` branch (an ACK on any other issue does not count). The workflow refuses when `N` is not
+   the active incident, when the flag is missing or malformed (fix `incident.json` by hand first), or when no valid ACK
+   exists; otherwise it clears the flag (only if `data` has not changed since it was read; if it has, re-run) and starts
+   `build`. Until then every build stays blocked. A present `incident.json` that is not an object with a boolean
+   `active` also blocks every build.
 3. Verify the live `meta.json` `built_at` is new and a crate page is back. Close the incident issue.
 4. Record the restore elapsed time. Both times go into the decision log.
 

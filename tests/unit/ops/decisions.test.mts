@@ -132,14 +132,19 @@ test('criterion 12 end to end: announced branch fixture is cloned+probed; follow
 });
 
 test('F2 decision: incidentBlocksDeploy fails closed; plan.mjs honours --incident (no deploy, no alert, blocked=true, state untouched)', () => {
-  assert.equal(incidentBlocksDeploy(undefined).blocked, false);
-  assert.equal(incidentBlocksDeploy({}).blocked, false);
-  assert.equal(incidentBlocksDeploy({ active: false, issue: 7 }).blocked, false);
+  assert.deepEqual(incidentBlocksDeploy(undefined), { blocked: false }, 'only an absent file means no incident');
+  assert.deepEqual(incidentBlocksDeploy({ active: false, issue: 7 }), { blocked: false });
   assert.equal(incidentBlocksDeploy({ active: true, issue: 7, since: '2026-12-05T10:00:00Z' }).blocked, true);
   assert.match(incidentBlocksDeploy({ active: true, issue: 7, since: '2026-12-05T10:00:00Z' }).reason!, /issue #7.*ACK/);
   assert.equal(incidentBlocksDeploy({ active: 'yes' }).blocked, true, 'malformed flag blocks');
-  assert.equal(incidentBlocksDeploy([] as never).blocked, true);
-  assert.equal(incidentBlocksDeploy('x' as never).blocked, true);
+  // R2-P2: a PRESENT flag that is not an object with a boolean `active` blocks, with a clear reason
+  const v = (x: unknown) => incidentBlocksDeploy(x as never);
+  assert.deepEqual([v(null).blocked, v(null).reason], [true, 'incident.json is not a JSON object (got null); treated as an active incident, fix the flag on the data branch']);
+  assert.deepEqual([v([]).blocked, v([]).reason], [true, 'incident.json is not a JSON object (got an array); treated as an active incident, fix the flag on the data branch']);
+  assert.deepEqual([v('x').blocked, v('x').reason], [true, 'incident.json is not a JSON object (got a string); treated as an active incident, fix the flag on the data branch']);
+  assert.deepEqual([v({}).blocked, v({}).reason], [true, 'incident.json has no boolean `active`; treated as an active incident, fix the flag on the data branch']);
+  assert.equal(v({ active: null, issue: 7 }).blocked, true, 'active: null blocks');
+  assert.equal(v(0).blocked, true, 'a number blocks');
   const idx = fixtureIndex(['aaa']);
   const w = mkdtempSync(join(tmpdir(), 'plan-'));
   try {
@@ -152,6 +157,15 @@ test('F2 decision: incidentBlocksDeploy fails closed; plan.mjs honours --inciden
     assert.deepEqual([blocked.deploy, blocked.blocked, blocked.alerts], [false, true, []]);
     assert.equal(run([]), 0);
     assert.equal(JSON.parse(readFileSync(join(w, 'out', 'plan.json'), 'utf8')).deploy, true, 'without the flag the same index deploys');
+    assert.equal(run(['--incident', join(w, 'absent.json')]), 0);
+    assert.equal(JSON.parse(readFileSync(join(w, 'out', 'plan.json'), 'utf8')).deploy, true, 'an absent flag file = no incident');
+    for (const body of ['null', '[]', '"x"', '{}']) {
+      writeFileSync(join(w, 'incident.json'), body);
+      assert.equal(run(['--incident', join(w, 'incident.json')]), 0);
+      const p = JSON.parse(readFileSync(join(w, 'out', 'plan.json'), 'utf8'));
+      assert.deepEqual([p.deploy, p.blocked], [false, true], `incident.json = ${body} blocks`);
+      assert.match(p.blockedReason, /treated as an active incident/);
+    }
     writeFileSync(join(w, 'incident.json'), '{not json');
     assert.throws(() => run(['--incident', join(w, 'incident.json')]), /cannot read/);
   } finally { rmSync(idx, { recursive: true, force: true }); rmSync(w, { recursive: true, force: true }); }

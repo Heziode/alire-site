@@ -5,9 +5,9 @@ import { createClient } from './github.mjs';
 import { loadConfig } from './config.mjs';
 import { incidentAcknowledged } from './decisions.mjs';
 
-export async function checkAck({ client, cfg, issue, actor }) {
+export async function checkAck({ client, cfg, issue, actor, publisher }) {
   const comments = await client.listComments(issue);
-  return incidentAcknowledged({ comments, actor, operators: cfg.people.assignees });
+  return incidentAcknowledged({ comments, actor, publisher, operators: cfg.people.assignees });
 }
 
 if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {

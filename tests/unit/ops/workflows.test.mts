@@ -157,10 +157,13 @@ test('deploy-incident.yml: manual only; publish needs pages perms only in the de
   assert.deepEqual(perms(j.deploy), { pages: 'write', 'id-token': 'write' });
   assert.deepEqual(perms(j.restore), { issues: 'read', actions: 'write', contents: 'write' });
   assert.match(j.assemble, /scripts\/ops\/build-incident\.mjs/);
-  assert.match(j.restore, /scripts\/ops\/ack\.mjs/);
-  // F2: ACK, then clear the flag, then (and only then) the build is dispatched
+  // R2-P1: one script reads the active flag, checks issue == flag.issue and the ACK, and clears by compare-and-swap;
+  // the build is dispatched only after it. No unconditional flag write remains in the restore job.
   const at = (k: string) => j.restore.indexOf(k);
-  assert.ok(at('ack.mjs') > 0 && at('ack.mjs') < at('incident-flag.mjs clear') && at('incident-flag.mjs clear') < at('gh workflow run build.yml'));
+  assert.match(j.restore, /run: node scripts\/ops\/incident-restore\.mjs --issue "\$ISSUE" --actor "\$ACTOR"/);
+  assert.ok(at('incident-restore.mjs') > 0 && at('incident-restore.mjs') < at('gh workflow run build.yml'));
+  assert.ok(!/incident-flag\.mjs clear|commit-to-data\.sh|ack\.mjs/.test(j.restore), 'no restore path bypasses the active-flag check');
+  assert.ok(!/persist-credentials:\s*false/.test(j.restore), 'restore pushes to data: checkout keeps credentials');
   assert.match(j.mark, /incident-flag\.mjs set/);
   assert.match(j.mark, /commit-to-data\.sh/);
   // user-controlled inputs reach shell only through env, never interpolated into `run:`

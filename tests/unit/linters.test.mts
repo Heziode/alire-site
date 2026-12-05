@@ -196,6 +196,28 @@ test('F4: a template sink is accepted only with a lint-sinks-allow marker WITH a
     assert.deepEqual(v, ['src/bad1.astro:2', 'src/bad2.svelte:3', 'src/bad3.ts:2']);
   } finally { f.done(); }
 });
+test('R2-P2: one lint-sinks-allow marker exempts exactly ONE template sink occurrence', () => {
+  const M = '{/* lint-sinks-allow: sanitized in this build */}';
+  const f = fixture({
+    // R2 finding: a marker on one sink's line no longer exempts a different sink on the following line
+    'src/next.astro': `<div set:html={a} /> ${M}\n<div set:html={b} />`,
+    // two sinks on one line, one marker: the first is covered, the second (set:html) is reported
+    'src/same1.svelte': `{@html a}<div set:html={b} /> <!-- lint-sinks-allow: a is sanitized -->`,
+    // two sinks on one line, two markers: both covered
+    'src/same2.astro': `<div set:html={a} /> ${M} <div set:html={b} /> ${M}`,
+    // a marker alone on a line covers ONE sink of the next line: the second sink there is reported
+    'src/below1.svelte': '<!-- lint-sinks-allow: a is sanitized -->\n{@html a} {@html b}',
+    // ... and nothing on the line after that
+    'src/below2.svelte': '<!-- lint-sinks-allow: a is sanitized -->\n{@html a}\n{@html b}',
+    // a marker alone on a line, then a single sink: covered
+    'src/below3.svelte': '<!-- lint-sinks-allow: a is sanitized -->\n{@html a}',
+  });
+  try {
+    const v = sinks([f.dir]).map((x: any) => `${x.file.slice(f.dir.length + 1)}:${x.line}:${x.message.split(' ')[0]}`);
+    assert.deepEqual(v, ['src/below1.svelte:2:{@html}', 'src/below2.svelte:3:{@html}', 'src/next.astro:2:set:html', 'src/same1.svelte:1:set:html']);
+    assert.match(sinks([f.dir])[0].message, /without its own "lint-sinks-allow: <reason>" audit marker \(one marker exempts one sink\)/);
+  } finally { f.done(); }
+});
 test('lint-sinks: only _astro files and nothing else scanned -> still exit-2 class (nothing to scan)', () => {
   const f = fixture({ '_astro/client.js': 'el.innerHTML = 1;' });
   try { assert.equal(cli('lint-sinks.mjs', f.dir).status, 2); } finally { f.done(); }

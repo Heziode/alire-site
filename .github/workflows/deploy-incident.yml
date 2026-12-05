@@ -1,7 +1,8 @@
 # Incident site (criterion 22, doc 11:270-272). Manual only. `publish` sets the incident flag (data/incident.json, which
 # makes build.yml refuse to deploy: plan step AND a gate right before actions/deploy-pages), then replaces the live site with
-# the hand-written incident/ status page (every former crate URL answers with it). `restore` requires the OTHER operator's
-# acknowledgement (a comment starting with ACK on the incident issue), clears the flag, and re-runs build.yml.
+# the hand-written incident/ status page (every former crate URL answers with it). `restore` only accepts the issue named by
+# the active flag, requires the OTHER operator's acknowledgement on it (a comment starting with ACK, by an operator who is
+# neither the actor nor the publisher), clears the flag by compare-and-swap, and re-runs build.yml.
 # No secrets: workflow GITHUB_TOKEN only. Action pins: verified against the upstream tags, see the note in build.yml.
 name: deploy-incident
 on:
@@ -113,19 +114,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Require the other operator's ACK
-        run: node scripts/ops/ack.mjs "$ISSUE" "$ACTOR"
+      # One step, one read of the flag: the issue must be the ACTIVE incident named by data/incident.json, the ACK must come
+      # from an operator who is neither the actor nor the publisher, and the flag is cleared by compare-and-swap (the push
+      # lands only if `data` still points at the commit that was read). Any refusal fails the job; build is not re-run.
+      - name: Check the ACK on the active incident and clear its flag (compare-and-swap)
+        run: node scripts/ops/incident-restore.mjs --issue "$ISSUE" --actor "$ACTOR"
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE: ${{ inputs.issue }}
           ACTOR: ${{ github.actor }}
-      - name: Clear the incident flag on the data branch
-        env:
-          ISSUE: ${{ inputs.issue }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          node scripts/ops/incident-flag.mjs clear --issue "$ISSUE" --actor "$ACTOR" --out "$RUNNER_TEMP/incident.json"
-          scripts/ops/commit-to-data.sh "incident: restored (issue #$ISSUE)" "$RUNNER_TEMP/incident.json"
       - name: Re-run the normal build
         run: gh workflow run build.yml --ref main
         env:

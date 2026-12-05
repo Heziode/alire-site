@@ -7,7 +7,7 @@
 // `--print-branch --state <state.json>` prints the index branch to sync (state, else config) and exits.
 // GITHUB_OUTPUT (when set) receives deploy/blocked/branch/index_dir.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadConfig } from './config.mjs';
 import { announcedBranch, planBuild } from './decisions.mjs';
@@ -51,7 +51,9 @@ export function main(argv) {
   state.index_branch ??= cfg.upstream.index_branch;
   state.crate_count ??= null;
   const up = readJson(arg(argv, '--upstream'));
-  const incident = argv.includes('--incident') ? readJson(arg(argv, '--incident'), {}) : {};
+  // Only an ABSENT flag file means "no incident"; a present one is judged (fail closed) by incidentBlocksDeploy.
+  const incidentPath = argv.includes('--incident') ? arg(argv, '--incident') : null;
+  const incident = incidentPath && existsSync(incidentPath) ? readJson(incidentPath) : undefined;
   if (up.alr_release && !up.alr_release.ok) console.error(`plan: alr release unavailable, no branch announcement considered: ${up.alr_release.error}`);
 
   let index;

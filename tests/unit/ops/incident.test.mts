@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildIncident, parseNames } from '../../../scripts/ops/build-incident.mjs';
 import { checkAck } from '../../../scripts/ops/ack.mjs';
-import { incidentAcknowledged, planBuild } from '../../../scripts/ops/decisions.mjs';
+import { incidentAcknowledged, incidentBlocksDeploy, planBuild } from '../../../scripts/ops/decisions.mjs';
 import { probeIndex } from '../../../scripts/ops/index-probe.mjs';
 import { lint as dates } from '../../../tools/check-dates.mjs';
 import { lint as claims } from '../../../tools/lint-claims.mjs';
@@ -169,6 +169,7 @@ test('F2 gate: git trouble and malformed incident.json are errors (never "allowe
   assert.throws(() => checkGate(gitStub({ lsRemote: 128 })), /ls-remote exit 128/);
   assert.throws(() => checkGate(gitStub({ incident: '{oops' })), SyntaxError);
   assert.equal(checkGate(gitStub({ incident: '{"active":"yes"}' })).blocked, true, 'malformed flag fails closed');
+  for (const body of ['null', '[]', '"x"', '{}']) assert.equal(checkGate(gitStub({ incident: body })).blocked, true, `incident.json = ${body} blocks`);
 });
 
 test('F2 gate CLI against a real local remote: active flag => exit 1; restored flag => exit 0; no data branch => exit 0', () => {
@@ -193,6 +194,132 @@ test('F2 gate CLI against a real local remote: active flag => exit 1; restored f
     const broken = join(w, 'not-a-repo'); mkdirSync(broken);
     assert.equal(gate(broken).status, 2, 'operational error');
   } finally { rmSync(w, { recursive: true, force: true }); }
+});
+
+// ------------------------------------------------------------- R2-P1: restore is bound to the ACTIVE incident (real git remote)
+import { gitIn, restore } from '../../../scripts/ops/incident-restore.mjs';
+
+function dataRemote(flag: unknown) {
+  const w = mkdtempSync(join(tmpdir(), 'restore-'));
+  const origin = join(w, 'origin.git'); const seed = join(w, 'seed'); const clone = join(w, 'clone');
+  git(w, 'init', '--quiet', '--bare', '-b', 'main', origin);
+  git(w, 'clone', '--quiet', origin, seed);
+  writeFileSync(join(seed, 'f'), 'x'); git(seed, 'add', '-A'); git(seed, 'commit', '-q', '-m', 'main'); git(seed, 'push', '-q', 'origin', 'HEAD:main');
+  git(seed, 'switch', '-q', '--orphan', 'data');
+  writeFileSync(join(seed, 'state.json'), '{"index_branch":"stable-1.4.0"}\n');
+  if (flag !== undefined) writeFileSync(join(seed, 'incident.json'), typeof flag === 'string' ? flag : JSON.stringify(flag));
+  git(seed, 'add', '-A'); git(seed, 'commit', '-q', '-m', 'flag'); git(seed, 'push', '-q', 'origin', 'data');
+  git(w, 'clone', '--quiet', origin, clone);
+  const remoteFlag = () => git(seed, '--git-dir', origin, 'show', 'data:incident.json');
+  const dataTip = () => git(seed, '--git-dir', origin, 'rev-parse', 'data');
+  return { w, seed, clone, remoteFlag, dataTip, done: () => rmSync(w, { recursive: true, force: true }) };
+}
+const ACTIVE = { active: true, issue: 7, since: '2026-12-05T10:00:00Z', published_by: 'bo-login' };
+const ghWith = (acks: Record<number, string[]>) => {
+  const gh = mockGithub([{ labels: ['incident'] as never }]);
+  for (const [n, logins] of Object.entries(acks)) {
+    while (gh.issues.length < Number(n)) gh.add({ labels: ['incident'] as never });
+    gh.issues[Number(n) - 1].comments.push(...logins.map((login) => ({ user: { login }, body: 'ACK: verified' })));
+  }
+  return gh.client as never;
+};
+
+test('R2-P1 restore: an ACK on an OLDER incident is refused and the active flag is unchanged', async () => {
+  const r = dataRemote(ACTIVE);
+  try {
+    const before = [r.remoteFlag(), r.dataTip()];
+    // issue #3 (an old incident) carries a perfectly valid ACK by the other operator; the active flag names #7
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 3: ['po-login'] }), cfg: cfg as never, issue: 3, actor: 'bo-login' }),
+      { name: 'Error', message: 'issue #3 is not the active incident: the flag names issue #7; restore that one (its ACK is what counts)' });
+    assert.deepEqual([r.remoteFlag(), r.dataTip()], before, 'flag and data branch untouched');
+  } finally { r.done(); }
+});
+
+test('R2-P1 restore: on the active issue, an ACK by the publisher or by the actor is refused; flag unchanged', async () => {
+  const r = dataRemote(ACTIVE);
+  try {
+    const before = [r.remoteFlag(), r.dataTip()];
+    // publisher bo-login ACKs and po-login presses restore: same operator as the publisher -> refused
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['bo-login'] }), cfg: cfg as never, issue: 7, actor: 'po-login' }),
+      /issue #7 has no ACK comment from an operator other than po-login \(restoring\) and bo-login \(published\)/);
+    // po-login ACKs and presses restore himself -> refused
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'po-login' }), /no ACK comment/);
+    // a non-operator ACK -> refused
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['mallory'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), /no ACK comment/);
+    assert.deepEqual([r.remoteFlag(), r.dataTip()], before);
+  } finally { r.done(); }
+});
+
+test('R2-P1 restore: right issue + ACK by the other operator clears the flag (audit record, other data files kept)', async () => {
+  const r = dataRemote(ACTIVE);
+  try {
+    const before = r.dataTip();
+    const res = await restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' });
+    assert.equal(res.previous, before);
+    assert.equal(r.dataTip(), res.commit);
+    assert.deepEqual(JSON.parse(r.remoteFlag()), { active: false, issue: 7, cleared_by: 'bo-login', published_by: 'bo-login', since: '2026-12-05T10:00:00Z' });
+    assert.equal(incidentBlocksDeploy(JSON.parse(r.remoteFlag())).blocked, false, 'deploys allowed again');
+    assert.equal(git(r.seed, '--git-dir', join(r.w, 'origin.git'), 'show', 'data:state.json'), '{"index_branch":"stable-1.4.0"}', 'other data files kept');
+    assert.equal(git(r.seed, '--git-dir', join(r.w, 'origin.git'), 'rev-parse', `${res.commit}^`), before, 'parent = the commit that was read');
+    // a second restore finds no ACTIVE incident and refuses
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), /does not describe an active incident/);
+  } finally { r.done(); }
+});
+
+test('R2-P1 restore: compare-and-swap — if data moves between read and write, nothing is written and restore fails', async () => {
+  const r = dataRemote(ACTIVE);
+  try {
+    const real = gitIn(r.clone);
+    let raced = '';
+    const racing = (args: string[], input?: string) => {
+      if (args[0] === 'push' && !raced) {
+        // a concurrent publish for a NEW incident lands on `data` after restore read the flag
+        writeFileSync(join(r.seed, 'incident.json'), JSON.stringify({ ...ACTIVE, issue: 9, since: '2026-12-05T12:00:00Z' }));
+        git(r.seed, 'commit', '-q', '-am', 'incident #9'); git(r.seed, 'push', '-q', 'origin', 'data');
+        raced = r.dataTip();
+      }
+      return real(args, input);
+    };
+    await assert.rejects(restore({ git: racing, client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }),
+      /the data branch moved since the flag was read at [0-9a-f]{12} \(compare-and-swap failed, nothing written\)/);
+    assert.equal(r.dataTip(), raced, 'the concurrent write survives');
+    assert.equal(JSON.parse(r.remoteFlag()).issue, 9);
+    assert.equal(JSON.parse(r.remoteFlag()).active, true);
+  } finally { r.done(); }
+});
+
+test('R2-P1 restore: missing or malformed flag on the data branch fails with a clear message (never clears)', async () => {
+  const call = (r: ReturnType<typeof dataRemote>) => restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' });
+  const cases: [unknown, RegExp][] = [
+    [undefined, /has no incident\.json: no incident to clear/],
+    ['{oops', /is not valid JSON/],
+    ['null', /is not a JSON object/],
+    ['[]', /is not a JSON object/],
+    [{}, /does not describe an active incident \(active: undefined\)/],
+    [{ ...ACTIVE, issue: '7' }, /no valid issue number \("7"\)/],
+    [{ ...ACTIVE, published_by: undefined }, /no valid published_by/],
+  ];
+  for (const [flag, re] of cases) {
+    const r = dataRemote(flag);
+    try {
+      const tip = r.dataTip();
+      await assert.rejects(call(r), re, JSON.stringify(flag));
+      assert.equal(r.dataTip(), tip);
+    } finally { r.done(); }
+  }
+});
+
+test('R2-P1 restore CLI: refusal => exit 1 with the reason; usage error => exit 2', () => {
+  const r = dataRemote(ACTIVE);
+  const SCRIPT_R = fileURLToPath(new URL('../../../scripts/ops/incident-restore.mjs', import.meta.url));
+  try {
+    const run = (args: string[], env: Record<string, string> = {}) => spawnSync(process.execPath, [SCRIPT_R, ...args], { cwd: r.clone, encoding: 'utf8', env: { ...process.env, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', ...env } });
+    const wrong = run(['--issue', '3', '--actor', 'bo-login']);
+    assert.equal(wrong.status, 1, wrong.stderr);
+    assert.match(wrong.stderr, /incident-restore: refused: issue #3 is not the active incident: the flag names issue #7/);
+    assert.equal(run(['--issue', 'x', '--actor', 'bo-login']).status, 2);
+    assert.equal(JSON.parse(r.remoteFlag()).active, true);
+  } finally { r.done(); }
 });
 
 test('F2 flag file: set needs issue, since, actor; clear keeps an audit record; bad input throws', () => {

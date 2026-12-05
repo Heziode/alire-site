@@ -1,7 +1,9 @@
 // Writes the incident flag file that deploy-incident.yml commits to the `data` branch as incident.json.
 //   node scripts/ops/incident-flag.mjs set   --issue <n> --since <RFC3339 UTC> --actor <login> --out <file>
 //   node scripts/ops/incident-flag.mjs clear --issue <n> --actor <login> --out <file>
-// `clear` keeps an audit record ({active:false, cleared_by, ...}) instead of deleting the file.
+// `clear` keeps an audit record ({active:false, cleared_by, ...}) instead of deleting the file. The restore workflow does
+// NOT use the CLI `clear`: incident-restore.mjs builds the record with flagContent('clear') and writes it by
+// compare-and-swap, only after checking that the issue is the active one and carries the other operator's ACK.
 import { writeFileSync } from 'node:fs';
 
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;

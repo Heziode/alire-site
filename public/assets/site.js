@@ -18,6 +18,42 @@
     });
   });
 
+  // ---- Freshness: relative times in the footer + staleness banner ----
+  // Thresholds mirror config/thresholds.toml (banner_amber_hours, banner_red_days); tests/unit/freshness.test.mts
+  // fails when they diverge. The reference is the BUILD time (data-built-at), not the index commit date: the
+  // index may legitimately be quiet for days while the site is rebuilt every 3 h.
+  var BANNER_AMBER_HOURS = 36;
+  var BANNER_RED_DAYS = 7;
+  var HOUR = 3600000;
+  var DAY = 24 * HOUR;
+  function relText(ms) {
+    if (ms < 0) return 'in the future';
+    if (ms < 90000) return 'just now';
+    if (ms < HOUR) return Math.round(ms / 60000) + ' min ago';
+    if (ms < 2 * DAY) return Math.round(ms / HOUR) + ' h ago';
+    return Math.round(ms / DAY) + ' d ago';
+  }
+  (function freshness() {
+    var now = Date.now();
+    document.querySelectorAll('[data-freshness] time[data-rel]').forEach(function (t) {
+      var ts = Date.parse(t.getAttribute('datetime') || '');
+      if (isNaN(ts)) return; // keep the absolute text
+      t.setAttribute('title', t.textContent || '');
+      t.textContent = relText(now - ts);
+    });
+    var built = Date.parse(document.body.getAttribute('data-built-at') || '');
+    var banner = document.getElementById('freshness-banner');
+    if (!banner || isNaN(built)) return;
+    var age = now - built;
+    var level = age >= BANNER_RED_DAYS * DAY ? 'red' : age >= BANNER_AMBER_HOURS * HOUR ? 'amber' : null;
+    if (!level) return;
+    banner.setAttribute('data-level', level);
+    banner.textContent = level === 'red'
+      ? 'This site was last rebuilt ' + relText(age) + '. Its data is stale and may no longer match the Alire index.'
+      : 'This site was last rebuilt ' + relText(age) + '. Recent index changes may not be shown yet.';
+    banner.hidden = false;
+  })();
+
   // ---- "/" focuses the header search (the /crates island handles its own shortcut) ----
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;

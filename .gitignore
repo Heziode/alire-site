@@ -6,4 +6,5 @@ public/api
 public/badges
 tests/artifacts
 test-results
+.fixture-build
 playwright-report

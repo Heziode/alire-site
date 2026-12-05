@@ -1,0 +1,92 @@
+// Crate-page variant data: system packages (externals), toolchain detection, install flavour.
+// Pure functions over raw manifest data; see docs/data-model.md "Variants".
+
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : typeof v === 'string' ? [v] : []);
+const CASE = /^case\((.+)\)$/;
+
+/** One row of "package names per distro": `branch` is the verbatim case() key ("debian|ubuntu", "..." = any other). */
+export interface SystemPackageSet {
+  /** The case() selector ("distribution", "os") or "any" for an unconditional list. */
+  on: string;
+  branch: string;
+  packages: string[];
+}
+
+/**
+ * Distro package names from `[[external]] kind = "system"` entries:
+ *   [external.origin."case(distribution)"]  debian|ubuntu = ["libgmp-dev"]  ...
+ * Entries of other kinds (version-output, hint) carry no package names and are skipped.
+ */
+export function systemPackages(externals: unknown[]): SystemPackageSet[] {
+  const out: SystemPackageSet[] = [];
+  for (const e of externals) {
+    if (!e || typeof e !== 'object' || (e as any).kind !== 'system') continue;
+    const origin = (e as any).origin;
+    if (Array.isArray(origin) || typeof origin === 'string') {
+      const packages = strs(origin);
+      if (packages.length) out.push({ on: 'any', branch: '...', packages });
+    } else if (origin && typeof origin === 'object') {
+      for (const [k, v] of Object.entries(origin as Record<string, unknown>)) {
+        const m = CASE.exec(k);
+        if (!m || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+        for (const [branch, pk] of Object.entries(v as Record<string, unknown>)) {
+          const packages = strs(pk);
+          if (packages.length) out.push({ on: m[1]!, branch, packages });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Virtual-crate names a manifest `provides` (["gnat=13.1.0"] -> ["gnat"]) or an external `provides = "gnat"`. */
+export function providedNames(provides: unknown): string[] {
+  return strs(provides).map((p) => p.split(/[\s=^~<>|&!]/)[0]!).filter(Boolean);
+}
+
+/** Operating systems named in the first level of a platform-specific origin ("case(os)" keys). */
+export function originHosts(origin: unknown): string[] {
+  if (!origin || typeof origin !== 'object') return [];
+  const out = new Set<string>();
+  for (const [k, v] of Object.entries(origin as Record<string, unknown>)) {
+    if (k === 'case(os)' && v && typeof v === 'object') for (const os of Object.keys(v)) out.add(os);
+  }
+  return [...out];
+}
+
+export interface ToolchainInfo {
+  /** Virtual crates provided by the latest release or external (e.g. ["gnat"]). */
+  provides: string[];
+  /** Cross targets derivable from the `gnat_<target>` naming convention; [] when not derivable. */
+  targets: string[];
+  /** Host operating systems named by the origin's case(os); [] when the origin is not per-OS. */
+  hosts: string[];
+}
+
+/** gnat_arm_elf -> arm-elf, gnat_x86_64_elf -> x86_64-elf ("_" kept only before a digit); gnat_native -> "native (host)". */
+export function targetFromName(name: string): string | null {
+  const m = /^gnat_(.+)$/.exec(name);
+  if (!m) return null;
+  if (m[1] === 'native') return 'native (host)';
+  if (m[1] === 'external') return null;
+  return m[1]!.replace(/_(?!\d)/g, '-');
+}
+
+/**
+ * Toolchain rule (the index has no explicit manifest field; this is the Alire convention for what
+ * `alr toolchain --select` offers): a crate is a toolchain when its latest release or external `provides` the
+ * virtual crate `gnat` (gnat_native, gnat_arm_elf, ..., gnat_external) or when it is `gprbuild`.
+ * Other prebuilt-binary tools (gnatprove, gnatcov, *_bin, gprconfig_kb, lithophane) are ordinary source crates:
+ * they are added with `alr with`, not selected as a toolchain. 9 crates today (doc 11 says "~16": it counts those tools too).
+ */
+export function toolchainInfo(
+  name: string,
+  latestData: Record<string, any> | undefined,
+  externals: unknown[],
+): ToolchainInfo | null {
+  const provides = new Set(providedNames(latestData?.provides));
+  for (const e of externals) if (e && typeof e === 'object') providedNames((e as any).provides).forEach((p) => provides.add(p));
+  if (!provides.has('gnat') && name !== 'gprbuild') return null;
+  const t = targetFromName(name);
+  return { provides: [...provides].sort(), targets: t ? [t] : [], hosts: originHosts(latestData?.origin) };
+}

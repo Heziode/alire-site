@@ -3,7 +3,9 @@
   - definition: BSD-3-Clause
   - term: Last updated
   - definition: /.+/
-  - term: Source (pinned)
+  - term: Indexed since
+  - definition: /.+/
+  - term: Repository
   - definition:
     - link "https://github.com/Fabien-Chouteau/hal":
       - /url: https://github.com/Fabien-Chouteau/hal/tree/084c64129b8993181d4078397bf022c7ea886c79
@@ -12,6 +14,8 @@
   - definition:
     - link "docs.ada.dev/hal":
       - /url: https://docs.ada.dev/hal/
+  - term: Maintainer count
+  - definition: "1"
   - term: Maintainers
   - definition:
     - list:

@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import CrateSearch from '../../components/search/CrateSearch.svelte';
+import StaticList from '../../components/crates/StaticList.astro';
 import index from '../../generated/index.json';
 
 const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -9,13 +10,6 @@ const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name >
   <h1 class="text-3xl font-semibold">Crates</h1>
   <p class="text-muted-foreground mt-2 mb-6">Search by name or description. Use <code class="font-mono">#tag</code> to filter by tag and <code class="font-mono">@login</code> by maintainer.</p>
   <CrateSearch client:load indexUrl="./api/v1/search-index.json" base="./" />
-  <!-- No-JS fallback: full static list; hidden by the island once the search index has loaded. -->
-  <ul id="crates-static" class="divide-border divide-y">
-    {crates.map((c) => (
-      <li class="py-2">
-        <a class="font-semibold underline dark:text-primary" href={`./crates/${c.name}.html`}>{c.name}</a>
-        {c.description && <span class="text-muted-foreground"> — {c.description}</span>}
-      </li>
-    ))}
-  </ul>
+  <!-- No-JS fallback: page 1 of the static list (+ numbered pages); hidden by the island once the search index has loaded. -->
+  <StaticList id="crates-static" crates={crates} page={1} rel="./" />
 </Base>

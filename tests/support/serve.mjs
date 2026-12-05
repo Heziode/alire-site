@@ -10,7 +10,8 @@ import { extname, join, normalize, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const dist = resolve(root, 'dist');
+// DIST_DIR: the tombstone-fixture site (scripts/build-fixture.mjs) is served by a third instance.
+const dist = resolve(root, process.env.DIST_DIR ?? 'dist');
 const port = Number(process.argv[2]);
 let prefix = process.argv[3] ?? '/';
 if (!prefix.endsWith('/')) prefix += '/';
@@ -26,7 +27,7 @@ try {
   const h = await readFile(join(dist, '_headers'), 'utf8');
   csp = /Content-Security-Policy:\s*(.+)/.exec(h)?.[1]?.trim() ?? '';
 } catch { /* no _headers yet: build not finished */ }
-if (!csp) throw new Error('dist/_headers has no CSP: run `npm run build` first');
+if (!csp) throw new Error(`${dist}/_headers has no CSP: run \`npm run build\` (and \`node scripts/build-fixture.mjs\` for the fixture site) first`);
 
 const run = process.env.ORACLE_RUN;
 if (!run) throw new Error('ORACLE_RUN is required (set by playwright.config.ts)');

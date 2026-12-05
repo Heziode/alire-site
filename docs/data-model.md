@@ -2,7 +2,7 @@
 
 Pipeline: `scripts/build-data.mts` (Node 24 native type stripping, no flag needed) reads the alire-index
 clone (`ALIRE_INDEX_DIR`, default `../.cache/alire-index` relative to `site/`), writes
-`src/generated/{index,stats,crates}.json`, `public/api/v1/**` and `public/badges/**`. Astro pages import only
+`src/generated/{index,stats,crates,tombstones,build}.json`, `public/api/v1/**` and `public/badges/**`. Astro pages import only
 `src/generated/*.json`. All JSON is minified, ends with `\n`, keys in the order listed below. Generated
 output is git-ignored and rebuilt every time (stale files are deleted first).
 
@@ -18,13 +18,14 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
 `description`, `long_description` (raw string, never transformed), `licenses` (raw, SPDX expression unsplit),
 `tags`, `maintainers`, `maintainers_logins`, `authors`, `website`, `dependencies`, `dependents`, `external`,
 `externals` (raw `[[external]]` tables), `provides` (raw), `forbids` (raw), `last_modified`, `freshness`,
-`docs_url`, `source_link`.
+`docs_url`, `source_link`, then (additive, schema 1.0) `variant`, `executables`, `uses_spark_declared`, `maintainer_count`,
+`system_packages`, `toolchain`, `provided_to`, `indexed_since` (see "Variants" below). `versions[]` also carries `added_on`.
 
 * Metadata (description, tags, maintainers, ...) comes from the LATEST release only; external-only crates use the external manifest.
 * `maintainers` and `authors` are `{name: string|null, email_obf: string|null}[]`. No plaintext e-mail is emitted
   anywhere (enforced by a test over all outputs). `email_obf` = rot18(base64(UTF-8(reverse(address)))), see `scripts/lib/obfuscate.mts`.
 * `versions[].available` is false only for a literal `available = false`.
-* `versions[].origin`: `{kind, url, repository, commit, hashes[], subdir, archive_name, binary, source_link}`;
+* `versions[].origin`: `{kind, url, repository, commit, hashes[], subdir, archive_name, binary, source_link, repository_href, source_href, readme_href}`;
   kind is `git|hg|svn` (url had `vcs+` prefix), `archive`, `platform-specific` (case() inside `[origin]`, adds `raw`) or `unknown`.
   `source_link` = `<repo>/tree/<commit>` for git origins on github.com / gitlab.com, otherwise the raw url.
 * `versions[].extra`: every manifest key not modelled (build-switches, gpr-externals, actions, unknown keys...), raw.
@@ -34,9 +35,51 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
 * `dependents`: sorted names of crates whose latest release depends on this crate (conditional dependencies included).
 * `last_modified` / `freshness`: `git log -1 --format="%H %cI" -- index/<pp>/<crate>`. If that commit is a shallow-clone
   boundary commit the answer is `null` + `"outside-window"`; no commit at all gives `null` + `"untracked"`; otherwise `"in-window"`.
+* `versions[].added_on`: RFC 3339 date of the commit that FIRST added the release manifest (`git log --name-status`, one pass over
+  the whole clone, `scripts/lib/history.mts`; re-adds ignored). `null` when the manifest predates the clone window (shallow-boundary
+  commits list every file as added and are skipped, never reported as a date). Rendering (`src/lib/dates.ts`): `null` -> "date unknown
+  (before indexed history)"; date < 2020-09-01 (the 2019/2020 mass imports) -> "before Sep 2020 (index migration)"; else the UTC day.
+  `available = false` releases are flagged "⊘ withdrawn" and stay listed.
+* `indexed_since`: earliest `added_on`, but ONLY when every release of the crate has a date (otherwise an older, undated release
+  would make "since X" false) -> `null` (rendered "date unknown (before indexed history)"). With the depth-50 clone this is `null` for most crates.
 * `docs_url` = `https://docs.ada.dev/<crate>/` (ASSUMPTION, see below).
 
+## Variants (crate page)
+`variant` = `toolchain` | `system` (no release, externals only) | `source`; tombstones are separate records (below).
+* **Toolchain rule** (the index has no explicit field): the latest release or an external `provides` the virtual crate `gnat`
+  (gnat_native, gnat_*_elf, gnat_external) OR the crate is `gprbuild`. 9 crates today. Doc 11 says "~16 toolchains": that figure also counts
+  the other prebuilt-binary tools (gnatprove, gnatcov, *_bin, gprconfig_kb, lithophane), which are ordinary source crates here (they are added
+  with `alr with`, not selected with `alr toolchain`). `toolchain` = `{provides[], targets[], hosts[]}`; `targets` only from the `gnat_<target>`
+  naming convention (`arm-elf`, `x86_64-elf`, `native (host)`), `hosts` = `case(os)` keys of the latest origin. `provided_to` = sorted crates whose
+  LATEST release depends on the toolchain or on a virtual crate it provides (`gnat`), never itself; `[]` for non-toolchains.
+* **System packages**: `system_packages[]` = `{on, branch, packages[]}` from `[[external]] kind = "system"` (`on` = case() selector, `branch` = the
+  verbatim key such as `debian|ubuntu`, `...` = any other). Other external kinds (version-output, hint) contribute no rows. A crate with releases
+  AND externals (gprbuild, ncursesada) keeps both; the page labels the external part "System package (external)".
+* **Install flavour**: `executables` = `executables` of the latest release; non-empty -> `alr install` + `alr get`, empty -> `alr with` + `alr get`;
+  system and toolchain pages never show `alr with/get` (toolchains: `alr toolchain --select <name>`).
+* **SPARK**: manifests have NO declarative SPARK field. `uses_spark_declared` is true iff the latest release carries the `spark` tag (case-folded),
+  shown as "Uses SPARK (declared)": a maintainer declaration, never proof.
+* `maintainer_count` = max(#maintainers, #maintainers-logins) of the latest release. Emails are never printed.
+* `origin.readme_href` = `<repository>/tree/<commit>` for git origins on github.com / gitlab.com, via `safeUrl()`; the page links it ("README at pinned
+  commit"), nothing is fetched.
+
+## Tombstones
+Crates removed from the index. Sources: (1) `git log --no-renames --name-status` over `index/` in the clone window (a crate is tombstoned when a
+manifest of it was deleted AND no manifest of it exists now; a deleted release of a live crate is not a crate tombstone), (2) `config/tombstones.toml`
+(`[[tombstone]] name, removed_on, reason?, incident_url?`) for deletions outside the window; the override wins on date/reason/incident and the
+git source still supplies `removed_commit`/`removed_versions`. An override naming a LIVE crate fails the build. Outputs:
+* `/api/v1/tombstones.json`: `{schema_version, incidents_url, tombstones[] {name, removed_on, removed_commit, removed_versions[], source: "git"|"config", reason, incident_url}}`
+  sorted by name; `incidents_url` = INCIDENTS.md of the built index branch.
+* `/crates/<name>.html`: HTTP 200, `<meta name="robots" content="noindex">`, "Removed by index maintainers on <date>", incident links, no install, no badge copy.
+* `/badges/<name>.json`: same bytes as a live badge, `message` = `removed` (`scripts/lib/badge.mts`).
+* Absent from crates/, index.json, search-index.json, tags, stats and every `dependents` list (they are not in `crates` at all).
+Degradation: no deletion history in a shallow window -> no git tombstones (never a guess); the override file covers the rest.
+
 ## Other endpoints
+* `/api/v1/meta.json`: `schema_version, served_revision` (index commit), `index_branch, index_commit_date, built_at, last_matching_check_at` (always `null`
+  in 1a: no CI check exists yet), `expires_at` (= built_at + 48 h until a matching check exists). `built_at` (build time, UTC seconds; override with
+  env `BUILT_AT` for reproducible runs) is the ONLY wall-clock value: it appears in meta.json, `src/generated/build.json` (footer/banner) and nowhere
+  else in `api/` or `badges/` (`tests/unit/freshness.test.mts` proves two builds with different times differ only in meta.json).
 * `/api/v1/index.json`: `schema_version, generated_at` (index HEAD commit date, not wall clock), `index_commit`, `index_branch`,
   `crate_count`, `crates[] {name, version, description, tags, logins}` sorted by name.
 * `/api/v1/tags.json`: `{tag: count}` (count of crates whose latest release has the tag), code-point order (JS places integer-like keys first).
@@ -48,7 +91,31 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
 
 ## Assumptions (UNSPECIFIED in docs)
 * Field names/shape of crate JSON, index.json, tags.json, stats.json, search-index.json (docs 02/03 are absent).
-* `meta.json` and `tombstones.json` (doc 11) are NOT emitted by this lot.
+* `meta.json` omits doc 11's `index_commit, index_synced_at, alr_release*, docs_coverage_at, pr_list_at, generator_commit, counts, degraded, methods, eligibility` (their sources do not exist in this lot; additive later).
+* `tombstones.json` field names are ours (doc 11 gives none).
 * docs URL pattern (digest has none; ecosystem profile shows the POC at alire-project.github.io/docs.ada.dev/c/<crate>).
-* Deleted-crate badge ("removed") is not producible from a single index snapshot; not implemented.
+* Tombstones need history; see "Tombstones" (clone window + override file).
 * Dependency `condition` representation and `extra` raw preservation.
+
+## Freshness, legacy URLs, pagination, history (site behaviour)
+* **Footer/banner**: every page's footer reads "Index synced <ISO> (<short sha>) · built <ISO>"; `public/assets/site.js` replaces the times by
+  relative text ("2 h ago", absolute time in `title`) and shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured from `<body data-built-at>`
+  (the BUILD time: the index commit date legitimately stays old while nothing is merged). `config/thresholds.toml` holds the contract keys;
+  the two banner constants in site.js are mirrored from it and a unit test fails if they diverge. No JS: absolute times only, no banner.
+* **`/search/`** (and `/search/index.html`): hand-written `public/search/index.html`. An external script `assets/search-redirect.js` does
+  `location.replace('../crates.html' + location.search + location.hash)` (keeps `q`, legacy `s`, `sort`); `<noscript><meta http-equiv=refresh content="0; url=../crates.html"></noscript>`
+  covers no-JS (the query cannot survive without JS); a visible link always exists. A plain meta refresh would race the script and drop the query,
+  hence the noscript wrapper. `/tags/` is a similar stub to `../tags.html`.
+* **Extension-less `/crates/<name>`**: GitHub Pages already serves `crates/<name>.html` there (the live site links `/crates/<name>`). For hosts that do
+  not (e.g. Workers assets with `html_handling: "none"` need a rewrite rule or these stubs), `scripts/write-stubs.mjs` writes
+  `dist/crates/<name>/index.html`, a relative meta refresh to `../<name>.html` with a canonical link, served at `/crates/<name>/`. It never overwrites an
+  existing path: a collision is reported and fails the build.
+* **Pagination**: 50 per page. Island: `/crates.html?page=N` (also with `q`/`sort`; page 1 has no `?page`; junk -> 1; too large -> last page). No JS:
+  `crates.html` = page 1, pages 2..N are `crates/page-N.html`. The "-" is deliberate: crate names are `[a-z0-9_]+`, so no crate page or stub can ever
+  collide with it (a `crates/page/N.html` layout would collide with a crate named `page`).
+* **History** (`CrateSearch.svelte`): committed changes (Enter, leaving the input, sort, page) use `pushState`; keystroke debounce (250 ms) uses
+  `replaceState` while the current entry was created by typing, and the first change after a committed state is a `pushState` (otherwise Back could
+  never reach the committed query). `popstate` re-reads `q`/`sort`/`page` from the URL, cancels the pending debounce and writes nothing back.
+* **Legacy inventory**: `tests/legacy-urls.txt` (regenerate with `node scripts/crawl-legacy-urls.mjs`; the header says live-crawled or not) and
+  `tests/legacy-known-gaps.txt` (URLs that do not resolve yet: `/docs/`, `/install.html`, `/publish/pending.html`, `/network`; the gate prints them and
+  fails on any unlisted gap or stale entry).

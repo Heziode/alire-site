@@ -52,6 +52,8 @@ export interface Origin {
   /** safeUrl() companions: null when the raw value is not an openable http(s) URL. Render links from these. */
   repository_href: string | null;
   source_href: string | null;
+  /** "README at pinned commit": <repository>/tree/<commit> for git origins on github.com/gitlab.com, else null. Link only, nothing is fetched. */
+  readme_href: string | null;
   /** Only for platform-specific origins (case() inside [origin]). */
   raw?: unknown;
 }
@@ -61,7 +63,7 @@ export function normalizeOrigin(raw: any): Origin | null {
   const base: Origin = {
     kind: 'unknown', url: null, repository: null, commit: null, hashes: [],
     subdir: null, archive_name: null, binary: false, source_link: null,
-    repository_href: null, source_href: null,
+    repository_href: null, source_href: null, readme_href: null,
   };
   if (Object.keys(raw).some((k) => CASE.test(k))) {
     return { ...base, kind: 'platform-specific', raw };
@@ -90,5 +92,8 @@ export function normalizeOrigin(raw: any): Origin | null {
   }
   o.repository_href = safeUrl(o.repository);
   o.source_href = safeUrl(o.source_link);
+  if (o.kind === 'git' && o.commit && o.repository && /^https:\/\/(github\.com|gitlab\.com)\//.test(o.repository)) {
+    o.readme_href = safeUrl(`${o.repository}/tree/${o.commit}`);
+  }
   return o;
 }

@@ -1,0 +1,9 @@
+# Crates removed from the index OUTSIDE the clone window (the build detects newer deletions from git history).
+# One [[tombstone]] per crate; the page is served at /crates/<name>.html (HTTP 200, noindex).
+# Listing a crate that is still in the index fails the build.
+#
+# [[tombstone]]
+# name         = "example_crate"            # [a-z0-9_]+
+# removed_on   = 2025-03-14                 # required, YYYY-MM-DD
+# reason       = "Withdrawn at the request of its maintainers"   # optional
+# incident_url = "https://github.com/alire-project/alire-index/issues/1234"   # optional, http(s) only

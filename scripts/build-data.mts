@@ -4,12 +4,20 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from './lib/manifest.mts';
-import { buildCrates } from './lib/model.mts';
+import { applyReleaseDates, buildCrates } from './lib/model.mts';
 import { crateFreshness, readIndexGit } from './lib/git.mts';
+import { readHistory } from './lib/history.mts';
+import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cloneDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
+
+// The only wall-clock value of the build. BUILT_AT (RFC 3339) pins it for reproducible runs and tests.
+const builtAt = process.env.BUILT_AT ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(builtAt) || Number.isNaN(Date.parse(builtAt))) {
+  throw new Error(`BUILT_AT must be RFC 3339 UTC with seconds (YYYY-MM-DDTHH:MM:SSZ), got ${JSON.stringify(builtAt)}`);
+}
 
 const manifests = readIndex(join(cloneDir, 'index'));
 const crates = buildCrates(manifests);
@@ -22,7 +30,11 @@ for (const c of crates) {
   c.freshness = f.freshness;
 }
 
-const out = buildOutputs(crates, git);
+const history = readHistory(cloneDir, git.shallow);
+applyReleaseDates(crates, history.adds);
+const tombstones = buildTombstones(history, new Set(crates.map((c) => c.name)), readTombstoneOverrides(join(root, 'config/tombstones.toml')));
+
+const out = buildOutputs(crates, git, { tombstones, builtAt });
 
 const gen = join(root, 'src/generated');
 for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges')]) rmSync(d, { recursive: true, force: true });
@@ -40,4 +52,6 @@ mkdirSync(gen, { recursive: true });
 writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
-console.log(`build-data: ${crates.length} crates, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch})`);
+writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
+writeFileSync(join(gen, 'build.json'), toJson({ built_at: builtAt }));
+console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}`);

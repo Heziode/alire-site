@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Input } from '../../lib/components/ui/input/index.ts';
   import {
     createIndex,
     readQueryParam,
+    readPageParam,
     effectiveSort,
     parseQuery,
     readSortParam,
@@ -12,6 +13,7 @@
     type CrateDoc,
     type SortKey,
   } from '../../lib/search/grammar.ts';
+  import { PAGE_SIZE, clampPage, pageItems, totalPages } from '../../lib/pagination.ts';
 
   let {
     indexUrl,
@@ -20,7 +22,6 @@
   }: { indexUrl: string; base?: string; staticListId?: string } = $props();
 
   const DROPDOWN_MAX = 8;
-  const PAGE_STEP = 100;
 
   let docs = $state.raw<CrateDoc[]>([]);
   let ms = $state.raw<ReturnType<typeof createIndex> | null>(null);
@@ -29,12 +30,15 @@
   let sort = $state<SortKey>('relevance');
   let open = $state(false);
   let active = $state(-1);
-  let limit = $state(PAGE_STEP);
+  let page = $state(1);
+  let resultsEl = $state<HTMLElement | null>(null);
   let inputEl = $state<HTMLInputElement | null>(null);
   let mounted = false;
   // SSR/no-JS renders only a plain GET form (below); the combobox UI exists only after mount.
   let live = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // History model (see writeUrl): true while the current history entry was created by typing and may still be replaced.
+  let entryOpen = false;
 
   const uid = Math.random().toString(36).slice(2, 8);
   const listId = `crate-listbox-${uid}`;
@@ -43,7 +47,10 @@
   // Same function feeds dropdown and page list, so their order is identical.
   const results = $derived(ms ? search(ms, docs, query, sort) : []);
   const dropdown = $derived(results.slice(0, DROPDOWN_MAX));
-  const shown = $derived(results.slice(0, limit));
+  const pages = $derived(totalPages(results.length));
+  // ?page beyond the last page shows the last page (the URL is only rewritten on the next commit).
+  const curPage = $derived(clampPage(page, pages));
+  const shown = $derived(results.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE));
   const showPanel = $derived(open && query.trim() !== '' && status === 'ready' && dropdown.length > 0);
   const hasText = $derived(query.trim() !== '');
   // Filter-only/empty queries are always A-Z: show that instead of a misleading 'Relevance'.
@@ -53,20 +60,66 @@
   const href = (name: string) => `${base}crates/${name}.html`;
   const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
 
-  function syncUrl() {
-    const next = writeQueryParam(location.search, query, sort);
-    if (next !== location.search) history.replaceState(history.state, '', `${location.pathname}${next}${location.hash}`);
+  /**
+   * URL <-> state. History policy:
+   *  - keystrokes (250 ms debounce): replaceState while the current entry is one we created by typing; the FIRST
+   *    change after a committed state is a pushState, so the committed state stays reachable with Back;
+   *  - commits (Enter, leaving the input, sort change, page change): push a new entry, or finalise (replace) the
+   *    open typing entry, and close it so the next typing starts a new one;
+   *  - popstate (Back/Forward): read query/sort/page from the URL, cancel the pending debounce, write nothing back.
+   * Result: type q1, Enter, type q2, Enter -> two entries; Back shows q1, Forward shows q2.
+   */
+  function writeUrl(commit: boolean) {
+    const next = writeQueryParam(location.search, query, sort, page);
+    if (next !== location.search) {
+      const url = `${location.pathname}${next}${location.hash}`;
+      if (entryOpen) history.replaceState(history.state, '', url);
+      else history.pushState(history.state, '', url);
+      entryOpen = !commit;
+    } else if (commit) {
+      entryOpen = false;
+    }
   }
   function scheduleSync() {
     if (!mounted) return;
     clearTimeout(timer);
-    timer = setTimeout(syncUrl, 250);
+    timer = setTimeout(() => writeUrl(false), 250);
   }
+  function commit() {
+    clearTimeout(timer);
+    writeUrl(true);
+  }
+  function readUrl() {
+    query = readQueryParam(location.search);
+    sort = readSortParam(location.search) ?? 'relevance';
+    page = readPageParam(location.search);
+  }
+  function onPopState() {
+    clearTimeout(timer);
+    entryOpen = false;
+    readUrl();
+    open = false;
+    active = -1;
+  }
+  function setSort(next: SortKey) {
+    sort = next;
+    page = 1;
+    commit();
+  }
+  async function goPage(n: number) {
+    page = clampPage(n, pages);
+    commit();
+    await tick();
+    resultsEl?.focus();
+  }
+  // Modified clicks (new tab/window) keep the link's real href.
+  const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+  const pageHref =(n: number) => `${location.pathname}${writeQueryParam(location.search, query, sort, n)}${location.hash}`;
 
   function onInput() {
     open = true;
     active = -1;
-    limit = PAGE_STEP;
+    page = 1;
     scheduleSync();
   }
 
@@ -90,8 +143,7 @@
         location.assign(href(dropdown[active].name));
       } else {
         e.preventDefault();
-        clearTimeout(timer);
-        syncUrl();
+        commit();
         open = false;
         active = -1;
       }
@@ -121,8 +173,7 @@
   }
 
   onMount(async () => {
-    query = readQueryParam(location.search);
-    sort = readSortParam(location.search) ?? 'relevance';
+    readUrl();
     mounted = true;
     live = true;
     try {
@@ -140,11 +191,6 @@
     }
   });
 
-  $effect(() => {
-    sort; // track
-    scheduleSync();
-  });
-
   const liveText = $derived(
     status !== 'ready'
       ? ''
@@ -152,7 +198,7 @@
   );
 </script>
 
-<svelte:window onkeydown={onGlobalKey} />
+<svelte:window onkeydown={onGlobalKey} onpopstate={onPopState} />
 
 {#if !live}
   <form method="get" action="{base}crates.html" class="flex gap-2">
@@ -178,6 +224,7 @@
       oninput={onInput}
       onkeydown={onKeydown}
       onfocus={() => (open = true)}
+      onblur={commit}
     />
     <ul
       id={listId}
@@ -213,7 +260,7 @@
       Sort
       <select
         value={shownSort}
-        onchange={(e) => (sort = e.currentTarget.value as SortKey)}
+        onchange={(e) => setSort(e.currentTarget.value as SortKey)}
         class="border-border bg-background text-foreground focus-visible:ring-ring h-9 rounded-md border px-2 outline-none focus-visible:ring-2"
       >
         <option value="relevance" disabled={!relevanceAvailable}>Relevance</option>
@@ -234,6 +281,7 @@
       <p class="text-foreground">No crates found matching “{query}”</p>
     </div>
   {:else}
+    <div bind:this={resultsEl} tabindex="-1" class="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2" aria-label="Results, page {curPage} of {pages}" role="group">
     <ul class="divide-border divide-y" data-testid="results">
       {#each shown as c (c.name)}
         <li class="space-y-1 py-3">
@@ -267,12 +315,37 @@
         </li>
       {/each}
     </ul>
-    {#if results.length > limit}
-      <button
-        type="button"
-        class="border-border bg-card text-foreground focus-visible:ring-ring h-10 rounded-md border px-4 outline-none focus-visible:ring-2"
-        onclick={() => (limit += PAGE_STEP)}>Show more ({results.length - limit} remaining)</button
-      >
+    </div>
+    {#if pages > 1}
+      <nav aria-label="Pagination" class="flex flex-wrap items-center gap-2 text-sm" data-testid="pagination">
+        {#if curPage > 1}
+          <a href={pageHref(curPage - 1)} rel="prev" class="border-border rounded border px-3 py-1.5 underline" onclick={(e) => plain(e) && (e.preventDefault(), goPage(curPage - 1))}>Previous</a>
+        {:else}
+          <span class="border-border text-muted-foreground rounded border px-3 py-1.5" aria-disabled="true">Previous</span>
+        {/if}
+        <ol class="flex flex-wrap items-center gap-1">
+          {#each pageItems(curPage, pages) as it, i (i)}
+            {#if it.kind === 'gap'}
+              <li aria-hidden="true" class="text-muted-foreground px-1">…</li>
+            {:else}
+              <li>
+                <a
+                  href={pageHref(it.n)}
+                  aria-label="Page {it.n}"
+                  aria-current={it.n === curPage ? 'page' : undefined}
+                  class="rounded border px-3 py-1.5 underline {it.n === curPage ? 'border-primary font-bold' : 'border-border'}"
+                  onclick={(e) => plain(e) && (e.preventDefault(), goPage(it.n))}>{it.n}</a
+                >
+              </li>
+            {/if}
+          {/each}
+        </ol>
+        {#if curPage < pages}
+          <a href={pageHref(curPage + 1)} rel="next" class="border-border rounded border px-3 py-1.5 underline" onclick={(e) => plain(e) && (e.preventDefault(), goPage(curPage + 1))}>Next</a>
+        {:else}
+          <span class="border-border text-muted-foreground rounded border px-3 py-1.5" aria-disabled="true">Next</span>
+        {/if}
+      </nav>
     {/if}
   {/if}
 </div>

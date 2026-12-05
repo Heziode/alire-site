@@ -1,0 +1,7 @@
+# Legacy URLs that do NOT resolve in this lot. Read by tests/legacy/legacy-urls.test.mts, which prints this list loudly on every run.
+# A URL missing from dist/ and NOT listed here fails the gate; a URL listed here that DOES resolve also fails (stale entry).
+# Format: <url><TAB><reason>. Every entry is a cut-over blocker (see HANDOFF).
+/docs/	needs update-gh-pages.sh + the alire docs branch (D14); doc 11:225
+/install.html	needs the alr releases API / fixture-backed generator (D14); 404 on the live site today
+/publish/pending.html	needs increment-0 P4 code (D14); 404 on the live site today
+/network	old "Network Graph" page of the live site; no doc 11 scope, no replacement planned

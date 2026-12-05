@@ -94,3 +94,164 @@ test('CSP: object-src none, base-uri none, frame-ancestors none', () => {
   const csp = /Content-Security-Policy:\s*(.+)/.exec(readFileSync(join(dist, '_headers'), 'utf8'))?.[1] ?? '';
   for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(d), d);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// URL inventory gate (criterion 1): every URL in tests/legacy-urls.txt must be a real file in dist/ (the host answers
+// 200 with no redirect), except the documented stub set. Gaps must be listed in tests/legacy-known-gaps.txt.
+// ---------------------------------------------------------------------------------------------------------------
+const STUB_SET = new Set(['search/index.html', 'tags/index.html']); // documented query-preserving / moved-page stubs
+
+function lines(file: string): string[] {
+  return readFileSync(join(root, file), 'utf8').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#'));
+}
+/** URL -> file in dist, the way a static host (GitHub Pages) resolves it. */
+function resolveUrl(url: string): string {
+  const path = url.split('?')[0]!.split('#')[0]!;
+  if (path.endsWith('/')) return `${path.slice(1)}index.html`;
+  const last = path.split('/').pop()!;
+  return path.slice(1) + (last.includes('.') ? '' : '.html');
+}
+const isFile = (rel: string) => existsSync(join(dist, rel)) && statSync(join(dist, rel)).isFile();
+const isStub = (rel: string) => /http-equiv=["']?refresh/i.test(readFileSync(join(dist, rel), 'utf8'));
+
+test('legacy URL inventory: every URL is a real file in dist (documented stubs and known gaps excepted)', () => {
+  const header = readFileSync(join(root, 'tests/legacy-urls.txt'), 'utf8').split('\n')[0]!;
+  assert.match(header, /^# (LIVE-CRAWLED \d{4}-\d{2}-\d{2} from https:\/\/alire\.ada\.dev|NOT live-crawled - regenerate before cut-over)/, 'inventory header must say how it was produced');
+  const urls = lines('tests/legacy-urls.txt');
+  const gaps = new Map(lines('tests/legacy-known-gaps.txt').map((l) => { const [u, ...why] = l.split('\t'); return [u!, why.join('\t')] as const; }));
+
+  console.warn(`\n[legacy] inventory: ${header.slice(2, 90)} -- ${urls.length} URLs`);
+  console.warn(`[legacy] KNOWN GAPS (${gaps.size}), each is a CUT-OVER BLOCKER:`);
+  for (const [u, why] of gaps) console.warn(`[legacy]   ${u}  <- ${why}`);
+
+  const problems: string[] = [];
+  const stubsSeen = new Set<string>();
+  for (const url of urls) {
+    const rel = resolveUrl(url);
+    if (gaps.has(url)) {
+      if (isFile(rel)) problems.push(`${url}: listed in known-gaps but resolves to ${rel} (stale entry, remove it)`);
+      continue;
+    }
+    if (!isFile(rel)) { problems.push(`${url}: no file ${rel} in dist/ and not in tests/legacy-known-gaps.txt`); continue; }
+    if (isStub(rel)) { if (STUB_SET.has(rel)) stubsSeen.add(rel); else problems.push(`${url}: ${rel} is a meta-refresh stub outside the documented stub set`); }
+  }
+  for (const g of gaps.keys()) if (!urls.includes(g)) problems.push(`${g}: known gap that is not in the inventory`);
+  assert.deepEqual(problems.slice(0, 30), []);
+  assert.deepEqual([...stubsSeen].sort(), ['search/index.html', 'tags/index.html'], 'inventory covers both documented stubs');
+  assert.ok(urls.filter((u) => u.startsWith('/crates/')).length > 700, 'inventory carries the crate pages');
+  assert.ok(urls.filter((u) => u.startsWith('/badges/')).length >= 10, 'inventory carries >= 10 badges');
+});
+
+test('documented stubs: /search/ keeps the query via an external script, noscript meta refresh, visible link', () => {
+  const html = readFileSync(join(dist, 'search/index.html'), 'utf8');
+  assert.match(html, /<meta http-equiv="refresh" content="0; url=\.\.\/crates\.html">/);
+  assert.match(html, /<noscript><meta http-equiv="refresh"/, 'meta refresh only without JS, so the script can keep the query');
+  assert.match(html, /<script src="\.\.\/assets\/search-redirect\.js"><\/script>/);
+  assert.match(html, /<a href="\.\.\/crates\.html">/);
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), 'no inline script');
+  const js = readFileSync(join(dist, 'assets/search-redirect.js'), 'utf8');
+  assert.match(js, /location\.replace\('\.\.\/crates\.html' \+ location\.search/);
+  assert.ok(!/\b(eval|innerHTML|document\.write|Function)\b/.test(js.replace(/^\/\/.*$/gm, '')), 'no sinks in the redirect script');
+  assert.match(readFileSync(join(dist, 'tags/index.html'), 'utf8'), /http-equiv="refresh" content="0; url=\.\.\/tags\.html"/);
+});
+
+test('extension-less /crates/<name>: relative meta-refresh stub + canonical for every crate page, none elsewhere', () => {
+  const dir = join(dist, 'crates');
+  const pages = readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
+  const named = pages.filter((n) => /^[a-z0-9_]+$/.test(n));
+  assert.ok(named.length > 800);
+  const bad: string[] = [];
+  for (const n of named) {
+    const f = join(dir, n, 'index.html');
+    if (!existsSync(f)) { bad.push(`${n}: no stub`); continue; }
+    const h = readFileSync(f, 'utf8');
+    if (!h.includes(`<meta http-equiv="refresh" content="0; url=../${n}.html">`)) bad.push(`${n}: refresh`);
+    if (!h.includes(`<link rel="canonical" href="../${n}.html">`)) bad.push(`${n}: canonical`);
+    if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);
+    if (readdirSync(join(dir, n)).join() !== 'index.html') bad.push(`${n}: stub directory holds more than the stub (collision)`);
+  }
+  assert.deepEqual(bad.slice(0, 20), []);
+  // no stub directory without a page behind it
+  const dirs = readdirSync(dir).filter((f) => statSync(join(dir, f)).isDirectory());
+  assert.deepEqual(dirs.filter((d) => !pages.includes(d)), []);
+  assert.deepEqual(named.filter((n) => n.includes('-')), [], 'crate names never contain "-": page-N.html cannot collide');
+});
+
+test('pagination without JS: crates.html = page 1 (50), crates/page-N.html hold the rest, 50 per page, no overlap', () => {
+  const total = Math.ceil(names.length / 50);
+  const items = (html: string) => [...html.matchAll(/<li class="py-2">\s*<a [^>]*href="(?:\.\/|\.\.\/)crates\/([a-z0-9_]+)\.html"/g)].map((m) => m[1]!);
+  const first = readFileSync(join(dist, 'crates.html'), 'utf8');
+  const seen: string[] = items(first);
+  assert.equal(seen.length, 50);
+  assert.match(first, /<nav aria-label="Pagination"/);
+  assert.match(first, /href="\.\/crates\/page-2\.html"[^>]*rel="next"|rel="next"[^>]*href="\.\/crates\/page-2\.html"/);
+  for (let n = 2; n <= total; n++) {
+    const html = readFileSync(join(dist, `crates/page-${n}.html`), 'utf8');
+    const got = items(html);
+    assert.equal(got.length, n < total ? 50 : names.length - 50 * (total - 1), `page ${n} size`);
+    assert.match(html, /<nav aria-label="Pagination"/);
+    assert.match(html, new RegExp(`aria-current="page"[^>]*>${n}<`));
+    seen.push(...got);
+  }
+  assert.equal(existsSync(join(dist, `crates/page-${total + 1}.html`)), false);
+  assert.deepEqual([...seen].sort(), [...names].sort(), 'every crate on exactly one static page');
+  assert.deepEqual(seen, [...seen].sort(), 'pages follow A-Z order');
+});
+
+test('meta.json / tombstones.json exist; built_at is the only wall-clock value in api/ and badges/', () => {
+  const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8'));
+  assert.deepEqual(Object.keys(meta), ['schema_version', 'served_revision', 'index_branch', 'index_commit_date', 'built_at', 'last_matching_check_at', 'expires_at']);
+  assert.equal(meta.last_matching_check_at, null);
+  assert.equal(Date.parse(meta.expires_at) - Date.parse(meta.built_at), 48 * 3600_000);
+  assert.equal(meta.served_revision, index.index_commit);
+  const tomb = JSON.parse(readFileSync(join(dist, 'api/v1/tombstones.json'), 'utf8'));
+  assert.deepEqual(Object.keys(tomb), ['schema_version', 'incidents_url', 'tombstones']);
+  assert.ok(Array.isArray(tomb.tombstones));
+  for (const t of tomb.tombstones) {
+    assert.ok(existsSync(join(dist, 'crates', `${t.name}.html`)), `tombstone page for ${t.name}`);
+    assert.equal(JSON.parse(readFileSync(join(dist, 'badges', `${t.name}.json`), 'utf8')).message, 'removed');
+    assert.ok(!names.includes(t.name), 'tombstoned crate absent from the live index');
+  }
+  const hits: string[] = [];
+  for (const base of ['api', 'badges']) for (const f of walk(join(dist, base))) {
+    if (f.endsWith('api/v1/meta.json')) continue;
+    if (readFileSync(f, 'utf8').includes(meta.built_at)) hits.push(f.slice(dist.length));
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('system package page: SYSTEM PACKAGE text + distro names, never an alr with/get block; toolchain offers alr toolchain', () => {
+  const curl = readFileSync(join(dist, 'crates/curl.html'), 'utf8');
+  assert.ok(curl.includes("SYSTEM PACKAGE:</strong> provided by your operating system's package manager"));
+  assert.ok(!/alr (with|get|install) curl/.test(curl));
+  assert.ok(!curl.includes('id="install"'));
+  const gmp = readFileSync(join(dist, 'crates/libgmp.html'), 'utf8');
+  assert.ok(gmp.includes('debian, ubuntu') && gmp.includes('libgmp-dev') && gmp.includes('gmp-devel'));
+  for (const n of ['gnat_native', 'gnat_arm_elf', 'gprbuild']) {
+    const h = readFileSync(join(dist, `crates/${n}.html`), 'utf8');
+    assert.match(h, /provided to <strong data-provided-to>\d+<\/strong> crates?/, n);
+    assert.ok(h.includes(`alr toolchain --select ${n}`), n);
+    assert.ok(!new RegExp(`alr (with|get|install) ${n}\\b`).test(h), n);
+  }
+});
+
+test('source page: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
+  const hal = readFileSync(join(dist, 'crates/hal.html'), 'utf8');
+  assert.ok(hal.includes('alr with hal') && !hal.includes('alr install hal'));
+  assert.ok(hal.includes('data-spdx>BSD-3-Clause<'));
+  assert.match(hal, /<a [^>]*data-user-link rel="nofollow ugc noopener noreferrer" href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}">README at pinned commit ↗<\/a>/);
+  assert.ok(hal.includes('Direct dependents of the latest release'));
+  assert.match(hal, /data-maintainer-count>\d+</);
+  assert.ok(hal.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(hal));
+  // a crate with executables: alr install + alr get, no alr with
+  const exe = JSON.parse(readFileSync(join(dist, 'api/v1/crates/gnatprove.json'), 'utf8'));
+  const withExe = readdirSync(join(dist, 'api/v1/crates')).map((f) => JSON.parse(readFileSync(join(dist, 'api/v1/crates', f), 'utf8'))).find((c) => c.variant === 'source' && c.executables.length > 0);
+  assert.ok(withExe && exe);
+  const eh = readFileSync(join(dist, `crates/${withExe.name}.html`), 'utf8');
+  assert.ok(eh.includes(`alr install ${withExe.name}`) && eh.includes(`alr get ${withExe.name}`) && !eh.includes(`alr with ${withExe.name}`), withExe.name);
+  // SPARK only when declared
+  const spark = readFileSync(join(dist, 'crates/sparknacl.html'), 'utf8');
+  assert.ok(spark.includes('Uses SPARK (declared)'));
+  assert.ok(!hal.includes('Uses SPARK'));
+});

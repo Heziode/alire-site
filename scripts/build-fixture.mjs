@@ -1,0 +1,24 @@
+// Test infrastructure (run by `npm run test:e2e` via the pretest hook): builds a SECOND copy of the site into
+// .fixture-build/dist whose config/tombstones.toml is tests/fixtures/tombstones.toml. The real index has no removed
+// crate, so this is the only way to render and exercise real tombstone pages in a browser. Nothing here ships.
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, '.fixture-build');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+for (const f of ['src', 'public', 'scripts', 'config', 'astro.config.mjs', 'package.json', 'tsconfig.json']) {
+  cpSync(join(root, f), join(out, f), { recursive: true });
+}
+for (const f of ['.npmrc']) if (existsSync(join(root, f))) cpSync(join(root, f), join(out, f));
+cpSync(join(root, 'tests/fixtures/tombstones.toml'), join(out, 'config/tombstones.toml'));
+// public/api, public/badges and src/generated are outputs of the data step: regenerated inside the copy.
+for (const d of ['public/api', 'public/badges', 'src/generated']) rmSync(join(out, d), { recursive: true, force: true });
+
+// node_modules is resolved from the parent directory (site/node_modules).
+const env = { ...process.env, ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index') };
+execFileSync('npm', ['run', 'build'], { cwd: out, env, stdio: ['ignore', 'ignore', 'inherit'] });
+console.log(`[build-fixture] ${join(out, 'dist')} built with fixture tombstones`);

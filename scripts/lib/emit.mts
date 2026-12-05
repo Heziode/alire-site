@@ -1,6 +1,7 @@
 import type { CrateRecord } from './model.mts';
 import type { IndexGitInfo } from './git.mts';
-import { badgeJson } from './badge.mts';
+import { badgeJson, removedBadgeJson } from './badge.mts';
+import { incidentsUrl, type Tombstone } from './tombstones.mts';
 
 export const SCHEMA_VERSION = '1.0';
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -8,15 +9,32 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Minified JSON + trailing newline. Key order = insertion order (set explicitly below). */
 export const toJson = (v: unknown): string => JSON.stringify(v) + '\n';
 
+/** meta.json lifetime: a page whose meta is older than this must not present CI results as current (criterion 21). */
+export const META_TTL_HOURS = 48;
+
 export interface Outputs {
   /** path relative to the output root -> content */
   api: Map<string, string>;
   badges: Map<string, string>;
   indexJson: object;
   statsJson: object;
+  tombstonesJson: object;
 }
 
-export function buildOutputs(crates: CrateRecord[], git: Pick<IndexGitInfo, 'commit' | 'committed_at' | 'branch'>): Outputs {
+export interface EmitOptions {
+  tombstones?: Tombstone[];
+  /**
+   * Build time (RFC 3339, seconds). The ONLY wall-clock value of the pipeline: it appears in meta.json and in
+   * nothing else under api/ or badges/ (tests/unit/output.test.mts). Without it meta.json is not emitted.
+   */
+  builtAt?: string;
+}
+
+export function buildOutputs(
+  crates: CrateRecord[],
+  git: Pick<IndexGitInfo, 'commit' | 'committed_at' | 'branch'>,
+  opts: EmitOptions = {},
+): Outputs {
   const api = new Map<string, string>();
   const badges = new Map<string, string>();
 
@@ -59,5 +77,30 @@ export function buildOutputs(crates: CrateRecord[], git: Pick<IndexGitInfo, 'com
     })),
   }));
 
-  return { api, badges, indexJson, statsJson };
+  // Tombstones: removed crates exist ONLY here, as a page (rendered from tombstonesJson) and as a "removed" badge.
+  // They are absent from crates/, index.json, search-index.json, tags and dependents because `crates` holds
+  // live manifests only; a tombstone sharing a live name is rejected so the two can never mix.
+  const tombstones = opts.tombstones ?? [];
+  const live = new Set(crates.map((c) => c.name));
+  for (const t of tombstones) {
+    if (live.has(t.name)) throw new Error(`tombstone "${t.name}" is also a live crate`);
+    badges.set(`${t.name}.json`, removedBadgeJson(t.name));
+  }
+  const tombstonesJson = { schema_version: SCHEMA_VERSION, incidents_url: incidentsUrl(git.branch), tombstones };
+  api.set('tombstones.json', toJson(tombstonesJson));
+
+  if (opts.builtAt) {
+    const expires = new Date(Date.parse(opts.builtAt) + META_TTL_HOURS * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    api.set('meta.json', toJson({
+      schema_version: SCHEMA_VERSION,
+      served_revision: git.commit,
+      index_branch: git.branch,
+      index_commit_date: git.committed_at,
+      built_at: opts.builtAt,
+      last_matching_check_at: null,
+      expires_at: expires,
+    }));
+  }
+
+  return { api, badges, indexJson, statsJson, tombstonesJson };
 }

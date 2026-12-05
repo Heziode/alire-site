@@ -1,0 +1,33 @@
+---
+// No-JS crate list: one page of PAGE_SIZE crates + numbered navigation to the static pages.
+// Page 1 is /crates.html itself; page N>1 is /crates/page-N.html ("-" is not a legal crate-name character,
+// so no crate page or extension-less stub can ever collide with it).
+import { PAGE_SIZE, pageItems, totalPages } from '../../lib/pagination';
+interface Props { crates: { name: string; description: string | null }[]; page: number; rel: string; id?: string }
+const { crates, page, rel, id } = Astro.props;
+const total = totalPages(crates.length);
+const slice = crates.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+const href = (n: number) => (n === 1 ? `${rel}crates.html` : `${rel}crates/page-${n}.html`);
+const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+---
+<div id={id} data-static-list>
+  <ul class="divide-border divide-y" data-testid="static-results">
+    {slice.map((c) => (
+      <li class="py-2">
+        <a class="font-semibold underline dark:text-primary" href={`${rel}crates/${c.name}.html`}>{c.name}</a>
+        {c.description && <span class="text-muted-foreground"> — {c.description}</span>}
+      </li>
+    ))}
+  </ul>
+  {total > 1 && (
+    <nav aria-label="Pagination" class="mt-6 flex flex-wrap items-center gap-2 text-sm" data-static-pagination>
+      {page > 1 ? <a class={`rounded border border-border px-3 py-1.5 ${link}`} href={href(page - 1)} rel="prev">Previous</a> : <span class="rounded border border-border px-3 py-1.5 text-muted-foreground" aria-disabled="true">Previous</span>}
+      <ol class="flex flex-wrap items-center gap-1">
+        {pageItems(page, total).map((it) => it.kind === 'gap'
+          ? <li aria-hidden="true" class="px-1 text-muted-foreground">…</li>
+          : <li><a class={`rounded border px-3 py-1.5 ${it.n === page ? 'border-primary font-bold' : 'border-border'} ${link}`} href={href(it.n)} aria-current={it.n === page ? 'page' : undefined} aria-label={`Page ${it.n}`}>{it.n}</a></li>)}
+      </ol>
+      {page < total ? <a class={`rounded border border-border px-3 py-1.5 ${link}`} href={href(page + 1)} rel="next">Next</a> : <span class="rounded border border-border px-3 py-1.5 text-muted-foreground" aria-disabled="true">Next</span>}
+    </nav>
+  )}
+</div>

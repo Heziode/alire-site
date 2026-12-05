@@ -2,9 +2,11 @@
 // Raw values stay in the data; consumers that render a link must use the *_href companions.
 
 /**
- * Returns an openable absolute http(s) URL, or null. Accepts: http/https, a bare host ("adabots.net"
- * -> https), and VCS-prefixed URLs ("git+https://..." -> https, trailing ".git" dropped as for `repository`).
- * Everything else (javascript:, data:, ftp:, whitespace/control chars, relative paths) -> null.
+ * Returns an openable absolute http(s) URL (normalised: `URL.href`), or null. Accepts: http/https, a bare host
+ * ("adabots.net" -> https), and VCS-prefixed URLs ("git+https://..." -> https). A trailing ".git" is dropped from
+ * the URL PATH only (never from host, query or fragment), as for `repository`.
+ * Everything else (javascript:, data:, ftp:, whitespace/control chars, relative paths, URLs embedding
+ * credentials "user:pass@host") -> null.
  */
 export function safeUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw === '' || /[\s\u0000-\u001f\u007f<>"'`\\]/.test(raw)) return null;
@@ -16,9 +18,10 @@ export function safeUrl(raw: unknown): string | null {
   } else if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#].*)?$/i.test(s)) {
     candidate = `https://${s}`;
   } else return null;
-  try {
-    const u = new URL(candidate);
-    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) return null;
-  } catch { return null; }
-  return candidate.replace(/\.git(?=$|[?#])/, '');
+  let u: URL;
+  try { u = new URL(candidate); } catch { return null; }
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) return null;
+  if (u.username !== '' || u.password !== '') return null;
+  u.pathname = u.pathname.replace(/\.git$/, '');
+  return u.href;
 }

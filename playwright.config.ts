@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
 export const ROOT = 'http://127.0.0.1:4322/';
+export const FIX = 'http://127.0.0.1:4323/'; // fixture site with synthetic tombstones (scripts/build-fixture.mjs)
 
 // One marker per `playwright test` run, generated in the main process before workers/webServers spawn (they inherit env).
 // The oracle servers only count out-of-prefix requests that carry it, so stray external clients cannot fail the run.
@@ -34,5 +35,6 @@ export default defineConfig({
   webServer: [
     { command: serve(4321, '/alire/preview/v2/'), url: SUB, reuseExistingServer: false },
     { command: serve(4322, '/'), url: ROOT, reuseExistingServer: false },
-  ].map((s) => ({ ...s, env: { ...(process.env as Record<string, string>), ORACLE_RUN } })),
+    { command: serve(4323, '/'), url: FIX, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },
+  ].map((s) => ({ ...s, env: { ...(process.env as Record<string, string>), ORACLE_RUN, ...((s as { env?: Record<string, string> }).env ?? {}) } })),
 });

@@ -3,6 +3,7 @@ import { compareVersions, isPrerelease } from './semver.mts';
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
 import { safeUrl } from './url.mts';
 import { normalizeDependencies, normalizeOrigin, type Dependency, type Origin } from './deps.mts';
+import { systemPackages, toolchainInfo, type SystemPackageSet, type ToolchainInfo } from './variants.mts';
 
 const KNOWN = new Set([
   'name', 'version', 'description', 'long-description', 'licenses', 'maintainers', 'maintainers-logins',
@@ -14,6 +15,8 @@ export interface VersionRecord {
   prerelease: boolean;
   /** false only when the manifest says `available = false` literally. */
   available: boolean;
+  /** Date the manifest file was first added to the index (RFC 3339), or null when it predates the clone window. Set by applyReleaseDates(). */
+  added_on: string | null;
   origin: Origin | null;
   /** Every manifest key not modelled above (build-switches, gpr-externals, actions, ...), raw. */
   extra: Record<string, unknown>;
@@ -43,6 +46,22 @@ export interface CrateRecord {
   freshness: string | null;
   docs_url: string;
   source_link: string | null;
+  /** Page variant: 'toolchain' | 'system' (no release, external only) | 'source'. Tombstones are separate records. */
+  variant: 'source' | 'system' | 'toolchain';
+  /** `executables` of the latest release ([] = library); drives the install block. */
+  executables: string[];
+  /** True when the latest release declares the `spark` tag (the only SPARK declaration manifests have; not proof). */
+  uses_spark_declared: boolean;
+  /** max(#maintainers, #maintainers-logins) of the latest release. */
+  maintainer_count: number;
+  /** Distro package names from `[[external]] kind = "system"` (empty for non-external crates). */
+  system_packages: SystemPackageSet[];
+  /** Non-null for toolchains (see variants.mts toolchainInfo for the detection rule). */
+  toolchain: ToolchainInfo | null;
+  /** Toolchains only: sorted crates (latest releases) depending on this crate or on a virtual crate it provides. */
+  provided_to: string[];
+  /** Earliest release date, only when EVERY release has a known date (else null: history window too short). */
+  indexed_since: string | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
@@ -55,6 +74,7 @@ function versionRecord(m: Manifest): VersionRecord {
     version: m.version!,
     prerelease: isPrerelease(m.version!),
     available: m.data.available !== false,
+    added_on: null,
     origin: normalizeOrigin(m.data.origin),
     extra,
   };
@@ -75,6 +95,11 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
     const latest = releases[0];
     const d = (latest ?? ext!).data;
     const versions = releases.map(versionRecord);
+    const externals = ext && Array.isArray(ext.data.external) ? ext.data.external : [];
+    const toolchain = toolchainInfo(name, latest?.data, externals);
+    const tags = strs(d.tags);
+    const maintainers = strs(d.maintainers).map((x) => parseMaintainer(x));
+    const logins = strs(d['maintainers-logins']);
     crates.push({
       name,
       version: latest ? latest.version : null,
@@ -82,22 +107,30 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
       description: str(d.description),
       long_description: str(d['long-description']),
       licenses: d.licenses ?? null,
-      tags: strs(d.tags),
-      maintainers: strs(d.maintainers).map((x) => parseMaintainer(x)),
-      maintainers_logins: strs(d['maintainers-logins']),
+      tags,
+      maintainers,
+      maintainers_logins: logins,
       authors: strs(d.authors).map((x) => parseMaintainer(x)),
       website: str(d.website),
       website_href: safeUrl(d.website),
       dependencies: normalizeDependencies(d['depends-on']),
       dependents: [],
       external: !!ext,
-      externals: ext && Array.isArray(ext.data.external) ? ext.data.external : [],
+      externals,
       provides: d.provides ?? null,
       forbids: d.forbids ?? null,
       last_modified: null,
       freshness: null,
       docs_url: `https://docs.ada.dev/${name}/`,
       source_link: versions[0]?.origin?.source_link ?? null,
+      variant: toolchain ? 'toolchain' : latest ? 'source' : 'system',
+      executables: strs(latest?.data.executables),
+      uses_spark_declared: tags.some((t) => t.toLowerCase() === 'spark'),
+      maintainer_count: Math.max(maintainers.length, logins.length),
+      system_packages: systemPackages(externals),
+      toolchain,
+      provided_to: [],
+      indexed_since: null,
     });
   }
   // Reverse index over latest releases (conditional dependencies included).
@@ -110,5 +143,26 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
     }
   }
   for (const c of crates) c.dependents = [...(rev.get(c.name) ?? [])].sort();
+  // "provided to N crates": dependents of the toolchain itself or of any virtual crate it provides (gnat).
+  for (const c of crates) {
+    if (!c.toolchain) continue;
+    const s = new Set<string>(c.dependents);
+    for (const v of c.toolchain.provides) for (const n of rev.get(v) ?? []) s.add(n);
+    s.delete(c.name);
+    c.provided_to = [...s].sort();
+  }
   return crates;
+}
+
+/**
+ * Fills versions[].added_on and indexed_since from `readReleaseDates()` (key `<crate>@<file version>`).
+ * A date missing from the map stays null; indexed_since needs every release dated, otherwise an older undated
+ * release would make "since <earliest known>" a false statement.
+ */
+export function applyReleaseDates(crates: CrateRecord[], dates: Map<string, string>): void {
+  for (const c of crates) {
+    for (const v of c.versions) v.added_on = dates.get(`${c.name}@${v.version}`) ?? null;
+    const all = c.versions.map((v) => v.added_on);
+    c.indexed_since = all.length > 0 && all.every((d): d is string => d !== null) ? all.reduce((a, b) => (a < b ? a : b)) : null;
+  }
 }

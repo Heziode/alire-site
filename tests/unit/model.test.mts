@@ -111,8 +111,8 @@ test('long-description byte-identical between TOML and API JSON', async () => {
 test('safeUrl: http(s) only, bare host upgraded, vcs prefix stripped, everything hostile -> null', async () => {
   const { safeUrl } = await import('../../scripts/lib/url.mts');
   assert.equal(safeUrl('https://example.org/a?b=1#c'), 'https://example.org/a?b=1#c');
-  assert.equal(safeUrl('http://example.org'), 'http://example.org');
-  assert.equal(safeUrl('adabots.net'), 'https://adabots.net');
+  assert.equal(safeUrl('http://example.org'), 'http://example.org/'); // normalised (URL.href)
+  assert.equal(safeUrl('adabots.net'), 'https://adabots.net/');
   assert.equal(safeUrl('adabots.net/x'), 'https://adabots.net/x');
   assert.equal(safeUrl('git+https://github.com/a/b.git'), 'https://github.com/a/b');
   assert.equal(safeUrl('hg+https://h.org/r'), 'https://h.org/r');
@@ -120,6 +120,18 @@ test('safeUrl: http(s) only, bare host upgraded, vcs prefix stripped, everything
     'ftp://x', 'git+ftp://x/y', 'git+javascript:alert(1)', '//evil.example', '/relative', 'plainword', '', 'https://', 'https://a b.c',
     'java\tscript:alert(1)', 'https://x"onmouseover="y', null, undefined, 42]) {
     assert.equal(safeUrl(bad as any), null, String(bad));
+  }
+});
+
+test('safeUrl: .git stripped from the path end only; credentials rejected; output normalised', async () => {
+  const { safeUrl } = await import('../../scripts/lib/url.mts');
+  assert.equal(safeUrl('git+https://github.com/a/b.git?x=y.git'), 'https://github.com/a/b?x=y.git');
+  assert.equal(safeUrl('https://h.org/a.github/b.git#f.git'), 'https://h.org/a.github/b#f.git');
+  assert.equal(safeUrl('https://h.org/x.git/y'), 'https://h.org/x.git/y');
+  assert.equal(safeUrl('https://repo.git/x'), 'https://repo.git/x'); // host untouched
+  assert.equal(safeUrl('https://EXAMPLE.org:443/a b'.replace(' ', '%20')), 'https://example.org/a%20b');
+  for (const bad of ['https://user@example.org/', 'https://user:pw@example.org/', 'git+https://tok:x-oauth-basic@github.com/a/b.git', 'user@example.org/x']) {
+    assert.equal(safeUrl(bad), null, bad);
   }
 });
 
@@ -133,5 +145,5 @@ test('data layer: *_href companions are safe while raw fields are kept', () => {
     assert.ok(c.website_href === null || /^https?:\/\//.test(c.website_href), c.name);
     for (const v of c.versions) assert.ok(!v.origin?.source_href || /^https?:\/\//.test(v.origin.source_href), c.name);
   }
-  assert.equal(real().crates.find((c) => c.website === 'adabots.net')?.website_href, 'https://adabots.net');
+  assert.equal(real().crates.find((c) => c.website === 'adabots.net')?.website_href, 'https://adabots.net/');
 });

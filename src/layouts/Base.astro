@@ -4,11 +4,13 @@ import Wordmark from '../components/Wordmark.astro';
 import { rootPrefix } from '../lib/paths';
 import { THEME_INIT } from '../lib/theme-init.mjs';
 import index from '../generated/index.json';
+import build from '../generated/build.json';
 
-interface Props { title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean }
-const { title, description = '', wide = false, showHeaderSearch = true } = Astro.props;
+interface Props { title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
+const { title, description = '', wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
 const r = rootPrefix(Astro.url.pathname);
 const syncedIso: string = index.generated_at;
+const builtIso: string = build.built_at;
 const nav = [
   { href: `${r}crates.html`, label: 'Crates', key: '/crates' },
   { href: `${r}tags.html`, label: 'Tags', key: '/tags' },
@@ -22,6 +24,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex" />}
     <meta name="color-scheme" content="light dark" />
     <script is:inline set:html={THEME_INIT}></script>
     <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
@@ -29,8 +32,10 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />
     <script is:inline src={`${r}assets/site.js`} defer></script>
   </head>
-  <body class="bg-background text-foreground antialiased">
+  <body class="bg-background text-foreground antialiased" data-built-at={builtIso} data-synced-at={syncedIso}>
     <a class="skip-link" href="#main">Skip to content</a>
+    <!-- Freshness banner: shown by assets/site.js only when the build is >= 36 h (amber) / 7 d (red) old. No JS: hidden, the footer shows absolute times. -->
+    <div id="freshness-banner" class="freshness-banner" role="status" hidden></div>
     <header class="border-b border-border bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
@@ -67,8 +72,8 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     </main>
     <footer class="border-t border-border text-sm text-muted-foreground">
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
-        <p>Index synced <time datetime={syncedIso}>{syncedIso.slice(0, 10)}</time>
-          (<a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}>{index.index_branch}@{index.index_commit.slice(0, 7)}</a>)</p>
+        <p data-freshness>Index synced <time data-rel datetime={syncedIso}>{syncedIso}</time>{' '}
+          (<a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}>{index.index_commit.slice(0, 7)}</a>) · built <time data-rel datetime={builtIso}>{builtIso}</time></p>
         <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
         <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="https://alire.ada.dev/docs/">Docs</a></p>
         <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</a></p>

@@ -1,0 +1,10 @@
+# Synthetic tombstones for the e2e fixture site (scripts/build-fixture.mjs). Never shipped: config/tombstones.toml is the real file.
+[[tombstone]]
+name = "fixture_removed_crate"
+removed_on = 2025-03-14
+reason = "Fixture: withdrawn for the tombstone page test"
+incident_url = "https://github.com/alire-project/alire-index/issues/1"
+
+[[tombstone]]
+name = "fixture_removed_plain"
+removed_on = 2024-01-02

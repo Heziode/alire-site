@@ -1,0 +1,21 @@
+---
+// Static page N (N >= 2) of the crate list for browsers without JS. Page 1 is /crates.html.
+import Base from '../../layouts/Base.astro';
+import StaticList from '../../components/crates/StaticList.astro';
+import index from '../../generated/index.json';
+import { rootPrefix } from '../../lib/paths';
+import { totalPages } from '../../lib/pagination';
+
+const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+export function getStaticPaths() {
+  const total = totalPages(index.crates.length);
+  return Array.from({ length: Math.max(0, total - 1) }, (_, i) => ({ params: { n: String(i + 2) }, props: { page: i + 2 } }));
+}
+const { page } = Astro.props as { page: number };
+const r = rootPrefix(Astro.url.pathname);
+---
+<Base title={`Crates, page ${page}`} description="Browse all crates in the Alire index">
+  <h1 class="text-3xl font-semibold">Crates <span class="text-lg font-normal text-muted-foreground">(page {page})</span></h1>
+  <p class="text-muted-foreground mt-2 mb-6">Looking for something specific? <a class="underline" href={`${r}crates.html`}>Search all crates</a>.</p>
+  <StaticList crates={crates} page={page} rel={r} />
+</Base>

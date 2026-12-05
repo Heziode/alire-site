@@ -108,14 +108,27 @@ export function readSortParam(url: string | URL | URLSearchParams): SortKey | un
   return (SORT_KEYS as readonly string[]).includes(s) ? (s as SortKey) : undefined;
 }
 
-/** Returns the new search string ('' or '?...'), preserving unrelated params; drops legacy ?s=. */
-export function writeQueryParam(currentSearch: string, q: string, sort?: SortKey): string {
+/** ?page=N (1-based). Missing, non-numeric, < 1 or fractional values mean page 1; the upper bound is applied by the caller. */
+export function readPageParam(url: string | URL | URLSearchParams): number {
+  const raw = toParams(url).get('page') ?? '';
+  return /^[1-9]\d{0,6}$/.test(raw) ? Number(raw) : 1;
+}
+
+/**
+ * Returns the new search string ('' or '?...'), preserving unrelated params; drops legacy ?s=.
+ * `page` is omitted when 1 (the canonical URL of page 1 has no ?page).
+ */
+export function writeQueryParam(currentSearch: string, q: string, sort?: SortKey, page?: number): string {
   const sp = new URLSearchParams(currentSearch);
   sp.delete('s');
   if (q) sp.set('q', q);
   else sp.delete('q');
   if (sort && sort !== 'relevance') sp.set('sort', sort);
   else sp.delete('sort');
+  if (page !== undefined) {
+    if (page > 1) sp.set('page', String(page));
+    else sp.delete('page');
+  }
   const s = sp.toString();
   return s ? `?${s}` : '';
 }

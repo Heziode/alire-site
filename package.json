@@ -8,11 +8,12 @@
   },
   "scripts": {
     "data": "node scripts/build-data.mts",
-    "build": "npm run data && astro build && node scripts/write-headers.mjs",
+    "build": "npm run data && astro build && node scripts/write-stubs.mjs && node scripts/write-headers.mjs",
     "preview": "astro preview",
     "test:unit": "node --test \"tests/unit/**/*.test.mts\"",
     "check": "node --check scripts/build-data.mts",
     "test:legacy": "node --test \"tests/legacy/**/*.test.mts\"",
+    "pretest:e2e": "node scripts/build-fixture.mjs",
     "test:e2e": "playwright test",
     "test:gates": "npm run test:unit && npm run test:legacy && npm run test:e2e"
   },

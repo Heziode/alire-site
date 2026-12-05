@@ -5,7 +5,7 @@ const LOGO = readFileSync(new URL('./badge-logo.svg', import.meta.url), 'utf8');
 /**
  * shields.io endpoint JSON, byte-compatible with https://alire.ada.dev/badges/<crate>.json:
  * 4-space indent, key order schemaVersion,label,message,logoSvg,color, trailing "\n".
- * External-only crates (no release) get message "" like the live site.
+ * External-only crates (no release) get message "" like the live site. `latestVersion` is the message verbatim.
  */
 export function badgeJson(crate: string, latestVersion: string | null): string {
   return '{\n'
@@ -16,3 +16,6 @@ export function badgeJson(crate: string, latestVersion: string | null): string {
     + '    "color": "9cf"\n'
     + '}\n';
 }
+
+/** Badge of a crate removed from the index: identical byte format, message "removed" (11:217-219). */
+export const removedBadgeJson = (crate: string): string => badgeJson(crate, 'removed');

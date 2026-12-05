@@ -1,0 +1,21 @@
+---
+// Tombstone body: HTTP 200 page for a crate that was removed from the index. No install command, no badge copy.
+interface Props { name: string; removedOn: string; reason: string | null; incidentUrl: string | null; incidentsUrl: string; removedVersions: string[]; rel: string }
+const { name, removedOn, reason, incidentUrl, incidentsUrl, removedVersions, rel } = Astro.props;
+const day = removedOn.slice(0, 10);
+const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+---
+<article class="max-w-3xl" data-variant="tombstone">
+  <p class="text-sm text-muted-foreground">Crates / {name}</p>
+  <h1 class="mt-1 text-3xl font-extrabold tracking-tight">{name} <span class="text-lg font-semibold">(removed)</span></h1>
+  <p class="mt-4 text-lg">Removed by index maintainers on <time datetime={removedOn}>{day}</time>.</p>
+  {reason && <p class="mt-2" data-user-content>{reason}</p>}
+  {removedVersions.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Removed releases: <span class="font-mono">{removedVersions.join(', ')}</span></p>}
+  <section aria-labelledby="incident" class="mt-8">
+    <h2 id="incident" class="mb-2 text-lg font-bold">Incident information</h2>
+    {incidentUrl && <p class="mb-2">Incident report: <a class={link} data-user-link rel="nofollow ugc noopener noreferrer" href={incidentUrl}>{incidentUrl}</a></p>}
+    <p>Index maintainers remove a crate when it was harmful or had to be withdrawn urgently. How they respond to such incidents is described in <a class={link} href={incidentsUrl}>INCIDENTS.md</a> in the alire-index repository.</p>
+    <p class="mt-2">Projects that already have this crate in their lockfile keep using the locked release until they run <code>alr update</code>. Do not install it again from another source unless you trust that source.</p>
+  </section>
+  <p class="mt-8"><a class={link} href={`${rel}crates.html`}>Browse the current crates</a></p>
+</article>

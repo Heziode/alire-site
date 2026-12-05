@@ -11,7 +11,9 @@ test.describe('no JavaScript', () => {
     await expect(form).toHaveCount(1);
     await expect(form.locator('input[name="q"]')).toBeVisible();
     await expect(page.locator('#crates-static')).toBeVisible();
-    expect(await page.locator('#crates-static li').count()).toBeGreaterThan(100);
+    // page 1 of the static list only (50 per page); the rest is reachable through the numbered navigation
+    expect(await page.locator('#crates-static [data-testid="static-results"] > li').count()).toBe(50);
+    await expect(page.getByRole('navigation', { name: 'Pagination' })).toBeVisible();
   });
 });
 

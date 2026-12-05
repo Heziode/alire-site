@@ -83,3 +83,9 @@
 .prose-md table { border-collapse: collapse; display: block; overflow-x: auto; }
 .prose-md th, .prose-md td { border: 1px solid var(--border); padding: .3rem .6rem; }
 .prose-md img { max-width: 100%; }
+
+/* Freshness banner (assets/site.js): bordered, ink-on-card text so contrast never depends on the accent colour. */
+.freshness-banner { background: var(--card); color: var(--foreground); border-bottom: 1px solid var(--border); border-left: 8px solid var(--primary); padding: .6rem 1rem; font-size: .875rem; }
+.freshness-banner[data-level="red"] { border-left-color: #B42318; border-bottom-color: #B42318; font-weight: 600; }
+[data-theme="dark"] .freshness-banner[data-level="red"] { border-left-color: #FF8A80; border-bottom-color: #FF8A80; }
+.freshness-banner[hidden] { display: none; }

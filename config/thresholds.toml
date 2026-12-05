@@ -1,0 +1,17 @@
+# Operational thresholds (SPEC-DIGEST section 10, 11:176-182). Keys are a contract: never rename.
+# Consumers in this lot: banner_amber_hours / banner_red_days are mirrored as constants in public/assets/site.js
+# (tests/unit/freshness.test.mts fails when they diverge). The other keys are reserved for later increments.
+active_window_days = 365
+ci_fresh_days = 30
+ci_aging_days = 90
+banner_amber_hours = 36
+banner_red_days = 7
+ci_banner_days = 14
+pending_banner_hours = 6
+size_budget_mb = 700
+index_branch_count_tolerance = 0.10
+chips_enabled = true
+list_state7_chip = false
+home_state7_share = false
+readme_render = false
+readme_link_only = []

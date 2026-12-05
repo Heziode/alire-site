@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
 export const ROOT = 'http://127.0.0.1:4322/';
+export const FIX = 'http://127.0.0.1:4323/';
 
 export interface Watch {
   problems: string[];

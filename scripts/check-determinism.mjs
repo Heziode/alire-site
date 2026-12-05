@@ -1,16 +1,19 @@
 // Determinism check (D15), `npm run test:determinism`: two full builds of the SAME commit with two different build
-// clocks must be byte-identical in all of dist/ except (a) api/v1/meta.json, where only built_at may differ, and
-// (b) in HTML, the footer's <time data-volatile="synced|built"> elements, normalized strictly by
+// clocks must be byte-identical in all of dist/ except (a) api/v1/meta.json, where only the value of the single
+// "built_at":"<ISO>" member may differ (byte comparison after replacing that value with a placeholder, see
+// normalizeMeta), and (b) in HTML, the footer's <time data-volatile="synced|built"> elements, normalized strictly by
 // tests/support/volatile.mjs (which also rejects any malformed or misplaced volatile marker on every page).
 //
 // Isolation: nothing in the working checkout is written (not dist/, public/, src/generated/ nor node_modules/).
 // Both builds run in a scratch clone at a FIXED absolute path, ${TMPDIR:-/tmp}/alire-site-determinism/site, because
 // Astro's island uid hashes the component's absolute source path (both builds share it, so it cancels out).
-// The scratch directory carries the marker file .alire-determinism-scratch; it is deleted and recreated at the start
-// of a run ONLY if that marker is present (any other existing path there => refuse, exit 2). It is left in place
-// afterwards for inspection (<scratch>/dist-a = build A, <scratch>/site/dist = build B). Build A is moved OUT of the
-// clone, not to site/dist-a: Tailwind's automatic source detection scans every non-gitignored file of the project,
-// so an HTML tree left inside the clone would feed extra class candidates into build B's CSS.
+// Scratch guard (resolveScratch): the checkout and the scratch parent are compared by REAL path (a TMPDIR symlinked
+// into the checkout is refused), the scratch directory must not be a symlink, and an existing scratch directory is
+// deleted and recreated ONLY if it carries the marker file .alire-determinism-scratch as a regular file (not a
+// symlink) with the exact expected content (anything else => refuse, exit 2). It is left in place afterwards for
+// inspection (<scratch>/dist-a = build A, <scratch>/site/dist = build B). Build A is moved OUT of the clone, not to
+// site/dist-a: Tailwind's automatic source detection scans every non-gitignored file of the project, so an HTML tree
+// left inside the clone would feed extra class candidates into build B's CSS.
 //
 //   node scripts/check-determinism.mjs                 clean working tree required (exit 2 otherwise)
 //   node scripts/check-determinism.mjs --allow-dirty   also replays uncommitted changes into the clone: tracked
@@ -21,53 +24,121 @@
 // Dependencies: `npm ci --prefer-offline` inside the clone (its own node_modules; a symlink to the checkout's would
 // let Vite/Astro write caches into the checkout). ALIRE_INDEX_DIR (default ../.cache/alire-index, resolved against
 // the checkout) is passed to the clone as an absolute path and only read.
-// Exit: 0 identical modulo the two allowances; 1 differences (summary on stderr); 2 usage/environment error.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+// Exit: 0 identical modulo the two allowances; 1 differences (summary on stderr); 2 any usage, environment or
+// operational error (refused scratch, git/npm failure, filesystem error, missing build output, ...).
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeVolatile } from '../tests/support/volatile.mjs';
+import { isIsoUtc, normalizeVolatile } from '../tests/support/volatile.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const scratch = resolve(process.env.TMPDIR || '/tmp', 'alire-site-determinism');
-const MARKER = '.alire-determinism-scratch';
-const clone = join(scratch, 'site');
-const distA = join(scratch, 'dist-a');
-const distB = join(clone, 'dist');
-const META = 'api/v1/meta.json';
+export const MARKER = '.alire-determinism-scratch';
+export const SCRATCH_NAME = 'alire-site-determinism';
+export const META = 'api/v1/meta.json';
+export const META_PLACEHOLDER = '"built_at":"<BUILT_AT>"';
 
-const args = new Set(process.argv.slice(2));
-for (const a of args) if (!['--allow-dirty', '--compare-only'].includes(a)) usage(`unknown argument ${a}`);
-
-function usage(msg) {
-  console.error(`check-determinism: ${msg}`);
-  process.exit(2);
-}
+/** Operational / environment error: always exit 2 (never confused with "builds differ", exit 1). */
+export class OperationalError extends Error {}
+const fail = (msg) => {
+  throw new OperationalError(msg);
+};
 const log = (m) => console.log(`[determinism] ${m}`);
 const git = (cwd, a, opts = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, ...opts });
 
-function isInside(parent, child) {
+export function isInside(parent, child) {
   const r = relative(parent, child);
   return r === '' || (!r.startsWith('..') && !isAbsolute(r));
 }
 
-function prepareScratch() {
-  if (isInside(root, scratch) || isInside(scratch, root)) usage(`scratch ${scratch} overlaps the checkout ${root}`);
-  if (existsSync(scratch)) {
-    if (!existsSync(join(scratch, MARKER))) usage(`${scratch} exists but has no ${MARKER} marker: not created by this script, refusing to delete it`);
-    rmSync(scratch, { recursive: true, force: true });
+export const markerContent = (realRoot) => `scratch directory of ${join(realRoot, 'scripts/check-determinism.mjs')}; safe to delete\n`;
+
+/**
+ * Scratch guard; never deletes anything. Creates the scratch PARENT (tmpdir) if needed, then compares real paths:
+ * refuses if the checkout and the parent (or the scratch dir) contain one another, if any existing component of the
+ * scratch path below the parent is a symlink or not a directory, or if an existing scratch dir lacks a valid marker
+ * (regular file, not a symlink, exact content). Returns { root, scratch, exists } with real paths.
+ */
+export function resolveScratch(root, tmpdir, name = SCRATCH_NAME) {
+  const realRoot = realpathSync(root);
+  mkdirSync(tmpdir, { recursive: true });
+  const parent = realpathSync(tmpdir);
+  if (isInside(realRoot, parent) || isInside(parent, realRoot)) {
+    fail(`scratch parent ${tmpdir} (real path ${parent}) overlaps the checkout ${realRoot}`);
   }
-  mkdirSync(scratch, { recursive: true });
-  writeFileSync(join(scratch, MARKER), `scratch directory of ${join(root, 'scripts/check-determinism.mjs')}; safe to delete\n`);
+  const parts = name.split(/[\\/]+/).filter(Boolean);
+  if (parts.length === 0 || parts.some((p) => p === '.' || p === '..')) fail(`invalid scratch name ${JSON.stringify(name)}`);
+  let cur = parent;
+  let exists = true;
+  for (const p of parts) {
+    cur = join(cur, p);
+    let st;
+    try {
+      st = lstatSync(cur);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      exists = false;
+      break;
+    }
+    if (st.isSymbolicLink()) fail(`${cur} is a symlink: refusing to use it as (part of) the scratch directory`);
+    if (!st.isDirectory()) fail(`${cur} exists and is not a directory: refusing to use it as (part of) the scratch directory`);
+  }
+  const scratch = join(parent, ...parts);
+  if (isInside(realRoot, scratch) || isInside(scratch, realRoot)) fail(`scratch ${scratch} overlaps the checkout ${realRoot}`);
+  if (exists) {
+    const marker = join(scratch, MARKER);
+    let st;
+    try {
+      st = lstatSync(marker);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      fail(`${scratch} exists but has no ${MARKER} marker: not created by this script, refusing to delete it`);
+    }
+    if (st.isSymbolicLink() || !st.isFile()) fail(`${marker} is not a regular file (symlink or other): refusing to delete ${scratch}`);
+    if (readFileSync(marker, 'utf8') !== markerContent(realRoot)) fail(`${marker} does not have the expected content: refusing to delete ${scratch}`);
+  }
+  return { root: realRoot, scratch, exists };
 }
 
-function cloneCheckout() {
+/**
+ * meta.json normalizer: requires exactly one `"built_at":"YYYY-MM-DDTHH:MM:SSZ"` (compact JSON, real UTC instant) and
+ * no other "built_at" text; returns the file text with only that value replaced by a placeholder. Throws otherwise.
+ */
+export function normalizeMeta(text) {
+  const keyCount = text.split('"built_at"').length - 1;
+  const matches = [...text.matchAll(/"built_at":"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)"/g)];
+  if (keyCount !== 1 || matches.length !== 1) {
+    throw new Error(`expected exactly one "built_at":"<ISO>" member, found ${matches.length} (and ${keyCount} "built_at" key(s))`);
+  }
+  if (!isIsoUtc(matches[0][1])) throw new Error(`built_at ${matches[0][1]} is not a real UTC instant`);
+  return { text: text.replace(matches[0][0], () => META_PLACEHOLDER), builtAt: matches[0][1] };
+}
+
+/** Byte-level meta.json comparison modulo the built_at value; returns a list of problems (empty = OK). */
+export function compareMeta(a, b) {
+  let na;
+  let nb;
+  try {
+    na = normalizeMeta(a);
+    nb = normalizeMeta(b);
+  } catch (e) {
+    return [`${META}: ${e.message}`];
+  }
+  const problems = [];
+  if (na.builtAt === nb.builtAt) problems.push(`${META}: built_at is the same in both builds (${na.builtAt}); the clocks did not reach the build`);
+  if (na.text !== nb.text) problems.push(`${META}: differs outside the built_at value; ${firstDifference(na.text, nb.text)}`);
+  return problems;
+}
+
+function cloneCheckout(ctx) {
+  const { root, scratch, clone, args } = ctx;
   const head = git(root, ['rev-parse', 'HEAD']).trim();
   const dirty = git(root, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all']).trim();
   if (dirty && !args.has('--allow-dirty')) {
-    usage(`working tree is dirty; commit first, or pass --allow-dirty (npm run test:determinism -- --allow-dirty):\n${dirty}`);
+    fail(`working tree is dirty; commit first, or pass --allow-dirty (npm run test:determinism -- --allow-dirty):\n${dirty}`);
   }
-  prepareScratch();
+  if (ctx.exists) rmSync(scratch, { recursive: true, force: true });
+  mkdirSync(scratch);
+  writeFileSync(join(scratch, MARKER), markerContent(root));
   log(`cloning ${root} @ ${head.slice(0, 12)} into ${clone}`);
   git(scratch, ['clone', '--quiet', '--no-hardlinks', '--no-checkout', root, clone]);
   git(clone, ['checkout', '--quiet', '--detach', head]);
@@ -83,17 +154,16 @@ function cloneCheckout() {
   }
 }
 
-function run(cmd, cmdArgs, env = {}) {
-  execFileSync(cmd, cmdArgs, { cwd: clone, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
-}
-
 function isoPlus(ms) {
   return new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(/\.000Z$/, 'Z');
 }
 
-function buildBoth() {
+function buildBoth(ctx) {
+  const { root, clone, distA, distB } = ctx;
+  const run = (cmd, cmdArgs, env = {}) =>
+    execFileSync(cmd, cmdArgs, { cwd: clone, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
   const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
-  if (!existsSync(indexDir)) usage(`ALIRE_INDEX_DIR ${indexDir} does not exist`);
+  if (!existsSync(indexDir)) fail(`ALIRE_INDEX_DIR ${indexDir} does not exist`);
   log('npm ci --prefer-offline');
   run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund']);
   // two clocks that differ in every field (day, hour, minute, second)
@@ -126,8 +196,9 @@ function firstDifference(x, y) {
   return `first difference at char ${i}:\n      A: ${ctx(x)}\n      B: ${ctx(y)}`;
 }
 
-function compare() {
-  for (const d of [distA, distB]) if (!existsSync(join(d, META))) usage(`missing ${join(d, META)} (run without --compare-only first)`);
+/** Compares the two builds; returns the list of differences (empty = OK). Throws OperationalError on missing output. */
+function compare({ distA, distB }) {
+  for (const d of [distA, distB]) if (!existsSync(join(d, META))) fail(`missing ${join(d, META)} (run without --compare-only first)`);
   const problems = [];
   const fa = files(distA);
   const fb = files(distB);
@@ -143,12 +214,7 @@ function compare() {
     const x = readFileSync(join(distA, f));
     const y = readFileSync(join(distB, f));
     if (f === META) {
-      const [ma, mb] = [JSON.parse(x.toString('utf8')), JSON.parse(y.toString('utf8'))];
-      if (ma.built_at === mb.built_at) problems.push(`${META}: built_at is the same in both builds (${ma.built_at}); the clocks did not reach the build`);
-      const keys = [...new Set([...Object.keys(ma), ...Object.keys(mb)])].filter((k) => k !== 'built_at');
-      for (const k of keys) {
-        if (JSON.stringify(ma[k]) !== JSON.stringify(mb[k])) problems.push(`${META}: "${k}" differs: ${JSON.stringify(ma[k])} vs ${JSON.stringify(mb[k])}`);
-      }
+      problems.push(...compareMeta(x.toString('utf8'), y.toString('utf8')));
       continue;
     }
     if (f.endsWith('.html')) {
@@ -175,18 +241,44 @@ function compare() {
   else if (volatileDiffs === 0) problems.push('no HTML page differs at all between the two clocks: the footer times do not carry the build clock, the check proves nothing');
 
   log(`${fa.length} files in A, ${fb.length} in B; ${html} HTML pages (${footers} with a footer, ${volatileDiffs} differing only in their volatile footer times)`);
-  if (problems.length) {
-    console.error(`\n[determinism] FAIL: ${problems.length} difference(s) outside ${META} built_at and the footer volatile <time> elements:`);
-    for (const p of problems.slice(0, 20)) console.error(`  - ${p}`);
-    if (problems.length > 20) console.error(`  ... and ${problems.length - 20} more`);
-    console.error(`  builds kept for inspection: A=${distA} B=${distB}`);
-    process.exit(1);
-  }
-  log(`OK: identical except ${META} built_at and the footer volatile <time> elements`);
+  return problems;
 }
 
-if (!args.has('--compare-only')) {
-  cloneCheckout();
-  buildBoth();
-} else if (!existsSync(join(scratch, MARKER))) usage(`no scratch build at ${scratch}`);
-compare();
+/** Runs the check; returns the exit code (0 identical, 1 differences, 2 operational error). */
+export function main(argv = process.argv.slice(2)) {
+  try {
+    const args = new Set(argv);
+    for (const a of args) if (!['--allow-dirty', '--compare-only'].includes(a)) fail(`unknown argument ${a}`);
+    const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const { root, scratch, exists } = resolveScratch(here, process.env.TMPDIR || '/tmp');
+    const clone = join(scratch, 'site');
+    const ctx = { root, scratch, exists, clone, args, distA: join(scratch, 'dist-a'), distB: join(clone, 'dist') };
+    if (!args.has('--compare-only')) {
+      cloneCheckout(ctx);
+      buildBoth(ctx);
+    } else if (!exists) fail(`no scratch build at ${scratch}`);
+    const problems = compare(ctx);
+    if (problems.length) {
+      console.error(`\n[determinism] FAIL: ${problems.length} difference(s) outside ${META} built_at and the footer volatile <time> elements:`);
+      for (const p of problems.slice(0, 20)) console.error(`  - ${p}`);
+      if (problems.length > 20) console.error(`  ... and ${problems.length - 20} more`);
+      console.error(`  builds kept for inspection: A=${ctx.distA} B=${ctx.distB}`);
+      return 1;
+    }
+    log(`OK: identical except ${META} built_at and the footer volatile <time> elements`);
+    return 0;
+  } catch (e) {
+    const kind = e instanceof OperationalError ? 'refused' : 'operational error';
+    console.error(`check-determinism: ${kind} (exit 2): ${e?.message ?? e}`);
+    return 2;
+  }
+}
+
+const invoked = process.argv[1] && (() => {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+if (invoked) process.exitCode = main();

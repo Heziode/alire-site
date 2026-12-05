@@ -37,6 +37,7 @@ fi
 at=$(TZ=UTC git -C "$dir" log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
 mkdir -p "$dir/.git/info"
 grep -qxF '/.alire-ci-snapshot-at' "$dir/.git/info/exclude" 2>/dev/null || echo '/.alire-ci-snapshot-at' >> "$dir/.git/info/exclude"
-printf '%s\n%s\n' "$at" "$(git -C "$dir" rev-parse HEAD)" > "$marker.tmp"
+sha=$(git -C "$dir" rev-parse HEAD) # an assignment, so set -e sees a failure (a $(...) inside printf's arguments would not)
+printf '%s\n%s\n' "$at" "$sha" > "$marker.tmp"
 mv -f "$marker.tmp" "$marker"
 echo "sync-crates-ci: $dir @ $(git -C "$dir" rev-parse --short HEAD) ($branch, depth 1, sparse status/**/*.yaml), snapshot $at"

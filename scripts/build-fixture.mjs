@@ -13,6 +13,9 @@ mkdirSync(out, { recursive: true });
 for (const f of ['src', 'public', 'scripts', 'config', 'astro.config.mjs', 'package.json', 'tsconfig.json']) {
   cpSync(join(root, f), join(out, f), { recursive: true });
 }
+// build-docs.mts publishes raw docs only for URLs of the legacy inventory
+mkdirSync(join(out, 'tests'), { recursive: true });
+cpSync(join(root, 'tests/legacy-urls.txt'), join(out, 'tests/legacy-urls.txt'));
 for (const f of ['.npmrc']) if (existsSync(join(root, f))) cpSync(join(root, f), join(out, f));
 cpSync(join(root, 'tests/fixtures/tombstones.toml'), join(out, 'config/tombstones.toml'));
 mkdirSync(join(out, 'tests/fixtures'), { recursive: true });

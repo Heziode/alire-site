@@ -5,7 +5,6 @@
 // shape); titles, bodies, branches, labels, logins and file paths never do.
 import { parse as parseToml } from 'smol-toml';
 import { FetchError, type Fetcher } from './fetch.mts';
-import { EPOCH } from '../../src/lib/pending.ts';
 
 export const REPO = 'alire-project/alire-index';
 export const API = `https://api.github.com/repos/${REPO}`;
@@ -246,22 +245,31 @@ export async function normalizePr(api: GitHub, pr: any, now: Date): Promise<Row 
   };
 }
 
-export async function buildSnapshot(api: GitHub, now: Date): Promise<Snapshot> {
+/** RFC 3339 UTC with whole seconds (the only timestamp shape the snapshot carries). */
+export const isoSeconds = (d: Date) => {
+  const ms = d.getTime();
+  if (!Number.isFinite(ms)) throw new RangeError('invalid fetch instant');
+  return new Date(Math.floor(ms / 1000) * 1000).toISOString().replace('.000Z', 'Z');
+};
+
+/**
+ * P4 build_snapshot: snapshot_at = `fetchedAt`, the instant the PR data is fetched. It is an INPUT of the build (the
+ * caller injects the clock; fixture and determinism builds pin it), not the build time. Every age band is computed
+ * against that same instant, so identical responses + identical fetchedAt => identical bytes, whatever BUILT_AT is.
+ */
+export async function buildSnapshot(api: GitHub, fetchedAt: Date): Promise<Snapshot> {
+  const snapshotAt = isoSeconds(fetchedAt);
+  const at = new Date(Date.parse(snapshotAt));
   const rows: Row[] = [];
   let other = 0;
   const seen = new Set<number>();
-  // snapshot_at is DERIVED FROM THE RESPONSES (latest updated_at among the open PRs; the epoch when there are none),
-  // never from a clock: identical responses give identical bytes whatever the build time (D15). `now` only bands ages.
-  let latest = EPOCH;
   for await (const pr of api.pages('/pulls?state=open&sort=created&direction=asc')) {
     let row: Row | null;
-    const u = pr?.updated_at;
-    try { if (timestamp(u) <= now.getTime() && u > latest) latest = u; } catch (e) { if (!(e instanceof DataError)) throw e; }
     try {
       const number = pr.number;
       if (Number.isInteger(number) && seen.has(number)) continue;
       if (Number.isInteger(number)) seen.add(number);
-      row = await normalizePr(api, pr, now);
+      row = await normalizePr(api, pr, at);
     } catch (e) {
       // P4: ValueError/AttributeError/KeyError/TypeError => this PR is "other". Transport/budget errors propagate.
       if (e instanceof DataError || e instanceof TypeError) row = null;
@@ -270,7 +278,7 @@ export async function buildSnapshot(api: GitHub, now: Date): Promise<Snapshot> {
     if (row === null) other++;
     else rows.push(row);
   }
-  return { schema_version: 1, snapshot_at: latest, rows, other_open_count: other };
+  return { schema_version: 1, snapshot_at: snapshotAt, rows, other_open_count: other };
 }
 
 const ROW_KEYS = ['crate', 'version', 'kind', 'age_band', 'state', 'who_acts', 'failing_platforms', 'failing_job_url', 'pr_number', 'pr_url'].sort();
@@ -320,19 +328,24 @@ export interface PendingResult {
   source: PendingSource;
   /** why the live refresh was not used (null when source = api) */
   reason: string | null;
+  /** the fetch-attempt instant (RFC 3339, seconds): snapshot_at of a live snapshot; the "checked" time otherwise */
+  checkedAt: string;
 }
 
 /**
  * Refresh policy (P4 + doc 11 S6): live API -> else the last good snapshot kept in the cache (re-validated) -> else the
  * snapshot deployed at PREVIOUS (validated) -> else none. Only FetchError / InputError select a fallback; anything else
- * is a bug and propagates.
+ * is a bug and propagates. `fetchedAt` (P4 `now`) is the fetch instant: snapshot_at of a live snapshot, and the bound a
+ * fallback snapshot must not be in the future of. A fallback snapshot keeps its OWN snapshot_at (P4).
  */
-export async function refreshPending(opts: { fetcher: Fetcher; token?: string; now: Date; cachedRaw: string | null }): Promise<PendingResult> {
-  const { fetcher, token, now, cachedRaw } = opts;
+export async function refreshPending(opts: { fetcher: Fetcher; token?: string; fetchedAt: Date; cachedRaw: string | null }): Promise<PendingResult> {
+  const { fetcher, token, cachedRaw } = opts;
+  const checkedAt = isoSeconds(opts.fetchedAt);
+  const now = new Date(Date.parse(checkedAt));
   let reason: string;
   try {
     const snapshot = await buildSnapshot(new GitHub(fetcher, token), now);
-    return { raw: serialize(snapshot), snapshot, source: 'api', reason: null };
+    return { raw: serialize(snapshot), snapshot, source: 'api', reason: null, checkedAt };
   } catch (e) {
     if (!(e instanceof InputError || e instanceof FetchError)) throw e;
     reason = `refresh unavailable: ${e.message}`;
@@ -344,17 +357,17 @@ export async function refreshPending(opts: { fetcher: Fetcher; token?: string; n
   };
   if (cachedRaw !== null) {
     const snapshot = usable(cachedRaw);
-    if (snapshot) return { raw: cachedRaw, snapshot, source: 'cache', reason };
+    if (snapshot) return { raw: cachedRaw, snapshot, source: 'cache', reason, checkedAt };
     reason += '; cached snapshot invalid';
   }
   try {
     const raw = (await fetcher(PREVIOUS, { timeoutMs: 8000 })).body;
     const snapshot = usable(raw);
-    if (snapshot) return { raw, snapshot, source: 'previous', reason };
+    if (snapshot) return { raw, snapshot, source: 'previous', reason, checkedAt };
     reason += '; deployed snapshot invalid';
   } catch (e) {
     if (!(e instanceof FetchError)) throw e;
     reason += `; deployed snapshot unavailable: ${e.message}`;
   }
-  return { raw: null, snapshot: null, source: 'none', reason };
+  return { raw: null, snapshot: null, source: 'none', reason, checkedAt };
 }

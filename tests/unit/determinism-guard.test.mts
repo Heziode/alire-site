@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   MARKER, META_PLACEHOLDER, OperationalError, SCRATCH_NAME, compareMeta, markerContent, normalizeMeta, removeScratch, resolveScratch, scratchName,
+  INPUT_TIMESTAMPS, PENDING_JSON, PENDING_PAGE, checkInputTimestamps,
 } from '../../scripts/check-determinism.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/check-determinism.mjs', import.meta.url));
@@ -247,5 +248,27 @@ test('P2: removeScratch with a bad marker after the rename refuses, restores the
     assert.deepEqual(readdirSync(s.base).filter((n) => n.includes('.deleting-')), []);
   } finally {
     s.done();
+  }
+});
+
+test('declared input timestamp: PENDING_FETCHED_AT must be the single pending.json snapshot_at and the single page <time id="pending-snapshot">', () => {
+  const v = INPUT_TIMESTAMPS.PENDING_FETCHED_AT;
+  assert.equal(v, '2026-02-15T00:00:00Z');
+  const json = (at: string, extra = '') => `{\n  "schema_version": 1,\n  "snapshot_at": "${at}",${extra}\n  "rows": [],\n  "other_open_count": 0\n}\n`;
+  const page = (at: string, n = 1) => `<main>${`<p>Snapshot <time id="pending-snapshot" datetime="${at}">x</time></p>`.repeat(n)}</main>`;
+  const files = (j: string | null, p: string | null) => (rel: string) => (rel === PENDING_JSON ? j : rel === PENDING_PAGE ? p : null);
+  assert.deepEqual(checkInputTimestamps(files(json(v), page(v)), v), []);
+  const bad: [string, string | null, string | null, RegExp][] = [
+    ['json missing', null, page(v), /pending\.json: missing/],
+    ['page missing', json(v), null, /pending\.html: missing/],
+    ['json built clock', json('2026-12-05T10:00:00Z'), page(v), /exactly one "snapshot_at"/],
+    ['json twice', json(v, ` "snapshot_at": "${v}",`), page(v), /found 2 key/],
+    ['json invalid', '{', page(v), /invalid JSON/],
+    ['page built clock', json(v), page('2026-12-05T10:00:00Z'), /pending-snapshot/],
+    ['page twice', json(v), page(v, 2), /pending-snapshot/],
+  ];
+  for (const [why, j, p, re] of bad) {
+    const problems = checkInputTimestamps(files(j, p), v, 'build A: ');
+    assert.ok(problems.length > 0 && problems.every((x) => x.startsWith('build A: ')) && problems.some((x) => re.test(x)), `${why}: ${JSON.stringify(problems)}`);
   }
 });

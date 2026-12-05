@@ -60,6 +60,7 @@ test('P4 1: paginated snapshot and hostile fields', async () => {
   assert.equal(snapshot.other_open_count, 4);
   assert.ok(!JSON.stringify(snapshot).includes(HOSTILE));
   assert.equal(validSnapshot(snapshot, NOW), true);
+  assert.equal(snapshot.snapshot_at, '2026-12-04T12:00:00Z', 'P4: snapshot_at = the fetch instant');
 });
 
 test('P4 2: states follow precedence and only known labels', async () => {
@@ -107,7 +108,7 @@ test('P4 4: unavailable API keeps the exact deployed snapshot (no cache)', async
     if (url === PREVIOUS) return { status: 200, headers: {}, body: previous };
     throw new FetchError('fixture unavailable');
   };
-  const r = await refreshPending({ fetcher, token: 'fixture-read-token', now: NOW, cachedRaw: null });
+  const r = await refreshPending({ fetcher, token: 'fixture-read-token', fetchedAt: NOW, cachedRaw: null });
   assert.equal(seen.at(-1), PREVIOUS);
   assert.equal(r.raw, previous);
   assert.equal(r.source, 'previous');
@@ -119,10 +120,10 @@ test('P4 5: unavailable first snapshot, or invalid public copy => none', async (
     if (url === PREVIOUS) return { status: 200, headers: {}, body: '{"title":"fixture"}' };
     throw new FetchError('fixture unavailable');
   };
-  const r = await refreshPending({ fetcher, token: 'fixture-read-token', now: NOW, cachedRaw: null });
+  const r = await refreshPending({ fetcher, token: 'fixture-read-token', fetchedAt: NOW, cachedRaw: null });
   assert.deepEqual([r.raw, r.snapshot, r.source], [null, null, 'none']);
   assert.equal(r.reason, 'refresh unavailable: fixture unavailable; deployed snapshot invalid');
-  const r2 = await refreshPending({ fetcher: fixtureFetcher({}), now: NOW, cachedRaw: null });
+  const r2 = await refreshPending({ fetcher: fixtureFetcher({}), fetchedAt: NOW, cachedRaw: null });
   assert.equal(r2.source, 'none');
   assert.equal(r2.reason, 'refresh unavailable: HTTP 404; deployed snapshot unavailable: HTTP 404');
 });
@@ -132,19 +133,22 @@ test('P4 5: unavailable first snapshot, or invalid public copy => none', async (
 test('fallback order: live > cache (exact bytes) > deployed > none; an invalid cache is skipped with a reason', async () => {
   const down = fixtureFetcher({ [PREVIOUS]: { body: previous } });
   const cached = '{"schema_version":1,"snapshot_at":"2026-12-03T00:00:00Z","rows":[],"other_open_count":0}\n';
-  const a = await refreshPending({ fetcher: down, now: NOW, cachedRaw: cached });
+  const a = await refreshPending({ fetcher: down, fetchedAt: NOW, cachedRaw: cached });
   assert.deepEqual([a.source, a.raw], ['cache', cached]);
-  const b = await refreshPending({ fetcher: down, now: NOW, cachedRaw: '{"nope":1}' });
+  // P4: a fallback snapshot keeps its OWN snapshot_at; checkedAt is the fetch attempt.
+  assert.deepEqual([a.snapshot!.snapshot_at, a.checkedAt], ['2026-12-03T00:00:00Z', '2026-12-04T12:00:00Z']);
+  const b = await refreshPending({ fetcher: down, fetchedAt: NOW, cachedRaw: '{"nope":1}' });
   assert.deepEqual([b.source, b.raw], ['previous', previous]);
+  assert.deepEqual([b.snapshot!.snapshot_at, b.checkedAt], ['2026-12-04T01:00:00Z', '2026-12-04T12:00:00Z']);
   assert.equal(b.reason, 'refresh unavailable: HTTP 404; cached snapshot invalid');
-  const c = await refreshPending({ fetcher: down, now: NOW, cachedRaw: 'not json' });
+  const c = await refreshPending({ fetcher: down, fetchedAt: NOW, cachedRaw: 'not json' });
   assert.equal(c.source, 'previous');
   const future = cached.replace('2026-12-03', '2027-12-03');
-  assert.equal((await refreshPending({ fetcher: fixtureFetcher({}), now: NOW, cachedRaw: future })).source, 'none');
+  assert.equal((await refreshPending({ fetcher: fixtureFetcher({}), fetchedAt: NOW, cachedRaw: future })).source, 'none');
 });
 
 test('live refresh over the whole fixture route table: rows, hostile fields never reach the output', async () => {
-  const r = await refreshPending({ fetcher: fixtureFetcher(routes), token: undefined, now: new Date('2099-01-01T00:00:00Z'), cachedRaw: null });
+  const r = await refreshPending({ fetcher: fixtureFetcher(routes), token: undefined, fetchedAt: new Date('2099-01-01T00:00:00Z'), cachedRaw: null });
   assert.equal(r.source, 'api');
   assert.deepEqual(r.snapshot!.rows.map((x) => [x.pr_number, x.crate, x.kind, x.state]), [
     [1, 'fixture_crate_b', 'new-crate', 'failed'], [3, 'fixture_crate_a', 'new-version', 'cooling'],
@@ -187,7 +191,7 @@ test('error branches: bad JSON, non-array page, endless pagination, budget; tran
   for (let i = 0; i < 750; i++) await api.get('/x');
   await assert.rejects(api.get('/x'), new InputError('request budget reached'));
   // a non-FetchError/InputError inside refresh is a bug: propagates instead of selecting a fallback
-  await assert.rejects(refreshPending({ fetcher: async () => { throw new SyntaxError('bug'); }, now: NOW, cachedRaw: null }), SyntaxError);
+  await assert.rejects(refreshPending({ fetcher: async () => { throw new SyntaxError('bug'); }, fetchedAt: NOW, cachedRaw: null }), SyntaxError);
 });
 
 test('base directory that is incomplete (>= 1000 entries) or not a list fails the refresh (not counted as "other")', async () => {

@@ -7,11 +7,21 @@ import { join } from 'node:path';
 import type { Fetcher } from './fetch.mts';
 import { loadInstall, type InstallData } from './install.mts';
 import { refreshPending, type PendingSource, type Snapshot } from './pending.mts';
+import { staleAt } from '../../src/lib/pending.ts';
 
 export interface Degraded { feature: 'install' | 'pending'; reason: string; since: string }
+export interface PendingData {
+  snapshot: Snapshot | null;
+  raw: string | null;
+  status: { ok: boolean; source: PendingSource };
+  /** fetch-attempt instant (an input, like snapshot_at; = snapshot_at for a live snapshot) */
+  checked_at: string;
+  /** snapshot older than 6 h at the fetch attempt (only possible for a cached / deployed fallback) */
+  stale: boolean;
+}
 export interface External {
   install: InstallData;
-  pending: { snapshot: Snapshot | null; raw: string | null; status: { ok: boolean; source: PendingSource }; as_of: string };
+  pending: PendingData;
   degraded: Degraded[];
 }
 
@@ -22,12 +32,34 @@ function writeAtomic(p: string, text: string) {
   renameSync(`${p}.tmp`, p);
 }
 
-/** cacheDir null = no cache read or write (fixture builds). */
-export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtAt: string; cacheDir: string | null }): Promise<External> {
-  const { fetcher, token, builtAt, cacheDir } = o;
-  // `now` = the build clock (BUILT_AT): it bands PR ages and bounds snapshot validity. It is never written out:
-  // snapshot_at comes from the responses (pending.mts), so identical responses + identical BUILT_AT => identical bytes.
-  const now = builtAt;
+const ISO_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/**
+ * The clock source of the pending fetch. Live builds: the wall clock (the real fetch instant). Fixture builds
+ * (ALIRE_FETCH_FIXTURE): pinned, because the responses are canned: PENDING_FETCHED_AT if set (check-determinism
+ * declares it, like BUILT_AT), else the fixture module's FETCHED_AT. Pinning a live fetch is refused (it would publish
+ * a fetch time that is not one); a fixture without a pinned instant, or a malformed one, is refused too.
+ */
+export function pendingFetchClock(o: { fixture: boolean; env: string | undefined; fixtureFetchedAt: unknown }): () => Date {
+  if (!o.fixture) {
+    if (o.env !== undefined) throw new Error('PENDING_FETCHED_AT is only accepted with ALIRE_FETCH_FIXTURE (a live fetch is dated by the wall clock)');
+    return () => new Date();
+  }
+  const pinned = o.env ?? o.fixtureFetchedAt;
+  if (typeof pinned !== 'string' || !ISO_SECONDS.test(pinned) || new Date(Date.parse(pinned)).toISOString().replace('.000Z', 'Z') !== pinned) {
+    throw new Error(`fixture fetch instant must be RFC 3339 UTC with seconds (PENDING_FETCHED_AT or the fixture's FETCHED_AT), got ${JSON.stringify(pinned)}`);
+  }
+  return () => new Date(Date.parse(pinned));
+}
+
+/**
+ * cacheDir null = no cache read or write (fixture builds). `fetchClock` is the injectable clock source of the pending
+ * fetch: it is read ONCE, when the PR fetch starts, and that instant is an input of the build (snapshot_at of a live
+ * snapshot, the base of every age band, and the "checked" time). The build clock (builtAt) never reaches the pending
+ * data; fixture / determinism builds pin fetchClock.
+ */
+export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtAt: string; cacheDir: string | null; fetchClock: () => Date }): Promise<External> {
+  const { fetcher, token, builtAt, cacheDir, fetchClock } = o;
   const degraded: Degraded[] = [];
   const iPath = cacheDir && join(cacheDir, 'alr-releases.json');
   const pPath = cacheDir && join(cacheDir, 'pending.json');
@@ -40,12 +72,13 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtA
   if (inst.reason) degraded.push({ feature: 'install', reason: `releases API unavailable: ${inst.reason}; state ${inst.data.status}`, since: inst.cachedAt ?? builtAt });
   for (const d of inst.dropped) degraded.push({ feature: 'install', reason: `dropped ${d.release}/${d.asset}: ${d.reason}`, since: builtAt });
 
-  const res = await refreshPending({ fetcher, token, now: new Date(now), cachedRaw: pPath ? readOpt(pPath) : null });
+  const res = await refreshPending({ fetcher, token, fetchedAt: fetchClock(), cachedRaw: pPath ? readOpt(pPath) : null });
   if (res.source === 'api' && pPath) writeAtomic(pPath, res.raw!);
-  if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: res.snapshot?.snapshot_at ?? builtAt });
+  if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: res.snapshot?.snapshot_at ?? res.checkedAt });
+  const stale = res.snapshot !== null && staleAt(res.snapshot.snapshot_at, res.checkedAt);
   return {
     install: inst.data,
-    pending: { snapshot: res.snapshot, raw: res.raw, status: { ok: res.source === 'api', source: res.source }, as_of: res.snapshot?.snapshot_at ?? builtAt.slice(0, 10) },
+    pending: { snapshot: res.snapshot, raw: res.raw, status: { ok: res.source === 'api', source: res.source }, checked_at: res.checkedAt, stale },
     degraded,
   };
 }

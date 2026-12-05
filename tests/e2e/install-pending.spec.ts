@@ -6,6 +6,7 @@ import { FIX, SUB, watch } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PREFIX = 'https://github.com/alire-project/alire/releases/download/';
+const SNAPSHOT_AT = '2026-01-07T12:00:00Z'; // tests/fixtures/external/routes.mts FETCHED_AT
 
 test('install.html: allowlisted download links only, dates in <time>, checksums, no hostile payload', async ({ page }) => {
   const w = watch(page, FIX);
@@ -23,12 +24,16 @@ test('install.html: allowlisted download links only, dates in <time>, checksums,
   w.assertClean();
 });
 
-test('pending.html: rows, states, escaped PR-derived data, fresh banner hidden, no hostile markup', async ({ page }) => {
+test('pending.html: rows, states, escaped PR-derived data, snapshot fetch time, no hostile markup', async ({ page }) => {
   const w = watch(page, FIX);
   await page.goto(FIX + 'publish/pending.html');
   await expect(page.getByRole('heading', { level: 1, name: 'Pending submissions' })).toBeVisible();
+  // snapshot_at = the fixture's pinned fetch instant (FETCHED_AT), shown as <time>; ages are relative to it
+  await expect(page.locator('#pending-snapshot')).toHaveAttribute('datetime', SNAPSHOT_AT);
+  await expect(page.locator('#pending-snapshot')).toHaveText('2026-01-07 12:00 UTC');
   const rows = page.locator('main tbody tr');
   await expect(rows).toHaveCount(4);
+  for (let i = 0; i < 4; i++) await expect(rows.nth(i).locator('td').nth(1)).toHaveText('1–7 d');
   await expect(rows.nth(0)).toContainText('fixture_crate_b 1.0.0');
   await expect(rows.nth(0)).toContainText('New crate');
   await expect(rows.nth(0)).toContainText('Build failed on Windows');
@@ -37,7 +42,6 @@ test('pending.html: rows, states, escaped PR-derived data, fresh banner hidden, 
   await expect(rows.nth(2)).toContainText('Draft');
   await expect(rows.nth(3)).toContainText('Vetoed / changes requested');
   await expect(page.getByText('3 other open PRs')).toBeVisible();
-  await expect(page.locator('#pending-stale')).toBeHidden();
   const hrefs = await page.locator('main a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
   for (const h of hrefs) expect(h.startsWith('https://github.com/alire-project/alire-index/'), h).toBe(true);
   const html = await page.content();
@@ -46,18 +50,32 @@ test('pending.html: rows, states, escaped PR-derived data, fresh banner hidden, 
   w.assertClean();
 });
 
-test('pending.html: the staleness banner appears when the reader clock is more than 6 h past the build that fetched the snapshot', async ({ page }) => {
+test('pending.html: the staleness banner measures from the snapshot fetch time, not the build time', async ({ page }) => {
   const w = watch(page, FIX);
+  const snap = Date.parse(SNAPSHOT_AT);
+  await page.clock.install({ time: new Date(snap + 5.9 * 3600e3) });
   await page.goto(FIX + 'publish/pending.html');
-  const built = Date.parse((await page.locator('footer time[data-volatile="built"]').getAttribute('datetime'))!);
-  await page.clock.install({ time: new Date(built + 5.9 * 3600e3) });
-  await page.reload();
-  await expect(page.locator('#pending-stale')).toBeHidden();
-  await page.clock.setFixedTime(new Date(built + 6.1 * 3600e3));
+  await expect(page.locator('#pending-stale')).toBeHidden(); // fresh snapshot
+  await page.clock.setFixedTime(new Date(snap + 6.1 * 3600e3));
   await page.reload();
   await expect(page.locator('#pending-stale')).toBeVisible();
   await expect(page.locator('#pending-stale')).toContainText('more than 6 hours old');
+  // R2: one minute after the (much later) build, the old snapshot is still reported stale
+  const built = Date.parse((await page.locator('footer time[data-volatile="built"]').getAttribute('datetime'))!);
+  expect(built - snap).toBeGreaterThan(6 * 3600e3);
+  await page.clock.setFixedTime(new Date(built + 60e3));
+  await page.reload();
+  await expect(page.locator('#pending-stale')).toBeVisible();
   w.assertClean();
+});
+
+test.describe('no JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('pending.html: server-rendered banner state = stale at fetch time (a live fixture fetch is not)', async ({ page }) => {
+    await page.goto(FIX + 'publish/pending.html');
+    await expect(page.locator('#pending-snapshot')).toHaveAttribute('datetime', SNAPSHOT_AT);
+    await expect(page.locator('#pending-stale')).toHaveAttribute('hidden', '');
+  });
 });
 
 for (const scheme of ['light', 'dark'] as const) {

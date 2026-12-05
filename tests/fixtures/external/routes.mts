@@ -5,7 +5,10 @@
 import type { Route } from '../../../scripts/lib/fetch.mts';
 import { API } from '../../../scripts/lib/pending.mts';
 
-export const HOSTILE = '<img src=x onerror=alert(1)> <script>alert(1)</script> </textarea> data:text/html,<b>x</b> {{ site.github }} javascript:alert(1)';
+/** Pinned instant of the pending fetch for fixture builds (an input: snapshot_at and the base of the age bands). The
+ * fixture PRs were created 2026-01-01T08:00:00Z => "1–7 d"; PR 7 (created 2100) is in its future => "other". */
+export const FETCHED_AT = '2026-01-07T12:00:00Z';
+export const HOSTILE ='<img src=x onerror=alert(1)> <script>alert(1)</script> </textarea> data:text/html,<b>x</b> {{ site.github }} javascript:alert(1)';
 export const BASE = 'b'.repeat(40);
 export const sha = (n: number) => 'a'.repeat(39) + String(n);
 export const OLD = 'index/fi/fixture_crate_a/fixture_crate_a-1.0.0.toml';

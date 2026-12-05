@@ -9,7 +9,7 @@ import { crateFreshness, git as runGit, readIndexGit, readIndexSync } from './li
 import { readHistory } from './lib/history.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
-import { loadExternal } from './lib/external.mts';
+import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -53,7 +53,9 @@ const fixture = process.env.ALIRE_FETCH_FIXTURE;
 const fixtureMod = fixture ? await import(pathToFileURL(resolve(root, fixture)).href) : null;
 const fetcher: Fetcher = fixtureMod ? fixtureFetcher(fixtureMod.default) : httpFetcher;
 const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '../.cache/external');
-const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir });
+// The pending fetch instant is an INPUT (snapshot_at, age bands): wall clock when live, pinned in fixture mode.
+const fetchClock = pendingFetchClock({ fixture: fixtureMod !== null, env: process.env.PENDING_FETCHED_AT, fixtureFetchedAt: fixtureMod?.FETCHED_AT });
+const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, builtAt, cacheDir, fetchClock });
 
 const gen = join(root, 'src/generated');
 for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges')]) rmSync(d, { recursive: true, force: true });
@@ -75,7 +77,7 @@ writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
 writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
 writeFileSync(join(gen, 'install.json'), toJson(ext.install));
-writeFileSync(join(gen, 'pending.json'), toJson({ snapshot: ext.pending.snapshot, status: ext.pending.status, as_of: ext.pending.as_of }));
+writeFileSync(join(gen, 'pending.json'), toJson({ snapshot: ext.pending.snapshot, status: ext.pending.status, checked_at: ext.pending.checked_at, stale: ext.pending.stale }));
 // degraded.json: for the ops alert job (reads it after the build). Not under public/: `since` may carry the build time.
 writeFileSync(join(gen, 'degraded.json'), toJson({ degraded: ext.degraded }));
 for (const d of ext.degraded) console.warn(`build-data: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);

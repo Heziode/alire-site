@@ -3,6 +3,10 @@
 // "built_at":"<ISO>" member may differ (byte comparison after replacing that value with a placeholder, see
 // normalizeMeta), and (b) in HTML, the footer's <time data-volatile="synced|built"> elements, normalized strictly by
 // tests/support/volatile.mjs (which also rejects any malformed or misplaced volatile marker on every page).
+// Declared INPUT timestamps (INPUT_TIMESTAMPS; D15 exception in BUILD-NOTES): times the build READS from upstream
+// rather than produces, e.g. the pending snapshot's fetch time. Each is injected into BOTH builds through the
+// environment, like BUILT_AT but with the SAME value in A and B, and must appear verbatim, exactly once, where it is
+// declared (checkInputTimestamps); everything else is still compared byte for byte, so no build clock can hide in them.
 //
 // Isolation: nothing in the working checkout is written (not dist/, public/, src/generated/ nor node_modules/).
 // Both builds run in a scratch clone at a path that is FIXED per checkout, ${TMPDIR:-/tmp}/alire-site-determinism-<h>/site
@@ -41,6 +45,42 @@ export const MARKER = '.alire-determinism-scratch';
 export const SCRATCH_NAME = 'alire-site-determinism';
 export const META = 'api/v1/meta.json';
 export const META_PLACEHOLDER = '"built_at":"<BUILT_AT>"';
+export const PENDING_JSON = 'api/v1/pending.json';
+export const PENDING_PAGE = 'publish/pending.html';
+/**
+ * Named input timestamps (env name -> pinned value, identical in both builds). PENDING_FETCHED_AT = the instant the
+ * pending PR data is fetched (snapshot_at, base of the age bands); it differs from the fixture's own FETCHED_AT so the
+ * check also proves the injection reaches the output. Fixture PRs are created 2026-01-01T08:00:00Z => "> 30 d" here.
+ */
+export const INPUT_TIMESTAMPS = Object.freeze({ PENDING_FETCHED_AT: '2026-02-15T00:00:00Z' });
+
+/**
+ * Where PENDING_FETCHED_AT must appear in one build: api/v1/pending.json "snapshot_at" (exactly one member, that value)
+ * and the pending page's <time id="pending-snapshot" datetime="..."> (exactly one, that value). `read(rel)` returns
+ * the file text or null. Returns a list of problems (empty = OK).
+ */
+export function checkInputTimestamps(read, value = INPUT_TIMESTAMPS.PENDING_FETCHED_AT, label = '') {
+  const problems = [];
+  const json = read(PENDING_JSON);
+  if (json === null) problems.push(`${label}${PENDING_JSON}: missing`);
+  else {
+    const keys = json.split('"snapshot_at"').length - 1;
+    let at;
+    try { at = JSON.parse(json).snapshot_at; } catch (e) { problems.push(`${label}${PENDING_JSON}: invalid JSON (${e.message})`); }
+    if (keys !== 1 || (at !== undefined && at !== value)) {
+      problems.push(`${label}${PENDING_JSON}: expected exactly one "snapshot_at" = PENDING_FETCHED_AT ${value}, found ${keys} key(s), value ${JSON.stringify(at)}`);
+    }
+  }
+  const html = read(PENDING_PAGE);
+  if (html === null) problems.push(`${label}${PENDING_PAGE}: missing`);
+  else {
+    const found = [...html.matchAll(/<time id="pending-snapshot" datetime="([^"]*)">/g)].map((m) => m[1]);
+    if (found.length !== 1 || found[0] !== value || html.split('pending-snapshot').length - 1 !== 1) {
+      problems.push(`${label}${PENDING_PAGE}: expected exactly one <time id="pending-snapshot" datetime="${value}">, found ${JSON.stringify(found)}`);
+    }
+  }
+  return problems;
+}
 
 /** Operational / environment error: always exit 2 (never confused with "builds differ", exit 1). */
 export class OperationalError extends Error {}
@@ -236,7 +276,7 @@ function buildBoth(ctx) {
   const clocks = [isoPlus(now), isoPlus(now + ((25 * 60 + 1) * 60 + 1) * 1000)];
   for (const [i, clock] of clocks.entries()) {
     log(`build ${'AB'[i]} with BUILT_AT=${clock}`);
-    run('npm', ['run', 'build'], { BUILT_AT: clock, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts' });
+    run('npm', ['run', 'build'], { BUILT_AT: clock, ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts' });
     if (i === 0) renameSync(distB, distA);
   }
 }
@@ -271,6 +311,10 @@ function compare({ distA, distB }) {
   const setB = new Set(fb);
   for (const f of fa) if (!setB.has(f)) problems.push(`${f}: only in build A`);
   for (const f of fb) if (!setA.has(f)) problems.push(`${f}: only in build B`);
+  for (const [name, dist] of [['A', distA], ['B', distB]]) {
+    const read = (rel) => (existsSync(join(dist, rel)) ? readFileSync(join(dist, rel), 'utf8') : null);
+    problems.push(...checkInputTimestamps(read, INPUT_TIMESTAMPS.PENDING_FETCHED_AT, `build ${name}: `));
+  }
 
   let html = 0;
   let footers = 0;
@@ -330,7 +374,7 @@ export function main(argv = process.argv.slice(2)) {
       console.error(`  builds kept for inspection: A=${ctx.distA} B=${ctx.distB}`);
       return 1;
     }
-    log(`OK: identical except ${META} built_at and the footer volatile <time> elements`);
+    log(`OK: identical except ${META} built_at and the footer volatile <time> elements; declared input timestamps in place (${Object.keys(INPUT_TIMESTAMPS).join(', ')})`);
     return 0;
   } catch (e) {
     const kind = e instanceof OperationalError ? 'refused' : 'operational error';

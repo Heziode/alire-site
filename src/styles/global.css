@@ -17,9 +17,9 @@
   --foreground: #1A1C1B;
   --muted-foreground: #6E7370;
   --border: #E2E1DB;
-  --primary: #B66F00;
+  --primary: #9A5E00;
   --primary-foreground: #FFFFFF;
-  --ring: #B66F00;
+  --ring: #9A5E00;
   --code-bg: #F3F1EA;
 }
 
@@ -66,7 +66,7 @@
 .skip-link { position: absolute; left: -9999px; top: 0; }
 .skip-link:focus { left: 1rem; top: 1rem; z-index: 50; background: var(--card); color: var(--foreground); padding: .5rem 1rem; border: 1px solid var(--border); }
 
-/* Light --primary (#B66F00) is 3.82:1 on --background: text links use --foreground there, amber only in dark. */
+/* Light --primary (#9A5E00) is 5.06:1 on --background, 5.28:1 on white/primary-foreground, 4.67:1 on --code-bg (BRAND-TOKENS.md); prose links keep ink in light, amber only in dark. */
 [data-theme="dark"] .prose-md a { color: var(--primary); }
 
 /* Long-description (sanitized markdown). */

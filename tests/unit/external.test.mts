@@ -25,6 +25,7 @@ test('live fetch writes the cache; later outages serve it with its OWN snapshot_
     assert.ok(existsSync(join(dir, 'alr-releases.json')) && existsSync(join(dir, 'pending.json')));
     assert.equal(readFileSync(join(dir, 'pending.json'), 'utf8'), a.pending.raw);
     assert.ok(a.degraded.every((d) => d.feature === 'install' && /^dropped /.test(d.reason)), 'only the hostile asset links are degraded');
+    assert.ok(a.degraded.length > 0 && a.degraded.every((d) => d.since === F), 'a dropped asset is dated by the fetch instant (published in meta.json), never by the build clock');
 
     // exactly 6 h after the snapshot: not stale (strict ">", P4)
     const b = await loadExternal({ fetcher: down, builtAt: '2099-01-02T00:00:00Z', cacheDir: dir, fetchClock: at(F, H6) });
@@ -50,7 +51,7 @@ test('outage without cache => unavailable; pending "checked" at the fetch attemp
     const r = await loadExternal({ fetcher: down, builtAt: BUILT, cacheDir: dir, fetchClock: at(F) });
     assert.deepEqual(r.install, { status: 'unavailable', as_of: '2099-01-01', releases: [] });
     assert.deepEqual(r.pending, { snapshot: null, raw: null, status: { ok: false, source: 'none' }, checked_at: F, stale: false });
-    assert.deepEqual(r.degraded.map((d) => [d.feature, d.since]), [['install', BUILT], ['pending', F]]);
+    assert.deepEqual(r.degraded.map((d) => [d.feature, d.since]), [['install', F], ['pending', F]], 'no cache: `since` is the fetch instant (an input), not the build clock');
     assert.ok(!existsSync(join(dir, 'pending.json')), 'nothing cached from a failure');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

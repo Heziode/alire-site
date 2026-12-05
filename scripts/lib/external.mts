@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { join } from 'node:path';
 import type { Fetcher } from './fetch.mts';
 import { loadInstall, type InstallData } from './install.mts';
-import { refreshPending, type PendingSource, type Snapshot } from './pending.mts';
+import { isoSeconds, refreshPending, type PendingSource, type Snapshot } from './pending.mts';
 import { staleAt } from '../../src/lib/pending.ts';
 
 export interface Degraded { feature: 'install' | 'pending'; reason: string; since: string }
@@ -54,13 +54,16 @@ export function pendingFetchClock(o: { fixture: boolean; env: string | undefined
 
 /**
  * cacheDir null = no cache read or write (fixture builds). `fetchClock` is the injectable clock source of the pending
- * fetch: it is read ONCE, when the PR fetch starts, and that instant is an input of the build (snapshot_at of a live
- * snapshot, the base of every age band, and the "checked" time). The build clock (builtAt) never reaches the pending
- * data; fixture / determinism builds pin fetchClock.
+ * fetch: it is read ONCE, before the first upstream fetch, and that instant is an input of the build (snapshot_at of a live
+ * snapshot, the base of every age band, the "checked" time, and the `since` of a degradation first seen by this build, which
+ * meta.json now publishes). The build clock (builtAt) never reaches the pending data nor a degradation's `since`; fixture /
+ * determinism builds pin fetchClock.
  */
 export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtAt: string; cacheDir: string | null; fetchClock: () => Date }): Promise<External> {
   const { fetcher, token, builtAt, cacheDir, fetchClock } = o;
   const degraded: Degraded[] = [];
+  const fetchedAt = fetchClock();
+  const observedAt = isoSeconds(fetchedAt);
   const iPath = cacheDir && join(cacheDir, 'alr-releases.json');
   const pPath = cacheDir && join(cacheDir, 'pending.json');
 
@@ -69,10 +72,10 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; builtA
   if (iraw !== null) { try { icache = JSON.parse(iraw); } catch { icache = null; } }
   const inst = await loadInstall({ fetcher, token, builtAt, cache: icache });
   if (inst.slim && iPath) writeAtomic(iPath, JSON.stringify({ fetched_at: builtAt, releases: inst.slim }) + '\n');
-  if (inst.reason) degraded.push({ feature: 'install', reason: `releases API unavailable: ${inst.reason}; state ${inst.data.status}`, since: inst.cachedAt ?? builtAt });
-  for (const d of inst.dropped) degraded.push({ feature: 'install', reason: `dropped ${d.release}/${d.asset}: ${d.reason}`, since: builtAt });
+  if (inst.reason) degraded.push({ feature: 'install', reason: `releases API unavailable: ${inst.reason}; state ${inst.data.status}`, since: inst.cachedAt ?? observedAt });
+  for (const d of inst.dropped) degraded.push({ feature: 'install', reason: `dropped ${d.release}/${d.asset}: ${d.reason}`, since: observedAt });
 
-  const res = await refreshPending({ fetcher, token, fetchedAt: fetchClock(), cachedRaw: pPath ? readOpt(pPath) : null });
+  const res = await refreshPending({ fetcher, token, fetchedAt, cachedRaw: pPath ? readOpt(pPath) : null });
   if (res.source === 'api' && pPath) writeAtomic(pPath, res.raw!);
   if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: res.snapshot?.snapshot_at ?? res.checkedAt });
   const stale = res.snapshot !== null && staleAt(res.snapshot.snapshot_at, res.checkedAt);

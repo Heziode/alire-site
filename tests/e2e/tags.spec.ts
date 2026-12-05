@@ -3,12 +3,18 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { tagSlug } from '../../src/lib/tags';
+import { refineHref, tagSlug } from '../../src/lib/tags';
+import { hasEmail } from '../../scripts/lib/diff-view.mts';
+import { decodeEntities, emailHits } from '../support/emails.mts';
 import { SUB, ROOT, watch } from './helpers';
 
 type Facet = { value: string; count: number };
 const facets = (JSON.parse(readFileSync('dist/api/v1/facets.json', 'utf8')) as { tags: Facet[] }).tags;
-const sample = facets.filter((f) => tagSlug(f.value) !== null).reduce((a, b) => (b.count > a.count ? b : a)); // most populated tag: a real multi-crate list
+const paged = facets.filter((f) => tagSlug(f.value) !== null);
+// precondition (not a pinned value): the index has at least one tag with a page; fail loudly rather than with a reduce error
+if (paged.length === 0) throw new Error('dist/api/v1/facets.json has no URL-safe tag: nothing to sample (npm run build first?)');
+const sample = paged.reduce((a, b) => (b.count > a.count ? b : a)); // most populated tag (may still hold a single crate)
+const crateWord = (n: number) => (n === 1 ? '1 crate' : `${n} crates`);
 const AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test('dist holds exactly one page per eligible facet tag, each listing exactly the facet count', () => {
@@ -30,7 +36,7 @@ test.describe('no JavaScript', () => {
     await page.goto(`${SUB}tags/${sample.value}.html`);
     await expect(page).toHaveTitle(`Crates tagged #${sample.value} — Alire`);
     await expect(page.getByTestId('tag-crates').getByRole('listitem')).toHaveCount(sample.count);
-    await expect(page.getByTestId('tag-count')).toContainText(`${sample.count} crates`);
+    await expect(page.getByTestId('tag-count')).toContainText(`${crateWord(sample.count)} ·`);
     const names = await page.getByTestId('tag-crates').locator('li > a').allInnerTexts();
     expect(names).toEqual([...names].sort());
     await expect(page.getByRole('link', { name: 'Refine this search' })).toHaveAttribute('href', `../search.html?q=%23${sample.value}`);
@@ -63,7 +69,7 @@ test('tag page: structural aria snapshot (no counts)', async ({ page }) => {
       - link "All tags"
     - heading /^Crates tagged .[a-z0-9-]+$/ [level=1]
     - paragraph:
-      - text: /\\d+ crates ·/
+      - text: /\\d+ crates? ·/
       - link "Refine this search"
     - list:
       - listitem:
@@ -115,22 +121,41 @@ for (const th of themes) {
   });
 }
 
-test('crate page tag chips: each links to an existing dist/tags file, or to the search when the tag has no page', () => {
-  const crates = (JSON.parse(readFileSync('src/generated/crates.json', 'utf8')) as { name: string; tags: string[] }[]).filter((c) => c.tags.length > 0).slice(0, 5);
-  expect(crates.length, 'the index has crates with tags').toBeGreaterThan(0);
+test('crate page tag chips: a page link when dist has the page, else a search link; an address-bearing tag is a masked non-link', () => {
+  const withTags = (JSON.parse(readFileSync('src/generated/crates.json', 'utf8')) as { name: string; tags: string[] }[]).filter((c) => c.tags.length > 0);
+  expect(withTags.length, 'the index has crates with tags').toBeGreaterThan(0);
   const files = new Set(readdirSync('dist/tags'));
+  const pageOf = (t: string) => { const s = tagSlug(t); return s !== null && files.has(`${s}.html`) ? `../tags/${s}.html` : null; };
+  // The first few crates, plus the first crate showing each chip kind this index happens to hold (chosen at run time;
+  // no kind is required except a paged one, which exists since `sample` has a page).
+  const picked = new Set([
+    ...withTags.slice(0, 5),
+    withTags.find((c) => c.tags.some((t) => !hasEmail(t) && pageOf(t) !== null)),
+    withTags.find((c) => c.tags.some((t) => !hasEmail(t) && pageOf(t) === null)),
+    withTags.find((c) => c.tags.some(hasEmail)),
+  ].filter((c) => c !== undefined));
   let pageChips = 0;
-  for (const c of crates) {
+  for (const c of picked) {
     const html = readFileSync(`dist/crates/${c.name}.html`, 'utf8');
-    const chips = [...html.matchAll(/<a [^>]*class="tag-chip[^"]*"[^>]*href="([^"]+)"[^>]*>#/g)].map((m) => m[1]!);
-    expect(chips.length, c.name).toBe(c.tags.length);
-    for (const href of chips) {
-      const m = /^\.\.\/tags\/(.+\.html)$/.exec(href);
-      if (m) { expect(files.has(m[1]!), `${c.name} -> ${href}`).toBe(true); pageChips++; }
-      else expect(href, c.name).toMatch(/^\.\.\/search\.html\?q=%23/);
-    }
+    const ul = /<dt class="text-muted-foreground">Tags<\/dt>\s*<dd><ul[^>]*>(.*?)<\/ul><\/dd>/s.exec(html)?.[1] ?? '';
+    const chips = [...ul.matchAll(/<li>(.*?)<\/li>/gs)].map((m) => m[1]!);
+    expect(chips.length, `${c.name}: one chip per tag, links and masked spans alike`).toBe(c.tags.length);
+    c.tags.forEach((t, i) => {
+      const chip = chips[i]!;
+      if (hasEmail(t)) {
+        expect(chip, `${c.name}: address-bearing tag is a non-link span`).toMatch(/^<span class="tag-chip[^"]*">[^<]*<button[^>]*data-email-obf="[^"]+"/);
+        expect(chip, c.name).not.toContain('href=');
+        expect(emailHits(chip), `${c.name}: no plaintext address`).toEqual([]);
+        return;
+      }
+      const raw = /^<a class="tag-chip[^"]*" href="([^"]+)">#/.exec(chip)?.[1];
+      const href = raw === undefined ? undefined : decodeEntities(raw); // attribute escaping, if any
+      const page = pageOf(t);
+      expect(href, `${c.name} #${t}`).toBe(page ?? refineHref('../', t));
+      if (page) pageChips++;
+    });
   }
-  expect(pageChips).toBeGreaterThan(0);
+  expect(pageChips, 'the crate carrying a paged tag was sampled').toBeGreaterThan(0);
 });
 
 test('a tag without a page (not URL-safe or reserved) is not in dist/tags and keeps a search link or none on /tags.html', () => {

@@ -107,10 +107,18 @@ test('tag page template: escaped description, masked address, relative links, si
 const MAIL = 'jo@acme-mail.io';
 const live = () => JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as { name: string; tags: string[] }[];
 // A synthetic crate record (built from a synthetic manifest) that carries the name of a crate the page accepts (the page
-// requires a dependents.json entry for a live crate); nothing else about the live index is read or asserted.
+// requires a dependents.json entry for a live crate). Which tags have a page is injected (tagPages, built from synthetic
+// crates only): no assertion depends on a tag being present or absent in the live index (D-J14).
 const dependentsKey = () => Object.keys((JSON.parse(readFileSync(join(root, 'src/generated/dependents.json'), 'utf8')) as { crates: object }).crates)[0]!;
 const manifest = (name: string, version: string, extra: string) => parseManifest(`${name}-${version}.toml`, name, version, `name = "${name}"\nversion = "${version}"\n${extra}`, name.slice(0, 2));
 const pageOf = async (p: string) => (await server.ssrLoadModule(p)).default;
+/** The tag chips of a rendered crate/release page, in order: the <li> contents of the Tags <dd> (dev-only source attributes
+ *  dropped, so the markup compares with the built page). */
+const chipsOf = (html: string) => {
+  const h = html.replace(/ data-astro-source-(?:file|loc)="[^"]*"/g, '');
+  const ul = /<dt class="text-muted-foreground">Tags<\/dt>\s*<dd><ul[^>]*>(.*?)<\/ul><\/dd>/s.exec(h)?.[1] ?? '';
+  return [...ul.matchAll(/<li>(.*?)<\/li>/gs)].map((m) => m[1]!.trim());
+};
 
 test('chipHref / tagPageSet: a chip links to a page only when that page exists in this build', () => {
   const pages = tagPageSet([{ name: 'a', tags: ['Ada', 'web'] }]);
@@ -121,33 +129,58 @@ test('chipHref / tagPageSet: a chip links to a page only when that page exists i
   assert.equal(chipHref('../', 'index', pages), '../search.html?q=%23index');
 });
 
-test('crate page: chips link to existing tag pages only; README/source URL holding an address is a masked non-link (dette/007 c)', async () => {
+test('crate page: chips link to existing tag pages only; an address-bearing tag and README/source URL are masked non-links (dette/007 c)', async () => {
   const name = dependentsKey();
-  const [crate] = buildCrates([manifest(name, '1.0.0', 'description = "d"\ntags = ["Embedded", "bad tag", "zz-no-current-crate-has-this"]\n')]);
-  const hasPage = [...tagPageSet(live())][0]!; // any tag the live index has a page for: no name pinned
-  const withPage = { ...crate!, tags: [hasPage, ...crate!.tags] };
-  const latest = { ...withPage.versions[0], origin: { ...withPage.versions[0].origin, readme_href: `https://h.io/u/${MAIL}/README.md`, source_href: `https://h.io/u/${MAIL}.git`, source_link: true } };
-  const synthetic = { ...withPage, versions: [latest, ...withPage.versions.slice(1)] };
-  const html = await container.renderToString(await pageOf('/src/pages/crates/[name].astro'), { props: { crate: synthetic, tombstone: null }, request: new Request(`http://localhost/crates/${name}.html`) });
-  assert.match(html, new RegExp(`<a [^>]*href="\\.\\./tags/${hasPage}\\.html"[^>]*>#${hasPage}</a>`));
-  assert.match(html, /<a [^>]*href="\.\.\/search\.html\?q=%23bad%20tag"[^>]*>#bad tag<\/a>/);
-  assert.match(html, /<a [^>]*href="\.\.\/search\.html\?q=%23zz-no-current-crate-has-this"[^>]*>#zz-no-current-crate-has-this<\/a>/);
+  // `fresh`: a slug generated to be absent from this build's live set, so the injected set alone can give it a page
+  const livePages = tagPageSet(live());
+  let fresh = 'zz-synthetic-page';
+  while (livePages.has(fresh)) fresh += '-x';
+  const [crate] = buildCrates([manifest(name, '1.0.0', `description = "d"\ntags = ["Embedded", "bad tag", "zz-no-page", "${MAIL}", "${fresh}"]\n`)]);
+  const tagPages = tagPageSet([{ name: 'synthetic-current', tags: ['embedded', fresh] }]); // the build's page set, synthetic
+  const latest = { ...crate!.versions[0], origin: { ...crate!.versions[0].origin, readme_href: `https://h.io/u/${MAIL}/README.md`, source_href: `https://h.io/u/${MAIL}.git`, source_link: true } };
+  const synthetic = { ...crate!, versions: [latest, ...crate!.versions.slice(1)] };
+  const page = await pageOf('/src/pages/crates/[name].astro');
+  const request = () => new Request(`http://localhost/crates/${name}.html`);
+  const html = await container.renderToString(page, { props: { crate: synthetic, tombstone: null, tagPages }, request: request() });
+  const chips = chipsOf(html);
+  assert.equal(chips.length, 5, 'one chip per tag');
+  assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/tags\/embedded\.html">#Embedded<\/a>$/, 'page exists: page link');
+  assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/search\.html\?q=%23bad%20tag">#bad tag<\/a>$/, 'not URL-safe: search link');
+  assert.match(chips[2]!, /^<a class="tag-chip[^"]*" href="\.\.\/search\.html\?q=%23zz-no-page">#zz-no-page<\/a>$/, 'URL-safe, no page in this build: search link');
+  // `#jo@...` is one address token for the shared detector, so the `#` is inside the masked part
+  assert.match(chips[3]!, /^<span class="tag-chip[^"]*">#?<button[^>]*data-email-obf="[^"]+"/, 'address-bearing tag: masked non-link');
+  assert.ok(!chips[3]!.includes('href='), 'address-bearing tag: no href');
+  assert.equal(chips[4], chips[0]!.replace('embedded.html">#Embedded', `${fresh}.html">#${fresh}`), 'the injected set decides, not the live one');
   assert.ok(!/href="[^"]*acme-mail/.test(html), 'no link holds the address');
+  assert.ok(!/href="[^"]*%40/.test(html), 'no link holds the encoded address');
   assert.deepEqual(emailHits(html), [], 'no plaintext address');
   assert.match(html, /README at pinned commit: <span class="break-all"[^>]*>https:<button[^>]*data-email-obf=/);
   assert.match(html, /source: https:<button[^>]*data-email-obf=/);
+  // Without injection the page uses this build's own set: whatever the live index holds, each chip follows chipHref on it.
+  const dflt = chipsOf(await container.renderToString(page, { props: { crate: synthetic, tombstone: null }, request: request() }));
+  assert.equal(dflt.length, 5);
+  assert.deepEqual([0, 1, 2, 4].map((i) => /href="([^"]+)"/.exec(dflt[i]!)?.[1]), ['Embedded', 'bad tag', 'zz-no-page', fresh].map((t) => chipHref('../', t, livePages)));
+  assert.equal(/href="([^"]+)"/.exec(dflt[4]!)?.[1], `../search.html?q=%23${fresh}`, 'default: a slug absent from the live set has no page');
+  assert.equal(dflt[3], chips[3]);
 });
 
 test('release page: a URL-safe tag only an older release carries links to the search, not to a missing tag page', async () => {
+  // `kept`: carried by both releases, generated to be absent from the live set, so only the injected set can page it
+  const livePages = tagPageSet(live());
+  let kept = 'zz-kept-tag';
+  while (livePages.has(kept)) kept += '-x';
   const rs = buildReleases([
-    manifest('foo', '1.0.0', 'tags = ["zz-only-on-the-old-release", "bad tag"]\n'),
-    manifest('foo', '1.1.0', 'tags = ["other"]\n'),
+    manifest('foo', '1.0.0', `tags = ["zz-only-on-the-old-release", "bad tag", "${kept}"]\n`),
+    manifest('foo', '1.1.0', `tags = ["${kept}"]\n`),
   ], new Map(), () => {});
   const old = rs.find((r) => r.version === '1.0.0')!;
-  const html = await container.renderToString(await pageOf('/src/pages/crates/[name]/[version].astro'), { props: { release: old }, request: new Request('http://localhost/crates/foo/1.0.0.html') });
-  assert.ok(!tagPageSet(live()).has('zz-only-on-the-old-release'), 'precondition: no current crate has the tag');
-  assert.match(html, /<a [^>]*href="\.\.\/\.\.\/search\.html\?q=%23zz-only-on-the-old-release"[^>]*>#zz-only-on-the-old-release<\/a>/);
-  assert.match(html, /<a [^>]*href="\.\.\/\.\.\/search\.html\?q=%23bad%20tag"[^>]*>#bad tag<\/a>/);
+  const tagPages = tagPageSet([{ name: 'foo', tags: [kept] }]); // the current crate state of the synthetic index
+  const html = await container.renderToString(await pageOf('/src/pages/crates/[name]/[version].astro'), { props: { release: old, tagPages }, request: new Request('http://localhost/crates/foo/1.0.0.html') });
+  const chips = chipsOf(html);
+  assert.equal(chips.length, 3, 'one chip per tag');
+  assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/\.\.\/search\.html\?q=%23zz-only-on-the-old-release">#zz-only-on-the-old-release<\/a>$/);
+  assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/\.\.\/search\.html\?q=%23bad%20tag">#bad tag<\/a>$/);
+  assert.match(chips[2]!, new RegExp(`^<a class="tag-chip[^"]*" href="\\.\\./\\.\\./tags/${kept}\\.html">#${kept}</a>$`), 'a tag the current crate still carries links to its page');
   assert.ok(!html.includes('tags/zz-only'), 'no link to a missing tag page');
 });
 

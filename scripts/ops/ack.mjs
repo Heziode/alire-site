@@ -13,6 +13,8 @@ function assertProofShape(node, id) {
   if (typeof node.fullDatabaseId !== 'string' || !/^\d+$/.test(node.fullDatabaseId)) bad('fullDatabaseId missing or not a decimal string');
   if (!Object.hasOwn(node, 'lastEditedAt') || (node.lastEditedAt !== null && typeof node.lastEditedAt !== 'string')) bad('lastEditedAt missing or neither null nor a string');
   if (typeof node.includesCreatedEdit !== 'boolean') bad('includesCreatedEdit missing or not a boolean');
+  if (node.author === null || typeof node.author !== 'object' || Array.isArray(node.author)) bad('author missing or not an object');
+  if (typeof node.author.login !== 'string' || node.author.login === '') bad('author.login missing or not a non-empty string');
 }
 
 /**

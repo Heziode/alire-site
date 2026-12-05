@@ -279,6 +279,22 @@ test('R4-P1 restore: a GraphQL error or an unreadable edit state is an operation
   await run((gh) => gqlOf(gh, { includesCreatedEdit: null }), /includesCreatedEdit missing or not a boolean/);
   await run((gh) => gqlOf(gh, { includesCreatedEdit: 'false' }), /includesCreatedEdit missing or not a boolean/);
   await run((gh) => gqlOf(gh, { fullDatabaseId: undefined }), /fullDatabaseId missing or not a decimal string/);
+  // R5: author / author.login missing or wrongly typed
+  for (const author of [undefined, null, 'po-login', [], ['po-login']]) await run((gh) => gqlOf(gh, { author }), /is unusable \(author missing or not an object\)/);
+  for (const login of [undefined, null, '', 7, {}]) await run((gh) => gqlOf(gh, { author: { login } }), /is unusable \(author\.login missing or not a non-empty string\)/);
+  // R5: ONE malformed node next to a perfectly valid candidate is still an operational error (the valid one is not accepted)
+  const second = (gh: ReturnType<typeof mockGithub>, gql: Record<string, unknown> | null, first = false) => {
+    const valid = { user: { login: 'po-login' }, body: 'ACK: fresh', created_at: T, updated_at: T };
+    if (first) { gh.issues[6].comments.unshift(valid); gh.issues[6].comments[1].gql = gql; } else { gh.issues[6].comments.push(valid); gh.issues[6].comments[0].gql = gql; }
+  };
+  for (const first of [false, true]) {
+    await run((gh) => second(gh, { author: undefined }, first), /author missing or not an object/);
+    await run((gh) => second(gh, { author: { login: 7 } }, first), /author\.login missing or not a non-empty string/);
+    await run((gh) => second(gh, { author: {} }, first), /author\.login missing or not a non-empty string/);
+    await run((gh) => second(gh, { includesCreatedEdit: undefined }, first), /includesCreatedEdit missing or not a boolean/);
+    await run((gh) => second(gh, { lastEditedAt: undefined }, first), /lastEditedAt missing or neither null nor a string/);
+    await run((gh) => second(gh, null, first), /no IssueComment node returned/);
+  }
   // a client that answers fewer / more nodes than asked, or nothing
   for (const answer of [[], undefined, null, {}]) {
     await run((gh) => { (gh.client as { commentEditStates: unknown }).commentEditStates = async () => answer; }, /GitHub GraphQL returned (0|no) node\(s\) for 1 comment\(s\)/);

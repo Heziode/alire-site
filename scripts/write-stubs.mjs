@@ -4,8 +4,10 @@
 // (GitHub Pages and most static hosts redirect /crates/<name> -> /crates/<name>/ for a directory). A host that
 // serves .html files for extension-less paths (GitHub Pages does) needs no stub at all; a host with
 // html_handling "none" (Cloudflare Workers assets) needs a rule or relies on these stubs (see docs/data-model.md).
-// A stub is NEVER written over an existing file or directory: collisions are skipped and reported.
-import { existsSync } from 'node:fs';
+// A stub is NEVER written over an existing file: collisions are skipped and reported. dist/crates/<name>/ may already exist
+// as the directory of the per-release pages (<version>.html): the stub then only adds its index.html there, and an
+// existing index.html (or a non-directory) is a collision.
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,8 +67,8 @@ export async function writeStubs(dist) {
     const name = f.slice(0, -5);
     if (!NAME.test(name)) continue; // e.g. page-2.html (pagination) has no stub
     const target = join(dir, name);
-    if (existsSync(target)) { collisions.push(name); continue; }
-    await mkdir(target);
+    if (existsSync(target) && (!statSync(target).isDirectory() || existsSync(join(target, 'index.html')))) { collisions.push(name); continue; }
+    await mkdir(target, { recursive: true });
     await writeFile(join(target, 'index.html'), stubHtml(name));
     written.push(name);
   }

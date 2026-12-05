@@ -5,7 +5,7 @@ import { SUB, ROOT, watch } from './helpers';
 import { emailHits } from '../support/emails.mts';
 import { parseXml } from '../support/xml.mts';
 
-const PAGE = SUB + 'releases/hal/1.0.0.html';
+const PAGE = SUB + 'crates/hal/1.0.0.html';
 
 test('release page: facts, previous link, diff, no plaintext email, click-to-reveal email, zero JS framework', async ({ page }) => {
   const w = watch(page, SUB);
@@ -17,7 +17,7 @@ test('release page: facts, previous link, diff, no plaintext email, click-to-rev
   expect(await page.locator('astro-island').count()).toBe(0);
   await expect(page.getByRole('heading', { name: 'Changes since 0.4.0' })).toBeVisible();
   await expect(page.locator('[data-diff-changed="origin"]')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Release navigation' }).getByRole('link', { name: /Previous release 0\.4\.0/ })).toHaveAttribute('href', '../../releases/hal/0.4.0.html');
+  await expect(page.getByRole('navigation', { name: 'Release navigation' }).getByRole('link', { name: /Previous release 0\.4\.0/ })).toHaveAttribute('href', '../../crates/hal/0.4.0.html');
   // email: obfuscated, revealed on demand, keyboard operable
   const btn = page.getByRole('button', { name: 'Show email' });
   await btn.focus();
@@ -32,8 +32,8 @@ test('release page: previous link navigates; the first release has no previous l
   const w = watch(page, SUB);
   await page.goto(PAGE);
   await page.getByRole('link', { name: /Previous release 0\.4\.0/ }).click();
-  await page.waitForURL(SUB + 'releases/hal/0.4.0.html');
-  await page.goto(SUB + 'releases/hal/0.1.0.html');
+  await page.waitForURL(SUB + 'crates/hal/0.4.0.html');
+  await page.goto(SUB + 'crates/hal/0.1.0.html');
   await expect(page.getByText('First release of hal')).toBeVisible();
   await expect(page.locator('[data-diff="first"]')).toBeVisible();
   await expect(page.locator('a[rel="prev"]')).toHaveCount(0);
@@ -55,7 +55,7 @@ test('release page aria snapshot: release facts and navigation', async ({ page }
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const path of ['releases/hal/1.0.0.html', 'releases/hal/0.1.0.html', 'releases/gnatcoll/23.0.0.html']) {
+  for (const path of ['crates/hal/1.0.0.html', 'crates/hal/0.1.0.html', 'crates/gnatcoll/23.0.0.html']) {
     test(`axe: ${path} (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(SUB + path, { waitUntil: 'networkidle' });

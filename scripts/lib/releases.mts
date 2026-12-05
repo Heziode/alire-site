@@ -64,8 +64,10 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeo
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export const releaseUrl = (crate: string, version: string): string => {
+  // `index` would be crates/<crate>/index.html, the meta-refresh stub of write-stubs.mjs (no real version is named so; checked by a test on the index).
+  if (version === 'index') throw new Error(`${crate} ${version}: version "index" collides with the stub crates/${crate}/index.html`);
   if (!URL_SAFE_VERSION.test(version)) throw new Error(`${crate} ${version}: version is not safe in a URL path`);
-  return `releases/${crate}/${version}.html`;
+  return `crates/${crate}/${version}.html`;
 };
 
 /** Release records of every non-external manifest, sorted by crate then version ASCENDING. `dates` keys: `<crate>@<version>`. */

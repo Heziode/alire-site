@@ -152,7 +152,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
               const d = releaseDate(v.added_on);
               return (
                 <li class="font-mono text-sm" data-release={v.version}>
-                  <a class={LINK} href={`${r}releases/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
+                  <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
                   {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
                   {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
                   <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>

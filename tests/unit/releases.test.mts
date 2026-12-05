@@ -65,8 +65,10 @@ test('release page record carries obfuscated emails only (round-trips), never pl
 });
 
 test('releaseUrl rejects versions that are not URL-path safe', () => {
-  assert.equal(releaseUrl('foo', '0.1.2+alpha-20210226'), 'releases/foo/0.1.2+alpha-20210226.html');
+  assert.equal(releaseUrl('foo', '0.1.2+alpha-20210226'), 'crates/foo/0.1.2+alpha-20210226.html');
   assert.throws(() => releaseUrl('foo', '1.0/../x'), /not safe in a URL path/);
+  assert.throws(() => releaseUrl('foo', 'index'), /collides with the stub/);
+  assert.equal(real().manifests.some((m) => m.version === 'index'), false, 'no real version is named index');
 });
 
 const rec = (crate: string, version: string, date: string | null, description: string | null = null) =>
@@ -95,9 +97,9 @@ test('releases.json: shape, order, relative urls, determinism', () => {
     schema_version: '1.0',
     count: 3,
     releases: [
-      { crate: 'a', version: '1.0.0', date: '2024-01-02T00:00:00Z', cacheKey: 'k-a-1.0.0', url: '../../releases/a/1.0.0.html' },
-      { crate: 'a', version: '0.9.0', date: '2024-01-01T00:00:00Z', cacheKey: 'k-a-0.9.0', url: '../../releases/a/0.9.0.html' },
-      { crate: 'b', version: '0.1.0', date: null, cacheKey: 'k-b-0.1.0', url: '../../releases/b/0.1.0.html' },
+      { crate: 'a', version: '1.0.0', date: '2024-01-02T00:00:00Z', cacheKey: 'k-a-1.0.0', url: '../../crates/a/1.0.0.html' },
+      { crate: 'a', version: '0.9.0', date: '2024-01-01T00:00:00Z', cacheKey: 'k-a-0.9.0', url: '../../crates/a/0.9.0.html' },
+      { crate: 'b', version: '0.1.0', date: null, cacheKey: 'k-b-0.1.0', url: '../../crates/b/0.1.0.html' },
     ],
   });
 });
@@ -136,7 +138,7 @@ test('feed: required Atom elements, ids are stable tag: URIs, updated = newest e
   const entries = root.children.filter((c) => c.name === 'entry');
   assert.deepEqual(entries.map((e) => text(e, 'id')), ['tag:alire.ada.dev,2020-09-01:release/b/2.0.0', 'tag:alire.ada.dev,2020-09-01:release/a/1.0.0']);
   assert.deepEqual(entries.map((e) => text(e, 'title')), ['b 2.0.0', 'a 1.0.0']);
-  assert.deepEqual(entries.map((e) => e.children.find((c) => c.name === 'link')!.attrs.href), ['../releases/b/2.0.0.html', '../releases/a/1.0.0.html']);
+  assert.deepEqual(entries.map((e) => e.children.find((c) => c.name === 'link')!.attrs.href), ['../crates/b/2.0.0.html', '../crates/a/1.0.0.html']);
   assert.equal(entries[0]!.children.some((c) => c.name === 'summary'), false, 'no description -> no summary element');
   assert.equal(root.children.find((c) => c.name === 'link' && c.attrs.rel === 'self')!.attrs.href, 'releases.xml');
 });
@@ -196,9 +198,9 @@ test('emit: state badge for every live crate (active) and every tombstone (remov
 });
 
 test('cache headers: release pages immutable, CSP rule kept', () => {
-  assert.equal(CACHE_RULES.length, 1);
+  assert.equal(CACHE_RULES.length, 2);
   const f = buildHeadersFile("default-src 'self'");
-  assert.equal(f, "/*\n  Content-Security-Policy: default-src 'self'\n\n/releases/*\n  Cache-Control: public, max-age=31536000, immutable\n");
+  assert.equal(f, "/*\n  Content-Security-Policy: default-src 'self'\n\n/crates/:name/:version\n  Cache-Control: public, max-age=31536000, immutable\n\n/crates/:name/index.html\n  ! Cache-Control\n");
 });
 
 test('real index: every release gets a record; ordering and cacheKeys are deterministic', () => {

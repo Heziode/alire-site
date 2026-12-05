@@ -192,6 +192,10 @@ test('known-gaps gate: the file holds exactly the D14 exclusions and the allow-l
 });
 
 test('extension-less /crates/<name>: relative meta-refresh stub + canonical for every crate page, none elsewhere', () => {
+  const releasesOf = new Map<string, string[]>();
+  for (const r of (JSON.parse(readFileSync(join(dist, 'api/v1/releases.json'), 'utf8')) as { releases: { crate: string; version: string }[] }).releases) {
+    releasesOf.set(r.crate, [...(releasesOf.get(r.crate) ?? []), r.version]);
+  }
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
   const named = pages.filter((n) => /^[a-z0-9_]+$/.test(n));
@@ -204,7 +208,9 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
     if (!h.includes(`<meta http-equiv="refresh" content="0; url=../${n}.html">`)) bad.push(`${n}: refresh`);
     if (!h.includes(`<link rel="canonical" href="../${n}.html">`)) bad.push(`${n}: canonical`);
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);
-    if (readdirSync(join(dir, n)).join() !== 'index.html') bad.push(`${n}: stub directory holds more than the stub (collision)`);
+    // the directory holds the stub plus exactly the release pages of this crate (releases.json), nothing else
+    const want = ['index.html', ...(releasesOf.get(n) ?? []).map((v) => `${v}.html`)].sort().join();
+    if (readdirSync(join(dir, n)).sort().join() !== want) bad.push(`${n}: stub directory is not exactly index.html + this crate's release pages (collision)`);
   }
   assert.deepEqual(bad.slice(0, 20), []);
   // no stub directory without a page behind it

@@ -1,13 +1,14 @@
 // Release pages, releases.json, Atom feed, state badges and cache headers in the BUILT site (dist/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 import { decodeEmail } from '../../scripts/lib/obfuscate.mts';
 import { FEED_LIMIT } from '../../scripts/lib/releases.mts';
 import { parseXml } from '../support/xml.mts';
+import { headersFor } from '../../scripts/write-headers.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -29,7 +30,7 @@ test('releases.json lists every release once, newest first, and matches meta/sta
 test('every release in releases.json has a page at its (relative, host-neutral) url, and every url is relative', () => {
   const missing: string[] = [];
   for (const r of rel.releases) {
-    assert.match(r.url, /^\.\.\/\.\.\/releases\/[a-z0-9_]+\/[A-Za-z0-9._+-]+\.html$/);
+    assert.match(r.url, /^\.\.\/\.\.\/crates\/[a-z0-9_]+\/[A-Za-z0-9._+-]+\.html$/);
     if (!existsSync(join(dist, 'api/v1', r.url))) missing.push(`${r.crate}@${r.version}`);
   }
   assert.deepEqual(missing.slice(0, 20), []);
@@ -62,9 +63,9 @@ test('release pages are non-island: only assets/site.js + the inline theme scrip
 });
 
 test('hal 1.0.0 release page: facts, previous-release link, diff, obfuscated email that round-trips, no plaintext', () => {
-  const html = read('releases/hal/1.0.0.html');
+  const html = read('crates/hal/1.0.0.html');
   assert.match(html, /<h1[^>]*>[\s\S]*hal[\s\S]*1\.0\.0/);
-  assert.match(html, /href="\.\.\/\.\.\/releases\/hal\/0\.4\.0\.html"/);
+  assert.match(html, /href="\.\.\/\.\.\/crates\/hal\/0\.4\.0\.html"/);
   assert.match(html, /rel="prev"/);
   assert.match(html, /data-diff="changes"/);
   assert.match(html, /data-diff-changed="origin"/);
@@ -78,14 +79,14 @@ test('hal 1.0.0 release page: facts, previous-release link, diff, obfuscated ema
 });
 
 test('first release page says so (no previous link, no diff table)', () => {
-  const html = read('releases/hal/0.1.0.html');
+  const html = read('crates/hal/0.1.0.html');
   assert.match(html, /data-diff="first"/);
   assert.doesNotMatch(html, /rel="prev"/);
 });
 
 test('crate page links every release to its page', () => {
   const html = read('crates/hal.html');
-  for (const v of ['0.1.0', '0.3.0', '0.3.1', '0.4.0', '1.0.0']) assert.match(html, new RegExp(`href="\\.\\./releases/hal/${v.replace(/\./g, '\\.')}\\.html"`));
+  for (const v of ['0.1.0', '0.3.0', '0.3.1', '0.4.0', '1.0.0']) assert.match(html, new RegExp(`href="\\.\\./crates/hal/${v.replace(/\./g, '\\.')}\\.html"`));
   assert.match(html, /href="\.\.\/badges\/hal\/state\.json"/);
 });
 
@@ -122,5 +123,12 @@ test('state badges: <crate>/state.json for every crate; legacy <crate>.json unto
 test('_headers: release pages immutable, CSP kept for everything', () => {
   const h = read('_headers');
   assert.match(h, /^\/\*\n {2}Content-Security-Policy: /);
-  assert.match(h, /\n\/releases\/\*\n {2}Cache-Control: public, max-age=31536000, immutable\n$/);
+  assert.match(h, /\n\/crates\/:name\/:version\n {2}Cache-Control: public, max-age=31536000, immutable\n\n\/crates\/:name\/index\.html\n {2}! Cache-Control\n$/);
+  // which real files of dist get the immutable header (platform semantics emulated by headersFor)
+  const immutable = (p: string) => headersFor('/' + p)['Cache-Control'] === 'public, max-age=31536000, immutable';
+  const walkFiles = (d: string, base = ''): string[] => readdirSync(join(d, base), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkFiles(d, `${base}${e.name}/`) : [`${base}${e.name}`]);
+  const files = walkFiles(dist).filter((f) => f.endsWith('.html'));
+  const got = files.filter(immutable).sort();
+  const want = rel.releases.map((r) => r.url.slice('../../'.length)).sort();
+  assert.deepEqual(got, want, 'exactly the release pages are immutable (not crates/<name>.html, crates/page-N.html, stubs, docs, ...)');
 });

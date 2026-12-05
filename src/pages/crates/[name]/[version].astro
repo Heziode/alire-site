@@ -1,5 +1,5 @@
 ---
-// Release page /releases/<name>/<version>.html (build.format 'file'). ZERO JS beyond assets/site.js (click-to-reveal emails).
+// Release page /crates/<name>/<version>.html (build.format 'file'). ZERO JS beyond assets/site.js (click-to-reveal emails).
 // Content = this release's manifest + its diff vs the previous version (src/generated/releases.json). No "next" link or
 // "latest" claim: those change when a newer release is published, and these pages are served immutable (write-headers.mjs).
 import Base from '../../../layouts/Base.astro';
@@ -19,7 +19,7 @@ const { release: rel } = Astro.props as { release: any };
 const r = rootPrefix(Astro.url.pathname);
 const known = new Set((crates as any[]).map((c) => c.name));
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
-const releaseHref = (v: string) => `${r}releases/${encodeURIComponent(rel.crate)}/${v}.html`;
+const releaseHref = (v: string) => `${r}crates/${encodeURIComponent(rel.crate)}/${v}.html`;
 const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
 const date = releaseDate(rel.date);
 const origin = rel.origin;

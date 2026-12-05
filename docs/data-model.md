@@ -154,5 +154,5 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 ## /docs/ (src/generated/docs.json, public/docs/)
 
 Source: `scripts/sync-docs.sh` keeps `../.cache/alire-docs/{doc/,status.json,degraded.json}` (branch `DOC_BRANCH`, default `release/2.1`; `alr settings --builtins-doc` appended to `settings.md` when `alr` is installed). `scripts/build-docs.mts` (run by `npm run data` after build-data) renders it to `src/generated/docs.json` and copies `doc/` verbatim to `public/docs/`.
-`docs.json`: `source {branch, commit, synced_at, builtins}`, `degraded [{at, kind, detail}]` (dated; shown on every docs page), `warnings` (dangling internal links), `index {html, headings}`, `pages [{slug, title, has_h1, in_index, html, headings}]`, `assets`.
+`docs.json`: `source {branch, commit, synced_at, builtins}`, `degraded [{feature: "docs", reason, since}]` (dated; shown on every docs page; also appended to `src/generated/degraded.json`, the ops alert list of build-data, same shape), `warnings` (dangling internal links), `index {html, headings}`, `pages [{slug, title, has_h1, in_index, html, headings}]`, `assets`.
 `kind`: `docs-sync-failed-using-cache` (last sync failed, cached copy used) or `settings-builtins-not-appended` (`alr` absent). Email addresses in the docs are written with `&#64;` for `@` (same anti-harvesting friction as crate pages).

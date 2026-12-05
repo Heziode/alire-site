@@ -310,7 +310,7 @@ test('real docs cache (when present): INDEX_ORDER sections exist and every ancho
   assert.ok(ids.length > 100);
 });
 
-test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnings), raw copies and the log carry no address', () => {
+test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnings), raw copies and the log carry no address; degradations merged', () => {
   const docs = mkdtempSync(join(tmpdir(), 'docsfix-')), out = mkdtempSync(join(tmpdir(), 'docsout-'));
   mkdirSync(join(docs, 'doc/AEPs'), { recursive: true });
   for (const s of INDEX_ORDER) writeFileSync(join(docs, 'doc', `${s}.md`), `# ${s}\n`);
@@ -318,6 +318,9 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
   writeFileSync(join(docs, 'doc/contact-zoe@corp.org-notes.md'), '# Reach zoë@bücher.de\n');
   writeFileSync(join(docs, 'doc/AEPs/aep-0001.md'), '    AEP: 1\n    Title: Mail amy@corp.org\n    Author: Amy <amy@corp.org>\n\n# Abstract\n');
   writeFileSync(join(docs, 'status.json'), JSON.stringify({ branch: 'release/2.1', commit: 'f'.repeat(40), synced_at: '2026-12-05T00:00:00Z', builtins: 'appended' }));
+  writeFileSync(join(docs, 'degraded.json'), JSON.stringify({ at: '2026-12-04T00:00:00Z', reason: 'git clone of release/2.1 failed' }));
+  mkdirSync(join(out, 'src/generated'), { recursive: true }); // build-data's ops list, written first
+  writeFileSync(join(out, 'src/generated/degraded.json'), JSON.stringify({ degraded: [{ feature: 'install', reason: 'x', since: 'y' }] }));
   const inv = join(out, 'inventory.txt');
   writeFileSync(inv, '/docs/\n/docs/AEPs/aep-0001.md\n/docs/introduction.md\n');
   const r = spawnSync(process.execPath, [join(root, 'scripts/build-docs.mts')], { env: { ...process.env, ALIRE_DOCS_DIR: docs, DOCS_OUT_DIR: out, DOCS_INVENTORY: inv }, encoding: 'utf8' });
@@ -341,6 +344,10 @@ test('build-docs end to end (fixture docs): docs.json (html, titles, TOC, warnin
     assert.deepEqual(emailHits(raw), [], m);
     assert.match(raw, /\[email hidden — see /);
   }
+  // degradations: shown on the docs pages and merged into build-data's ops list, same {feature, reason, since} shape
+  const deg = [{ feature: 'docs', reason: 'the documentation could not be refreshed (git clone of release/2.1 failed); showing the last cached copy', since: '2026-12-04T00:00:00Z' }];
+  assert.deepEqual(d.degraded, deg);
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'src/generated/degraded.json'), 'utf8')).degraded, [{ feature: 'install', reason: 'x', since: 'y' }, ...deg]);
   assert.ok(!d.pages.some((p: any) => p.slug.startsWith('contact-')), 'a file name holding an address is not published');
   assert.ok(d.warnings.includes('doc/[email]: file name holds an e-mail address: not published'), d.warnings.join('\n'));
 });

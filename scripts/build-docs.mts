@@ -25,13 +25,14 @@ if (!existsSync(docDir) || !existsSync(join(docsDir, 'status.json'))) {
 }
 
 const status = JSON.parse(readFileSync(join(docsDir, 'status.json'), 'utf8'));
-const degraded: { at: string; kind: string; detail: string }[] = [];
-if (existsSync(join(docsDir, 'degraded.json'))) {
+// Same shape as build-data's src/generated/degraded.json entries ({feature, reason, since}); merged into that file below.
+const degraded: { feature: 'docs'; reason: string; since: string }[] = [];
+if (existsSync(join(docsDir, 'degraded.json'))) { // written by sync-docs.sh when the refresh failed: {at, reason}
   const d = JSON.parse(readFileSync(join(docsDir, 'degraded.json'), 'utf8'));
-  degraded.push({ at: d.at, kind: 'docs-sync-failed-using-cache', detail: d.reason });
+  degraded.push({ feature: 'docs', reason: `the documentation could not be refreshed (${d.reason}); showing the last cached copy`, since: d.at });
 }
 if (status.builtins !== 'appended') {
-  degraded.push({ at: status.synced_at, kind: 'settings-builtins-not-appended', detail: `alr settings --builtins-doc: ${status.builtins}` });
+  degraded.push({ feature: 'docs', reason: `the settings reference lacks the built-in settings (alr settings --builtins-doc: ${status.builtins})`, since: status.synced_at });
 }
 
 const mdFiles: string[] = [];
@@ -93,7 +94,7 @@ for (const p of pages) for (const l of p.links) {
 // warnings quote upstream URLs/fragments: addresses masked before they reach the log or docs.json
 const uniqWarnings = [...new Set(warnings.map((w) => maskEmails(w, EMAIL_PLACEHOLDER)))].sort();
 for (const w of uniqWarnings) console.warn(`build-docs: WARNING ${w}`);
-for (const d of degraded) console.warn(`build-docs: DEGRADED ${d.at} ${d.kind}: ${d.detail}`);
+for (const d of degraded) console.warn(`build-docs: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
 
 const out = {
   source: { branch: status.branch, commit: status.commit, synced_at: status.synced_at, builtins: status.builtins },
@@ -109,6 +110,10 @@ const json = toJson(out);
 if (emailHits(json).length) fail(`${emailHits(json).length} plaintext e-mail address(es) in docs.json (html, titles, TOC or warnings)`);
 mkdirSync(join(outRoot, 'src/generated'), { recursive: true });
 writeFileSync(join(outRoot, 'src/generated/docs.json'), json);
+// ops alert file of build-data (runs first): the docs degradations join the same list, same shape
+const degradedFile = join(outRoot, 'src/generated/degraded.json');
+const ops = existsSync(degradedFile) ? JSON.parse(readFileSync(degradedFile, 'utf8')) : { degraded: [] };
+writeFileSync(degradedFile, toJson({ ...ops, degraded: [...ops.degraded.filter((d: { feature: string }) => d.feature !== 'docs'), ...degraded] }));
 
 // Published files under /docs/ (public/docs): (1) non-md files a rendered page references (images), verbatim;
 // (2) raw .md copies ONLY for URLs of tests/legacy-urls.txt (stable-URL invariant), with every e-mail address replaced.

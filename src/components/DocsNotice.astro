@@ -7,7 +7,7 @@ const notes = docs.degraded;
   <aside class="docs-notice mb-6 rounded-md border border-border bg-card px-4 py-3 text-sm" role="note" aria-label="Documentation build notice">
     <p class="font-semibold">These pages are not fully up to date</p>
     <ul class="mt-1 list-disc pl-5">
-      {notes.map((d) => <li><time datetime={d.at}>{d.at}</time>: {d.kind === 'docs-sync-failed-using-cache' ? `the documentation could not be refreshed (${d.detail}); showing the last cached copy` : `the settings reference lacks the built-in settings (${d.detail})`}</li>)}
+      {notes.map((d) => <li><time datetime={d.since}>{d.since}</time>: {d.reason}</li>)}
     </ul>
   </aside>
 )}

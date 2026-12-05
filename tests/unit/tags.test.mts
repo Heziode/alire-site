@@ -8,9 +8,12 @@ import { createServer, type ViteDevServer } from 'vite';
 import { getViteConfig } from 'astro/config';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { computeFacets } from '../../src/lib/search/facets.ts';
-import { groupByTag, refineHref, tagSlug, warnSkipped } from '../../src/lib/tags.ts';
+import { chipHref, groupByTag, listItems, refineHref, tagPageSet, tagSlug, warnSkipped } from '../../src/lib/tags.ts';
 import { emailHits } from '../support/emails.mts';
 import { root } from './helpers.mts';
+import { parseManifest } from '../../scripts/lib/manifest.mts';
+import { buildCrates } from '../../scripts/lib/model.mts';
+import { buildReleases } from '../../scripts/lib/releases.mts';
 
 const crate = (name: string, tags: string[], description: string | null = `${name} crate`) => ({ name, description, tags });
 
@@ -101,20 +104,63 @@ test('tag page template: escaped description, masked address, relative links, si
   assert.match(one, /data-testid="tag-count"[^>]*>1 crate · /);
 });
 
-test('crate page: tag chips link to the tag page, an unpaged tag keeps the search link; a README/source URL holding an address is a non-link fallback (dette/007 c)', async () => {
-  const MAIL = 'jo@acme-mail.io';
-  const crates = JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as any[];
-  const hal = crates.find((c) => c.name === 'hal');
-  assert.ok(hal, 'src/generated/crates.json has hal (run npm run build first)');
-  const bad = `${MAIL}`;
-  const latest = { ...hal.versions[0], origin: { ...hal.versions[0].origin, readme_href: `https://h.io/u/${MAIL}/README.md`, source_href: `https://h.io/u/${MAIL}.git`, source_link: true } };
-  const synthetic = { ...hal, tags: ['Embedded', 'bad tag', bad], versions: [latest, ...hal.versions.slice(1)] };
-  const page = (await server.ssrLoadModule('/src/pages/crates/[name].astro')).default;
-  const html = await container.renderToString(page, { props: { crate: synthetic, tombstone: null }, request: new Request('http://localhost/crates/hal.html') });
-  assert.match(html, /<a [^>]*href="\.\.\/tags\/embedded\.html"[^>]*>#Embedded<\/a>/);
-  assert.match(html, /<a [^>]*href="\.\.\/crates\.html\?q=%23bad%20tag"[^>]*>#bad tag<\/a>/);
+const MAIL = 'jo@acme-mail.io';
+const live = () => JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as { name: string; tags: string[] }[];
+// A synthetic crate record (built from a synthetic manifest) that carries the name of a crate the page accepts (the page
+// requires a dependents.json entry for a live crate); nothing else about the live index is read or asserted.
+const dependentsKey = () => Object.keys((JSON.parse(readFileSync(join(root, 'src/generated/dependents.json'), 'utf8')) as { crates: object }).crates)[0]!;
+const manifest = (name: string, version: string, extra: string) => parseManifest(`${name}-${version}.toml`, name, version, `name = "${name}"\nversion = "${version}"\n${extra}`, name.slice(0, 2));
+const pageOf = async (p: string) => (await server.ssrLoadModule(p)).default;
+
+test('chipHref / tagPageSet: a chip links to a page only when that page exists in this build', () => {
+  const pages = tagPageSet([{ name: 'a', tags: ['Ada', 'web'] }]);
+  assert.deepEqual([...pages].sort(), ['ada', 'web']);
+  assert.equal(chipHref('../', 'Ada', pages), '../tags/ada.html');
+  assert.equal(chipHref('../', 'only-on-an-old-release', pages), '../search.html?q=%23only-on-an-old-release', 'URL-safe but no current crate has it');
+  assert.equal(chipHref('../', 'a b', pages), '../search.html?q=%23a%20b');
+  assert.equal(chipHref('../', 'index', pages), '../search.html?q=%23index');
+});
+
+test('crate page: chips link to existing tag pages only; README/source URL holding an address is a masked non-link (dette/007 c)', async () => {
+  const name = dependentsKey();
+  const [crate] = buildCrates([manifest(name, '1.0.0', 'description = "d"\ntags = ["Embedded", "bad tag", "zz-no-current-crate-has-this"]\n')]);
+  const hasPage = [...tagPageSet(live())][0]!; // any tag the live index has a page for: no name pinned
+  const withPage = { ...crate!, tags: [hasPage, ...crate!.tags] };
+  const latest = { ...withPage.versions[0], origin: { ...withPage.versions[0].origin, readme_href: `https://h.io/u/${MAIL}/README.md`, source_href: `https://h.io/u/${MAIL}.git`, source_link: true } };
+  const synthetic = { ...withPage, versions: [latest, ...withPage.versions.slice(1)] };
+  const html = await container.renderToString(await pageOf('/src/pages/crates/[name].astro'), { props: { crate: synthetic, tombstone: null }, request: new Request(`http://localhost/crates/${name}.html`) });
+  assert.match(html, new RegExp(`<a [^>]*href="\\.\\./tags/${hasPage}\\.html"[^>]*>#${hasPage}</a>`));
+  assert.match(html, /<a [^>]*href="\.\.\/search\.html\?q=%23bad%20tag"[^>]*>#bad tag<\/a>/);
+  assert.match(html, /<a [^>]*href="\.\.\/search\.html\?q=%23zz-no-current-crate-has-this"[^>]*>#zz-no-current-crate-has-this<\/a>/);
   assert.ok(!/href="[^"]*acme-mail/.test(html), 'no link holds the address');
   assert.deepEqual(emailHits(html), [], 'no plaintext address');
   assert.match(html, /README at pinned commit: <span class="break-all"[^>]*>https:<button[^>]*data-email-obf=/);
   assert.match(html, /source: https:<button[^>]*data-email-obf=/);
+});
+
+test('release page: a URL-safe tag only an older release carries links to the search, not to a missing tag page', async () => {
+  const rs = buildReleases([
+    manifest('foo', '1.0.0', 'tags = ["zz-only-on-the-old-release", "bad tag"]\n'),
+    manifest('foo', '1.1.0', 'tags = ["other"]\n'),
+  ], new Map(), () => {});
+  const old = rs.find((r) => r.version === '1.0.0')!;
+  const html = await container.renderToString(await pageOf('/src/pages/crates/[name]/[version].astro'), { props: { release: old }, request: new Request('http://localhost/crates/foo/1.0.0.html') });
+  assert.ok(!tagPageSet(live()).has('zz-only-on-the-old-release'), 'precondition: no current crate has the tag');
+  assert.match(html, /<a [^>]*href="\.\.\/\.\.\/search\.html\?q=%23zz-only-on-the-old-release"[^>]*>#zz-only-on-the-old-release<\/a>/);
+  assert.match(html, /<a [^>]*href="\.\.\/\.\.\/search\.html\?q=%23bad%20tag"[^>]*>#bad tag<\/a>/);
+  assert.ok(!html.includes('tags/zz-only'), 'no link to a missing tag page');
+});
+
+test('/tags.html items: an unpaged tag links to the search; one holding an address is not linked and never reaches an href', async () => {
+  const { hasEmail } = await import('../../scripts/lib/diff-view.mts');
+  const crates = [{ name: 'a', tags: ['ok', 'a b', MAIL, 'index'] }, { name: 'b', tags: ['ok', 'a b'] }];
+  const items = listItems(crates, '../', hasEmail);
+  assert.deepEqual(items.map((i) => [i.label, i.n, i.href]), [
+    ['ok', 2, '../tags/ok.html'], ['a b', 2, '../search.html?q=%23a%20b'], ['index', 1, '../search.html?q=%23index'], [MAIL, 1, null],
+  ]);
+  const html = await container.renderToString(await pageOf('/src/components/tags/TagList.astro'), { props: { items } });
+  assert.deepEqual(emailHits(html), [], 'no plaintext address (text or attribute)');
+  assert.ok(!html.includes('acme-mail'));
+  assert.match(html, /data-email-obf=/, 'the address stays revealable');
+  assert.ok(!/<a [^>]*href="[^"]*%40/.test(html), 'no link carries the encoded address');
 });

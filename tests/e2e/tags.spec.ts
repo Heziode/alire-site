@@ -2,18 +2,20 @@
 // come from the build's own api/v1/facets.json.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { tagSlug } from '../../src/lib/tags';
 import { SUB, ROOT, watch } from './helpers';
 
 type Facet = { value: string; count: number };
 const facets = (JSON.parse(readFileSync('dist/api/v1/facets.json', 'utf8')) as { tags: Facet[] }).tags;
-const sample = facets.reduce((a, b) => (b.count > a.count ? b : a)); // most populated tag: a real multi-crate list
+const sample = facets.filter((f) => tagSlug(f.value) !== null).reduce((a, b) => (b.count > a.count ? b : a)); // most populated tag: a real multi-crate list
 const AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-test('dist holds exactly one page per facet tag, each listing exactly the facet count', () => {
+test('dist holds exactly one page per eligible facet tag, each listing exactly the facet count', () => {
+  const eligible = facets.filter((f) => tagSlug(f.value) !== null);
   const files = readdirSync('dist/tags').filter((f) => f !== 'index.html').sort();
-  expect(files).toEqual(facets.map((f) => `${f.value}.html`).sort());
-  for (const f of facets) {
+  expect(files).toEqual(eligible.map((f) => `${f.value}.html`).sort());
+  for (const f of eligible) {
     const html = readFileSync(`dist/tags/${f.value}.html`, 'utf8');
     expect(html.match(/<li class="py-2">/g)?.length, f.value).toBe(f.count);
     expect(html, f.value).toContain(`<title>Crates tagged #${f.value} — Alire</title>`);
@@ -42,9 +44,9 @@ test.describe('no JavaScript', () => {
   test('tags.html links every tag to its page; the search no-JS notice links to the tag pages', async ({ page }) => {
     const w = watch(page, SUB);
     await page.goto(`${SUB}tags.html`);
-    const links = page.getByTestId('tag-list').getByRole('link');
+    const links = page.getByTestId('tag-list').getByRole('listitem');
     await expect(links).toHaveCount(facets.length);
-    await expect(links.first()).toHaveAttribute('href', /^\.\/tags\/[a-z0-9-]+\.html$/);
+    await expect(page.getByTestId('tag-list').getByRole('link').first()).toHaveAttribute('href', /^\.\/tags\/[a-z0-9-]+\.html$/);
     await page.getByTestId('tag-list').getByRole('link', { name: new RegExp(`^#${sample.value} \\d+$`) }).click();
     await expect(page).toHaveURL(`${SUB}tags/${sample.value}.html`);
     await page.goto(`${SUB}search.html`);
@@ -113,18 +115,30 @@ for (const th of themes) {
   });
 }
 
-test('crate page tag chips resolve to existing dist/tags files (structural)', () => {
-  const pages = ['crates/hal.html', 'crates/gnatcoll.html'];
-  let seen = 0;
-  for (const p of pages) {
-    const html = readFileSync(`dist/${p}`, 'utf8');
-    for (const m of html.matchAll(/<a [^>]*class="tag-chip[^"]*"[^>]*href="([^"]+)"|<a [^>]*href="([^"]+)"[^>]*class="tag-chip[^"]*"/g)) {
-      const href = m[1] ?? m[2]!;
-      if (!href.includes('tags/')) continue; // @login chips link to the search
-      const file = href.replace(/^\.\.\//, '');
-      expect(readdirSync('dist/tags'), `${p} -> ${href}`).toContain(file.replace(/^tags\//, ''));
-      seen++;
+test('crate page tag chips: each links to an existing dist/tags file, or to the search when the tag has no page', () => {
+  const crates = (JSON.parse(readFileSync('src/generated/crates.json', 'utf8')) as { name: string; tags: string[] }[]).filter((c) => c.tags.length > 0).slice(0, 5);
+  expect(crates.length, 'the index has crates with tags').toBeGreaterThan(0);
+  const files = new Set(readdirSync('dist/tags'));
+  let pageChips = 0;
+  for (const c of crates) {
+    const html = readFileSync(`dist/crates/${c.name}.html`, 'utf8');
+    const chips = [...html.matchAll(/<a [^>]*class="tag-chip[^"]*"[^>]*href="([^"]+)"[^>]*>#/g)].map((m) => m[1]!);
+    expect(chips.length, c.name).toBe(c.tags.length);
+    for (const href of chips) {
+      const m = /^\.\.\/tags\/(.+\.html)$/.exec(href);
+      if (m) { expect(files.has(m[1]!), `${c.name} -> ${href}`).toBe(true); pageChips++; }
+      else expect(href, c.name).toMatch(/^\.\.\/search\.html\?q=%23/);
     }
   }
-  expect(seen).toBeGreaterThan(0);
+  expect(pageChips).toBeGreaterThan(0);
+});
+
+test('a tag without a page (not URL-safe or reserved) is not in dist/tags and keeps a search link or none on /tags.html', () => {
+  const skipped = facets.filter((f) => tagSlug(f.value) === null);
+  const html = readFileSync('dist/tags.html', 'utf8');
+  for (const f of skipped) {
+    expect(existsSync(`dist/tags/${f.value}.html`), f.value).toBe(false);
+    expect(html, f.value).not.toContain(`href="./tags/${f.value}.html"`);
+  }
+  // with none in the live index the rule is covered by tests/unit/tags.test.mts (synthetic tags)
 });

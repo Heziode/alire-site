@@ -1,0 +1,15 @@
+---
+// The chips of /tags.html. A label is manifest data: through Parts (addresses become click-to-reveal), never raw.
+import Parts from '../crate/Parts.astro';
+import type { ListItem } from '../../lib/tags';
+interface Props { items: ListItem[] }
+const { items } = Astro.props;
+const cls = 'tag-chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm';
+---
+<ul class="flex flex-wrap gap-2" data-testid="tag-list">
+  {items.map((it) => (
+    <li>{it.href !== null
+      ? <a class={`${cls} hover:border-primary`} href={it.href}>#<Parts text={it.label} /> <span class="text-muted-foreground">{it.n}</span></a>
+      : <span class={cls}>#<Parts text={it.label} /> <span class="text-muted-foreground">{it.n}</span></span>}</li>
+  ))}
+</ul>

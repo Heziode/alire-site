@@ -51,3 +51,28 @@ export function warnSkipped(skipped: string[]): void {
 
 /** Deep link to the search page holding `#<tag>` (the "Refine this search" link). `r` is the root prefix. */
 export const refineHref = (r: string, tag: string) => `${r}search.html?q=${encodeURIComponent('#' + tag)}`;
+
+const pageSets = new WeakMap<object, Set<string>>();
+/** The slugs that HAVE a page: the single source of truth, the same groupByTag() that feeds getStaticPaths. */
+export function tagPageSet(crates: { name: string; tags: string[] }[]): Set<string> {
+  let s = pageSets.get(crates);
+  if (!s) pageSets.set(crates, (s = new Set(groupByTag(crates).tags.map((t) => t.slug))));
+  return s;
+}
+
+/** Where a tag chip goes: its page when the page exists in this build, else the search deep link (never a dead URL). */
+export function chipHref(r: string, tag: string, pages: Set<string>): string {
+  const s = tagSlug(tag);
+  return s !== null && pages.has(s) ? `${r}tags/${s}.html` : refineHref(r, tag);
+}
+
+export interface ListItem { label: string; n: number; href: string | null }
+/** The /tags.html chips. A tag without a page links to the search, except one holding an e-mail address: that one is
+ *  not linked at all (href null) so no address reaches an attribute; the template prints its label through Parts. */
+export function listItems(crates: { name: string; tags: string[] }[], r: string, hasEmail: (s: string) => boolean): ListItem[] {
+  const { tags, skipped } = groupByTag(crates);
+  return [
+    ...tags.map((g) => ({ label: g.slug, n: g.crates.length, href: `${r}tags/${g.slug}.html` })),
+    ...skipped.map((raw) => ({ label: raw, n: crates.filter((c) => c.tags.includes(raw)).length, href: hasEmail(raw) ? null : refineHref(r, raw) })),
+  ];
+}

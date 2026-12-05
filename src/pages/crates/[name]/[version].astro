@@ -9,7 +9,7 @@ import ReleaseDiff from '../../../components/crate/ReleaseDiff.astro';
 import releases from '../../../generated/releases.json';
 import crates from '../../../generated/crates.json';
 import { rootPrefix } from '../../../lib/paths';
-import { tagSlug } from '../../../lib/tags';
+import { chipHref, tagPageSet } from '../../../lib/tags';
 import { releaseDate } from '../../../lib/dates';
 
 export function getStaticPaths() {
@@ -20,6 +20,7 @@ const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 const { release: rel } = Astro.props as { release: any };
 const r = rootPrefix(Astro.url.pathname);
+const pages = tagPageSet(crates as any[]);
 const known = new Set((crates as any[]).map((c) => c.name));
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
 const releaseHref = (v: string) => `${r}crates/${encodeURIComponent(rel.crate)}/${v}.html`;
@@ -130,7 +131,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           <div><dt class="text-muted-foreground">Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{rel.tags.map((t: string) => (
               <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
-                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={tagSlug(t) ? `${r}tags/${tagSlug(t)}.html` : `${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t}</a>}</li>
+                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={chipHref(r, t, pages)}>#{t}</a>}</li>
             ))}</ul></dd></div>
         )}
         {rel.other_keys.length > 0 && <div><dt class="text-muted-foreground">Other manifest keys</dt><dd class="font-mono"><Parts text={rel.other_keys.join(', ')} /></dd></div>}

@@ -2,9 +2,11 @@
   - term: License
   - definition: BSD-3-Clause
   - term: Last updated
-  - definition: /.+/
+  - definition:
+    - time: /\d{4}-\d{2}-\d{2}/
   - term: Indexed since
-  - definition: /.+/
+  - definition:
+    - time: /\d{4}-\d{2}-\d{2}/
   - term: Repository
   - definition:
     - link "https://github.com/Fabien-Chouteau/hal":

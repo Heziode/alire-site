@@ -39,7 +39,10 @@ test('removed badge: live byte format, message "removed"; JSON lists; purged fro
   const live = await (await request.get(FIX + 'badges/hal.json')).text();
   expect(badge).toBe(live.replace('"label": "hal"', '"label": "fixture_removed_crate"').replace(/"message": "[^"]*"/, '"message": "removed"'));
   const t = await (await request.get(FIX + 'api/v1/tombstones.json')).json();
-  expect(t.tombstones.map((x: { name: string }) => x.name)).toEqual(['fixture_removed_crate', 'fixture_removed_plain']);
+  // the two synthetic fixtures + the 6 crates the real index deleted in 2021 ("Rename GNAT crates #302", visible only with full history)
+  expect(t.tombstones.map((x: { name: string }) => x.name)).toEqual([
+    'fixture_removed_crate', 'fixture_removed_plain', 'gnat', 'gnat_arm', 'gnat_linux64', 'gnat_macos64', 'gnat_riscv64', 'gnat_windows64',
+  ]);
   for (const f of ['api/v1/index.json', 'api/v1/search-index.json', 'api/v1/tags.json', 'crates.html', 'crates/page-2.html']) {
     expect(await (await request.get(FIX + f)).text(), f).not.toContain('fixture_removed');
   }

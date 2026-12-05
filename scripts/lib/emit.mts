@@ -170,5 +170,5 @@ export function buildOutputs(
     }));
   }
 
-  return { api, badges, indexJson, statsJson, tombstonesJson, dependentsJson };
+  return { api, badges, stateBadges, indexJson, statsJson, tombstonesJson, dependentsJson };
 }

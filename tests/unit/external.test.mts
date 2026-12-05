@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadExternal, pendingFetchClock, parseState, isIsoSeconds, type MoveAsideFs } from '../../scripts/lib/external.mts';
+import { loadExternal, pendingFetchClock, parseState, isIsoSeconds, type StateFs } from '../../scripts/lib/external.mts';
 import { fixtureFetcher, type Route } from '../../scripts/lib/fetch.mts';
 import routes, { FETCHED_AT, page, pr } from '../fixtures/external/routes.mts';
 import { STALE_AFTER_MS, humanUtc, staleAt, stateText, UNKNOWN_STATE_TEXT } from '../../src/lib/pending.ts';
@@ -317,12 +317,12 @@ test('R3-2: move-aside failure (injected fs): warning + degradation, original ke
   try {
     const content = '{"install:outage":"2026-02-30T00:00:00Z"}';
     writeFileSync(join(dir, 'degraded-state.json'), content);
-    const failing: MoveAsideFs = {
+    const failing: Partial<StateFs> = {
       createExclusive: () => { throw Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' }); },
       unlink: () => { throw new Error('unlink must not be called when no backup exists'); },
     };
     await withWarnings(async (warnings) => {
-      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F), moveAsideFs: failing });
+      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F), stateFs: failing });
       assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [STATE_DEGRADED]);
       assert.deepEqual(r.degraded.filter((d) => d.feature !== 'degraded-state').map((d) => d.since), [F, F], 'since restarted');
       assert.ok(warnings.some((w) => /corrupt/.test(w) && /could NOT be moved aside/.test(w) && /EROFS/.test(w)), 'loud warning');
@@ -346,4 +346,70 @@ test('R3-2: move-aside failure (read-only cache dir): warning + degradation, ori
     assert.equal(readFileSync(join(dir, 'degraded-state.json'), 'utf8'), content, 'original kept');
     assert.deepEqual(readdirSync(dir), ['degraded-state.json']);
   } finally { chmodSync(dir, 0o755); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('R4: backup written but the original cannot be removed => move-aside failed: warning + degradation, original intact, backup kept as extra copy, no state rewrite, build continues', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  try {
+    const content = '{"install:outage":"2026-99-99T00:00:00Z"}';
+    const sPath = join(dir, 'degraded-state.json');
+    writeFileSync(sPath, content);
+    const writes: string[] = [];
+    const fs: Partial<StateFs> = {
+      unlink: () => { throw Object.assign(new Error('EPERM: operation not permitted (sticky dir)'), { code: 'EPERM' }); },
+      writeAtomic: (p) => { writes.push(p); throw new Error('state must not be rewritten after a failed move-aside'); },
+    };
+    await withWarnings(async (warnings) => {
+      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F), stateFs: fs });
+      assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [STATE_DEGRADED]);
+      assert.deepEqual(r.degraded.filter((d) => d.feature !== 'degraded-state').map((d) => d.since), [F, F], 'since restarted');
+      assert.ok(warnings.some((w) => /could NOT be moved aside/.test(w) && /cannot remove the original/.test(w) && /EPERM/.test(w)), 'loud warning with the error');
+    });
+    assert.deepEqual(writes, [], 'no state rewrite');
+    assert.equal(readFileSync(sPath, 'utf8'), content, 'original intact');
+    assert.equal(readFileSync(join(dir, `degraded-state.json.corrupt-${F}`), 'utf8'), content, 'backup kept as an extra copy');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('R4: a failing end-of-build state write never stops the build: warning + degradation, previous state intact', async () => {
+  const T5 = new Date(Date.parse(F) - 5 * 3_600_000).toISOString().replace('.000Z', 'Z');
+  for (const [name, content] of [['valid state', JSON.stringify({ 'install:outage': T5, 'pending:outage': T5 })], ['no state file', null], ['corrupt state moved aside', '{"x":"2026-01-01T25:00:00Z"}']] as const) {
+    const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+    try {
+      const sPath = join(dir, 'degraded-state.json');
+      if (content !== null) writeFileSync(sPath, content);
+      const fs: Partial<StateFs> = { writeAtomic: () => { throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }); } };
+      await withWarnings(async (warnings) => {
+        const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F), stateFs: fs });
+        const writeFail = { feature: 'degraded-state', reason: 'degradation state file could not be written: EACCES: permission denied; since values will restart', since: F };
+        assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), name === 'corrupt state moved aside' ? [STATE_DEGRADED, writeFail] : [writeFail], name);
+        assert.deepEqual(r.degraded.filter((d) => d.feature !== 'degraded-state').map((d) => d.since), name === 'valid state' ? [T5, T5] : [F, F], name + ': since values of this build unaffected');
+        assert.ok(warnings.some((w) => /could NOT be written/.test(w) && /EACCES/.test(w)), name + ': loud warning');
+      });
+      if (name === 'valid state') assert.equal(readFileSync(sPath, 'utf8'), content, name + ': previous state intact');
+      if (name === 'no state file') assert.equal(existsSync(sPath), false, name);
+      if (name === 'corrupt state moved aside') assert.equal(readFileSync(join(dir, `degraded-state.json.corrupt-${F}`), 'utf8'), content, name + ': backup kept');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('R4: an unreadable state file never stops the build: warning + degradation, left in place, not rewritten', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ext-'));
+  try {
+    const sPath = join(dir, 'degraded-state.json');
+    writeFileSync(sPath, '{}');
+    const writes: string[] = [];
+    const fs: Partial<StateFs> = {
+      read: () => { throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }); },
+      writeAtomic: (p) => { writes.push(p); },
+    };
+    await withWarnings(async (warnings) => {
+      const r = await loadExternal({ fetcher: down, cacheDir: dir, fetchClock: at(F), stateFs: fs });
+      assert.deepEqual(r.degraded.filter((d) => d.feature === 'degraded-state'), [{ feature: 'degraded-state', reason: 'degradation state file was unreadable; since values restarted', since: F }]);
+      assert.deepEqual(r.degraded.filter((d) => d.feature !== 'degraded-state').map((d) => d.since), [F, F]);
+      assert.ok(warnings.some((w) => /could NOT be read/.test(w) && /EACCES/.test(w)));
+    });
+    assert.deepEqual(writes, []);
+    assert.equal(readFileSync(sPath, 'utf8'), '{}');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -58,23 +58,29 @@ export function parseState(raw: string): Record<string, string> | null {
   } catch { return null; }
 }
 
-/** The filesystem operations of the move-aside (injectable to test their failure). */
-export interface MoveAsideFs {
+/** The filesystem operations on degraded-state.json and its backups (injectable to test their failure). */
+export interface StateFs {
   /** create `p` with `data`; must fail with code EEXIST if `p` exists (never overwrites) */
   createExclusive(p: string, data: Buffer): void;
   unlink(p: string): void;
+  /** replace `p` with `text` atomically */
+  writeAtomic(p: string, text: string): void;
+  read(p: string): Buffer;
 }
-const realMoveAsideFs: MoveAsideFs = {
+const realStateFs: StateFs = {
   createExclusive: (p, data) => writeFileSync(p, data, { flag: 'wx' }),
   unlink: (p) => unlinkSync(p),
+  writeAtomic,
+  read: (p) => readFileSync(p),
 };
 
 /**
  * Moves a corrupt file aside WITHOUT ever overwriting an earlier backup: the bytes go to the first free name among
  * `<base>`, `<base>-2`, `<base>-3`, ... (exclusive create, so a race cannot clobber), then the original is removed.
- * Returns the backup path, or an error message if no backup could be made (the original is then left untouched).
+ * Returns the backup path, or an error message if the move did not complete: no backup could be made, or the original
+ * could not be removed (the backup then stays as an extra copy). On error the original is left in place, untouched.
  */
-export function moveAside(path: string, base: string, bytes: Buffer, fs: MoveAsideFs = realMoveAsideFs): { aside: string } | { error: string } {
+export function moveAside(path: string, base: string, bytes: Buffer, fs: Pick<StateFs, 'createExclusive' | 'unlink'> = realStateFs): { aside: string } | { error: string } {
   for (let n = 1; n <= 1000; n++) {
     const aside = n === 1 ? base : `${base}-${n}`;
     try {
@@ -84,8 +90,9 @@ export function moveAside(path: string, base: string, bytes: Buffer, fs: MoveAsi
       // A partial backup (e.g. ENOSPC mid-write) is left as is: deleting by name could remove someone else's file.
       return { error: `cannot create ${aside}: ${(e as Error)?.message ?? String(e)}` };
     }
-    // The backup holds the bytes; failing to remove the original loses nothing (it is overwritten by the fresh state).
-    try { fs.unlink(path); } catch { /* ignored */ }
+    try { fs.unlink(path); } catch (e) {
+      return { error: `copied to ${aside} but cannot remove the original: ${(e as Error)?.message ?? String(e)}` };
+    }
     return { aside };
   }
   return { error: `no free backup name for ${base} (1000 taken)` };
@@ -117,18 +124,27 @@ export function pendingFetchClock(o: { fixture: boolean; env: string | undefined
  * STARTED: the fetch instant of the first build that saw it, kept in degraded-state.json (cache dir) while it persists and
  * forgotten by the first build that no longer sees it. Without a cache dir (fixture builds) it is the fetch instant.
  */
-export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date; moveAsideFs?: MoveAsideFs }): Promise<External> {
+export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date; stateFs?: Partial<StateFs> }): Promise<External> {
   const { fetcher, token, cacheDir, fetchClock } = o;
   const degraded: Degraded[] = [];
+  const sfs: StateFs = { ...realStateFs, ...o.stateFs };
   const fetchedAt = fetchClock();
   const observedAt = isoSeconds(fetchedAt);
   const iPath = cacheDir && join(cacheDir, 'alr-releases.json');
   const pPath = cacheDir && join(cacheDir, 'pending.json');
   const sPath = cacheDir && join(cacheDir, 'degraded-state.json');
   let prev: Record<string, string> = {};
-  /** false when a corrupt state file could not be moved aside: it is kept in place (never lost) and not rewritten this build */
+  /** false when the state file could not be read, or was corrupt and could not be moved aside: it is kept in place (never lost) and not rewritten this build */
   let writeState = true;
-  const sbytes = sPath && existsSync(sPath) ? readFileSync(sPath) : null;
+  let sbytes: Buffer | null = null;
+  if (sPath && existsSync(sPath)) {
+    try { sbytes = sfs.read(sPath); } catch (e) {
+      // Unreadable (permissions, a directory, ...): it cannot be validated nor backed up, so it is left alone.
+      writeState = false;
+      console.warn(`external: WARNING degradation state file could NOT be read (${(e as Error)?.message ?? String(e)}); left in place at ${sPath}, not rewritten; "since" values restart at ${observedAt}`);
+      degraded.push({ feature: 'degraded-state', reason: 'degradation state file was unreadable; since values restarted', since: observedAt });
+    }
+  }
   if (sPath && sbytes !== null) {
     // All-or-nothing: a state file that is not exactly {key: RFC 3339 UTC seconds, ...} is corrupt. It is moved aside (kept for
     // inspection, never overwriting an earlier backup), the build goes on (a corrupt cache must not block the site) and the
@@ -136,7 +152,7 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheD
     const parsed = parseState(sbytes.toString('utf8'));
     if (parsed) prev = parsed;
     else {
-      const moved = moveAside(sPath, `${sPath}.corrupt-${observedAt}`, sbytes, o.moveAsideFs);
+      const moved = moveAside(sPath, `${sPath}.corrupt-${observedAt}`, sbytes, sfs);
       if ('aside' in moved) {
         console.warn(`external: WARNING degradation state file was corrupt; moved to ${moved.aside}; "since" values restart at ${observedAt}`);
       } else {
@@ -160,7 +176,17 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheD
   const res = await refreshPending({ fetcher, token, fetchedAt, cachedRaw: pPath ? readOpt(pPath) : null });
   if (res.source === 'api' && pPath) writeAtomic(pPath, res.raw!);
   if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: since('pending:outage') });
-  if (sPath && writeState) writeAtomic(sPath, JSON.stringify(Object.fromEntries(Object.entries(seen).sort(([a], [b]) => (a < b ? -1 : 1)))) + '\n');
+  if (sPath && writeState) {
+    // Non-fatal: no I/O on the state file may stop the build. A failed write only means the next build cannot keep the
+    // current since values; that is warned about and published, like a corrupt file.
+    try {
+      sfs.writeAtomic(sPath, JSON.stringify(Object.fromEntries(Object.entries(seen).sort(([a], [b]) => (a < b ? -1 : 1)))) + '\n');
+    } catch (e) {
+      const msg = (e as Error)?.message ?? String(e);
+      console.warn(`external: WARNING degradation state file could NOT be written (${msg}); the next build restarts "since" values`);
+      degraded.push({ feature: 'degraded-state', reason: `degradation state file could not be written: ${msg}; since values will restart`, since: observedAt });
+    }
+  }
   const stale = res.snapshot !== null && staleAt(res.snapshot.snapshot_at, res.checkedAt);
   return {
     install: inst.data,

@@ -1,7 +1,8 @@
-# Incident site (criterion 22, doc 11:270-272). Manual only. `publish` replaces the live site with the hand-written
-# incident/ status page (every former crate URL answers with it); `restore` re-runs build.yml, but only when the OTHER
-# operator acknowledged the incident issue (a comment starting with ACK). No secrets: workflow GITHUB_TOKEN only.
-# Action pins: verified against the upstream tags, see the note in build.yml.
+# Incident site (criterion 22, doc 11:270-272). Manual only. `publish` sets the incident flag (data/incident.json, which
+# makes build.yml refuse to deploy: plan step AND a gate right before actions/deploy-pages), then replaces the live site with
+# the hand-written incident/ status page (every former crate URL answers with it). `restore` requires the OTHER operator's
+# acknowledgement (a comment starting with ACK on the incident issue), clears the flag, and re-runs build.yml.
+# No secrets: workflow GITHUB_TOKEN only. Action pins: verified against the upstream tags, see the note in build.yml.
 name: deploy-incident
 on:
   workflow_dispatch:
@@ -23,8 +24,31 @@ on:
 permissions: {}
 
 jobs:
-  assemble:
+  # Flag first: from here on no scheduled/push/dispatch build can deploy over the incident site. If a later job fails the
+  # flag stays set on purpose (safe side); the restore path clears it.
+  mark:
     if: inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Set the incident flag on the data branch
+        env:
+          SINCE: ${{ inputs.since }}
+          ISSUE: ${{ inputs.issue }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          node scripts/ops/incident-flag.mjs set --issue "$ISSUE" --since "$SINCE" --actor "$ACTOR" --out "$RUNNER_TEMP/incident.json"
+          scripts/ops/commit-to-data.sh "incident: published (issue #$ISSUE)" "$RUNNER_TEMP/incident.json"
+
+  assemble:
+    needs: mark
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,6 +59,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+          cache: npm
+      # The linters import parse5 and smol-toml: dependencies must be installed before they run.
+      - run: npm ci --ignore-scripts
       - name: Former crate names from the data branch
         run: |
           git fetch --quiet --depth 1 origin data
@@ -78,11 +105,9 @@ jobs:
     permissions:
       issues: read
       actions: write
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
@@ -94,6 +119,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE: ${{ inputs.issue }}
           ACTOR: ${{ github.actor }}
+      - name: Clear the incident flag on the data branch
+        env:
+          ISSUE: ${{ inputs.issue }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          node scripts/ops/incident-flag.mjs clear --issue "$ISSUE" --actor "$ACTOR" --out "$RUNNER_TEMP/incident.json"
+          scripts/ops/commit-to-data.sh "incident: restored (issue #$ISSUE)" "$RUNNER_TEMP/incident.json"
       - name: Re-run the normal build
         run: gh workflow run build.yml --ref main
         env:

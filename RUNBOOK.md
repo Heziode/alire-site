@@ -12,8 +12,8 @@ cut-over.
 1. Replace every `TODO-human` value in `config/ops.toml` (PO, BO, at least two org owners).
 2. Action pins were resolved from the upstream tags with `git ls-remote` (see the header of `build.yml`). When bumping
    an action, resolve the new tag the same way and keep every action pinned to a full commit SHA.
-3. Set the docs list URL in `config/ops.toml` (`upstream.docs_list_url`) when the docs feature is wired; empty means
-   "not wired".
+3. The docs list is a build-time input of the generator (docs lot: `scripts/sync-docs.sh`, `../.cache/alire-docs`); doc 11
+   names no HTTP endpoint for it, so `config/ops.toml` has no docs URL.
 4. Until the cut-over, point `upstream.live_meta_url` at the preview URL; step 6 of the cut-over switches it to
    `https://alire.ada.dev/api/v1/meta.json`.
 5. Create the `data` branch protections described in `ops/ruleset.json` (reviewed PR only on `main`, only
@@ -53,7 +53,7 @@ An issue with the right labels written by anyone else is ignored by the automati
 |-------|-----------|---------|------------|
 | `site-build-failing` + `alert` | `build` alert job, plan step | The build failed or the index failed validation; the previous deployment stays live | Open the run linked in the issue. Index problem: fix upstream or wait; if the index has deletions and unparseable manifests see section 5. Otherwise fix and re-run `build`. Close the issue when green |
 | `site-stale` (+ `red` after 7 days) | `watchdog` | Live `meta.json` older than 36 h (amber) or 7 d (red, org owners mentioned) | Check `build` runs; section 1 first |
-| `degraded` + `degraded:<feature>` | `build` report job | An upstream (alr releases, docs list, pending PR list) failed repeatedly; the site shows the last good dated value | Check the upstream. The site keeps building. Close when recovered |
+| `degraded` + `degraded:<feature>` | `build` report job, from `src/generated/degraded.json` | An upstream (docs list, install facts, pending PR list) failed; the site shows the last good dated value kept by the generator in `../.cache/external` / `../.cache/alire-docs` (persisted between runs with `actions/cache`; if GitHub evicts the cache the next run starts without last-good values) | Check the upstream. The site keeps building. Close when recovered |
 | `index-branch` | `build` report job | A new index branch was announced but was not followed (parse failure or crate count outside +-10 %) | Inspect the branch; to adopt it deliberately, edit `index_branch` in `config/ops.toml` |
 | `info` + `index-branch-followed` | `build` report job | A new index branch was followed automatically | Read and close |
 | `domain-expiry` | `watchdog` weekly | `ada.dev` expires within 60 days | Ask the DNS custodian to renew |
@@ -79,19 +79,24 @@ Publish (record the start time):
 1. Open (or use) the L2 issue and note its number, say `#N`.
 2. Actions, `deploy-incident`, "Run workflow": mode `publish`, issue `N`, since = the UTC start of the incident,
    e.g. `2026-12-05T10:00:00Z`.
-3. The workflow takes the former crate names from `crates.txt` on the `data` branch, copies the hand-written
+3. The first job commits `incident.json` (`active: true`) to the `data` branch. From then on `build` refuses to deploy: the
+   plan step ends the run quietly (no alert) and the deploy job re-checks the flag right before `deploy-pages`, so a build
+   already in flight cannot replace the incident site (it fails its deploy job and the L2 issue says so). If the later jobs
+   fail, the flag stays set on purpose; fix and re-run `publish`, or restore.
+4. The workflow takes the former crate names from `crates.txt` on the `data` branch, copies the hand-written
    `incident/status.html` to `/`, `/crates.html`, `/tags.html`, `/404.html` and, for every former crate,
    `/crates/<name>.html` and `/crates/<name>/index.html`, runs the date, claims and third-party linters, and deploys.
-4. Verify: open one former crate URL. It must show the dated status page, with no crate list, no search, no install
+5. Verify: open one former crate URL. It must show the dated status page, with no crate list, no search, no install
    command and no badge text.
-5. Write the incident elapsed time (start to verified) in the decision log.
+6. Write the incident elapsed time (start to verified) in the decision log.
 
 Restore (after the cause is fixed and a normal build would pass):
 
 1. The OTHER operator (not the one who will press the button) comments on the incident issue with a line starting
    with `ACK` (capital letters), for example `ACK: index repaired, build verified on the fork`.
 2. Actions, `deploy-incident`, "Run workflow": mode `restore`, issue `N`. The workflow refuses unless an ACK from the
-   other operator exists; then it starts `build`.
+   other operator exists; then it clears the flag on the `data` branch and starts `build`. Until then every build stays
+   blocked.
 3. Verify the live `meta.json` `built_at` is new and a crate page is back. Close the incident issue.
 4. Record the restore elapsed time. Both times go into the decision log.
 
@@ -134,7 +139,8 @@ issue describing the retirement (the status page carries the dated notice and ke
   privilege, no secrets, every action pinned to a commit SHA.
 - Scripts: `scripts/ops/` (`alert.mjs`, `plan.mjs`, `watchdog.mjs`, `index-probe.mjs`, `build-incident.mjs`,
   `ack.mjs`, `size-budget.mjs`); linters in `tools/`; thresholds in `config/thresholds.toml`.
-- `lint-sinks` scope: site-authored JavaScript (`public/**/*.js` and its copies in `dist/`, and inline scripts of our
-  pages). Compiled framework output is out of scope: anything under `dist/_astro/` (Svelte, ADR-002) and the Astro
+- `lint-sinks` scope: site-authored JavaScript (`public/**/*.js` and its copies in `dist/`, inline scripts of our pages)
+  and site-authored sources (`src/**` `.ts/.mjs/.js/.svelte/.astro`, which also bans Svelte `{@html` and Astro `set:html`
+  unless the line, or the one before, carries `lint-sinks-allow: <reason>`). Compiled framework output is out of scope: anything under `dist/_astro/` (Svelte, ADR-002) and the Astro
   island runtime that Astro inlines in pages with a hydrated island (it uses `innerHTML` internally).
 - Local checks: `npm run lint:dist` (after `npm run build`), `npm run test:unit` (ops tests are mocked).

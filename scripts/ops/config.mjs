@@ -26,7 +26,6 @@ export function loadConfig({ opsPath = join(root, 'config', 'ops.toml'), thresho
   return {
     people: { po: p.product_owner, bo: p.build_owner, owners: p.org_owners, assignees: [...new Set([p.product_owner, p.build_owner])] },
     upstream: ops.upstream,
-    degrade: { defaultMisses: ops.degrade?.default_misses ?? 3, misses: ops.degrade?.misses ?? {} },
     domain: { warnDays: ops.domain?.expiry_warn_days ?? 60 },
     amberHours: th.banner_amber_hours,
     redDays: th.banner_red_days,

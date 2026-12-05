@@ -51,7 +51,6 @@ export const cfg = {
     index_url: 'https://example.invalid/alire-index.git', index_branch: 'stable-1.4.0', alr_releases_url: 'https://example.invalid/releases',
     live_meta_url: 'https://example.invalid/meta.json', rdap_url: 'https://example.invalid/rdap',
   },
-  degrade: { defaultMisses: 3, misses: { pending: 1 } as Record<string, number> },
   domain: { warnDays: 60 },
   amberHours: 36, redDays: 7, tolerance: 0.1, placeholders: [] as string[],
 };

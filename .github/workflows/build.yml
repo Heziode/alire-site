@@ -24,6 +24,7 @@ jobs:
     permissions: {}
     outputs:
       deploy: ${{ steps.plan.outputs.deploy }}
+      blocked: ${{ steps.plan.outputs.blocked }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -33,47 +34,58 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Load previous state from the data branch
+      - name: Load previous state and the incident flag from the data branch
         run: |
           mkdir -p work/out
+          echo '{}' > work/state.json
+          echo '{}' > work/incident.json
           rc=0
           git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
           case "$rc" in
-            0) git fetch --quiet --depth 1 origin data && git show FETCH_HEAD:state.json > work/state.json ;;
-            2) echo '{}' > work/state.json ;;   # first run: no data branch yet
+            0)
+              git fetch --quiet --depth 1 origin data
+              for f in state incident; do
+                if [ -n "$(git ls-tree --name-only FETCH_HEAD "$f.json")" ]; then git show "FETCH_HEAD:$f.json" > "work/$f.json"; fi
+              done ;;
+            2) ;;   # first run: no data branch yet
             *) echo "git ls-remote failed with $rc" >&2; exit "$rc" ;;
           esac
-      - name: Fetch upstreams (alr releases, docs list)
+      - name: Fetch the alr latest release (index branch announcement only)
         run: node scripts/ops/fetch-upstreams.mjs work/upstream.json
       - name: Sync the alire-index (full history for merge dates)
         run: |
           branch=$(node scripts/ops/plan.mjs --print-branch --state work/state.json)
           scripts/sync-index.sh work/index "$branch" 100000
-      - name: Plan (validate index, follow announced branch, degrade table)
+      # Refuses while an incident is active (criterion 22); validates the index; follows an announced branch when safe.
+      - name: Plan
         id: plan
-        run: node scripts/ops/plan.mjs --state work/state.json --upstream work/upstream.json --index-dir work/index --candidate-dir work/candidate --out work/out
+        run: node scripts/ops/plan.mjs --state work/state.json --upstream work/upstream.json --incident work/incident.json --index-dir work/index --candidate-dir work/candidate --out work/out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: plan
           path: work/out
           if-no-files-found: ignore
+      # An active incident is not a failure: the run ends here without an L2 alert. Any other "no" is a failure (L2).
       - name: Stop when the plan says do not deploy (L2 alert follows)
-        if: steps.plan.outputs.deploy != 'true'
+        if: steps.plan.outputs.deploy != 'true' && steps.plan.outputs.blocked != 'true'
         run: |
           echo "plan: deploy=false, see the plan artifact" >&2
           exit 1
       - name: Package the index for the build job
+        if: steps.plan.outputs.deploy == 'true'
         run: |
           mv "${{ steps.plan.outputs.index_dir }}" work/alire-index
           tar czf work/index.tgz -C work alire-index
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.plan.outputs.deploy == 'true'
         with:
           name: index
           path: work/index.tgz
 
   build:
     needs: fetch
+    if: needs.fetch.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -96,7 +108,22 @@ jobs:
           path: work/out
       - run: mkdir -p ../.cache && tar xzf work/index.tgz -C ../.cache
       - run: npm ci
+      # Last-good caches of the generator's external inputs (docs, install, pending lots), kept across runs so a failing
+      # upstream degrades to the last good dated value instead of failing the build (S6). The cache key is unique per run so
+      # every successful build saves a fresh copy; restore-keys picks the newest one.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ github.workspace }}/../.cache/external
+            ${{ github.workspace }}/../.cache/alire-docs
+          key: external-${{ github.run_id }}
+          restore-keys: |
+            external-
       - run: npm run build
+      # TODO-integration (after the docs/install/pending branches are merged): fill meta.json "degraded" (today []
+      # in scripts/lib/emit.mts) from src/generated/degraded.json, and run the docs sync (scripts/sync-docs.sh) before
+      # the build so ../.cache/alire-docs is populated. The report job below already opens one `degraded` issue per
+      # feature from that file.
       - run: npm run test:unit
       - name: Lints (dates, claims, third-party, sinks)
         run: npm run lint:dist
@@ -137,6 +164,18 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
+      # Criterion 22: a build must never replace a published incident site. Checked again here (not only at plan time)
+      # because an incident may be published while this run was building.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Refuse while an incident is active
+        run: node scripts/ops/incident-gate.mjs
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
 

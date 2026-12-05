@@ -35,39 +35,34 @@ export function decideIndexBranch({ current, announced, candidate, previousCrate
 }
 
 /**
- * S6: one upstream feature (alr releases, docs list, PR list). On success the value is refreshed and the miss counter
- * reset. On failure the LAST GOOD value is kept together with its date; `degraded` is set once the consecutive miss
- * count reaches `degradeAfter` (3 for releases/docs, 1 for the PR list). Never throws on an upstream failure.
- * last: { value, at, misses, since } | undefined.  result: { ok: true, data } | { ok: false, error }.
+ * Criterion 22 (F2): while an incident is published no scheduled/push/dispatch build may replace the incident site.
+ * State is data/incident.json: { active: true, issue, since, actor }; absent or {} = no incident. Fail closed: a non-empty
+ * object whose `active` is not literally false blocks.
  */
-export function resolveUpstream({ feature, result, last, now, degradeAfter }) {
-  if (result.ok) return { value: result.data, at: iso(now), misses: 0, since: null, degraded: null };
-  const misses = (last?.misses ?? 0) + 1;
-  const since = last?.since ?? iso(now);
-  const degraded = misses >= degradeAfter ? { feature, reason: `upstream unavailable for ${misses} consecutive build(s): ${result.error}${last?.value === undefined || last?.value === null ? '; no earlier value' : `; showing last good value from ${last.at}`}`, since } : null;
-  return { value: last?.value ?? null, at: last?.at ?? null, misses, since, degraded };
+export function incidentBlocksDeploy(incident) {
+  if (!incident || typeof incident !== 'object' || Array.isArray(incident)) {
+    return incident === undefined || incident === null ? { blocked: false } : { blocked: true, reason: 'incident.json is not an object (treated as an active incident)' };
+  }
+  if (Object.keys(incident).length === 0 || incident.active === false) return { blocked: false };
+  return { blocked: true, reason: `incident active since ${incident.since ?? 'unknown'} (issue #${incident.issue ?? '?'}); restore it with deploy-incident (mode restore, needs the other operator's ACK)` };
 }
 
 /**
- * Criteria 17 and 22: the whole build plan.
+ * Criteria 12, 17, 22: what the build may do. The S6 last-good caching of docs / install / pending is a build-time concern
+ * of the generator (src/generated/degraded.json); this plan only decides about the INDEX:
+ *  - incident active -> no deploy, no alert (the incident issue exists), `blocked`;
  *  - index unparseable (or not obtainable) -> deploy=false + L2 alert (never deploys an unparseable index);
- *    with a deletion in the same index the incident site is suggested.
- *  - upstream failures never stop the deploy: last good dated values + `degraded` entries.
- * input: { state: {index_branch, crate_count, upstream:{feature:{value,at,misses,since}}}, index: {probe|null, error?}, announced,
- *          candidate, upstream: {feature: result}, now, cfg }
+ *    with a deletion in the same index the incident site is suggested;
+ *  - announced branch followed only when it parses and the crate count is within tolerance.
+ * input: { state: {index_branch, crate_count}, index: {probe|null, error?}, announced, candidate, incident, cfg }
  */
-export function planBuild({ state, index, announced, candidate, upstream, now, cfg }) {
+export function planBuild({ state, index, announced, candidate, incident, cfg }) {
   const alerts = [];
-  const nextUpstream = {};
-  const degraded = [];
-  for (const [feature, result] of Object.entries(upstream)) {
-    const r = resolveUpstream({ feature, result, last: state.upstream?.[feature], now, degradeAfter: cfg.degrade.misses[feature] ?? cfg.degrade.defaultMisses });
-    nextUpstream[feature] = { value: r.value, at: r.at, misses: r.misses, since: r.since };
-    if (r.degraded) degraded.push(r.degraded);
-  }
+  const base = { alerts, nextState: { ...state }, incidentSuggested: false, blocked: false };
+  const inc = incidentBlocksDeploy(incident);
+  if (inc.blocked) return { ...base, blocked: true, blockedReason: inc.reason, deploy: false, branch: state.index_branch, followed: false };
 
   const probe = index?.probe ?? null;
-  const base = { alerts, degraded, nextState: { ...state, upstream: nextUpstream }, incidentSuggested: false };
   if (!probe || probe.parseErrors.length > 0) {
     const why = !probe ? `index unavailable: ${index?.error ?? 'no probe result'}` : `${probe.parseErrors.length} manifest(s) unparseable, first: ${probe.parseErrors[0].file}: ${probe.parseErrors[0].error}`;
     const incidentSuggested = !!probe && probe.deletions.length > 0;
@@ -82,7 +77,7 @@ export function planBuild({ state, index, announced, candidate, upstream, now, c
   if (decision.alert) alerts.push({ kind: decision.alert.kind, labels: ['alert', 'index-branch'], title: 'Index branch announced but not followed', body: decision.alert.reason });
   if (decision.info) alerts.push({ kind: decision.info.kind, labels: ['info', 'index-branch-followed'], title: 'Site now builds a new index branch', body: decision.info.reason });
   const crateCount = decision.followed ? candidate.crateCount : probe.crateCount;
-  return { ...base, deploy: true, branch: decision.branch, followed: decision.followed, nextState: { ...state, index_branch: decision.branch, crate_count: crateCount, upstream: nextUpstream } };
+  return { ...base, deploy: true, branch: decision.branch, followed: decision.followed, nextState: { ...state, index_branch: decision.branch, crate_count: crateCount } };
 }
 
 /** L3: age of the LIVE meta.json. fetched: { ok, meta?, error? }. */

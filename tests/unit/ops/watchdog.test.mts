@@ -6,7 +6,7 @@ import { isRdapWindow, quarterlyId, rdapExpiry } from '../../../scripts/ops/deci
 import { cfg, mockGithub } from './mock-github.mts';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
-const metaAge = (hours: number) => async () => ({ ok: true as const, data: { built_at: new Date(NOW - hours * 3600_000).toISOString(), index_commit: 'a'.repeat(40) } });
+const metaAge = (hours: number) => async () => ({ ok: true as const, data: { built_at: new Date(NOW - hours * 3600_000).toISOString(), index_commit: 'a'.repeat(40), index_branch: 'stable-1.4.0' } });
 const names = (i: { labels: { name: string }[] }) => i.labels.map((l) => l.name).sort();
 
 test('L3 / criterion 5 input: 40 h old live meta opens ONE site-stale issue, repeated runs add nothing', async () => {
@@ -73,18 +73,40 @@ function fakeGit(log: string | Error) {
 test('R21: a deletion in the new index commits dispatches build.yml on main (mocked dispatch asserted)', async () => {
   const gh = mockGithub();
   const g = fakeGit('index/aa/aaa/aaa-1.0.0.toml\n');
-  const r = await deletionProbe({ client: gh.client, cfg, git: g.git, liveIndexCommit: 'a'.repeat(40) });
+  const r = await deletionProbe({ client: gh.client, cfg, git: g.git, liveIndexCommit: 'a'.repeat(40), branch: 'stable-1.4.0' });
   assert.deepEqual(gh.dispatched, [{ workflow: 'build.yml', ref: 'main' }]);
   assert.deepEqual([r.moved, r.deletions, r.dispatched], [true, ['index/aa/aaa/aaa-1.0.0.toml'], true]);
   assert.ok(g.seen.some((a) => a[0] === 'log' && a.includes('--diff-filter=D') && a.includes(`${'a'.repeat(40)}..FETCH_HEAD`) && a.includes('index/')));
 });
 
+test('F5: after a criterion-12 transition the probe follows the branch the LIVE site serves, not the configured one', async () => {
+  const gh = mockGithub();
+  const g = fakeGit('index/aa/aaa/aaa-1.0.0.toml\n');
+  assert.equal(cfg.upstream.index_branch, 'stable-1.4.0');
+  const fetchJson = async () => ({ ok: true as const, data: { built_at: new Date(NOW - 3600_000).toISOString(), index_commit: 'a'.repeat(40), index_branch: 'stable-1.5.0' } });
+  const r = await runWatchdog({ client: gh.client, cfg, fetchJson, git: g.git, now: NOW });
+  assert.equal(r.deletion.dispatched, true);
+  const ls = g.seen.find((a) => a[0] === 'ls-remote')!;
+  const fetch = g.seen.find((a) => a[0] === 'fetch')!;
+  assert.equal(ls[ls.length - 1], 'refs/heads/stable-1.5.0');
+  assert.equal(fetch[fetch.length - 1], 'stable-1.5.0');
+  assert.ok(!g.seen.flat().includes('refs/heads/stable-1.4.0') && !g.seen.flat().includes('stable-1.4.0'));
+});
+
+test('F5: unusable branch names (missing, option-like, path-escaping) are errors, never passed to git', async () => {
+  const gh = mockGithub();
+  const never = () => { throw new Error('git must not run'); };
+  for (const branch of [undefined, '', '--upload-pack=x', '-x', 'a b', 'a;b', '\n']) {
+    await assert.rejects(deletionProbe({ client: gh.client, cfg, git: never, liveIndexCommit: 'a'.repeat(40), branch: branch as never }), /not a usable branch name/, String(branch));
+  }
+});
+
 test('R21: HEAD moved but no deletion -> no dispatch; HEAD unchanged -> no fetch, no dispatch', async () => {
   const gh = mockGithub();
   const g = fakeGit('');
-  assert.deepEqual(await deletionProbe({ client: gh.client, cfg, git: g.git, liveIndexCommit: 'a'.repeat(40) }), { moved: true, deletions: [], historyGap: false, dispatched: false });
+  assert.deepEqual(await deletionProbe({ client: gh.client, cfg, git: g.git, liveIndexCommit: 'a'.repeat(40), branch: 'stable-1.4.0' }), { moved: true, deletions: [], historyGap: false, dispatched: false });
   const same = fakeGit('');
-  assert.deepEqual(await deletionProbe({ client: gh.client, cfg, git: same.git, liveIndexCommit: HEAD }), { moved: false, deletions: [], dispatched: false });
+  assert.deepEqual(await deletionProbe({ client: gh.client, cfg, git: same.git, liveIndexCommit: HEAD, branch: 'stable-1.4.0' }), { moved: false, deletions: [], dispatched: false });
   assert.deepEqual(same.seen.map((a) => a[0]), ['ls-remote']);
   assert.deepEqual(gh.dispatched, []);
 });
@@ -94,7 +116,7 @@ test('R21: deployed commit missing from fetched history -> cannot prove no delet
   const errs: string[] = [];
   const orig = console.error; console.error = (m: string) => errs.push(m);
   try {
-    const r = await deletionProbe({ client: gh.client, cfg, git: fakeGit(new Error('bad revision')).git, liveIndexCommit: 'a'.repeat(40) });
+    const r = await deletionProbe({ client: gh.client, cfg, git: fakeGit(new Error('bad revision')).git, liveIndexCommit: 'a'.repeat(40), branch: 'stable-1.4.0' });
     assert.deepEqual([r.historyGap, r.dispatched], [true, true]);
   } finally { console.error = orig; }
   assert.equal(gh.dispatched.length, 1);
@@ -103,9 +125,9 @@ test('R21: deployed commit missing from fetched history -> cannot prove no delet
 
 test('R21: ls-remote garbage and a failing git fetch are errors, not "no deletion"', async () => {
   const gh = mockGithub();
-  await assert.rejects(deletionProbe({ client: gh.client, cfg, git: () => 'fatal', liveIndexCommit: 'a'.repeat(40) }), /returned no HEAD/);
+  await assert.rejects(deletionProbe({ client: gh.client, cfg, git: () => 'fatal', liveIndexCommit: 'a'.repeat(40), branch: 'stable-1.4.0' }), /returned no HEAD/);
   const git = (args: string[]) => { if (args[0] === 'ls-remote') return `${HEAD}\tx`; throw new Error('network down'); };
-  await assert.rejects(deletionProbe({ client: gh.client, cfg, git, liveIndexCommit: 'a'.repeat(40) }), /network down/);
+  await assert.rejects(deletionProbe({ client: gh.client, cfg, git, liveIndexCommit: 'a'.repeat(40), branch: 'stable-1.4.0' }), /network down/);
   assert.deepEqual(gh.dispatched, []);
 });
 
@@ -151,12 +173,12 @@ test('runWatchdog: stale + deletion + Monday window + quarter day all fire in on
   const quarterDay = Date.parse('2027-04-01T06:10:00Z'); // a Thursday: quarter day, outside the Monday RDAP window
   const fetchJson = async (url: string) => url === cfg.upstream.rdap_url
     ? { ok: true as const, data: { events: [{ eventAction: 'expiration', eventDate: '2030-01-01T00:00:00Z' }] } }
-    : { ok: true as const, data: { built_at: new Date(quarterDay - 50 * 3600_000).toISOString(), index_commit: 'a'.repeat(40) } };
+    : { ok: true as const, data: { built_at: new Date(quarterDay - 50 * 3600_000).toISOString(), index_commit: 'a'.repeat(40), index_branch: 'stable-1.4.0' } };
   const r = await runWatchdog({ client: gh.client, cfg, fetchJson, git: fakeGit('index/x/y/z.toml').git, now: quarterDay });
   assert.equal(r.stale.state, 'stale');
   assert.equal(r.deletion.dispatched, true);
   assert.deepEqual(r.domain, { skipped: 'outside the weekly window' });
   assert.equal(r.quarterly.quarter, '2027-Q2');
   const nometa = await runWatchdog({ client: mockGithub().client, cfg, fetchJson: async () => ({ ok: true as const, data: { built_at: new Date(NOW).toISOString() } }), git: () => { throw new Error('must not run'); }, now: NOW });
-  assert.deepEqual(nometa.deletion, { skipped: 'live meta.json has no index_commit' });
+  assert.deepEqual(nometa.deletion, { skipped: 'live meta.json has no index_commit/index_branch' });
 });

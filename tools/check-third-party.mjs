@@ -1,5 +1,7 @@
 // No off-origin fetch target in dist/ (doc 11:330-331). Off-origin = absolute (http/https/ws/wss) or protocol-relative
-// URL. Plain <a href> may leave the origin; <link rel=canonical> is not a fetch and is exempt (criterion 19).
+// URL. Plain <a href> may leave the origin; a <link> whose rel tokens are ONLY canonical/alternate never fetches and is
+// exempt (criterion 19); any other rel (stylesheet, preload, prefetch, modulepreload, icon, manifest, preconnect, unknown,
+// none), alone or combined with canonical, is checked. <meta http-equiv=refresh> to an off-origin URL is flagged.
 // Checked: script/img/iframe/embed/source/video/audio/track/input[src], img/source[srcset], link[href] (non-canonical),
 // object[data], form[action]; url()/@import in CSS (files, <style>, style=""); fetch/XMLHttpRequest/WebSocket/
 // sendBeacon/import() with a literal off-origin URL in JS (files and inline scripts).
@@ -43,9 +45,14 @@ export function lint([root]) {
         }
       }
       if (t === 'link') {
-        const rels = (attr(n, 'rel') ?? '').toLowerCase().split(/\s+/);
+        const rels = (attr(n, 'rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
         const href = attr(n, 'href');
-        if (href && OFF.test(href) && !rels.includes('canonical')) add(n, '<link href>', href);
+        const neverFetches = rels.length > 0 && rels.every((r) => r === 'canonical' || r === 'alternate');
+        if (href && OFF.test(href) && !neverFetches) add(n, '<link href>', href);
+      }
+      if (t === 'meta' && (attr(n, 'http-equiv') ?? '').toLowerCase() === 'refresh') {
+        const m = /url\s*=\s*['"]?\s*([^'";\s]+)/i.exec(attr(n, 'content') ?? '');
+        if (m && OFF.test(m[1])) add(n, '<meta http-equiv=refresh>', m[1]);
       }
       if (t === 'object' && attr(n, 'data') && OFF.test(attr(n, 'data'))) add(n, '<object data>', attr(n, 'data'));
       if (t === 'form' && attr(n, 'action') && OFF.test(attr(n, 'action'))) add(n, '<form action>', attr(n, 'action'));

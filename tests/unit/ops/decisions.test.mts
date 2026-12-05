@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { announcedBranch, decideIndexBranch, evaluateStaleness, planBuild, resolveUpstream } from '../../../scripts/ops/decisions.mjs';
+import { announcedBranch, decideIndexBranch, evaluateStaleness, planBuild, incidentBlocksDeploy } from '../../../scripts/ops/decisions.mjs';
 import { probeIndex } from '../../../scripts/ops/index-probe.mjs';
 import { main as planMain, probeCandidate } from '../../../scripts/ops/plan.mjs';
 import { cfg } from './mock-github.mts';
@@ -53,53 +53,17 @@ test('criterion 12: nothing announced, or the same branch announced: no change, 
 });
 
 // ------------------------------------------------------------- criterion 17 (S6)
-test('S6 resolveUpstream: success refreshes; failure keeps the last good dated value; degraded only at the 3rd consecutive miss; recovery resets', () => {
-  let last: any = { value: { v: 'good' }, at: '2026-12-04T00:00:00Z', misses: 0, since: null };
-  const fail = { ok: false as const, error: 'HTTP 503' };
-  const step = (result: any) => (last = (({ degraded, ...s }) => ({ ...s, degraded }))(resolveUpstream({ feature: 'docs', result, last, now: T0, degradeAfter: 3 })));
-  const r1 = step(fail); assert.deepEqual([r1.value, r1.at, r1.misses, r1.degraded], [{ v: 'good' }, '2026-12-04T00:00:00Z', 1, null]);
-  const r2 = step(fail); assert.deepEqual([r2.misses, r2.degraded], [2, null]);
-  const r3 = step(fail);
-  assert.equal(r3.misses, 3);
-  assert.equal(r3.degraded?.feature, 'docs');
-  assert.equal(r3.degraded?.since, '2026-12-05T12:00:00Z');
-  assert.match(r3.degraded!.reason, /HTTP 503.*last good value from 2026-12-04T00:00:00Z/);
-  const ok = step({ ok: true, data: { v: 'new' } });
-  assert.deepEqual([ok.value, ok.misses, ok.degraded, ok.at], [{ v: 'new' }, 0, null, '2026-12-05T12:00:00Z']);
-});
-
-test('S6 resolveUpstream: no earlier value -> value null and the reason says so', () => {
-  const r = resolveUpstream({ feature: 'pending', result: { ok: false, error: 'boom' }, last: undefined, now: T0, degradeAfter: 1 });
-  assert.deepEqual([r.value, r.at, r.misses], [null, null, 1]);
-  assert.match(r.degraded!.reason, /no earlier value/);
-});
-
 const goodProbe = { crateCount: 100, manifestCount: 300, parseOk: true, parseErrors: [], deletions: [] };
-const state = { index_branch: 'stable-1.4.0', crate_count: 100, upstream: { docs_list: { value: ['a'], at: '2026-12-04T00:00:00Z', misses: 2, since: '2026-12-04T12:00:00Z' }, alr_release: { value: { tag: 'v2.1' }, at: '2026-12-04T00:00:00Z', misses: 0, since: null } } };
+const state = { index_branch: 'stable-1.4.0', crate_count: 100 };
 
-test('criterion 17: docs list and alr API down -> build still deploys with last good dated values, degraded entries at the 3rd miss, no L2', () => {
-  const plan = planBuild({
-    state, index: { probe: goodProbe }, announced: null, candidate: null, now: T0, cfg,
-    upstream: { docs_list: { ok: false, error: 'HTTP 503' }, alr_release: { ok: false, error: 'timeout' } },
-  });
-  assert.equal(plan.deploy, true);
-  assert.deepEqual(plan.alerts, []);
-  assert.deepEqual(plan.degraded.map((d: any) => d.feature), ['docs_list'], 'docs at 3rd miss; alr at 1st miss is not yet degraded');
-  assert.deepEqual(plan.nextState.upstream.docs_list.value, ['a']);
-  assert.equal(plan.nextState.upstream.docs_list.at, '2026-12-04T00:00:00Z');
-  assert.deepEqual(plan.nextState.upstream.alr_release.value, { tag: 'v2.1' });
-  assert.equal(plan.nextState.upstream.alr_release.misses, 1);
+test('criterion 17: upstream (alr releases / docs) trouble never blocks the plan: no announcement means no branch change, deploy stays true, no L2', () => {
+  const plan = planBuild({ state, index: { probe: goodProbe }, announced: null, candidate: null, cfg });
+  assert.deepEqual([plan.deploy, plan.blocked, plan.alerts, plan.nextState], [true, false, [], state]);
 });
 
-test('criterion 17: the PR list degrades at its first miss (degrade.misses.pending = 1)', () => {
-  const plan = planBuild({ state: { ...state, upstream: {} }, index: { probe: goodProbe }, announced: null, candidate: null, now: T0, cfg, upstream: { pending: { ok: false, error: 'HTTP 502' } } });
-  assert.equal(plan.deploy, true);
-  assert.deepEqual(plan.degraded.map((d: any) => d.feature), ['pending']);
-});
-
-test('criterion 17: index unparseable -> NO deploy, L2 alert (labels alert + site-build-failing), old state kept; upstreams still tracked', () => {
+test('criterion 17: index unparseable -> NO deploy, L2 alert (labels alert + site-build-failing), old state kept', () => {
   const probe = { ...goodProbe, parseOk: false, parseErrors: [{ file: 'index/aa/aa/aa-1.0.0.toml', error: 'bad toml' }] };
-  const plan = planBuild({ state, index: { probe }, announced: 'stable-1.5.0', candidate: { parseOk: true, crateCount: 100 }, now: T0, cfg, upstream: { docs_list: { ok: true, data: ['b'] } } });
+  const plan = planBuild({ state, index: { probe }, announced: 'stable-1.5.0', candidate: { parseOk: true, crateCount: 100 }, cfg });
   assert.equal(plan.deploy, false);
   assert.equal(plan.branch, 'stable-1.4.0');
   assert.equal(plan.followed, false);
@@ -110,16 +74,16 @@ test('criterion 17: index unparseable -> NO deploy, L2 alert (labels alert + sit
 });
 
 test('criterion 17: index could not be probed at all -> NO deploy and L2 alert carrying the reason', () => {
-  const plan = planBuild({ state, index: { probe: null, error: 'git log failed' }, announced: null, candidate: null, now: T0, cfg, upstream: {} });
+  const plan = planBuild({ state, index: { probe: null, error: 'git log failed' }, announced: null, candidate: null, cfg });
   assert.equal(plan.deploy, false);
   assert.match(plan.alerts[0].body, /index unavailable: git log failed/);
 });
 
 test('plan: a followed branch updates state; a rejected branch alerts but still deploys the old branch', () => {
-  const follow = planBuild({ state, index: { probe: goodProbe }, announced: 'stable-1.5.0', candidate: { parseOk: true, crateCount: 105 }, now: T0, cfg, upstream: {} });
+  const follow = planBuild({ state, index: { probe: goodProbe }, announced: 'stable-1.5.0', candidate: { parseOk: true, crateCount: 105 }, cfg });
   assert.deepEqual([follow.deploy, follow.branch, follow.followed, follow.nextState.index_branch, follow.nextState.crate_count], [true, 'stable-1.5.0', true, 'stable-1.5.0', 105]);
   assert.deepEqual(follow.alerts.map((a: any) => [a.kind, a.labels]), [['index-branch-followed', ['info', 'index-branch-followed']]]);
-  const reject = planBuild({ state, index: { probe: goodProbe }, announced: 'stable-1.5.0', candidate: { parseOk: true, crateCount: 200 }, now: T0, cfg, upstream: {} });
+  const reject = planBuild({ state, index: { probe: goodProbe }, announced: 'stable-1.5.0', candidate: { parseOk: true, crateCount: 200 }, cfg });
   assert.deepEqual([reject.deploy, reject.branch, reject.nextState.index_branch], [true, 'stable-1.4.0', 'stable-1.4.0']);
   assert.deepEqual(reject.alerts.map((a: any) => [a.kind, a.labels]), [['index-branch-rejected', ['alert', 'index-branch']]]);
 });
@@ -134,7 +98,7 @@ test('evaluateStaleness: ok up to 36 h, stale after, red after 7 d, unknown when
 });
 
 // ------------------------------------------------------------- plan.mjs end to end on git fixtures
-test('plan.mjs on a good fixture index: deploy, state.json carries index_commit, degraded.json is [] (absent upstreams => nothing to report)', () => {
+test('plan.mjs on a good fixture index: deploy, state.json carries index_commit, no degraded.json written by the plan', () => {
   const idx = fixtureIndex(['aaa', 'bbb']);
   const w = mkdtempSync(join(tmpdir(), 'plan-'));
   try {
@@ -144,7 +108,8 @@ test('plan.mjs on a good fixture index: deploy, state.json carries index_commit,
     const plan = JSON.parse(readFileSync(join(w, 'out', 'plan.json'), 'utf8'));
     assert.equal(plan.deploy, true);
     assert.equal(JSON.parse(readFileSync(join(w, 'out', 'state.json'), 'utf8')).index_commit, git(idx, 'rev-parse', 'HEAD'));
-    assert.deepEqual(JSON.parse(readFileSync(join(w, 'out', 'degraded.json'), 'utf8')), []);
+    assert.ok(!existsSync(join(w, 'out', 'degraded.json')), 'degraded.json is the generator\'s, not the plan\'s');
+    assert.equal(plan.blocked, false);
   } finally { rmSync(idx, { recursive: true, force: true }); rmSync(w, { recursive: true, force: true }); }
 });
 
@@ -157,13 +122,39 @@ test('criterion 12 end to end: announced branch fixture is cloned+probed; follow
   try {
     assert.deepEqual(probeCandidate({ cfg, branch: 'stable-1.5.0', dir: join(w, 'c1'), clone: clone(cand) }), { parseOk: true, crateCount: 11 });
     assert.equal(probeCandidate({ cfg, branch: 'stable-1.5.0', dir: join(w, 'c2'), clone: () => { throw new Error('no such branch'); } }), null);
-    const input = (candidate: any) => planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 10, upstream: {} }, index: { probe: probeIndex(idx) }, announced: 'stable-1.5.0', candidate, now: T0, cfg, upstream: {} });
+    const input = (candidate: any) => planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 10 }, index: { probe: probeIndex(idx) }, announced: 'stable-1.5.0', candidate, cfg });
     assert.equal(input(probeCandidate({ cfg, branch: 'b', dir: join(w, 'c3'), clone: clone(cand) })).branch, 'stable-1.5.0');
     const rejected = input(probeCandidate({ cfg, branch: 'b', dir: join(w, 'c4'), clone: clone(bad) }));
     assert.deepEqual([rejected.branch, rejected.alerts[0].kind], ['stable-1.4.0', 'index-branch-rejected']);
     const unparseable = input({ ...probeCandidate({ cfg, branch: 'b', dir: join(w, 'c5'), clone: clone(cand) }), parseOk: false });
     assert.deepEqual([unparseable.branch, unparseable.alerts[0].kind], ['stable-1.4.0', 'index-branch-rejected']);
   } finally { for (const d of [idx, cand, bad, w]) rmSync(d, { recursive: true, force: true }); }
+});
+
+test('F2 decision: incidentBlocksDeploy fails closed; plan.mjs honours --incident (no deploy, no alert, blocked=true, state untouched)', () => {
+  assert.equal(incidentBlocksDeploy(undefined).blocked, false);
+  assert.equal(incidentBlocksDeploy({}).blocked, false);
+  assert.equal(incidentBlocksDeploy({ active: false, issue: 7 }).blocked, false);
+  assert.equal(incidentBlocksDeploy({ active: true, issue: 7, since: '2026-12-05T10:00:00Z' }).blocked, true);
+  assert.match(incidentBlocksDeploy({ active: true, issue: 7, since: '2026-12-05T10:00:00Z' }).reason!, /issue #7.*ACK/);
+  assert.equal(incidentBlocksDeploy({ active: 'yes' }).blocked, true, 'malformed flag blocks');
+  assert.equal(incidentBlocksDeploy([] as never).blocked, true);
+  assert.equal(incidentBlocksDeploy('x' as never).blocked, true);
+  const idx = fixtureIndex(['aaa']);
+  const w = mkdtempSync(join(tmpdir(), 'plan-'));
+  try {
+    writeFileSync(join(w, 'upstream.json'), '{}');
+    writeFileSync(join(w, 'state.json'), JSON.stringify({ index_branch: 'stable-1.4.0', crate_count: 1 }));
+    writeFileSync(join(w, 'incident.json'), JSON.stringify({ active: true, issue: 7, since: '2026-12-05T10:00:00Z' }));
+    const run = (extra: string[]) => planMain(['--state', join(w, 'state.json'), '--upstream', join(w, 'upstream.json'), ...extra, '--index-dir', idx, '--candidate-dir', join(w, 'cand'), '--out', join(w, 'out')]);
+    assert.equal(run(['--incident', join(w, 'incident.json')]), 0);
+    const blocked = JSON.parse(readFileSync(join(w, 'out', 'plan.json'), 'utf8'));
+    assert.deepEqual([blocked.deploy, blocked.blocked, blocked.alerts], [false, true, []]);
+    assert.equal(run([]), 0);
+    assert.equal(JSON.parse(readFileSync(join(w, 'out', 'plan.json'), 'utf8')).deploy, true, 'without the flag the same index deploys');
+    writeFileSync(join(w, 'incident.json'), '{not json');
+    assert.throws(() => run(['--incident', join(w, 'incident.json')]), /cannot read/);
+  } finally { rmSync(idx, { recursive: true, force: true }); rmSync(w, { recursive: true, force: true }); }
 });
 
 test('plan.mjs operational errors: missing flag and unreadable upstream.json throw (CLI exit 2), not a silent plan', () => {

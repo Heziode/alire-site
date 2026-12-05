@@ -6,9 +6,14 @@
 // hydrated island (recognised by `customElements.define("astro-island"`; its source is
 // node_modules/@astrojs/runtime/dist/internal/server/astro-island.prebuilt.js and it uses innerHTML internally).
 // Everything else, in particular public/**/*.js and every other inline script, is checked.
+// Site-authored SOURCES are checked too (compiled site components live inside _astro/ and would otherwise escape):
+// .js/.mjs/.ts/.mts/.svelte/.astro under the given roots (default includes src). The same banned sinks apply to the
+// whole file text, plus the template sinks Svelte `{@html ...}` and Astro `set:html=`. A template sink is accepted only
+// when the same or the previous line carries `lint-sinks-allow: <reason>` (reason mandatory): that is how sanitizer
+// output produced in the same build (doc 11:270-272) and build-time constants are audited in place.
 // The scan is textual and conservative: a sink named inside a comment or string is reported too (fix the code, do not
 // weaken the rule).
-//   usage: node tools/lint-sinks.mjs [dir ...]   (default: dist public)
+//   usage: node tools/lint-sinks.mjs [dir ...]   (default: dist public src)
 import { OperationalError, attr, isMain, line, parseHtml, readText, rel, runCli, visitNodes, walk } from './lib/common.mjs';
 
 export const FRAMEWORK_ISLAND = /customElements\s*\.\s*define\(\s*[`'"]astro-island[`'"]/;
@@ -24,9 +29,19 @@ export const SINKS = [
   ['string setTimeout/setInterval', /\bset(?:Timeout|Interval)\s*\(\s*(?:['"`]|String\s*\()/],
 ];
 
-function scan(text, baseLine, file, out) {
-  text.split('\n').forEach((l, i) => {
+const TEMPLATE_SINKS = [['{@html}', /\{\s*@html\b/], ['set:html', /\bset:html\s*=/]];
+const ALLOW = /lint-sinks-allow:\s*(?!\*\/|-->)\S/;
+
+function scan(text, baseLine, file, out, { template = false } = {}) {
+  const lines = text.split('\n');
+  lines.forEach((l, i) => {
     for (const [name, re] of SINKS) if (re.test(l)) out.push({ file, line: baseLine + i, rule: 'sink', message: `${name} in shipped JS` });
+    if (!template) return;
+    for (const [name, re] of TEMPLATE_SINKS) {
+      if (re.test(l) && !ALLOW.test(l) && !(i > 0 && ALLOW.test(lines[i - 1]))) {
+        out.push({ file, line: baseLine + i, rule: 'sink', message: `${name} without a "lint-sinks-allow: <reason>" audit marker` });
+      }
+    }
   });
 }
 
@@ -34,7 +49,11 @@ export function lint(roots) {
   const violations = [];
   let scanned = 0;
   for (const root of roots) {
-    for (const abs of walk(root, /\.m?js$/i)) { if (inFramework(abs)) continue; scanned++; scan(readText(abs), 1, `${root}/${rel(root, abs)}`, violations); }
+    for (const abs of walk(root, /\.(?:m?js|m?ts|svelte|astro)$/i)) {
+      if (inFramework(abs)) continue;
+      scanned++;
+      scan(readText(abs), 1, `${root}/${rel(root, abs)}`, violations, { template: /\.(?:svelte|astro)$/i.test(abs) });
+    }
     for (const abs of walk(root, /\.html?$/i)) {
       visitNodes(parseHtml(abs), (n) => {
         if (n.tagName !== 'script' || attr(n, 'src') || /json|importmap/i.test(attr(n, 'type') ?? '')) return;
@@ -47,6 +66,6 @@ export function lint(roots) {
 }
 
 if (isMain(import.meta.url)) {
-  const roots = process.argv.length > 2 ? process.argv.slice(2) : ['dist', 'public'];
+  const roots = process.argv.length > 2 ? process.argv.slice(2) : ['dist', 'public', 'src'];
   process.exit(runCli('lint-sinks', lint, roots));
 }

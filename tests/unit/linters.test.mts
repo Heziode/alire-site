@@ -107,6 +107,23 @@ test('check-third-party: failing fixtures per element kind, CSS and JS', () => {
     assert.equal(v.length, 11);
   } finally { f.done(); }
 });
+test('F6: <link> exemption only for rel canonical/alternate; canonical combined with a fetching rel, or no/unknown rel, is flagged', () => {
+  const ok = fixture({ 'a.html': page('', '<link rel="canonical" href="https://x.example/a"><link rel="alternate" href="https://x.example/f.xml"><link rel="alternate canonical" href="https://x.example/b">') });
+  const bad = fixture({ 'a.html': page('', ['canonical preload', 'canonical stylesheet', 'canonical modulepreload', 'canonical prefetch', 'canonical icon', 'alternate stylesheet', 'manifest', 'preconnect', 'bogus', ''].map((r) => `<link rel="${r}" href="https://x.example/r">`).join('\n')) });
+  try {
+    assert.deepEqual(third([ok.dir]), []);
+    assert.equal(third([bad.dir]).length, 10);
+    assert.deepEqual(third([bad.dir]).map((v: any) => v.line), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  } finally { ok.done(); bad.done(); }
+});
+test('F6: meta refresh to an off-origin URL is flagged; relative or same-origin refresh is not', () => {
+  const bad = fixture({ 'a.html': page('', '<meta http-equiv="refresh" content="0; url=https://evil.example/x"><meta http-equiv="Refresh" content="5;URL=\'//evil.example/y\'">') });
+  const ok = fixture({ 'a.html': page('', '<meta http-equiv="refresh" content="0; url=../x.html"><meta http-equiv="refresh" content="30"><meta name="description" content="url=https://e.example">') });
+  try {
+    assert.deepEqual(third([bad.dir]).map((v: any) => v.message), ['off-origin <meta http-equiv=refresh> https://evil.example/x', 'off-origin <meta http-equiv=refresh> //evil.example/y']);
+    assert.deepEqual(third([ok.dir]), []);
+  } finally { bad.done(); ok.done(); }
+});
 test('check-third-party: CLI exit codes', () => {
   const bad = fixture({ 'a.html': page('<img src="https://e.example/i.png">') });
   try {
@@ -152,6 +169,33 @@ test('lint-sinks: scope — _astro/ bundles and the Astro island runtime are fra
     assert.deepEqual([v[0].file.endsWith('/a.html'), v[0].line], [true, 6]);
   } finally { f.done(); }
 });
+test('F4: site-authored sources are linted even though compiled bundles in _astro/ are skipped (svelte, astro, ts, mjs)', () => {
+  const f = fixture({
+    'src/A.svelte': '<script>\n  let el;\n  const f = () => { el.innerHTML = "x"; };\n</script>\n<div>{@html raw}</div>\n<p>{@html ok}</p>',
+    'src/b.astro': '---\nconst a = 1;\n---\n<div set:html={x} />\n<script>\n  document.write("x");\n</script>',
+    'src/c.ts': 'export const f = () => eval("1");',
+    'src/d.mjs': 'setTimeout("go()", 1);',
+    'src/clean.svelte': '<p>{text}</p>',
+    '_astro/compiled.js': 'el.innerHTML = 1;',
+  });
+  try {
+    const v = sinks([f.dir]).map((x: any) => `${x.file.slice(f.dir.length + 1)}:${x.line}:${x.message.split(' ')[0]}`);
+    assert.deepEqual(v, ['src/A.svelte:3:innerHTML', 'src/A.svelte:5:{@html}', 'src/A.svelte:6:{@html}', 'src/b.astro:4:set:html', 'src/b.astro:6:document.write', 'src/c.ts:1:eval', 'src/d.mjs:1:string']);
+  } finally { f.done(); }
+});
+test('F4: a template sink is accepted only with a lint-sinks-allow marker WITH a reason on the same or previous line', () => {
+  const f = fixture({
+    'src/ok1.astro': '<div set:html={a} /> {/* lint-sinks-allow: sanitizer output */}',
+    'src/ok2.svelte': '<!-- lint-sinks-allow: sanitizer output -->\n{@html a}',
+    'src/bad1.astro': '{/* lint-sinks-allow: */}\n<div set:html={a} />',
+    'src/bad2.svelte': '<!-- lint-sinks-allow: reason -->\n\n{@html a}',
+    'src/bad3.ts': '// lint-sinks-allow: no marker for JS sinks\nel.innerHTML = 1;',
+  });
+  try {
+    const v = sinks([f.dir]).map((x: any) => x.file.slice(f.dir.length + 1) + ':' + x.line);
+    assert.deepEqual(v, ['src/bad1.astro:2', 'src/bad2.svelte:3', 'src/bad3.ts:2']);
+  } finally { f.done(); }
+});
 test('lint-sinks: only _astro files and nothing else scanned -> still exit-2 class (nothing to scan)', () => {
   const f = fixture({ '_astro/client.js': 'el.innerHTML = 1;' });
   try { assert.equal(cli('lint-sinks.mjs', f.dir).status, 2); } finally { f.done(); }
@@ -170,14 +214,14 @@ test('lint-sinks: CLI exit 1 with file:line, 2 when nothing to scan or dir missi
 
 // ---------------------------------------------------------------- runner
 test('lint-dist runner: worst exit code wins (2 > 1 > 0) and every linter runs', () => {
-  const ok = fixture({ 'dist/a.html': page('<p>x</p><script>var a=1</script>'), 'pub/a.js': 'var a=1;' });
-  const bad = fixture({ 'dist/a.html': page('<p>proven</p>'), 'pub/a.js': 'var a=1;' });
+  const ok = fixture({ 'dist/a.html': page('<p>x</p><script>var a=1</script>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
+  const bad = fixture({ 'dist/a.html': page('<p>proven</p>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
   try {
-    assert.equal(cli('lint-dist.mjs', join(ok.dir, 'dist'), join(ok.dir, 'pub')).status, 0);
-    const r = cli('lint-dist.mjs', join(bad.dir, 'dist'), join(bad.dir, 'pub'));
+    assert.equal(cli('lint-dist.mjs', join(ok.dir, 'dist'), join(ok.dir, 'pub'), join(ok.dir, 'src')).status, 0);
+    const r = cli('lint-dist.mjs', join(bad.dir, 'dist'), join(bad.dir, 'pub'), join(bad.dir, 'src'));
     assert.equal(r.status, 1);
     assert.match(r.stdout, /check-dates: ok/);
     assert.match(r.stdout, /lint-sinks: ok/);
-    assert.equal(cli('lint-dist.mjs', join(bad.dir, 'missing'), join(bad.dir, 'pub')).status, 2);
+    assert.equal(cli('lint-dist.mjs', join(bad.dir, 'missing'), join(bad.dir, 'pub'), join(bad.dir, 'src')).status, 2);
   } finally { ok.done(); bad.done(); }
 });

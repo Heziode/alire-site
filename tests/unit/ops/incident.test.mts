@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,6 @@ import { lint as third } from '../../../tools/check-third-party.mjs';
 import { cfg, mockGithub } from './mock-github.mts';
 import { fixtureIndex, git, writeManifest } from './fixtures.mts';
 
-const T0 = Date.parse('2026-12-05T12:00:00Z');
 const SCRIPT = fileURLToPath(new URL('../../../scripts/ops/build-incident.mjs', import.meta.url));
 
 test('criterion 22: deletion + unparseable manifest => validation fails (no deploy, L2 alert, incident suggested)', () => {
@@ -34,7 +33,7 @@ test('criterion 22: deletion + unparseable manifest => validation fails (no depl
     assert.equal(probe.parseOk, false);
     assert.deepEqual(probe.parseErrors.map((e: any) => e.file), ['index/cc/ccc/ccc-2.0.0.toml']);
 
-    const plan = planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 3, upstream: {} }, index: { probe }, announced: null, candidate: null, now: T0, cfg, upstream: {} });
+    const plan = planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 3 }, index: { probe }, announced: null, candidate: null, cfg });
     assert.equal(plan.deploy, false);
     assert.equal(plan.incidentSuggested, true);
     assert.deepEqual(plan.alerts[0].labels, ['alert', 'site-build-failing']);
@@ -48,11 +47,11 @@ test('deletion alone is NOT a validation failure (tombstone path); an unparseabl
     const first = git(idx, 'rev-parse', 'HEAD');
     git(idx, 'rm', '-q', 'index/bb/bbb/bbb-1.0.0.toml'); git(idx, 'commit', '-q', '-m', 'del');
     const del = probeIndex(idx, { since: first });
-    const p1 = planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 2, upstream: {} }, index: { probe: del }, announced: null, candidate: null, now: T0, cfg, upstream: {} });
+    const p1 = planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 2 }, index: { probe: del }, announced: null, candidate: null, cfg });
     assert.deepEqual([p1.deploy, del.deletions.length], [true, 1]);
     writeManifest(idx, 'aaa', '2.0.0', 'not toml = = =');
     const bad = probeIndex(idx);
-    const p2 = planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 2, upstream: {} }, index: { probe: bad }, announced: null, candidate: null, now: T0, cfg, upstream: {} });
+    const p2 = planBuild({ state: { index_branch: 'stable-1.4.0', crate_count: 2 }, index: { probe: bad }, announced: null, candidate: null, cfg });
     assert.deepEqual([p2.deploy, p2.incidentSuggested], [false, false]);
   } finally { rmSync(idx, { recursive: true, force: true }); }
 });
@@ -140,4 +139,67 @@ test('criterion 22: restore requires an ACK from the other operator (PO or BO), 
   assert.equal(await checkAck({ client: gh.client as never, cfg: cfg as never, issue: 1, actor: 'bo-login' }), false);
   gh.issues[0].comments.push({ user: { login: 'po-login' }, body: 'ACK' });
   assert.equal(await checkAck({ client: gh.client as never, cfg: cfg as never, issue: 1, actor: 'bo-login' }), true);
+});
+
+// ------------------------------------------------------------- F2: builds must not replace an active incident site
+import { checkGate } from '../../../scripts/ops/incident-gate.mjs';
+import { flagContent } from '../../../scripts/ops/incident-flag.mjs';
+
+const gitStub = (opts: { lsRemote?: 'ok' | number; incident?: string | null }) => (args: string[]) => {
+  if (args[0] === 'ls-remote') {
+    if (opts.lsRemote === 'ok' || opts.lsRemote === undefined) return 'sha\trefs/heads/data\n';
+    throw Object.assign(new Error(`ls-remote exit ${opts.lsRemote}`), { status: opts.lsRemote });
+  }
+  if (args[0] === 'fetch') return '';
+  if (args[0] === 'ls-tree') return opts.incident === null || opts.incident === undefined ? '' : 'incident.json\n';
+  if (args[0] === 'show') return opts.incident!;
+  throw new Error(`unexpected git ${args[0]}`);
+};
+
+test('F2 gate: no data branch / no incident.json / cleared flag => allowed; active flag => blocked with the reason', () => {
+  assert.equal(checkGate(gitStub({ lsRemote: 2 })).blocked, false);
+  assert.equal(checkGate(gitStub({ incident: null })).blocked, false);
+  assert.equal(checkGate(gitStub({ incident: '{"active":false,"issue":7,"cleared_by":"po"}' })).blocked, false);
+  const v = checkGate(gitStub({ incident: '{"active":true,"issue":7,"since":"2026-12-05T10:00:00Z"}' }));
+  assert.equal(v.blocked, true);
+  assert.match(v.reason!, /since 2026-12-05T10:00:00Z.*#7.*ACK/);
+});
+
+test('F2 gate: git trouble and malformed incident.json are errors (never "allowed")', () => {
+  assert.throws(() => checkGate(gitStub({ lsRemote: 128 })), /ls-remote exit 128/);
+  assert.throws(() => checkGate(gitStub({ incident: '{oops' })), SyntaxError);
+  assert.equal(checkGate(gitStub({ incident: '{"active":"yes"}' })).blocked, true, 'malformed flag fails closed');
+});
+
+test('F2 gate CLI against a real local remote: active flag => exit 1; restored flag => exit 0; no data branch => exit 0', () => {
+  const w = mkdtempSync(join(tmpdir(), 'gate-'));
+  const gate = (cwd: string) => spawnSync(process.execPath, [fileURLToPath(new URL('../../../scripts/ops/incident-gate.mjs', import.meta.url))], { cwd, encoding: 'utf8' });
+  try {
+    const origin = join(w, 'origin.git'); const seed = join(w, 'seed'); const clone = join(w, 'clone');
+    git(w, 'init', '--quiet', '--bare', '-b', 'main', origin);
+    git(w, 'clone', '--quiet', origin, seed);
+    writeFileSync(join(seed, 'f'), 'x'); git(seed, 'add', '-A'); git(seed, 'commit', '-q', '-m', 'main'); git(seed, 'push', '-q', 'origin', 'HEAD:main');
+    git(w, 'clone', '--quiet', origin, clone);
+    assert.equal(gate(clone).status, 0, 'no data branch');
+    git(seed, 'switch', '-q', '--orphan', 'data');
+    writeFileSync(join(seed, 'incident.json'), JSON.stringify({ active: true, issue: 7, since: '2026-12-05T10:00:00Z' }));
+    git(seed, 'add', '-A'); git(seed, 'commit', '-q', '-m', 'incident'); git(seed, 'push', '-q', 'origin', 'data');
+    const blocked = gate(clone);
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stderr, /refusing to deploy: incident active/);
+    writeFileSync(join(seed, 'incident.json'), JSON.stringify({ active: false, issue: 7, cleared_by: 'po' }));
+    git(seed, 'commit', '-q', '-am', 'restored'); git(seed, 'push', '-q', 'origin', 'data');
+    assert.equal(gate(clone).status, 0, 'restored');
+    const broken = join(w, 'not-a-repo'); mkdirSync(broken);
+    assert.equal(gate(broken).status, 2, 'operational error');
+  } finally { rmSync(w, { recursive: true, force: true }); }
+});
+
+test('F2 flag file: set needs issue, since, actor; clear keeps an audit record; bad input throws', () => {
+  assert.deepEqual(flagContent('set', { issue: '7', since: '2026-12-05T10:00:00Z', actor: 'bo-login' }), { active: true, issue: 7, since: '2026-12-05T10:00:00Z', published_by: 'bo-login' });
+  assert.deepEqual(flagContent('clear', { issue: '7', actor: 'po-login' }), { active: false, issue: 7, cleared_by: 'po-login' });
+  assert.throws(() => flagContent('set', { issue: 'x', since: '2026-12-05T10:00:00Z', actor: 'a' }), /--issue/);
+  assert.throws(() => flagContent('set', { issue: '7', since: 'now', actor: 'a' }), /--since/);
+  assert.throws(() => flagContent('set', { issue: '7', since: '2026-12-05T10:00:00Z', actor: 'a b; rm' }), /--actor/);
+  assert.throws(() => flagContent('toggle', { issue: '7', actor: 'a' }), /mode must be/);
 });

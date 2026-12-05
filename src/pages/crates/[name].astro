@@ -89,6 +89,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
       <section aria-labelledby="readme" class="mb-8">
         <h2 id="readme" class="mb-2 text-lg font-bold">About</h2>
         {longHtml ? (
+          {/* lint-sinks-allow: longHtml is rehype-sanitize output produced in this build (src/lib/markdown.ts) */}
           <div class="prose-md" data-user-content set:html={longHtml} />
         ) : (
           <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>

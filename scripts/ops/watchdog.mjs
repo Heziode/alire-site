@@ -35,14 +35,18 @@ export async function checkStaleness({ client, cfg, fetchJson, now }) {
   return { ...s, action: r.action, number: r.number };
 }
 
-/** R21. `liveIndexCommit`: index_commit of the live meta.json (the last deployed index). */
-export async function deletionProbe({ client, cfg, git, liveIndexCommit, dispatch = true }) {
-  const head = git(['ls-remote', cfg.upstream.index_url, `refs/heads/${cfg.upstream.index_branch}`]).split(/\s+/)[0];
-  if (!/^[0-9a-f]{40}$/.test(head)) throw new Error(`git ls-remote returned no HEAD for ${cfg.upstream.index_branch}: ${JSON.stringify(head)}`);
+const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/;
+
+/** R21. `liveIndexCommit` / `branch`: index_commit and index_branch of the LIVE meta.json, i.e. the branch actually served
+ * (it differs from config/ops.toml after a criterion-12 branch transition). */
+export async function deletionProbe({ client, cfg, git, liveIndexCommit, branch, dispatch = true }) {
+  if (typeof branch !== 'string' || !BRANCH.test(branch)) throw new Error(`live meta.json index_branch is not a usable branch name: ${JSON.stringify(branch)}`);
+  const head = git(['ls-remote', cfg.upstream.index_url, `refs/heads/${branch}`]).split(/\s+/)[0];
+  if (!/^[0-9a-f]{40}$/.test(head)) throw new Error(`git ls-remote returned no HEAD for ${branch}: ${JSON.stringify(head)}`);
   if (head === liveIndexCommit) return { moved: false, deletions: [], dispatched: false };
   let deletions = [];
   let historyGap = false;
-  git(['fetch', '--quiet', '--depth', '200', cfg.upstream.index_url, cfg.upstream.index_branch]);
+  git(['fetch', '--quiet', '--depth', '200', cfg.upstream.index_url, branch]);
   try {
     deletions = git(['log', '--diff-filter=D', '--name-only', '--format=', `${liveIndexCommit}..FETCH_HEAD`, '--', 'index/']).split('\n').map((l) => l.trim()).filter(Boolean);
   } catch (e) {
@@ -84,9 +88,9 @@ export async function runWatchdog({ client, cfg, fetchJson, git, now }) {
   const report = {};
   const live = await fetchJson(cfg.upstream.live_meta_url);
   report.stale = await checkStaleness({ client, cfg, fetchJson: async () => live, now });
-  report.deletion = live.ok && live.data?.index_commit
-    ? await deletionProbe({ client, cfg, git, liveIndexCommit: live.data.index_commit })
-    : { skipped: 'live meta.json has no index_commit' };
+  report.deletion = live.ok && live.data?.index_commit && live.data?.index_branch
+    ? await deletionProbe({ client, cfg, git, liveIndexCommit: live.data.index_commit, branch: live.data.index_branch })
+    : { skipped: 'live meta.json has no index_commit/index_branch' };
   report.domain = isRdapWindow(now) ? await checkDomain({ client, cfg, fetchJson, now }) : { skipped: 'outside the weekly window' };
   report.quarterly = await quarterlyChecklist({ client, cfg, now });
   return report;

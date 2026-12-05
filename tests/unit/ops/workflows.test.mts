@@ -97,9 +97,39 @@ test('build.yml: triggers, per-job permissions (doc 11:238-257), alert is `if: f
   assert.match(j.build, /npm run test:unit/);
   assert.match(j.alert, /needs: \[fetch, build, deploy, snapshot, report\]/);
   assert.match(j.build, /src\/generated\/degraded\.json/);
-  assert.match(j.report, /alert\.mjs degraded work\/degraded\/degraded\.json/);
   assert.match(j.snapshot, /github-actions\[bot\]/);
+  // F2: build must refuse while an incident is active, at plan time and again right before deploying
+  assert.match(j.fetch, /--incident work\/incident\.json/);
+  assert.match(j.fetch, /blocked: \$\{\{ steps\.plan\.outputs\.blocked \}\}/);
+  assert.match(j.fetch, /if: steps\.plan\.outputs\.deploy != 'true' && steps\.plan\.outputs\.blocked != 'true'/);
+  assert.match(j.build, /if: needs\.fetch\.outputs\.deploy == 'true'/);
+  assert.ok(j.deploy.indexOf('incident-gate.mjs') > 0 && j.deploy.indexOf('incident-gate.mjs') < j.deploy.indexOf('actions/deploy-pages@'), 'gate runs before deploy-pages');
+  // F3: last-good caches of the generator's external inputs persist across runs (SHA-pinned actions/cache)
+  assert.match(j.build, /actions\/cache@[0-9a-f]{40} # v4/);
+  assert.match(j.build, /\.cache\/external/);
+  assert.match(j.build, /\.cache\/alire-docs/);
+  assert.ok(j.build.indexOf('actions/cache@') < j.build.indexOf('npm run build'), 'cache restored before the build');
+  assert.match(j.build, /TODO-integration.*degraded/s);
+  assert.match(j.build, /name: degraded/);
+  assert.match(j.report, /alert\.mjs degraded work\/degraded\/degraded\.json/);
   assert.match(j.snapshot, /git push origin data/);
+});
+
+test('F1: every job that runs node tools/, node scripts/ or npm run has `npm ci` in an EARLIER step (dependencies installed)', () => {
+  let checked = 0;
+  for (const f of all.filter((x) => x !== 'ci.yml')) {
+    for (const [name, block] of Object.entries(jobs(read(f)))) {
+      const lines = block.split('\n');
+      const install = lines.findIndex((l) => /^\s+- run: npm ci\b/.test(l) || /^\s+run: npm ci\b/.test(l));
+      lines.forEach((l, i) => {
+        if (/\b(?:node\s+(?:tools|scripts)\/|npm run )/.test(l) && !/^\s*#/.test(l)) {
+          checked++;
+          assert.ok(install >= 0 && install < i, `${f}:${name}: "${l.trim()}" runs before any npm ci`);
+        }
+      });
+    }
+  }
+  assert.ok(checked >= 15, `checked ${checked} node invocations`);
 });
 
 test('every job declares permissions (none inherits a default token)', () => {
@@ -120,14 +150,19 @@ test('deploy-incident.yml: manual only; publish needs pages perms only in the de
   assert.match(t, /^on:\n  workflow_dispatch:/m);
   assert.ok(!/^\s+(schedule|push|pull_request):/m.test(t));
   const j = jobs(t);
-  assert.deepEqual(Object.keys(j), ['assemble', 'deploy', 'restore']);
+  assert.deepEqual(Object.keys(j), ['mark', 'assemble', 'deploy', 'restore']);
+  assert.deepEqual(perms(j.mark), { contents: 'write' });
+  assert.match(j.assemble, /needs: mark/);
   assert.deepEqual(perms(j.assemble), { contents: 'read' });
   assert.deepEqual(perms(j.deploy), { pages: 'write', 'id-token': 'write' });
-  assert.deepEqual(perms(j.restore), { issues: 'read', actions: 'write', contents: 'read' });
+  assert.deepEqual(perms(j.restore), { issues: 'read', actions: 'write', contents: 'write' });
   assert.match(j.assemble, /scripts\/ops\/build-incident\.mjs/);
   assert.match(j.restore, /scripts\/ops\/ack\.mjs/);
-  // the ACK check must run before the build is dispatched
-  assert.ok(j.restore.indexOf('ack.mjs') < j.restore.indexOf('gh workflow run build.yml'));
+  // F2: ACK, then clear the flag, then (and only then) the build is dispatched
+  const at = (k: string) => j.restore.indexOf(k);
+  assert.ok(at('ack.mjs') > 0 && at('ack.mjs') < at('incident-flag.mjs clear') && at('incident-flag.mjs clear') < at('gh workflow run build.yml'));
+  assert.match(j.mark, /incident-flag\.mjs set/);
+  assert.match(j.mark, /commit-to-data\.sh/);
   // user-controlled inputs reach shell only through env, never interpolated into `run:`
   for (const [name, block] of Object.entries(j)) for (const l of block.split('\n')) if (/^\s+run:/.test(l) || /^\s{10,}\S/.test(l)) assert.ok(!/\$\{\{\s*inputs\./.test(l) || /^\s+(SINCE|ISSUE|ACTOR|REPO):/.test(l), `${name}: ${l.trim()}`);
 });

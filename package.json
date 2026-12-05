@@ -16,7 +16,7 @@
     "pretest:e2e": "node scripts/build-fixture.mjs",
     "test:e2e": "playwright test",
     "test:determinism": "node scripts/check-determinism.mjs",
-    "lint:dist": "node tools/lint-dist.mjs dist public",
+    "lint:dist": "node tools/lint-dist.mjs dist public src",
     "test:gates": "npm run test:unit && npm run test:legacy && npm run lint:dist && npm run test:determinism && npm run test:e2e"
   },
   "dependencies": {

@@ -6,7 +6,7 @@
 //
 //   node scripts/ops/alert.mjs build-failing --run-url <url>      L2: issue `site-build-failing`
 //   node scripts/ops/alert.mjs degraded <degraded.json>           one `degraded` issue per feature ({feature,reason,since}[])
-//   node scripts/ops/alert.mjs plan <plan.json>                   alerts and degraded entries produced by plan.mjs
+//   node scripts/ops/alert.mjs plan <plan.json>                   index alerts produced by plan.mjs
 // Env: GITHUB_TOKEN, GITHUB_REPOSITORY.
 import { readFileSync } from 'node:fs';
 import { BOT, createClient } from './github.mjs';
@@ -79,7 +79,6 @@ export async function raisePlanned(client, cfg, plan) {
   for (const a of plan.alerts ?? []) {
     out.push({ kind: a.kind, ...(await upsertAlert(client, { labels: a.labels, extraLabels: a.extraLabels, title: a.title, body: a.body, assignees: cfg.people.assignees })) });
   }
-  out.push(...(await raiseDegraded(client, cfg, plan.degraded ?? [])));
   return out;
 }
 

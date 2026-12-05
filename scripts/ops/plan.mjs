@@ -1,11 +1,11 @@
-// Build plan (fetch job of build.yml): validate the index, follow an announced branch when safe, apply the S6
-// degrade-don't-fail table to the upstream results, and write plan.json + degraded.json.
-//   node scripts/ops/plan.mjs --state <state.json> --upstream <upstream.json> --index-dir <clone> --candidate-dir <path> --out <dir>
-// Outputs in <out>: plan.json ({deploy, branch, followed, index_dir, alerts, degraded, nextState, incidentSuggested}),
-// degraded.json ([{feature, reason, since}], the shape other lots use), state.json (= nextState, committed to `data`
-// only after a successful deploy). Exit 0 = plan written (read `deploy` in plan.json / GITHUB_OUTPUT), exit 2 = operational error.
+// Build plan (fetch job of build.yml): refuse while an incident is active, validate the index, follow an announced branch
+// when safe. Last-good caching of docs / install / pending is the generator's job (src/generated/degraded.json), not
+// this script's.
+//   node scripts/ops/plan.mjs --state <state.json> --upstream <upstream.json> [--incident <incident.json>] --index-dir <clone> --candidate-dir <path> --out <dir>
+// Outputs in <out>: plan.json ({deploy, blocked, branch, followed, index_dir, alerts, nextState, incidentSuggested}),
+// state.json (= nextState, committed to `data` only after a successful deploy). Exit 0 = plan written (read `deploy` in plan.json / GITHUB_OUTPUT), exit 2 = operational error.
 // `--print-branch --state <state.json>` prints the index branch to sync (state, else config) and exits.
-// GITHUB_OUTPUT (when set) receives deploy/branch/index_dir.
+// GITHUB_OUTPUT (when set) receives deploy/blocked/branch/index_dir.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -38,7 +38,7 @@ export function probeCandidate({ cfg, branch, dir, clone = (b, d) => execFileSyn
   }
 }
 
-export function main(argv, now = Date.now()) {
+export function main(argv) {
   const cfg = loadConfig();
   if (argv.includes('--print-branch')) {
     console.log(readJson(arg(argv, '--state'), {}).index_branch ?? cfg.upstream.index_branch);
@@ -50,8 +50,9 @@ export function main(argv, now = Date.now()) {
   const state = readJson(arg(argv, '--state'), {});
   state.index_branch ??= cfg.upstream.index_branch;
   state.crate_count ??= null;
-  state.upstream ??= {};
   const up = readJson(arg(argv, '--upstream'));
+  const incident = argv.includes('--incident') ? readJson(arg(argv, '--incident'), {}) : {};
+  if (up.alr_release && !up.alr_release.ok) console.error(`plan: alr release unavailable, no branch announcement considered: ${up.alr_release.error}`);
 
   let index;
   try { index = { probe: probeIndex(indexDir, { since: state.index_commit }) }; } catch (e) { index = { probe: null, error: e.message }; }
@@ -59,15 +60,14 @@ export function main(argv, now = Date.now()) {
   const announced = announcedBranch(up.alr_release?.ok ? up.alr_release.data : null);
   const candidate = announced && announced !== state.index_branch ? probeCandidate({ cfg, branch: announced, dir: candidateDir }) : null;
 
-  const plan = planBuild({ state, index, announced, candidate, upstream: up, now, cfg });
+  const plan = planBuild({ state, index, announced, candidate, incident, cfg });
   plan.index_dir = plan.followed ? candidateDir : indexDir;
   if (plan.deploy) plan.nextState.index_commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: plan.index_dir, encoding: 'utf8' }).trim();
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'plan.json'), JSON.stringify(plan, null, 2) + '\n');
-  writeFileSync(join(out, 'degraded.json'), JSON.stringify(plan.degraded, null, 2) + '\n');
   writeFileSync(join(out, 'state.json'), JSON.stringify(plan.nextState, null, 2) + '\n');
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `deploy=${plan.deploy}\nbranch=${plan.branch}\nindex_dir=${plan.index_dir}\n`);
-  console.log(JSON.stringify({ deploy: plan.deploy, branch: plan.branch, followed: plan.followed, alerts: plan.alerts.map((a) => a.kind), degraded: plan.degraded.map((d) => d.feature) }));
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `deploy=${plan.deploy}\nblocked=${plan.blocked}\nbranch=${plan.branch}\nindex_dir=${plan.index_dir}\n`);
+  console.log(JSON.stringify({ deploy: plan.deploy, branch: plan.branch, followed: plan.followed, alerts: plan.alerts.map((a) => a.kind), blocked: plan.blocked }));
   return 0; // deploy=false is a normal planning result (workflow decides); only operational errors exit non-zero
 }
 

@@ -1,6 +1,6 @@
-// Unauthenticated GETs of the upstreams that may fail without failing the build (S6). Writes <out> =
-// { alr_release: {ok, data|error}, docs_list?: {ok, data|error} }. A failure is DATA here (plan.mjs applies the
-// degrade table); this script itself only exits 2 when it cannot write its output.
+// Unauthenticated GET of the alr latest release, used ONLY to learn which index branch it announces (criterion 12).
+// Writes <out> = { alr_release: {ok, data|error} }. A failure is DATA here (plan.mjs logs it and follows nothing); this
+// script itself only exits 2 when it cannot write its output. docs / install facts are fetched by the generator.
 //   node scripts/ops/fetch-upstreams.mjs <out.json>
 import { writeFileSync } from 'node:fs';
 import { loadConfig } from './config.mjs';
@@ -21,7 +21,6 @@ if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
     const out = process.argv[2];
     if (!out) throw new Error('usage: fetch-upstreams.mjs <out.json>');
     const result = { alr_release: await get(cfg.upstream.alr_releases_url) };
-    if (cfg.upstream.docs_list_url) result.docs_list = await get(cfg.upstream.docs_list_url);
     writeFileSync(out, JSON.stringify(result) + '\n');
   } catch (e) {
     console.error(`fetch-upstreams: ${e.message}`);

@@ -91,9 +91,13 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     (`snapshotEligibility` in `scripts/lib/emit.mts`). 1a always emits `null, null, "unverified"`.
   * Wall-clock values (`built_at`, `index_synced_at`) live in meta.json and, in HTML, only in the footer's `<time data-volatile>` elements
     (D15). Two builds of the same index revision are byte-identical in all of `dist/` except `api/v1/meta.json` and those elements:
-    `tests/legacy/determinism.test.mts` rebuilds into `ALIRE_OUT_DIR=.determinism-build/dist` with another `BUILT_AT` (dist/ is never
-    touched), normalizes `<time ... data-volatile ...>…</time>` strictly (`tests/support/volatile.mjs`: the element count must match) and
-    compares every other byte; `tests/unit/freshness.test.mts` checks the data step.
+    `npm run test:determinism` (`scripts/check-determinism.mjs`) clones HEAD into the marked scratch directory
+    `${TMPDIR:-/tmp}/alire-site-determinism/site` (same absolute path for both builds: Astro island uids hash it), builds twice with two
+    `BUILT_AT`s and compares every byte; only meta.json `built_at` and the footer's
+    `<time datetime="ISO" data-volatile="synced|built">ISO</time>` may differ. The working checkout is never written; a dirty tree is
+    refused unless `--allow-dirty` (replays tracked diffs and untracked non-ignored files). `tests/support/volatile.mjs` is strict: exactly
+    one `built` and at most one `synced`, only inside the single `<footer>`, exact attributes, ISO-8601 UTC text equal to `datetime`;
+    anything else fails. `tests/unit/freshness.test.mts` checks the data step, `tests/unit/volatile.test.mts` the normalizer.
 * **Index sync time** (`index_synced_at`, `scripts/lib/git.mts` `readIndexSync`), first that applies:
   1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> <depth> [url]` after a
      successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.

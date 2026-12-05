@@ -74,8 +74,8 @@ export async function writeStubs(dist) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  // output dir: argv, else ALIRE_OUT_DIR (same variable as astro.config.mjs outDir), else dist
-  const { written, collisions } = await writeStubs(resolve(root, process.argv[2] ?? (process.env.ALIRE_OUT_DIR || 'dist')));
+  // output dir: argv, else dist
+  const { written, collisions } = await writeStubs(resolve(root, process.argv[2] ?? 'dist'));
   console.log(`[write-stubs] ${written.length} stub(s) written (legacy + extension-less)${collisions.length ? `; SKIPPED (collision): ${collisions.join(', ')}` : ''}`);
   if (collisions.length) process.exitCode = 1;
 }

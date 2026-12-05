@@ -12,7 +12,6 @@ import { clampPage, pageItems, PAGE_SIZE, totalPages } from '../../src/lib/pagin
 import { releaseDate, MIGRATION_CUTOFF } from '../../src/lib/dates.ts';
 import { readPageParam, writeQueryParam, readQueryParam } from '../../src/lib/search/grammar.ts';
 import { real, root } from './helpers.mts';
-import { equalModuloVolatile, normalizeVolatile } from '../support/volatile.mjs';
 
 const git = { commit: 'b'.repeat(40), committed_at: '2026-12-04T01:13:55Z', branch: 'stable-1.4.0' };
 
@@ -136,16 +135,6 @@ test('scripts/sync-index.sh: clone then fetch write the marker; a failed sync ke
     rmSync(src, { recursive: true, force: true });
     rmSync(work, { recursive: true, force: true });
   }
-});
-
-test('volatile normalizer (determinism test): strips only <time data-volatile>; strict on counts and stray markers', () => {
-  const page = (b: string, extra = '') => `<p data-freshness>Index synced <time datetime="${b}" data-volatile="synced">${b}</time> (abc1234) · built <time datetime="${b}" data-volatile="built">${b}</time>${extra}</p>`;
-  assert.equal(normalizeVolatile(page('2026-12-05T10:00:00Z')).count, 2);
-  assert.ok(equalModuloVolatile(page('2026-12-05T10:00:00Z'), page('2001-02-03T04:05:06Z')));
-  assert.ok(!equalModuloVolatile(page('2026-12-05T10:00:00Z', 'x'), page('2001-02-03T04:05:06Z')), 'a byte outside the elements still counts');
-  assert.ok(!equalModuloVolatile('<time datetime="2026-12-05T10:00:00Z">a</time>', '<time datetime="2001-02-03T04:05:06Z">a</time>'), 'unmarked <time> is not normalized');
-  assert.throws(() => equalModuloVolatile(page('2026-12-05T10:00:00Z'), 'Index sync time unknown (abc1234) · built <time datetime="x" data-volatile="built">x</time>'), /volatile <time> count differs: 2 vs 1/);
-  assert.throws(() => normalizeVolatile('<time data-volatile="built"><b>x</b></time>'), /1 occurrence\(s\) but 0 normalizable/);
 });
 
 test('determinism (data step): two builds with different built_at / index_synced_at differ ONLY in meta.json', () => {

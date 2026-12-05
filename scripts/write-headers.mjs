@@ -82,8 +82,8 @@ export async function computeCsp(dist) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  // output dir: argv, else ALIRE_OUT_DIR (same variable as astro.config.mjs outDir), else dist
-  const dist = resolve(root, process.argv[2] ?? (process.env.ALIRE_OUT_DIR || 'dist'));
+  // output dir: argv, else dist
+  const dist = resolve(root, process.argv[2] ?? 'dist');
   const { csp, scripts, styles } = await computeCsp(dist);
   await writeFile(join(dist, '_headers'), `/*\n  Content-Security-Policy: ${csp}\n`);
   console.log(`[write-headers] ${scripts.size} inline script hash(es), ${styles.size} inline style hash(es):`);

@@ -8,4 +8,3 @@ tests/artifacts
 test-results
 .fixture-build
 playwright-report
-.determinism-build

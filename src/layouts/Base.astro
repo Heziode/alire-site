@@ -11,7 +11,7 @@ const { title, description = '', wide = false, showHeaderSearch = true, noindex 
 const r = rootPrefix(Astro.url.pathname);
 // Footer freshness (doc 11:235, D15): ABSOLUTE sync and build times in the HTML (the no-JS text); assets/site.js
 // rewrites them to relative text and drives the banner from the built time. These two <time data-volatile> elements
-// are the only wall-clock values in any page (tests/legacy/determinism.test.mts normalizes exactly them).
+// are the only wall-clock values in any page (scripts/check-determinism.mjs normalizes exactly them).
 const syncedAt: string | null = freshness.index_synced_at;
 const builtAt: string = freshness.built_at;
 const nav = [

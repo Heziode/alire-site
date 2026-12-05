@@ -5,11 +5,9 @@ import { fileURLToPath } from 'node:url';
 import relativeUrls from './src/integrations/relative-urls.mjs';
 
 // Static output; legacy URL contract: /crates/<name>.html (build.format 'file').
-// ALIRE_OUT_DIR (relative to this directory) redirects the output; scripts/write-stubs.mjs and
-// scripts/write-headers.mjs honour it too. Used by tests/legacy/determinism.test.mts for its isolated second build.
 export default defineConfig({
   output: 'static',
-  outDir: process.env.ALIRE_OUT_DIR || './dist',
+  outDir: './dist',
   trailingSlash: 'never',
   build: { format: 'file' },
   integrations: [svelte(), relativeUrls()],

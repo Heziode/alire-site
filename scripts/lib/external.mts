@@ -10,7 +10,16 @@ import { isoSeconds, refreshPending, type PendingSource, type Snapshot } from '.
 import { staleAt } from '../../src/lib/pending.ts';
 import { isIsoSeconds } from '../../src/lib/dates.ts';
 
-export interface Degraded { feature: 'install' | 'pending' | 'degraded-state'; reason: string; since: string }
+export interface Degraded { feature: 'install' | 'pending' | 'crate-ci' | 'degraded-state'; reason: string; since: string }
+/** What the crate-CI loader (scripts/lib/crate-ci.mts loadCrateCi) reported: anything but 'sync' is a degradation. */
+export interface CrateCiState { source: 'sync' | 'cache' | 'none'; reason: string | null; snapshotAt: string | null }
+
+/** The degradation entry for a crate-CI state, or null when the data is the synced tree. */
+export function crateCiDegradation(s: CrateCiState): { reason: string } | null {
+  if (s.source === 'sync') return null;
+  const why = s.reason ?? 'unknown reason';
+  return { reason: s.source === 'cache' ? `results branch unavailable (${why}); showing the last good copy from ${s.snapshotAt}` : `results branch unavailable (${why}); no earlier copy, pages show no CI data` };
+}
 export interface PendingData {
   snapshot: Snapshot | null;
   raw: string | null;
@@ -119,7 +128,7 @@ export function pendingFetchClock(o: { fixture: boolean; env: string | undefined
  * STARTED: the fetch instant of the first build that saw it, kept in degraded-state.json (cache dir) while it persists and
  * forgotten by the first build that no longer sees it. Without a cache dir (fixture builds) it is the fetch instant.
  */
-export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date; stateFs?: Partial<StateFs> }): Promise<External> {
+export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheDir: string | null; fetchClock: () => Date; stateFs?: Partial<StateFs>; crateCi?: CrateCiState }): Promise<External> {
   const { fetcher, token, cacheDir, fetchClock } = o;
   const degraded: Degraded[] = [];
   const sfs: StateFs = { ...realStateFs, ...o.stateFs };
@@ -171,6 +180,8 @@ export async function loadExternal(o: { fetcher: Fetcher; token?: string; cacheD
   const res = await refreshPending({ fetcher, token, fetchedAt, cachedRaw: pPath ? readOpt(pPath) : null });
   if (res.source === 'api' && pPath) writeAtomic(pPath, res.raw!);
   if (res.reason) degraded.push({ feature: 'pending', reason: `${res.reason}; source ${res.source}`, since: since('pending:outage') });
+  const ci = o.crateCi ? crateCiDegradation(o.crateCi) : null;
+  if (ci) degraded.push({ feature: 'crate-ci', reason: ci.reason, since: since('crate-ci:outage') });
   if (sPath && writeState) {
     // Non-fatal: no I/O on the state file may stop the build. A failed write only means the next build cannot keep the
     // current since values; that is warned about and published, like a corrupt file.

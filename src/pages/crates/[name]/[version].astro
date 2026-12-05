@@ -11,6 +11,8 @@ import crates from '../../../generated/crates.json';
 import { rootPrefix } from '../../../lib/paths';
 import { chipHref, tagPageSet } from '../../../lib/tags';
 import { releaseDate } from '../../../lib/dates';
+import ciData from '../../../generated/ci.json';
+import CiMatrix from '../../../components/crate/CiMatrix.astro';
 
 export function getStaticPaths() {
   return (releases as any[]).map((r) => ({ params: { name: r.crate, version: r.version }, props: { release: r } }));
@@ -31,6 +33,7 @@ const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail
 const condText = (c?: { on: string; is: string }[]) =>(c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
 const date = releaseDate(rel.date);
 const origin = rel.origin;
+const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
 const title = `${rel.crate} ${rel.version} — Alire`;
 const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
@@ -96,6 +99,8 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           </ul>
         )}
       </section>
+
+      <CiMatrix crate={rel.crate} version={rel.version} cells={ci.crates[rel.crate]?.[rel.version]} snapshotAt={ci.snapshot_at} jsonHref={ci.crates[rel.crate] ? `${r}api/v1/ci/${encodeURIComponent(rel.crate)}.json` : `${r}api/v1/ci.json`} />
 
       <ReleaseDiff diff={rel.diff} prev={rel.prev} />
     </div>

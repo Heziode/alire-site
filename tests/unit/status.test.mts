@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadExternal } from '../../scripts/lib/external.mts';
 import { fixtureFetcher } from '../../scripts/lib/fetch.mts';
-import { AGE_UNAVAILABLE, PENDING_SOURCE_TEXT, ageBetween, indexRow, installRow, pendingRow } from '../../src/lib/status.ts';
+import { AGE_UNAVAILABLE, PENDING_SOURCE_TEXT, ageBetween, crateCiRow, indexRow, installRow, pendingRow } from '../../src/lib/status.ts';
 
 const T = '2026-12-01T00:00:00Z';
 const plus = (ms: number) => new Date(Date.parse(T) + ms).toISOString().replace('.000Z', 'Z');
@@ -120,5 +120,36 @@ test('actual fallback path: API down + a releases cache dated in the future -> t
     assert.deepEqual(installRow(ext.install, ext.pending.checked_at).age, null);
     assert.deepEqual(pendingRow(ext.pending).age, null);
     assert.ok(ext.degraded.some((d) => d.feature === 'install' && /cached copy rejected/.test(d.reason)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('crateCiRow: the snapshot keeps its own date; age = fetch instant - snapshot; cache and none say so; bad dates degrade the row', () => {
+  const live = 'Results branch of alire-crates-ci synced for this build (unsigned, published by crate-CI)';
+  const cached = 'Last good copy kept from an earlier build (the results branch could not be read)';
+  assert.deepEqual(crateCiRow({ snapshot_at: T, source: 'sync' }, plus(5 * H)), { name: 'Crate CI results', state: live, dataAt: T, age: '5 h' });
+  assert.deepEqual(crateCiRow({ snapshot_at: T, source: 'cache' }, plus(3 * D)), { name: 'Crate CI results', state: cached, dataAt: T, age: '3 d' });
+  assert.deepEqual(crateCiRow({ snapshot_at: null, source: 'none' }, T), {
+    name: 'Crate CI results', state: 'Unavailable: the results branch of alire-crates-ci could not be read and no earlier copy exists; pages show no CI data', dataAt: null, age: null,
+  });
+  // a snapshot without a source, or a source without a snapshot, is "unavailable" too (never an invented date)
+  assert.equal(crateCiRow({ snapshot_at: null, source: 'sync' }, T).dataAt, null);
+  assert.equal(crateCiRow({ snapshot_at: T, source: 'none' }, T).dataAt, null);
+  assert.deepEqual(crateCiRow({ snapshot_at: FEB30, source: 'sync' }, T), { name: 'Crate CI results', state: live, dataAt: null, age: AGE_UNAVAILABLE });
+  assert.deepEqual(crateCiRow({ snapshot_at: plus(S), source: 'cache' }, T), { name: 'Crate CI results', state: cached, dataAt: plus(S), age: AGE_UNAVAILABLE });
+  assert.deepEqual(crateCiRow({ snapshot_at: T, source: 'sync' }, FEB30), { name: 'Crate CI results', state: live, dataAt: T, age: AGE_UNAVAILABLE });
+});
+
+test('loadExternal: a non-synced crate-CI source is published as a degradation (since = the fetch instant); a synced one is not', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'status-ci-'));
+  try {
+    const run = (crateCi?: { source: 'sync' | 'cache' | 'none'; reason: string | null; snapshotAt: string | null }) =>
+      loadExternal({ fetcher: fixtureFetcher({}), cacheDir: null, fetchClock: () => new Date(Date.parse(T)), crateCi });
+    const only = (e: Awaited<ReturnType<typeof run>>) => e.degraded.filter((d) => d.feature === 'crate-ci');
+    assert.deepEqual(only(await run()), []);
+    assert.deepEqual(only(await run({ source: 'sync', reason: null, snapshotAt: T })), []);
+    assert.deepEqual(only(await run({ source: 'none', reason: 'no synced results tree', snapshotAt: null })),
+      [{ feature: 'crate-ci', reason: 'results branch unavailable (no synced results tree); no earlier copy, pages show no CI data', since: T }]);
+    assert.deepEqual(only(await run({ source: 'cache', reason: 'x', snapshotAt: plus(-D) })),
+      [{ feature: 'crate-ci', reason: `results branch unavailable (x); showing the last good copy from ${plus(-D)}`, since: T }]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

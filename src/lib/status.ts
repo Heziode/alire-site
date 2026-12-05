@@ -98,3 +98,19 @@ export function installRow(i: InstallInput, checkedAt: string): SourceRow {
 }
 
 export const dateText = (iso: string | null) => (iso === null ? 'none' : humanUtc(iso));
+
+export interface CrateCiInput {
+  snapshot_at: string | null;
+  source: 'sync' | 'cache' | 'none';
+}
+
+/**
+ * Crate-CI results: the snapshot date is the commit date of the results branch head (its own time), age = how old that
+ * snapshot was when this build fetched. "cache" = last good copy of an earlier build; "none" = no data at all.
+ */
+export function crateCiRow(c: CrateCiInput, checkedAt: string): SourceRow {
+  const name = 'Crate CI results';
+  if (c.source === 'none' || c.snapshot_at === null) return { name, state: 'Unavailable: the results branch of alire-crates-ci could not be read and no earlier copy exists; pages show no CI data', dataAt: null, age: null };
+  if (c.source === 'cache') return dated(name, 'Last good copy kept from an earlier build (the results branch could not be read)', c.snapshot_at, checkedAt);
+  return dated(name, 'Results branch of alire-crates-ci synced for this build (unsigned, published by crate-CI)', c.snapshot_at, checkedAt);
+}

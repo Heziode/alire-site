@@ -62,7 +62,7 @@ test.describe('no JavaScript', () => {
   test('every build-time figure is in the HTML; the page ships no script of its own', async ({ page }) => {
     await page.goto(FIX + 'status.html');
     const rows = page.locator('main tbody tr');
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
     // the index head commit is newer than the fixture's pinned fetch instant: an explicit unavailable state, not a made-up age
     await expect(rows.nth(0)).toContainText('Alire index');
     await expect(rows.nth(0).locator('td').nth(2)).toHaveText('unavailable (date invalid or in the future)');
@@ -72,6 +72,9 @@ test.describe('no JavaScript', () => {
     await expect(rows.nth(1).locator('td').nth(2)).toHaveText('less than 1 min');
     await expect(rows.nth(2)).toContainText('alr releases');
     await expect(rows.nth(2).locator('time')).toHaveAttribute('datetime', FETCHED_AT);
+    await expect(rows.nth(3)).toContainText('Crate CI results');
+    await expect(rows.nth(3).locator('time')).toHaveAttribute('datetime', '2026-01-05T00:00:00Z'); // tests/fixtures/crates-ci/make.mjs SNAPSHOT_AT
+    await expect(rows.nth(3).locator('td').nth(2)).toHaveText('2 d');
     await expect(page.getByTestId('status-alerts')).toContainText('Not available');
     await expect(page.getByTestId('status-operators')).toContainText('Not available');
     // only the sitewide scripts: the inline theme bootstrap and assets/site.js

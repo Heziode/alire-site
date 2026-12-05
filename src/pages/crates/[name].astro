@@ -15,6 +15,8 @@ import Toolchain from '../../components/crate/Toolchain.astro';
 import Tombstone from '../../components/crate/Tombstone.astro';
 import UsedBy from '../../components/crate/UsedBy.astro';
 import dependentsData from '../../generated/dependents.json';
+import ciData from '../../generated/ci.json';
+import CiSummary from '../../components/crate/CiSummary.astro';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
 export function getStaticPaths() {
@@ -62,6 +64,8 @@ const executables: string[] = c.executables ?? [];
 const projectFiles: string[] = Array.isArray(latest?.extra?.['project-files']) ? latest.extra['project-files'] : [];
 const latestDate = latest ? releaseDate(latest.added_on) : null;
 const indexedSince = c.name ? releaseDate(c.indexed_since ?? null) : null;
+const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
+const latestCi = latest ? ci.crates[c.name]?.[latest.version] : undefined;
 const typeLabel = variant === 'toolchain' ? 'toolchain' : variant === 'system' ? 'system package' : executables.length > 0 ? 'executable' : 'library';
 const title = tombstone ? `${tombstone.name} (removed) — Alire` : c.version ? `${c.name} ${c.version} — Alire` : `${c.name} — Alire`;
 const description = tombstone ? `${tombstone.name} was removed from the Alire index` : c.description ?? `The ${c.name} crate in the Alire index`;
@@ -131,6 +135,8 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           </p>
         </section>
       )}
+
+      {latest && variant !== 'system' && <CiSummary crate={c.name} version={latest.version} cells={latestCi} snapshotAt={ci.snapshot_at} href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html#ci`} />}
 
       {c.dependencies.length > 0 || variant === 'source' ? (
         <section aria-labelledby="deps" class="mb-8">

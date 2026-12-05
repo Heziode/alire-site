@@ -12,6 +12,7 @@ import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
+import { CACHE_FILE, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cloneDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
@@ -51,7 +52,15 @@ const fetcher: Fetcher = fixtureMod ? fixtureFetcher(fixtureMod.default) : httpF
 const cacheDir = fixture ? null : resolve(root, process.env.ALIRE_CACHE_DIR ?? '../.cache/external');
 // The pending fetch instant is an INPUT (snapshot_at, age bands): wall clock when live, pinned in fixture mode.
 const fetchClock = pendingFetchClock({ fixture: fixtureMod !== null, env: process.env.PENDING_FETCHED_AT, fixtureFetchedAt: fixtureMod?.FETCHED_AT });
-const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, cacheDir, fetchClock });
+// Crate-CI results: the synced results branch (scripts/sync-crates-ci.sh) -> else the last good copy -> else none. Never fails the
+// build: every skipped entry is a warning (the first CI_WARN_LIMIT are printed, the rest counted), every degradation is published.
+const ciDir = resolve(root, process.env.ALIRE_CRATES_CI_DIR ?? '../.cache/alire-crates-ci');
+const ciWarnings: string[] = [];
+const ciLoad = loadCrateCi({ dir: ciDir, cachePath: cacheDir && join(cacheDir, CACHE_FILE), warn: (m) => ciWarnings.push(m) });
+const CI_WARN_LIMIT = 20;
+for (const m of ciWarnings.slice(0, CI_WARN_LIMIT)) console.warn(`build-data: ${m}`);
+if (ciWarnings.length > CI_WARN_LIMIT) console.warn(`build-data: crate-ci: ... and ${ciWarnings.length - CI_WARN_LIMIT} more warning(s) (${ciLoad.skipped} entries skipped in total)`);
+const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, cacheDir, fetchClock, crateCi: { source: ciLoad.source, reason: ciLoad.reason, snapshotAt: ciLoad.snapshot?.snapshot_at ?? null } });
 
 const out = buildOutputs(crates, git, {
   tombstones,
@@ -61,6 +70,9 @@ const out = buildOutputs(crates, git, {
 // Releases: pages (src/generated/releases.json), /api/v1/releases.json and /feeds/releases.xml, all from the same records.
 const releases = buildReleases(manifests, history.adds);
 out.api.set('releases.json', releasesJson(releases));
+const ci = ciOutputs(ciLoad, crates, toJson);
+for (const [k, v] of ci.api) out.api.set(k, v);
+if (ci.dropped > 0) console.warn(`build-data: crate-ci: ${ci.dropped} result(s) belong to releases that are not in the index and are not published`);
 const feed = releasesFeed(releases);
 if (feed.skippedUndated > 0) console.warn(`build-data: ${feed.skippedUndated} release(s) without a known date are not in feeds/releases.xml (older than the index history window)`);
 
@@ -86,10 +98,13 @@ writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'dependents.json'), toJson(out.dependentsJson));
 writeFileSync(join(gen, 'releases.json'), toJson(releases));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
+writeFileSync(join(gen, 'ci.json'), toJson(ci.pages));
+writeFileSync(join(gen, 'ci-meta.json'), toJson(ci.meta));
 writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
 writeFileSync(join(gen, 'install.json'), toJson(ext.install));
 writeFileSync(join(gen, 'pending.json'), toJson({ snapshot: ext.pending.snapshot, status: ext.pending.status, checked_at: ext.pending.checked_at, stale: ext.pending.stale }));
 // degraded.json: for the ops alert job (reads it after the build). Not under public/: `since` may carry the build time.
 writeFileSync(join(gen, 'degraded.json'), toJson({ degraded: ext.degraded }));
 for (const d of ext.degraded) console.warn(`build-data: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
+console.log(`build-data: crate-ci ${ci.meta.source} snapshot ${ci.meta.snapshot_at ?? 'none'}, ${Object.keys(ci.pages.crates).length} crates with results`);
 console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}, index_synced_at ${sync.at} (${sync.method})`);

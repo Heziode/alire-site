@@ -1,10 +1,13 @@
 // Test infrastructure (run by `npm run test:e2e` via the pretest hook): builds a SECOND copy of the site into
 // .fixture-build/dist whose config/tombstones.toml is tests/fixtures/tombstones.toml. The real index has no removed
 // crate, so this is the only way to render and exercise real tombstone pages in a browser. Nothing here ships.
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readIndex } from './lib/manifest.mts';
+import { buildCrates } from './lib/model.mts';
+import { writeCiFixture } from '../tests/fixtures/crates-ci/make.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.fixture-build');
@@ -25,6 +28,16 @@ for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated'])
 
 // node_modules is resolved from the parent directory (site/node_modules).
 // External data comes from the fixture route table (hostile PR fields, look-alike download URLs), never the network.
-const env = { ...process.env, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index'), ALIRE_DOCS_DIR: resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs') };
+// Crate-CI results: a synthetic tree (tests/fixtures/crates-ci/make.mjs) for three releases picked from whatever the live index holds
+// (the first three crates, in name order, that have a release): no live crate is named anywhere. The picks are written to
+// .fixture-build/ci-fixture.json for tests/e2e/crate-ci.spec.ts.
+const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
+const withRelease = buildCrates(readIndex(join(indexDir, 'index'))).filter((c) => c.versions.length > 0);
+if (withRelease.length < 3) throw new Error('crate-CI fixture: the index needs at least 3 crates with a release');
+const [recent, staleOnly, none] = withRelease.slice(0, 3).map((c) => ({ name: c.name, version: c.versions[0].version }));
+const ciDir = join(out, 'crates-ci');
+const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none });
+writeFileSync(join(out, 'ci-fixture.json'), JSON.stringify({ recent, staleOnly, none, snapshotAt }) + '\n');
+const env = { ...process.env, ALIRE_CRATES_CI_DIR: ciDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index'), ALIRE_DOCS_DIR: resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs') };
 execFileSync('npm', ['run', 'build'], { cwd: out, env, stdio: ['ignore', 'ignore', 'inherit'] });
 console.log(`[build-fixture] ${join(out, 'dist')} built with fixture tombstones`);

@@ -152,6 +152,50 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
   too; maintainers/authors changes show names + buttons. A version named `index` is refused at build time (it would be the stub). `cacheKey` in
   releases.json lets consumers detect a changed manifest.
 
+## Crate-CI results (`results` branch of alire-project/alire-crates-ci)
+Source of the GNAT x OS x distro matrix on crate and release pages (increment 3). Read-only, no token. Everything below that is not marked
+"observed" is the site's own rule; the code is `scripts/lib/crate-ci.mts` (parser, loader, outputs), `src/lib/ci.ts` (status vocabulary, staleness,
+matrix model), `src/components/crate/CiMatrix.astro` / `CiSummary.astro`, `scripts/sync-crates-ci.sh`.
+
+**Observed format** (shallow clone of the branch, 2026-12-05; a dated observation, not an invariant: no test depends on any figure here):
+* One file per (crate, release, OS, distro, GNAT): `status/<first 2 letters of the crate>/<crate>/<version>/<platform>/<distro>/gnat=<gnat>/<crate>-<version>.yaml`
+  (7 path segments under `status/`), next to a raw log `<same name>.yaml.log`. The branch also carries the crate-CI scaffolding (Jekyll site sources, python scripts) and is
+  about 1.9 GB checked out, half of it logs; the site never reads the logs. 56 999 `.yaml` files, head `fe7871a6` committed 2026-12-05T13:04:08Z.
+* Encoding of the three axes, all in the path AND repeated in the file: GNAT = the `gnat=<version>` directory (`14.2.1`, `15.1.2`, ...); OS = `platform` (`linux`, `macos`, `windows`);
+  distro = `distro` (`ubuntu-24.04`, `fedora-40`, `darwin-25.4.0`, `mingw64_nt-10.0-26100`, rolling `arch-20250824.0.410029`, ...). So a row of the matrix is an (OS, distro) pair.
+* File = flat YAML, top-level keys (alphabetical): `badge`, `badge_color` (optional), `crate`, `creation_timestamp` (epoch float), `distro`, `duration` (seconds), `gnat`,
+  `last_attempt`, `log` (a long list of strings: the captured `alr` output, can hold maintainer addresses), `platform`, `status`, `version`.
+* `status` values observed: `success`, `failing`, `missing-dependencies`, `unavailable`, `untested`, `alr-error`, `internal-ci-error`.
+* Date field: `last_attempt` = when the test ran, `YYYY-MM-DD HH:MM:SS.ffffff+00:00` (always UTC in the data), or the literal `never` for every `untested` file. `creation_timestamp` is the
+  creation of the record, not a test date, and is not used. There is no per-file commit date: the date of the DATA (snapshot) is the committer date of the branch head.
+
+**Parser rules** (`parseEntry`). The path is the key; the file must agree with it (`crate`, `version`, `platform`, `distro`, `gnat`), else the entry is skipped. Only top-level `key: value` lines are
+read (log lines are indented list items; the `.yaml.log` files are never opened). Skipped, each with a build warning naming the path and the reason (the first 20 are printed, the rest counted):
+unexpected path depth, a directory that is not `gnat=<v>`, a file name other than `<crate>-<version>.yaml`, a field that disagrees with the path or is missing, an unknown `status`, a tested entry whose
+`last_attempt` is missing, impossible (`2026-02-30`, checked with `isIsoSeconds`), not UTC, or after the snapshot, and any other file under `status/`. An `untested` entry needs no date (its `last_attempt` is ignored).
+A tree where entries exist but none parses is treated as unusable (a format change must not look like "no results").
+
+**Snapshot date and staleness.** `scripts/sync-crates-ci.sh <dir>` (shallow, `--filter=blob:none`, sparse `status/**/*.yaml`; about 1 GB on disk, 20-30 s) writes `<dir>/.alire-ci-snapshot-at` = the
+committer date of the fetched head (RFC 3339 UTC seconds). A cell is **stale** ("No recent data") when its `last_attempt` is more than `STALE_AFTER_DAYS` = 90 days before the snapshot date;
+exactly 90 days is still recent. Ages are differences between two data dates, never the build clock, so the pages are deterministic (`test:determinism` reads the same tree in both builds).
+A tree without a valid marker is unusable.
+
+**Degradation** (same policy as install / pending): synced tree -> else the last good copy `../.cache/external/crate-ci.json` (compact rows, dated by its own `snapshot_at`; restored by the
+`build.yml` cache) -> else none. Pages then say "No recent CI data for <crate> <version>." and keep their other chips; `/status.html` has a "Crate CI results" row (snapshot date, age when fetched) and
+`degraded.json` / `meta.json` get a `crate-ci` entry when the source is not the synced tree. The sync step of `build.yml` is non-fatal (`|| echo ::warning::`).
+
+**Endpoints** (written by the data step, before HTML):
+* `/api/v1/ci.json`: `{schema_version, source ("sync" | "cache" | "none"), snapshot_at (null when none), stale_after_days (90), notice, crates_with_results, releases_with_results, results}`.
+  `notice` = the "unsigned, published by crate-CI" mention and the false-positive caveat shown on the pages.
+* `/api/v1/ci/<crate>.json` (only crates that have at least one result for a release of the index): `{schema_version, crate, snapshot_at, stale_after_days, notice, releases[] {version, results[]
+  {gnat, os, distro, status, tested_at (null for untested), stale}}}`, releases in index order (newest first), results ordered by OS, distro, GNAT. Results of releases that are not in the index are not
+  published (counted in a build warning). `/api/v1/crates/<crate>.json` and `/badges/**` are unchanged.
+* `src/generated/ci.json` (pages' input: crate -> version -> `[gnat, os, distro, status, at]`) and `src/generated/ci-meta.json` (`{snapshot_at, source}`, read by /status.html) are not published.
+
+**Pages.** Release page: "Crate-CI results" section with the matrix (columns GNAT ascending, rows OS then distro; every cell shows a status word + decorative glyph and its date; stale cells read "No recent data"
+with the old result and date; absent combinations are an explicit empty cell), the unsigned/false-positive mention and the snapshot date. Crate page: the latest release's summary and a link to its release
+page. No JS; the scrollable matrix is a focusable `role="region"`.
+
 ## Assumptions (UNSPECIFIED in docs)
 * Field names/shape of crate JSON, index.json, tags.json, stats.json, search-index.json (docs 02/03 are absent).
 * `meta.json`: doc 11 names the fields but not the keys of `counts`/`methods`, the meaning of `served_revision` (taken = index commit) or the

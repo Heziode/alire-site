@@ -10,9 +10,10 @@ import index from '../generated/index.json';
 import install from '../generated/install.json';
 import pending from '../generated/pending.json';
 import degradedFile from '../generated/degraded.json';
+import ciMeta from '../generated/ci-meta.json';
 import { rootPrefix } from '../lib/paths';
 import { humanUtc } from '../lib/pending';
-import { indexRow, installRow, pendingRow, type InstallInput, type PendingInput } from '../lib/status';
+import { crateCiRow, indexRow, installRow, pendingRow, type CrateCiInput, type InstallInput, type PendingInput } from '../lib/status';
 
 const r = rootPrefix(Astro.url.pathname);
 const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
@@ -21,10 +22,11 @@ const rows = [
   indexRow(index.index_branch, index.generated_at, p.checked_at),
   pendingRow(p),
   installRow(install as unknown as InstallInput, p.checked_at),
+  crateCiRow(ciMeta as CrateCiInput, p.checked_at),
 ];
 const degraded = (degradedFile as { degraded: { feature: string; reason: string; since: string }[] }).degraded;
 ---
-<Base title="Status — Alire" description="How fresh the data on this site is: index, pending submissions and alr releases." wide>
+<Base title="Status — Alire" description="How fresh the data on this site is: index, pending submissions, alr releases and crate-CI results." wide>
   <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Site status</h1>
   <p class="mb-6">How current the data on this site is. When this site was built and when the index was last synced are in the footer of every page and in <a class={link} href={`${r}api/v1/meta.json`}>meta.json</a>.</p>
 
@@ -68,7 +70,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
         </tbody>
       </table>
     </div>
-    <p class="mt-2 text-sm">See <a class={link} href={`${r}publish/pending.html`}>pending submissions</a> and <a class={link} href={`${r}install.html`}>install</a>.</p>
+    <p class="mt-2 text-sm">See <a class={link} href={`${r}publish/pending.html`}>pending submissions</a>, <a class={link} href={`${r}install.html`}>install</a> and the <a class={link} href={`${r}api/v1/ci.json`}>crate-CI summary</a> (JSON).</p>
   </section>
 
   <section aria-labelledby="st-degraded" class="mb-8">

@@ -12,7 +12,7 @@
     "preview": "astro preview",
     "test:unit": "node --test \"tests/unit/**/*.test.mts\"",
     "check": "node --check scripts/build-data.mts",
-    "test:legacy": "node --test --test-concurrency=1 \"tests/legacy/**/*.test.mts\"",
+    "test:legacy": "node --test \"tests/legacy/**/*.test.mts\"",
     "pretest:e2e": "node scripts/build-fixture.mjs",
     "test:e2e": "playwright test",
     "test:gates": "npm run test:unit && npm run test:legacy && npm run test:e2e"

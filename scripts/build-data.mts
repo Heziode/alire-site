@@ -14,7 +14,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cloneDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
 
 // Build time. BUILT_AT (RFC 3339) pins it for reproducible runs and tests. Like every wall-clock value
-// (index_synced_at too) it is written to api/v1/meta.json ONLY: HTML, other JSON and badges never carry it (F1).
+// (index_synced_at too) it is written to api/v1/meta.json and to src/generated/freshness.json, which only the HTML
+// footer's <time data-volatile> elements read (D15). Other JSON, badges, CSS and JS never carry it.
 const builtAt = process.env.BUILT_AT ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(builtAt) || Number.isNaN(Date.parse(builtAt))) {
   throw new Error(`BUILT_AT must be RFC 3339 UTC with seconds (YYYY-MM-DDTHH:MM:SSZ), got ${JSON.stringify(builtAt)}`);
@@ -35,7 +36,7 @@ const history = readHistory(cloneDir, git.shallow);
 applyReleaseDates(crates, history.adds);
 const tombstones = buildTombstones(history, new Set(crates.map((c) => c.name)), readTombstoneOverrides(join(root, 'config/tombstones.toml')));
 
-const sync = readIndexSync(cloneDir, builtAt);
+const sync = readIndexSync(cloneDir);
 let generatorCommit: string | null = null;
 try { generatorCommit = runGit(root, ['rev-parse', 'HEAD']); } catch { /* not a git checkout: unknown, never invented */ }
 const out = buildOutputs(crates, git, {
@@ -60,4 +61,5 @@ writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
+writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
 console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}, index_synced_at ${sync.at} (${sync.method})`);

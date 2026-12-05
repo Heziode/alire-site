@@ -172,7 +172,7 @@ test('outputs: tombstones.json, "removed" badge in the live byte format, purge f
     const crates = buildCrates(readIndex(join(repo, 'index'))); // HEAD: bb_two is gone
     const tombs = buildTombstones(readHistory(repo, new Set()), new Set(crates.map((c) => c.name)), []);
     const git = { commit: 'a'.repeat(40), committed_at: D4, branch: 'stable-1.4.0' };
-    const o = buildOutputs(crates, git, { tombstones: tombs, meta: { builtAt: '2026-12-05T00:00:00Z', indexSyncedAt: '2026-12-05T00:00:00Z', indexSyncedMethod: 'build-clock', generatorCommit: null } });
+    const o = buildOutputs(crates, git, { tombstones: tombs, meta: { builtAt: '2026-12-05T00:00:00Z', indexSyncedAt: '2026-12-05T00:00:00Z', indexSyncedMethod: 'marker', generatorCommit: null } });
 
     const tj = JSON.parse(o.api.get('tombstones.json')!);
     assert.deepEqual(Object.keys(tj), ['schema_version', 'incidents_url', 'tombstones']);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeVolatile } from '../support/volatile.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -227,7 +228,7 @@ test('pagination without JS: crates.html = page 1 (50), crates/page-N.html hold 
   assert.deepEqual(seen, [...seen].sort(), 'pages follow A-Z order');
 });
 
-test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear in meta.json and nowhere else in dist/', () => {
+test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the HTML footer <time data-volatile> (D15)', () => {
   const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8'));
   assert.deepEqual(Object.keys(meta), [
     'schema_version', 'index_branch', 'index_commit', 'index_synced_at', 'alr_release', 'alr_release_at', 'docs_coverage_at', 'pr_list_at',
@@ -238,9 +239,13 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   assert.equal(meta.counts.crates, names.length);
   // 1a has no crate-CI evidence: unverified, and expires_at is NOT derived from the build time
   assert.deepEqual([meta.last_matching_check_at, meta.expires_at, meta.eligibility], [null, null, 'unverified']);
-  for (const k of ['index_synced_at', 'built_at']) assert.match(meta[k], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/, k);
-  assert.ok(Date.parse(meta.index_synced_at) <= Date.parse(meta.built_at), 'synced before (or when) built');
-  assert.match(meta.methods.index_synced_at, /^(fetch-head-mtime|head-reflog|build-clock)$/);
+  assert.match(meta.built_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  assert.match(meta.methods.index_synced_at, /^(marker|fetch-head-mtime|unknown)$/);
+  if (meta.methods.index_synced_at === 'unknown') assert.equal(meta.index_synced_at, null, 'no evidence -> null');
+  else {
+    assert.match(meta.index_synced_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    assert.ok(Date.parse(meta.index_synced_at) <= Date.parse(meta.built_at), 'synced before (or when) built');
+  }
   const tomb = JSON.parse(readFileSync(join(dist, 'api/v1/tombstones.json'), 'utf8'));
   assert.deepEqual(Object.keys(tomb), ['schema_version', 'incidents_url', 'tombstones']);
   assert.ok(Array.isArray(tomb.tombstones));
@@ -252,8 +257,19 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   const hits: string[] = [];
   for (const f of walk(dist)) {
     if (f === join(dist, 'api/v1/meta.json') || !/\.(html|json|js|css|txt|xml)$|_headers$/.test(f)) continue;
-    const text = readFileSync(f, 'utf8');
-    for (const k of ['built_at', 'index_synced_at']) if (text.includes(meta[k])) hits.push(`${f.slice(dist.length)}: ${k}`);
+    let text = readFileSync(f, 'utf8');
+    if (f.endsWith('.html')) {
+      const n = normalizeVolatile(text);
+      // every page with the site footer carries the built time (+ the sync time when known); stubs carry none
+      if (text.includes('data-freshness')) {
+        assert.equal(n.count, meta.index_synced_at ? 2 : 1, f);
+        assert.ok(text.includes(`<time datetime="${meta.built_at}" data-volatile="built">${meta.built_at}</time>`), `${f}: absolute built time`);
+        if (meta.index_synced_at) assert.ok(text.includes(`<time datetime="${meta.index_synced_at}" data-volatile="synced">${meta.index_synced_at}</time>`), `${f}: absolute sync time`);
+        else assert.ok(text.includes('Index sync time unknown'), f);
+      } else assert.equal(n.count, 0, f);
+      text = n.html;
+    }
+    for (const k of ['built_at', 'index_synced_at']) if (meta[k] && text.includes(meta[k])) hits.push(`${f.slice(dist.length)}: ${k}`);
   }
   assert.deepEqual(hits, []);
 });

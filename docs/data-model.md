@@ -78,10 +78,8 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 ## Other endpoints
 * `/api/v1/meta.json` = doc 11 BuildMeta (11:228-232), fields in that order, timestamps RFC 3339 UTC seconds:
   * `schema_version` "1.0"; `index_branch`; `index_commit` (index HEAD sha).
-  * `index_synced_at`: when the index clone was last synced with its remote, NOT the index commit date. Rule (`scripts/lib/git.mts`
-    `readIndexSync`), first that applies: mtime of the clone's `FETCH_HEAD` (any `git fetch`/`pull`, even an empty one) -> `methods.index_synced_at`
-    = `fetch-head-mtime`; else the timestamp of the newest `logs/HEAD` reflog entry (a fresh `git clone` writes no FETCH_HEAD) -> `head-reflog`;
-    else the data step's own clock (= `built_at`) -> `build-clock`.
+  * `index_synced_at`: when the index clone was last synced with its remote, NOT the index commit date. Evidence only (D15), see
+    "Index sync time" below; `null` when there is none (`methods.index_synced_at` = `marker` | `fetch-head-mtime` | `unknown`).
   * `alr_release`, `alr_release_at`, `docs_coverage_at`, `pr_list_at`: always `null` in 1a (alr releases API, docs list and pending-PR list are not
     wired, D14). `null` = "source not wired", never an invented value.
   * `built_at`: build time (env `BUILT_AT` pins it for reproducible runs/tests). `generator_commit`: HEAD of this repository (`null` if not a git checkout).
@@ -91,9 +89,18 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     evidence). `expires_at` = `last_matching_check_at` + 48 h (11:231), hence `null` when there is no check: it is NEVER derived from `built_at`.
     `eligibility` (11:232): `unverified` when there is no matching check, else `current` while `built_at` < `expires_at`, else `expired`
     (`snapshotEligibility` in `scripts/lib/emit.mts`). 1a always emits `null, null, "unverified"`.
-  * Wall-clock values (`built_at`, `index_synced_at`) live in meta.json ONLY: two builds of the same index revision are byte-identical in all of
-    `dist/` except `api/v1/meta.json` (`tests/legacy/determinism.test.mts` rebuilds with another `BUILT_AT` and diffs every file;
-    `tests/unit/freshness.test.mts` checks the data step).
+  * Wall-clock values (`built_at`, `index_synced_at`) live in meta.json and, in HTML, only in the footer's `<time data-volatile>` elements
+    (D15). Two builds of the same index revision are byte-identical in all of `dist/` except `api/v1/meta.json` and those elements:
+    `tests/legacy/determinism.test.mts` rebuilds into `ALIRE_OUT_DIR=.determinism-build/dist` with another `BUILT_AT` (dist/ is never
+    touched), normalizes `<time ... data-volatile ...>…</time>` strictly (`tests/support/volatile.mjs`: the element count must match) and
+    compares every other byte; `tests/unit/freshness.test.mts` checks the data step.
+* **Index sync time** (`index_synced_at`, `scripts/lib/git.mts` `readIndexSync`), first that applies:
+  1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> <depth> [url]` after a
+     successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.
+     A malformed marker fails the build. CI (`.github/workflows/ci.yml`) syncs the index with this script.
+  2. mtime of the clone's `FETCH_HEAD` (any `git fetch`/`pull`, even an empty one) -> `fetch-head-mtime`.
+  3. otherwise `null` -> `unknown`; the footer then reads "Index sync time unknown". The reflog and the build clock are NOT used: neither
+     proves a sync happened.
 * `/api/v1/index.json`: `schema_version, generated_at` (index HEAD commit date, not wall clock), `index_commit`, `index_branch`,
   `crate_count`, `crates[] {name, version, description, tags, logins}` sorted by name.
 * `/api/v1/tags.json`: `{tag: count}` (count of crates whose latest release has the tag), code-point order (JS places integer-like keys first).
@@ -113,12 +120,13 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 * Dependency `condition` representation and `extra` raw preservation.
 
 ## Freshness, legacy URLs, pagination, history (site behaviour)
-* **Footer/banner**: the HTML footer reads "Index at <index commit ISO> (<short sha>)" (deterministic; no wall-clock value in any page).
-  `public/assets/site.js` fetches `api/v1/meta.json` page-relatively (`<body data-root>` = the page's relative root, e.g. `../`) and appends
-  " · synced <rel> · built <rel>" (`<time>` elements, absolute time in `title`), then shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured
-  from meta.json `built_at` (doc 11:347, criterion 5: "Setting built_at back 40 h ... shows the amber banner"). `config/thresholds.toml` holds the
-  contract keys; the two banner constants in site.js are mirrored from it and a unit test fails if they diverge. No JS, or meta.json missing /
-  unparsable / with bad timestamps: absolute commit date only, no banner, no console error (`tests/e2e/freshness.spec.ts`).
+* **Footer/banner** (doc 11:235, D15): the HTML footer reads "Index synced <ISO> (<short sha>) · built <ISO>" with ABSOLUTE times in
+  `<time datetime data-volatile="synced|built">` (from `src/generated/freshness.json`, written by the data step); without sync evidence,
+  "Index sync time unknown (<short sha>) · built <ISO>". That is the no-JS text. `public/assets/site.js` rewrites each valid time to relative
+  text (absolute kept in `title`) and shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured from the page's built time (doc 11:347,
+  criterion 5: "Setting built_at back 40 h ... shows the amber banner"); no fetch. `config/thresholds.toml` holds the contract keys; the two
+  banner constants in site.js are mirrored from it and a unit test fails if they diverge. A built time that is not RFC 3339 UTC seconds: text
+  left as is, no banner, no console error (`tests/e2e/freshness.spec.ts`).
 * **`/search/`** (and `/search/index.html`): hand-written `public/search/index.html`. An external script `assets/search-redirect.js` does
   `location.replace('../crates.html' + location.search + location.hash)` (keeps `q`, legacy `s`, `sort`); `<noscript><meta http-equiv=refresh content="0; url=../crates.html"></noscript>`
   covers no-JS (the query cannot survive without JS); a visible link always exists. A plain meta refresh would race the script and drop the query,

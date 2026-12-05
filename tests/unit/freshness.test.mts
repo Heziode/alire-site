@@ -1,17 +1,18 @@
 // meta.json, determinism, thresholds mirror, pagination helpers, release-date labels, page param.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import { buildOutputs, META_TTL_HOURS, snapshotEligibility, type MetaInput } from '../../scripts/lib/emit.mts';
-import { readIndexSync } from '../../scripts/lib/git.mts';
+import { readIndexSync, SYNC_MARKER } from '../../scripts/lib/git.mts';
 import { clampPage, pageItems, PAGE_SIZE, totalPages } from '../../src/lib/pagination.ts';
 import { releaseDate, MIGRATION_CUTOFF } from '../../src/lib/dates.ts';
 import { readPageParam, writeQueryParam, readQueryParam } from '../../src/lib/search/grammar.ts';
 import { real, root } from './helpers.mts';
+import { equalModuloVolatile, normalizeVolatile } from '../support/volatile.mjs';
 
 const git = { commit: 'b'.repeat(40), committed_at: '2026-12-04T01:13:55Z', branch: 'stable-1.4.0' };
 
@@ -50,6 +51,9 @@ test('meta.json = doc 11 BuildMeta (11:228-232): field order, types, nullability
   // generator commit unknown -> null; a matching check feeds expires_at/eligibility
   const m2 = JSON.parse(buildOutputs(crates, git, { meta: { ...metaIn('2026-12-05T10:00:00Z'), generatorCommit: null, lastMatchingCheckAt: '2026-12-05T08:00:00Z' } }).api.get('meta.json')!);
   assert.deepEqual([m2.generator_commit, m2.last_matching_check_at, m2.expires_at, m2.eligibility], [null, '2026-12-05T08:00:00Z', '2026-12-07T08:00:00Z', 'current']);
+  // no sync evidence -> index_synced_at null, method "unknown" (D15), never the build time
+  const m3 = JSON.parse(buildOutputs(crates, git, { meta: { ...metaIn('2026-12-05T10:00:00Z'), indexSyncedAt: null, indexSyncedMethod: 'unknown' } }).api.get('meta.json')!);
+  assert.deepEqual([m3.index_synced_at, m3.methods.index_synced_at, m3.built_at], [null, 'unknown', '2026-12-05T10:00:00Z']);
 });
 
 test('snapshotEligibility: unverified without a check; current strictly before check + 48 h; expired from then on', () => {
@@ -60,26 +64,88 @@ test('snapshotEligibility: unverified without a check; current strictly before c
   assert.throws(() => snapshotEligibility('yesterday', '2026-12-10T00:00:00Z'), /last_matching_check_at is not a date/);
 });
 
-test('readIndexSync: FETCH_HEAD mtime, else newest HEAD reflog entry, else the data-step clock', () => {
-  const repo = mkdtempSync(join(tmpdir(), 'sync-'));
+/** Temp git repo with one commit (and therefore a HEAD reflog). Never the real index clone. */
+function tempRepo(prefix: string) {
+  const repo = mkdtempSync(join(tmpdir(), prefix));
   const g = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z' } });
+  g('init', '-q', '-b', 'main');
+  g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+  return { repo, g };
+}
+
+test('readIndexSync (D15, evidence only): no marker and no FETCH_HEAD -> null/unknown, even with a HEAD reflog', () => {
+  const { repo } = tempRepo('sync-none-');
   try {
-    g('init', '-q', '-b', 'main');
-    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
-    const fallback = '2030-01-01T00:00:00Z';
-    // 2. reflog only (as after `git clone`): the reflog timestamp is the committer date given above
-    assert.deepEqual(readIndexSync(repo, fallback), { at: '2020-01-01T00:00:00Z', method: 'head-reflog' });
-    // 1. FETCH_HEAD present (any fetch, even an empty one): its mtime wins over the reflog
+    assert.ok(existsSync(join(repo, '.git/logs/HEAD')), 'reflog present: it must NOT be used as evidence');
+    assert.deepEqual(readIndexSync(repo), { at: null, method: 'unknown' });
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('readIndexSync: FETCH_HEAD present, no marker -> FETCH_HEAD mtime', () => {
+  const { repo } = tempRepo('sync-fh-');
+  try {
     const fh = join(repo, '.git/FETCH_HEAD');
     writeFileSync(fh, '');
-    const t = new Date('2026-12-04T12:34:56Z');
+    const t = new Date('2026-12-04T12:34:56.789Z');
     utimesSync(fh, t, t);
-    assert.deepEqual(readIndexSync(repo, fallback), { at: '2026-12-04T12:34:56Z', method: 'fetch-head-mtime' });
-    // 3. neither: the data step's own clock
-    rmSync(fh);
-    rmSync(join(repo, '.git/logs'), { recursive: true, force: true });
-    assert.deepEqual(readIndexSync(repo, fallback), { at: fallback, method: 'build-clock' });
+    assert.deepEqual(readIndexSync(repo), { at: '2026-12-04T12:34:56Z', method: 'fetch-head-mtime' });
   } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('readIndexSync: the .alire-synced-at marker wins over FETCH_HEAD; a malformed marker is an error', () => {
+  const { repo } = tempRepo('sync-marker-');
+  try {
+    const fh = join(repo, '.git/FETCH_HEAD');
+    writeFileSync(fh, '');
+    utimesSync(fh, new Date('2026-12-04T12:34:56Z'), new Date('2026-12-04T12:34:56Z'));
+    writeFileSync(join(repo, SYNC_MARKER), '2026-12-05T01:02:03Z\n');
+    assert.deepEqual(readIndexSync(repo), { at: '2026-12-05T01:02:03Z', method: 'marker' });
+    for (const bad of ['', 'yesterday', '2026-12-05T01:02:03+01:00', '2026-12-05T01:02:03.5Z', '2026-13-45T01:02:03Z']) {
+      writeFileSync(join(repo, SYNC_MARKER), bad);
+      assert.throws(() => readIndexSync(repo), /\.alire-synced-at must hold one RFC 3339 UTC timestamp/, JSON.stringify(bad));
+    }
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('scripts/sync-index.sh: clone then fetch write the marker; a failed sync keeps the previous marker; bad args exit 2', () => {
+  const { repo: src } = tempRepo('sync-src-');
+  const work = mkdtempSync(join(tmpdir(), 'sync-dst-'));
+  const dst = join(work, 'clone');
+  const script = join(root, 'scripts/sync-index.sh');
+  const run = (...args: string[]) => spawnSync(script, args, { encoding: 'utf8' });
+  try {
+    const before = Date.now() - 1000;
+    const r1 = run(dst, 'main', '5', `file://${src}`);
+    assert.equal(r1.status, 0, r1.stderr);
+    const s1 = readIndexSync(dst);
+    assert.equal(s1.method, 'marker');
+    assert.ok(Date.parse(s1.at!) >= Math.floor(before / 1000) * 1000 && Date.parse(s1.at!) <= Date.now(), s1.at!);
+    assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dst, encoding: 'utf8' }), '', 'marker excluded from the clone status');
+    // existing clone: fetch path, marker rewritten
+    writeFileSync(join(dst, SYNC_MARKER), '2001-01-01T00:00:00Z\n');
+    const r2 = run(dst, 'main', '5', `file://${src}`);
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.notEqual(readIndexSync(dst).at, '2001-01-01T00:00:00Z');
+    // failed fetch (unknown branch): non-zero exit, previous marker untouched (never claims a sync that failed)
+    writeFileSync(join(dst, SYNC_MARKER), '2001-01-01T00:00:00Z\n');
+    const r3 = run(dst, 'no-such-branch', '5', `file://${src}`);
+    assert.notEqual(r3.status, 0);
+    assert.deepEqual(readIndexSync(dst), { at: '2001-01-01T00:00:00Z', method: 'marker' });
+    for (const args of [[dst, 'main'], [dst, 'main', '0'], [dst, 'main', 'x5']]) assert.equal(run(...args).status, 2, args.join(' '));
+  } finally {
+    rmSync(src, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('volatile normalizer (determinism test): strips only <time data-volatile>; strict on counts and stray markers', () => {
+  const page = (b: string, extra = '') => `<p data-freshness>Index synced <time datetime="${b}" data-volatile="synced">${b}</time> (abc1234) · built <time datetime="${b}" data-volatile="built">${b}</time>${extra}</p>`;
+  assert.equal(normalizeVolatile(page('2026-12-05T10:00:00Z')).count, 2);
+  assert.ok(equalModuloVolatile(page('2026-12-05T10:00:00Z'), page('2001-02-03T04:05:06Z')));
+  assert.ok(!equalModuloVolatile(page('2026-12-05T10:00:00Z', 'x'), page('2001-02-03T04:05:06Z')), 'a byte outside the elements still counts');
+  assert.ok(!equalModuloVolatile('<time datetime="2026-12-05T10:00:00Z">a</time>', '<time datetime="2001-02-03T04:05:06Z">a</time>'), 'unmarked <time> is not normalized');
+  assert.throws(() => equalModuloVolatile(page('2026-12-05T10:00:00Z'), 'Index sync time unknown (abc1234) · built <time datetime="x" data-volatile="built">x</time>'), /volatile <time> count differs: 2 vs 1/);
+  assert.throws(() => normalizeVolatile('<time data-volatile="built"><b>x</b></time>'), /1 occurrence\(s\) but 0 normalizable/);
 });
 
 test('determinism (data step): two builds with different built_at / index_synced_at differ ONLY in meta.json', () => {

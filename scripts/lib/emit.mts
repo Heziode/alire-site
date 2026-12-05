@@ -1,5 +1,5 @@
 import type { CrateRecord } from './model.mts';
-import type { IndexGitInfo } from './git.mts';
+import type { IndexGitInfo, SyncMethod } from './git.mts';
 import { badgeJson, removedBadgeJson } from './badge.mts';
 import { incidentsUrl, type Tombstone } from './tombstones.mts';
 
@@ -22,14 +22,15 @@ export interface Outputs {
 }
 
 /** How index_synced_at was obtained (scripts/lib/git.mts readIndexSync; docs/data-model.md "Other endpoints"). */
-export type SyncMethod = 'fetch-head-mtime' | 'head-reflog' | 'build-clock';
+export type { SyncMethod } from './git.mts';
 
-/** Wall-clock / provenance inputs of meta.json. They appear in meta.json and NOWHERE else in dist/ (F1). */
+/** Wall-clock / provenance inputs of meta.json. Besides meta.json, built_at and index_synced_at appear only in the
+ * HTML footer's `<time data-volatile>` elements (D15: no-JS absolute times), never in other JSON, badges, CSS or JS. */
 export interface MetaInput {
   /** Build time, RFC 3339 UTC seconds. */
   builtAt: string;
-  /** When the index clone was last synced with its remote (RFC 3339 UTC seconds), see SyncMethod. */
-  indexSyncedAt: string;
+  /** When the index clone was last synced with its remote (RFC 3339 UTC seconds); null without evidence. See SyncMethod. */
+  indexSyncedAt: string | null;
   indexSyncedMethod: SyncMethod;
   /** HEAD of the generator (site) repository, null when not determinable. */
   generatorCommit: string | null;

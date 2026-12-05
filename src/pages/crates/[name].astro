@@ -7,6 +7,8 @@ import tombstones from '../../generated/tombstones.json';
 import { renderMarkdown } from '../../lib/markdown';
 import { rootPrefix } from '../../lib/paths';
 import { releaseDate } from '../../lib/dates';
+import Parts from '../../components/crate/Parts.astro';
+import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
 import SystemPackages from '../../components/crate/SystemPackages.astro';
 import Toolchain from '../../components/crate/Toolchain.astro';
 import Tombstone from '../../components/crate/Tombstone.astro';
@@ -31,6 +33,9 @@ const known = new Set((crates as any[]).map((c) => c.name));
 const removed = new Set(tombstones.tombstones.map((t) => t.name));
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
 const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+// Manifest strings: text through <Parts text> (shared detector, addresses -> click-to-reveal), attributes masked (Base.astro
+// masks <title>/<meta>), and a URL or search link holding an address is not linked (its text goes through Parts instead).
+const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
 const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
 
 const c = crate ?? {};
@@ -66,17 +71,17 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
 ) : (
 <Base title={title} description={description} wide>
   <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant={variant}>
-    <div class="min-w-0">
+    <div class="min-w-0 lg:col-start-1 lg:row-start-1">
       <header class="mb-6">
         <p class="text-sm text-muted-foreground"><a class={LINK} href={`${r}crates.html`}>Crates</a> / {c.name}</p>
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
           {c.name}
           {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
           <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-crate-type>{typeLabel}</span>
-          {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx>{licenses}</span>}
+          {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><Parts text={licenses} /></span>}
           {c.uses_spark_declared && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-spark>Uses SPARK (declared)</span>}
         </h1>
-        {c.description && <p class="mt-2 text-lg" data-user-content>{c.description}</p>}
+        {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
       </header>
 
       {variant === 'source' && (
@@ -89,7 +94,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
             <pre class="rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr with {c.name}</code>
 <code class="prompt">alr get {c.name}</code></pre>
           )}
-          {executables.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+          {executables.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Executables: <span class="font-mono"><Parts text={executables.join(', ')} /></span></p>}
         </section>
       )}
 
@@ -103,7 +108,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         ) : (
           <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>
         )}
-        {origin?.readme_href && (
+        {linkable(origin?.readme_href) && (
           <p class="mt-3"><a class={LINK} data-user-link rel={USER_REL} href={origin.readme_href}>README at pinned commit ↗</a></p>
         )}
       </section>
@@ -113,8 +118,8 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           <h2 id="source" class="mb-2 text-lg font-bold">Source (pinned)</h2>
           <p>
             {origin.kind === 'git' && origin.commit
-              ? <>Git commit <code class="font-mono">{origin.commit.slice(0, 12)}</code></>
-              : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs">{origin.hashes[0]}</code></>}</>
+              ? <>Git commit <code class="font-mono"><Parts text={origin.commit.slice(0, 12)} /></code></>
+              : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs"><Parts text={origin.hashes[0]} /></code></>}</>
               : origin.kind === 'platform-specific' ? <>Per-platform origins (see the JSON)</>
               : <>Unpinned origin</>}
             {latestDate && latestDate.kind !== 'unknown' && <> · immutable since <time datetime={latestDate.iso}>{latestDate.text}</time></>}
@@ -129,10 +134,10 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
             <ul class="grid gap-1 sm:grid-cols-2">
               {c.dependencies.map((d: any) => (
                 <li class="font-mono text-sm">
-                  {known.has(d.name) || removed.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span>{d.name}</span>}
+                  {known.has(d.name) || removed.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span><Parts text={d.name} /></span>}
                   {removed.has(d.name) && <span class="font-sans text-xs text-muted-foreground"> (removed)</span>}
-                  {d.version && <span class="text-muted-foreground"> {d.version}</span>}
-                  {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when {condText(d.condition)})</span>}
+                  {d.version && <span class="text-muted-foreground"> <Parts text={d.version} /></span>}
+                  {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when <Parts text={condText(d.condition)} />)</span>}
                 </li>
               ))}
             </ul>
@@ -144,30 +149,11 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
 
       {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
 
-      {c.versions.length > 0 && (
-        <section aria-labelledby="versions" class="mb-8">
-          <h2 id="versions" class="mb-2 text-lg font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
-          <ul class="grid gap-1">
-            {c.versions.map((v: any) => {
-              const d = releaseDate(v.added_on);
-              return (
-                <li class="font-mono text-sm" data-release={v.version}>
-                  {v.version}
-                  {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
-                  {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
-                  <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>
-                  {v.origin?.source_href && <> · <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a></>}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
     </div>
 
-    <aside aria-label="Crate facts" class="min-w-0">
+    <aside aria-label="Crate facts" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono">{licenses}</dd></div>}
+        {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><Parts text={licenses} /></dd></div>}
         <div>
           <dt class="text-muted-foreground">Last updated</dt>
           <dd class="freshness">{c.last_modified
@@ -182,48 +168,73 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         )}
         {origin?.source_link && variant !== 'system' && (
           <div><dt class="text-muted-foreground">Repository</dt>
-            <dd>{origin.source_href
+            <dd>{linkable(origin.source_href) && !hasEmail(origin.repository ?? origin.url ?? '')
               ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={origin.source_href}>{origin.repository ?? origin.url}</a>
-              : <span class="break-all">{origin.repository ?? origin.url}</span>}
-              {origin.commit && <span class="block font-mono text-xs text-muted-foreground">@ {origin.commit.slice(0, 12)}</span>}</dd></div>
+              : <span class="break-all"><Parts text={origin.repository ?? origin.url} /></span>}
+              {origin.commit && <span class="block font-mono text-xs text-muted-foreground">@ <Parts text={origin.commit.slice(0, 12)} /></span>}</dd></div>
         )}
-        {c.website && <div><dt class="text-muted-foreground">Website</dt><dd>{c.website_href
+        {c.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(c.website_href) && !hasEmail(c.website)
           ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={c.website_href}>{c.website}</a>
-          : <span class="break-all">{c.website}</span>}</dd></div>}
+          : <span class="break-all"><Parts text={c.website} /></span>}</dd></div>}
         <div><dt class="text-muted-foreground">Documentation</dt><dd><a class={LINK} href={c.docs_url}>docs.ada.dev/{c.name}</a></dd></div>
         <div><dt class="text-muted-foreground">Maintainer count</dt><dd data-maintainer-count>{c.maintainer_count}</dd></div>
         {logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>
             <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (
-              <li><a class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a></li>
+              <li>{hasEmail(l) ? <span class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs"><Parts text={`@${l}`} /></span>
+                : <a class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a>}</li>
             ))}</ul></dd></div>
         )}
         {maintainers.length > 0 && (
           <div><dt class="text-muted-foreground">Contact</dt>
             <dd><ul class="grid gap-1">{maintainers.map((m) => (
               <li>
-                {m.name && <span>{m.name} </span>}
+                {m.name && <span><Parts text={m.name} /> </span>}
                 {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {m.name}</span> : null}</button>}
+                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
               </li>
             ))}</ul></dd></div>
         )}
         {authors.length > 0 && (
           <div><dt class="text-muted-foreground">Authors</dt>
-            <dd><ul class="grid gap-1">{authors.map((a) => <li>{a.name ?? 'Anonymous'}</li>)}</ul></dd></div>
+            <dd><ul class="grid gap-1">{authors.map((a) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
         )}
         {c.tags.length > 0 && (
           <div><dt class="text-muted-foreground">Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
-              <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={q('#' + t)}>#{t}</a></li>
+              <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
+                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={q('#' + t)}>#{t}</a>}</li>
             ))}</ul></dd></div>
         )}
-        {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono">{projectFiles.join(', ')}</dd></div>}
+        {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono"><Parts text={projectFiles.join(', ')} /></dd></div>}
         <div><dt class="text-muted-foreground">Data</dt>
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a> ·
-            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a></dd></div>
+            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a> ·
+            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
       </dl>
     </aside>
+
+    <!-- After the aside in the DOM on purpose: the long release list must not sit between the main column and the facts in the Tab
+         order (keyboard.spec.ts reaches "Show email" within 80 Tab stops). Same grid column (below the main column) on wide screens. -->
+  {c.versions.length > 0 && (
+    <section aria-labelledby="versions" class="mb-8 min-w-0 lg:col-start-1">
+      <h2 id="versions" class="mb-2 text-lg font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
+      <ul class="grid gap-1">
+        {c.versions.map((v: any) => {
+          const d = releaseDate(v.added_on);
+          return (
+            <li class="font-mono text-sm" data-release={v.version}>
+              <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
+              {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
+              {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
+              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>
+              {v.origin?.source_href && <> · <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a></>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )}
   </article>
 </Base>
 )}

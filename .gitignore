@@ -4,6 +4,7 @@ dist
 src/generated
 public/api
 public/badges
+public/feeds
 tests/artifacts
 test-results
 .fixture-build

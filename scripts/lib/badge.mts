@@ -19,3 +19,21 @@ export function badgeJson(crate: string, latestVersion: string | null): string {
 
 /** Badge of a crate removed from the index: identical byte format, message "removed" (11:217-219). */
 export const removedBadgeJson = (crate: string): string => badgeJson(crate, 'removed');
+
+export type CrateState = 'active' | 'removed';
+const STATE_COLOR: Record<CrateState, string> = { active: 'brightgreen', removed: 'lightgrey' };
+
+/**
+ * State badge at its own URL (/badges/<crate>/state.json), so /badges/<crate>.json keeps meaning "latest version".
+ * Same shields endpoint layout as badgeJson (same logo), `label` = crate name, `message` = the state.
+ * `active`: the crate is in the index. `removed`: it was deleted from the index (tombstone).
+ */
+export function stateBadgeJson(crate: string, state: CrateState): string {
+  return '{\n'
+    + '    "schemaVersion": 1,\n'
+    + `    "label": ${JSON.stringify(crate)},\n`
+    + `    "message": ${JSON.stringify(state)},\n`
+    + `    "logoSvg": ${JSON.stringify(LOGO)},\n`
+    + `    "color": ${JSON.stringify(STATE_COLOR[state])}\n`
+    + '}\n';
+}

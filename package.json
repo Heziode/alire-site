@@ -16,7 +16,8 @@
     "pretest:e2e": "node scripts/build-fixture.mjs",
     "test:e2e": "playwright test",
     "test:determinism": "node scripts/check-determinism.mjs",
-    "test:gates": "npm run test:unit && npm run test:legacy && npm run test:determinism && npm run test:e2e"
+    "lint:dist": "node tools/lint-dist.mjs dist public",
+    "test:gates": "npm run test:unit && npm run test:legacy && npm run lint:dist && npm run test:determinism && npm run test:e2e"
   },
   "dependencies": {
     "@astrojs/svelte": "9.1.6",

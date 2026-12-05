@@ -171,3 +171,11 @@ test('deploy-incident.yml: manual only; publish needs pages perms only in the de
   // user-controlled inputs reach shell only through env, never interpolated into `run:`
   for (const [name, block] of Object.entries(j)) for (const l of block.split('\n')) if (/^\s+run:/.test(l) || /^\s{10,}\S/.test(l)) assert.ok(!/\$\{\{\s*inputs\./.test(l) || /^\s+(SINCE|ISSUE|ACTOR|REPO):/.test(l), `${name}: ${l.trim()}`);
 });
+
+test('build: the generator gets the workflow GITHUB_TOKEN as GH_TOKEN (read-only job token, never a secret), and only on the build step', () => {
+  const j = jobs(read('build.yml'));
+  const step = /- run: npm run build\n        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/;
+  assert.match(j.build, step, 'npm run build carries GH_TOKEN: ${{ github.token }}');
+  assert.deepEqual(perms(j.build), { contents: 'read' }, 'the token stays read-only');
+  for (const [name, block] of Object.entries(j)) if (name !== 'build') assert.ok(!/GH_TOKEN/.test(block), `${name}: GH_TOKEN is only for the generator`);
+});

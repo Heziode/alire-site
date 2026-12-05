@@ -21,7 +21,7 @@ const D4 = '2024-04-15T10:00:00Z';
 
 function sh(cwd: string, args: string[], date?: string) {
   const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.org', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.org', ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}) };
-  return execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
+  return execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd, env, encoding: 'utf8' }).trim();
 }
 const manifest = (name: string, version: string, extra = '') => `name = "${name}"\nversion = "${version}"\ndescription = "d"\n${extra}`;
 function put(repo: string, crate: string, file: string, text: string) {

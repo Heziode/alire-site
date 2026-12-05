@@ -1,4 +1,4 @@
-// Lighthouse accessibility >= 90 on the 5 sampled pages (doc 11:90, 11:335, 11:375-376, 11:416), light and dark theme.
+// Lighthouse accessibility >= 90 on the 6 sampled pages (doc 11:90, 11:335, 11:375-376, 11:416), light and dark theme.
 //   npm run audit:lighthouse            (after `npm run build`; OFFLINE: uses the npx cache only)
 //   npm run audit:lighthouse:install    (same, but may download lighthouse@12 from the npm registry: the only networked variant)
 // An opt-in audit, not a test, and not part of test:gates: lighthouse is NOT a dependency. By default the script never
@@ -47,6 +47,7 @@ const PAGES = [
   { name: 'crate', port: SITE, path: '/crates/hal.html' },
   { name: 'tombstone', port: SITE, path: '/crates/gnat.html' },
   { name: 'install', port: SITE, path: '/install.html' },
+  { name: 'status', port: SITE, path: '/status.html' },
 ];
 
 const server = spawn(process.execPath, ['tests/support/serve.mjs', String(SITE), '/'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ORACLE_RUN: randomUUID() } });

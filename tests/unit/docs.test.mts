@@ -227,7 +227,7 @@ test('rootPrefix: directory index pages sit one level deeper than same-named pag
 const script = join(root, 'scripts/sync-docs.sh');
 function fixtureRepo(): string {
   const d = mkdtempSync(join(tmpdir(), 'docsrepo-'));
-  const git = (...a: string[]) => execFileSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { stdio: 'pipe' });
+  const git = (...a: string[]) => execFileSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...a], { stdio: 'pipe' });
   git('init', '-q', '-b', 'release/2.1');
   mkdirSync(join(d, 'doc'));
   writeFileSync(join(d, 'doc/settings.md'), '# Settings\n');
@@ -295,7 +295,7 @@ test('sync-docs: bad DOC_BRANCH and wrong usage exit 2; branch without doc/ degr
   const repo = fixtureRepo(), dir = join(mkdtempSync(join(tmpdir(), 'docscache-')), 'c');
   execFileSync('git', ['-C', repo, 'checkout', '-q', '-b', 'nodoc']);
   execFileSync('git', ['-C', repo, 'rm', '-q', '-r', 'doc']);
-  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'x']);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', 'commit', '-q', '-m', 'x']);
   const r = sync(dir, { DOC_REPO_URL: repo, DOC_BRANCH: 'nodoc', ALR_BIN: '/nonexistent/alr' });
   assert.equal(r.rc, 1);
   assert.match(r.err, /branch nodoc has no doc\/ directory/);

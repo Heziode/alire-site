@@ -1,0 +1,94 @@
+---
+// /status.html — site freshness (sitemap P12), read-only. Zero JavaScript of its own (the sitewide assets/site.js drives the
+// footer times and the staleness banner). Every figure is a BUILD-TIME INPUT: the index head, a snapshot's own time, the
+// instant the build attempted the fetch. The build clock (built_at) and the index sync time are NOT repeated in this page:
+// they are the footer's <time data-volatile> elements, the only wall-clock values a page may carry (D15, determinism
+// check); the same values are in /api/v1/meta.json. Ages are "age of the data when the build fetched it" (a difference
+// of two inputs), never "age now": a static page cannot know "now".
+import Base from '../layouts/Base.astro';
+import index from '../generated/index.json';
+import install from '../generated/install.json';
+import pending from '../generated/pending.json';
+import degradedFile from '../generated/degraded.json';
+import { rootPrefix } from '../lib/paths';
+import { humanUtc } from '../lib/pending';
+import { installRow, pendingRow, type InstallInput, type PendingInput } from '../lib/status';
+
+const r = rootPrefix(Astro.url.pathname);
+const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const p = pending as unknown as PendingInput;
+const rows = [
+  { name: 'Alire index', state: `Branch ${index.index_branch}; the sync time is in the footer of this page`, dataAt: index.generated_at as string, age: null as string | null },
+  pendingRow(p),
+  installRow(install as unknown as InstallInput, p.checked_at),
+];
+const degraded = (degradedFile as { degraded: { feature: string; reason: string; since: string }[] }).degraded;
+---
+<Base title="Status — Alire" description="How fresh the data on this site is: index, pending submissions and alr releases." wide>
+  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Site status</h1>
+  <p class="mb-6">How current the data on this site is. When this site was built and when the index was last synced are in the footer of every page and in <a class={link} href={`${r}api/v1/meta.json`}>meta.json</a>.</p>
+
+  <section aria-labelledby="st-index" class="mb-8">
+    <h2 id="st-index" class="mb-2 text-xl font-bold">Index</h2>
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+      <dt class="font-semibold">Branch</dt>
+      <dd>{index.index_branch}</dd>
+      <dt class="font-semibold">Head commit</dt>
+      <dd><a class={link} href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}><code>{index.index_commit.slice(0, 7)}</code> ↗</a></dd>
+      <dt class="font-semibold">Head commit date</dt>
+      <dd><time datetime={index.generated_at}>{humanUtc(index.generated_at)}</time></dd>
+      <dt class="font-semibold">Crates</dt>
+      <dd>{index.crate_count}</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="st-sources" class="mb-8">
+    <h2 id="st-sources" class="mb-2 text-xl font-bold">Data sources</h2>
+    <p class="mb-2 text-sm">Age is how old the data was when this build fetched it. A source marked unavailable or last good keeps its own date; nothing here is the date of the build.</p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <caption class="sr-only">Data sources of this build</caption>
+        <thead>
+          <tr class="border-b border-border">
+            <th scope="col" class="py-2 pr-4">Source</th>
+            <th scope="col" class="py-2 pr-4">State</th>
+            <th scope="col" class="py-2 pr-4">Data from</th>
+            <th scope="col" class="py-2">Age when fetched</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr class="border-b border-border align-top">
+              <th scope="row" class="py-2 pr-4 text-left font-normal">{row.name}</th>
+              <td class="py-2 pr-4">{row.state}</td>
+              <td class="py-2 pr-4">{row.dataAt ? <time datetime={row.dataAt}>{humanUtc(row.dataAt)}</time> : 'none'}</td>
+              <td class="py-2">{row.age ?? 'not applicable'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-2 text-sm">See <a class={link} href={`${r}publish/pending.html`}>pending submissions</a> and <a class={link} href={`${r}install.html`}>install</a>.</p>
+  </section>
+
+  <section aria-labelledby="st-degraded" class="mb-8">
+    <h2 id="st-degraded" class="mb-2 text-xl font-bold">Degraded features</h2>
+    {degraded.length === 0
+      ? <p class="text-sm" data-testid="status-no-degraded">None: every feature used fresh data in the last build.</p>
+      : (
+        <ul class="list-disc pl-6 text-sm" data-testid="status-degraded">
+          {degraded.map((d) => <li><strong>{d.feature}</strong>: {d.reason} (since <time datetime={d.since}>{humanUtc(d.since)}</time>)</li>)}
+        </ul>
+      )}
+  </section>
+
+  <section aria-labelledby="st-ops" class="mb-8">
+    <h2 id="st-ops" class="mb-2 text-xl font-bold">Operations</h2>
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+      <dt class="font-semibold">Median age of open alerts</dt>
+      <dd data-testid="status-alerts">Not available. Alerts are issues in the site's own repository; the build job has read access to the repository contents only and does not read its issues.</dd>
+      <dt class="font-semibold">Active operators</dt>
+      <dd data-testid="status-operators">Not available. The site has no accounts and keeps no record of who operates it.</dd>
+    </dl>
+  </section>
+</Base>

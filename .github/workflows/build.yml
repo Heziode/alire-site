@@ -123,7 +123,12 @@ jobs:
       # a dated degraded.json, which build-docs turns into a `docs` degradation (meta.json + src/generated/degraded.json).
       - run: scripts/sync-docs.sh ../.cache/alire-docs
       # meta.json "degraded" = src/generated/degraded.json (install + pending from build-data, docs appended by build-docs).
+      # GH_TOKEN = the workflow's own read-only GITHUB_TOKEN (job permissions: contents: read; no secret). scripts/build-data.mts
+      # sends it as a Bearer header to api.github.com so the pending-PR snapshot (up to ~750 requests) and the alr releases
+      # are not limited to the 60 requests/h anonymous quota. It only reads the public alire-index / alire repositories.
       - run: npm run build
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm run test:unit
       - name: Lints (dates, claims, third-party, sinks)
         run: npm run lint:dist

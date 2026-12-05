@@ -264,6 +264,10 @@ test('declared input timestamp: PENDING_FETCHED_AT must be the single pending.js
     ['json built clock', json('2026-12-05T10:00:00Z'), page(v), /exactly one "snapshot_at"/],
     ['json twice', json(v, ` "snapshot_at": "${v}",`), page(v), /found 2 key/],
     ['json invalid', '{', page(v), /invalid JSON/],
+    // R3-P2: exactly one snapshot_at, but nested => the root member is missing (was a vacuous pass)
+    ['json nested only', `{"schema_version":1,"rows":[{"snapshot_at":"${v}"}],"other_open_count":0}\n`, page(v), /root member missing/],
+    ['json root not an object', `[{"snapshot_at":"${v}"}]\n`, page(v), /root member missing/],
+    ['json root null value', json(v).replace(`"${v}"`, 'null'), page(v), /root value null/],
     ['page built clock', json(v), page('2026-12-05T10:00:00Z'), /pending-snapshot/],
     ['page twice', json(v), page(v, 2), /pending-snapshot/],
   ];

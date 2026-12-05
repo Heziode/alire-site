@@ -65,10 +65,15 @@ export function checkInputTimestamps(read, value = INPUT_TIMESTAMPS.PENDING_FETC
   if (json === null) problems.push(`${label}${PENDING_JSON}: missing`);
   else {
     const keys = json.split('"snapshot_at"').length - 1;
-    let at;
-    try { at = JSON.parse(json).snapshot_at; } catch (e) { problems.push(`${label}${PENDING_JSON}: invalid JSON (${e.message})`); }
-    if (keys !== 1 || (at !== undefined && at !== value)) {
-      problems.push(`${label}${PENDING_JSON}: expected exactly one "snapshot_at" = PENDING_FETCHED_AT ${value}, found ${keys} key(s), value ${JSON.stringify(at)}`);
+    let root;
+    let parsed = false;
+    try { root = JSON.parse(json); parsed = true; } catch (e) { problems.push(`${label}${PENDING_JSON}: invalid JSON (${e.message})`); }
+    // the ROOT member must exist and carry the injected value (a nested snapshot_at alone does not count)
+    const isObj = root !== null && typeof root === 'object' && !Array.isArray(root);
+    const hasRoot = isObj && Object.hasOwn(root, 'snapshot_at');
+    const at = hasRoot ? root.snapshot_at : undefined;
+    if (parsed && (keys !== 1 || !hasRoot || at !== value)) {
+      problems.push(`${label}${PENDING_JSON}: expected exactly one "snapshot_at" = PENDING_FETCHED_AT ${value} at the root, found ${keys} key(s), root ${hasRoot ? `value ${JSON.stringify(at)}` : 'member missing'}`);
     }
   }
   const html = read(PENDING_PAGE);

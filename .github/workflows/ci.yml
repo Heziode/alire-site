@@ -17,8 +17,15 @@ jobs:
           cache: npm
       # Pinned index snapshot; build-data.mts reads ../.cache/alire-index. The script writes the
       # .alire-synced-at marker after a successful clone (meta.json index_synced_at, D15).
+<<<<<<< HEAD
       - name: Sync alire-index (stable-1.4.0, full history)
         run: scripts/sync-index.sh ../.cache/alire-index stable-1.4.0
+=======
+      - name: Sync alire-index (stable-1.4.0, depth 50)
+        run: scripts/sync-index.sh ../.cache/alire-index stable-1.4.0 50
+      - name: Sync alire docs (DOC_BRANCH, default release/2.1; alr is not installed here: settings builtins are skipped and recorded)
+        run: scripts/sync-docs.sh ../.cache/alire-docs
+>>>>>>> 3b3fc05 (feat(docs): rebuild /docs/ from the alire docs branch (sync-docs.sh, kramdown anchors, sanitized render))
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build

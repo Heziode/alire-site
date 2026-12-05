@@ -104,9 +104,10 @@ test('CSP: object-src none, base-uri none, frame-ancestors none', () => {
 const STUB_SET = new Set(['network.html', 'search/index.html', 'tags/index.html']);
 // The ONLY URLs allowed in tests/legacy-known-gaps.txt: the D14 exclusions (orchestration/plan.md D14). Anything
 // else without a page must get a meta-refresh stub (doc 11:226), never an exemption.
-const D14_GAPS = ['/docs/'];
+// No D14 gap is left (/docs/, /install.html, /publish/pending.html are all built): the allow-list is empty.
+const D14_GAPS: string[] = [];
 const gapAllowListProblems = (gaps: Iterable<string>) =>
-  [...gaps].filter((g) => !D14_GAPS.includes(g)).map((g) => `${g}: known gap outside the D14 allow-list (${D14_GAPS.join(', ')}): emit a meta-refresh stub instead`);
+  [...gaps].filter((g) => !D14_GAPS.includes(g)).map((g) => `${g}: known gap outside the D14 allow-list (${D14_GAPS.join(', ') || 'none left'}): emit a meta-refresh stub instead`);
 
 function lines(file: string): string[] {
   return readFileSync(join(root, file), 'utf8').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#'));
@@ -180,8 +181,9 @@ test('known-gaps gate: the file holds exactly the D14 exclusions and the allow-l
   assert.deepEqual(listed, D14_GAPS);
   assert.deepEqual(gapAllowListProblems(listed), []);
   assert.deepEqual(gapAllowListProblems(['/docs/', '/network', '/anything.html']), [
-    '/network: known gap outside the D14 allow-list (/docs/): emit a meta-refresh stub instead',
-    '/anything.html: known gap outside the D14 allow-list (/docs/): emit a meta-refresh stub instead',
+    '/docs/: known gap outside the D14 allow-list (none left): emit a meta-refresh stub instead',
+    '/network: known gap outside the D14 allow-list (none left): emit a meta-refresh stub instead',
+    '/anything.html: known gap outside the D14 allow-list (none left): emit a meta-refresh stub instead',
   ]);
 });
 
@@ -307,4 +309,18 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   const spark = readFileSync(join(dist, 'crates/sparknacl.html'), 'utf8');
   assert.ok(spark.includes('Uses SPARK (declared)'));
   assert.ok(!hal.includes('Uses SPARK'));
+});
+
+test('/docs/: legacy single page at docs/index.html with kramdown anchors, one page per doc, verbatim assets', () => {
+  const idx = readFileSync(join(dist, 'docs/index.html'), 'utf8');
+  assert.ok(!existsSync(join(dist, 'docs.html')), 'the route output docs.html was moved to docs/index.html');
+  const ids = [...idx.matchAll(/<h[2-6] id="([^"]+)"/g)].map((m) => m[1]!);
+  assert.ok(ids.length > 100 && new Set(ids).size === ids.length, `${ids.length} anchors, unique`);
+  for (const a of ['introduction', 'getting-started', 'alr-on-linux', 'publishing-your-projects-in-alire', 'catalog-format-specification', 'settings', 'policies', 'user-facing-changes-log']) {
+    if (!ids.includes(a)) assert.fail(`legacy anchor #${a} missing`);
+  }
+  for (const f of ['getting-started', 'settings', 'private-crates', 'unicode', 'upgrading', 'AEPs/aep-0001']) assert.ok(isFile(`docs/${f}.html`), `docs/${f}.html`);
+  assert.ok(isFile('docs/alr-logo.svg') && isFile('docs/settings.md'), 'doc/ is copied verbatim (cp -R doc/. docs/)');
+  assert.ok(!/<img[^>]*\bsrc="https?:/i.test(idx) && !/<script(?![^>]*\bsrc=)[^>]*>(?!\s*\(function)/.test(idx), 'no off-origin image, no foreign inline script');
+  assert.ok(!/(href|src)="\/(?!\/)/.test(idx), 'no root-absolute URL');
 });

@@ -1,0 +1,7 @@
+---
+// /docs/: the legacy single page. With build.format 'file' this route is emitted as dist/docs.html; the
+// docs-index integration moves it to dist/docs/index.html (the legacy URL /docs/) before URLs are relativized,
+// so its root prefix is fixed to '../' instead of derived from the route.
+import DocsView from '../../components/DocsView.astro';
+---
+<DocsView slug={null} r="../" />

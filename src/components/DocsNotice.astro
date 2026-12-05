@@ -1,0 +1,13 @@
+---
+// Visible, dated notice when the docs were built from a cached copy or without the alr builtins (never silent).
+import docs from '../generated/docs.json';
+const notes = docs.degraded;
+---
+{notes.length > 0 && (
+  <aside class="docs-notice mb-6 rounded-md border border-border bg-card px-4 py-3 text-sm" role="note" aria-label="Documentation build notice">
+    <p class="font-semibold">These pages are not fully up to date</p>
+    <ul class="mt-1 list-disc pl-5">
+      {notes.map((d) => <li><time datetime={d.at}>{d.at}</time>: {d.kind === 'docs-sync-failed-using-cache' ? `the documentation could not be refreshed (${d.detail}); showing the last cached copy` : `the settings reference lacks the built-in settings (${d.detail})`}</li>)}
+    </ul>
+  </aside>
+)}

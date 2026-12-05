@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "data": "node scripts/build-data.mts",
+    "data": "node scripts/build-data.mts && node scripts/build-docs.mts",
     "build": "npm run data && astro build && node scripts/write-stubs.mjs && node scripts/write-headers.mjs",
     "preview": "astro preview",
     "test:unit": "node --test \"tests/unit/**/*.test.mts\"",

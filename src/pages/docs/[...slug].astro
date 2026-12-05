@@ -1,0 +1,12 @@
+---
+// /docs/<name>.html: one page per doc/**/*.md, including the ones the legacy single page never included.
+import DocsView from '../../components/DocsView.astro';
+import docs from '../../generated/docs.json';
+import { rootPrefix } from '../../lib/paths';
+
+export function getStaticPaths() {
+  return docs.pages.map((p) => ({ params: { slug: p.slug }, props: { slug: p.slug } }));
+}
+const { slug } = Astro.props;
+---
+<DocsView slug={slug} r={rootPrefix(Astro.url.pathname)} />

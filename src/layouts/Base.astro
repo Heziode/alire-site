@@ -6,9 +6,9 @@ import { THEME_INIT } from '../lib/theme-init.mjs';
 import index from '../generated/index.json';
 import freshness from '../generated/freshness.json';
 
-interface Props { title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
-const { title, description = '', wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
-const r = rootPrefix(Astro.url.pathname);
+interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
+const { root, title, description = '', wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
+const r = root ?? rootPrefix(Astro.url.pathname);
 // Footer freshness (doc 11:235, D15): ABSOLUTE sync and build times in the HTML (the no-JS text); assets/site.js
 // rewrites them to relative text and drives the banner from the built time. These two <time data-volatile> elements
 // are the only wall-clock values in any page (scripts/check-determinism.mjs normalizes exactly them).
@@ -80,7 +80,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
           : 'Index sync time unknown'}{' '}
           (<a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}>{index.index_commit.slice(0, 7)}</a>) · built <time datetime={builtAt} data-volatile="built">{builtAt}</time></p>
         <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
-        <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="https://alire.ada.dev/docs/">Docs</a></p>
+        <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>
         <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</a></p>
       </div>
     </footer>

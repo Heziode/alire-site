@@ -1,0 +1,43 @@
+---
+// Shared by /docs/ (the legacy single page) and /docs/<name>.html. `r` is the page's root prefix.
+import Base from '../layouts/Base.astro';
+import TocList from './TocList.astro';
+import DocsNotice from './DocsNotice.astro';
+import docs from '../generated/docs.json';
+import { buildToc } from '../lib/toc';
+
+interface Props { slug: string | null; r: string }
+const { slug, r } = Astro.props;
+const page = slug === null ? null : docs.pages.find((p) => p.slug === slug)!;
+const toc = page ? buildToc(page.headings.filter((h) => h.depth <= 3)) : buildToc(docs.index.headings);
+const others = docs.pages.filter((p) => !p.in_index);
+const title = page ? page.title : 'Documentation';
+---
+<Base root={r} title={`${title} — Alire documentation`} description={page ? `Alire documentation: ${page.title}` : 'The Alire user documentation.'} wide>
+  {page && <p class="mb-2 text-sm"><a class="underline" href={`${r}docs/`}>All documentation</a></p>}
+  {(!page || !page.has_h1) && <h1 class="mb-2 text-3xl font-extrabold tracking-tight">{title}</h1>}
+  {!page && (
+    <p class="mb-6 text-sm text-muted-foreground">
+      Maintained in the <a class="underline" href="https://github.com/alire-project/alire/tree/master/doc">Alire GitHub repository</a>
+      (branch <code class="font-mono">{docs.source.branch}</code>, <code class="font-mono">{docs.source.commit.slice(0, 12)}</code>).
+      Suggestions for fixes and improvements are welcome there.
+    </p>
+  )}
+  <DocsNotice />
+  <div class="docs-layout">
+    {(!page || toc.length > 1) && (
+      <nav class="docs-toc" aria-label={page ? 'Contents of this page' : 'Documentation contents'}>
+        <TocList nodes={toc} />
+        {!page && others.length > 0 && (
+          <Fragment>
+            <p class="mt-4 font-semibold">More documents</p>
+            <ul class="toc-list">
+              {others.map((p) => <li><a href={`${p.slug}.html`}>{p.title}</a></li>)}
+            </ul>
+          </Fragment>
+        )}
+      </nav>
+    )}
+    <div class="prose-md docs-content" set:html={page ? page.html : docs.index.html} />
+  </div>
+</Base>

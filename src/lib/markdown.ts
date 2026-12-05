@@ -14,7 +14,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 
-function rawHtmlAsText() {
+export function rawHtmlAsText() {
   return (tree: any) => {
     visit(tree, 'html', (node: any) => {
       node.type = 'text';

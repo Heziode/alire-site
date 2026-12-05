@@ -1,0 +1,13 @@
+---
+import type { TocNode } from '../lib/toc';
+interface Props { nodes: TocNode[]; base?: string }
+const { nodes, base = '' } = Astro.props;
+---
+<ul class="toc-list">
+  {nodes.map((n) => (
+    <li>
+      <a href={`${base}#${n.id}`}>{n.text}</a>
+      {n.children.length > 0 && <Astro.self nodes={n.children} base={base} />}
+    </li>
+  ))}
+</ul>

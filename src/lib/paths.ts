@@ -7,7 +7,9 @@
  * (possibly with '.html'). Emitted files: index.html, crates.html, crates/hal.html, tags.html, 404.html.
  */
 export function rootPrefix(pathname: string): string {
+  // A directory index ('/docs/', '/docs/index.html') sits one level deeper than a page file with the same segments.
+  const dirIndex = pathname.endsWith('/') || /\/index(\.html)?$/.test(pathname);
   const segs = pathname.replace(/\/index(\.html)?$/, '/').split('/').filter(Boolean);
-  const depth = Math.max(0, segs.length - 1);
+  const depth = dirIndex ? segs.length : Math.max(0, segs.length - 1);
   return depth === 0 ? './' : '../'.repeat(depth);
 }

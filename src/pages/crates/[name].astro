@@ -152,7 +152,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
               const d = releaseDate(v.added_on);
               return (
                 <li class="font-mono text-sm" data-release={v.version}>
-                  {v.version}
+                  <a class={LINK} href={`${r}releases/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
                   {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
                   {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
                   <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <time datetime={d.iso}>{d.text}</time> : d.text}</span>
@@ -221,7 +221,8 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono">{projectFiles.join(', ')}</dd></div>}
         <div><dt class="text-muted-foreground">Data</dt>
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a> ·
-            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a></dd></div>
+            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a> ·
+            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
       </dl>
     </aside>
   </article>

@@ -1,6 +1,6 @@
 import type { CrateRecord } from './model.mts';
 import type { IndexGitInfo, SyncMethod } from './git.mts';
-import { badgeJson, removedBadgeJson } from './badge.mts';
+import { badgeJson, removedBadgeJson, stateBadgeJson } from './badge.mts';
 import { incidentsUrl, type Tombstone } from './tombstones.mts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 import { createIndex } from '../../src/lib/search/grammar.ts';
@@ -20,6 +20,8 @@ export interface Outputs {
   /** path relative to the output root -> content */
   api: Map<string, string>;
   badges: Map<string, string>;
+  /** `<crate>/state.json` -> content; written under badges/ next to the legacy `<crate>.json` files. */
+  stateBadges: Map<string, string>;
   indexJson: object;
   statsJson: object;
   tombstonesJson: object;
@@ -75,6 +77,7 @@ export function buildOutputs(
 ): Outputs {
   const api = new Map<string, string>();
   const badges = new Map<string, string>();
+  const stateBadges = new Map<string, string>();
 
   const indexJson = {
     schema_version: SCHEMA_VERSION,
@@ -91,6 +94,7 @@ export function buildOutputs(
   for (const c of crates) {
     api.set(`crates/${c.name}.json`, toJson({ schema_version: SCHEMA_VERSION, ...c }));
     badges.set(`${c.name}.json`, badgeJson(c.name, c.version));
+    stateBadges.set(`${c.name}/state.json`, stateBadgeJson(c.name, 'active'));
   }
 
   const tagCounts = new Map<string, number>();
@@ -135,6 +139,7 @@ export function buildOutputs(
   for (const t of tombstones) {
     if (live.has(t.name)) throw new Error(`tombstone "${t.name}" is also a live crate`);
     badges.set(`${t.name}.json`, removedBadgeJson(t.name));
+    stateBadges.set(`${t.name}/state.json`, stateBadgeJson(t.name, 'removed'));
   }
   const tombstonesJson = { schema_version: SCHEMA_VERSION, incidents_url: incidentsUrl(git.branch), tombstones };
   api.set('tombstones.json', toJson(tombstonesJson));

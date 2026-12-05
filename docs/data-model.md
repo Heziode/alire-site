@@ -126,6 +126,26 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
 * `/badges/<crate>.json`: captured byte format of https://alire.ada.dev/badges/<crate>.json: 4-space indent, keys
   `schemaVersion:1, label, message, logoSvg, color:"9cf"`, trailing newline. `message` = latest version, `""` for external-only crates
   (as live). `logoSvg` is `scripts/lib/badge-logo.svg`, extracted from the live response. Fixtures: `tests/fixtures/badges/`.
+* `/badges/<crate>/state.json` (new URL; `/badges/<crate>.json` keeps meaning "latest version"): same shields endpoint layout and logo
+  (`scripts/lib/badge.mts` `stateBadgeJson`), `label` = crate, `message` = `active` (live crate, colour `brightgreen`) or `removed`
+  (tombstone, colour `lightgrey`). No SVG endpoint and no version-specific badge yet.
+* `/api/v1/releases.json` (`scripts/lib/releases.mts`): `{schema_version, count, releases[] {crate, version, date, cacheKey, url}}`, every
+  release of every live crate (the externals manifest is not a release), newest first by INSTANT of `date` (git writes committer offsets),
+  undated last, ties by crate ascending then version descending. `date` = first add of the manifest in the index history (same value as
+  `versions[].added_on`), `null` when it predates the history window (never the build time). `cacheKey` = sha256 hex of the canonical JSON
+  (sorted keys) of the manifest table: changes iff the manifest content changes. `url` is relative to the file
+  (`../../releases/<crate>/<version>.html`), so it resolves under any site prefix.
+* `/feeds/releases.xml`: Atom 1.0, hand-written (`scripts/lib/atom.mts`, every text/attribute escaped; characters XML 1.0 forbids become U+FFFD).
+  The 100 (`FEED_LIMIT`) newest DATED releases; undated ones are left out (the build warns with their number). `updated` = date of the newest
+  entry, never the build time. Entry ids are `tag:alire.ada.dev,2020-09-01:release/<crate>/<version>` (absolute, stable across builds and hosts),
+  feed id `tag:alire.ada.dev,2020-09-01:feeds/releases`; links are relative to the feed URL (RFC 4287 resolves them against it).
+  The sitemap's `/feeds/updates.atom` and the per-crate/per-tag feeds are not built.
+* **Release pages** `/releases/<crate>/<version>.html` (`src/pages/releases/[name]/[version].astro`, data `src/generated/releases.json` = one record per
+  release): manifest facts, pinned source, dependencies, previous-release link and the diff vs the previous version in version order
+  (`scripts/lib/manifest-diff.mts`: added/removed/changed manifest keys, dependencies added/removed/changed keyed by (name, condition); `version` and
+  `depends-on` are not reported as key changes). The first release says so. Non-island (no framework JS); emails stay click-to-reveal. There is NO
+  "next release" link and no "latest" claim (they change when a release is published; the pages are served immutable), only a link to the crate
+  page. `scripts/write-headers.mjs` `CACHE_RULES` sends `Cache-Control: public, max-age=31536000, immutable` for `/releases/*`. If a manifest is ever corrected in place, `cacheKey` changes and that URL must be purged.
 
 ## Assumptions (UNSPECIFIED in docs)
 * Field names/shape of crate JSON, index.json, tags.json, stats.json, search-index.json (docs 02/03 are absent).

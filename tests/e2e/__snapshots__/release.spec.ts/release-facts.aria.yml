@@ -1,0 +1,36 @@
+- complementary "Release facts":
+  - term: License
+  - definition: BSD-3-Clause
+  - term: Project files
+  - definition: hal.gpr
+  - term: Maintainers
+  - definition:
+    - list:
+      - listitem: "@Fabien-Chouteau"
+  - term: Contact
+  - definition:
+    - list:
+      - listitem:
+        - button "Show email"
+  - term: Tags
+  - definition:
+    - list:
+      - listitem:
+        - link "#embedded":
+          - /url: ../../crates.html?q=%23embedded
+      - listitem:
+        - link "#hal":
+          - /url: ../../crates.html?q=%23hal
+      - listitem:
+        - link "#nostd":
+          - /url: ../../crates.html?q=%23nostd
+  - term: Data
+  - definition:
+    - link "crate JSON":
+      - /url: ../../api/v1/crates/hal.json
+    - text: ·
+    - link "all releases":
+      - /url: ../../api/v1/releases.json
+    - text: ·
+    - link "feed":
+      - /url: ../../feeds/releases.xml

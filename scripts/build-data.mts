@@ -7,6 +7,7 @@ import { readIndex } from './lib/manifest.mts';
 import { applyReleaseDates, buildCrates } from './lib/model.mts';
 import { crateFreshness, git as runGit, readIndexGit, readIndexSync } from './lib/git.mts';
 import { readHistory } from './lib/history.mts';
+import { buildReleases, releasesFeed, releasesJson } from './lib/releases.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
@@ -57,8 +58,14 @@ const out = buildOutputs(crates, git, {
   meta: { builtAt, indexSyncedAt: sync.at, indexSyncedMethod: sync.method, generatorCommit, lastMatchingCheckAt: null, degraded: ext.degraded },
 });
 
+// Releases: pages (src/generated/releases.json), /api/v1/releases.json and /feeds/releases.xml, all from the same records.
+const releases = buildReleases(manifests, history.adds);
+out.api.set('releases.json', releasesJson(releases));
+const feed = releasesFeed(releases);
+if (feed.skippedUndated > 0) console.warn(`build-data: ${feed.skippedUndated} release(s) without a known date are not in feeds/releases.xml (older than the index history window)`);
+
 const gen = join(root, 'src/generated');
-for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges')]) rmSync(d, { recursive: true, force: true });
+for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges'), join(root, 'public/feeds')]) rmSync(d, { recursive: true, force: true });
 
 function write(base: string, files: Map<string, string>) {
   for (const [rel, content] of files) {
@@ -69,12 +76,15 @@ function write(base: string, files: Map<string, string>) {
 }
 write(join(root, 'public/api/v1'), out.api);
 write(join(root, 'public/badges'), out.badges);
+write(join(root, 'public/badges'), out.stateBadges);
+write(join(root, 'public/feeds'), new Map([['releases.xml', feed.xml]]));
 if (ext.pending.raw !== null) write(join(root, 'public/api/v1'), new Map([['pending.json', ext.pending.raw]]));
 mkdirSync(gen, { recursive: true });
 writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'dependents.json'), toJson(out.dependentsJson));
+writeFileSync(join(gen, 'releases.json'), toJson(releases));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
 writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
 writeFileSync(join(gen, 'install.json'), toJson(ext.install));

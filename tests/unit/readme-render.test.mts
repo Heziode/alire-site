@@ -122,7 +122,7 @@ test('R3 deeply nested Markdown: moderate depth renders; a pathological document
     const bad = await pool.render({ text: NESTED_MD, kind: 'markdown', base: B });
     assert.ok('error' in bad && /RangeError|call stack|timeout/.test(bad.error), JSON.stringify(bad).slice(0, 200));
     const after = await pool.render({ text: '# fine', kind: 'markdown', base: B });
-    assert.deepEqual(after, { html: '<h3 id="user-content-fine">fine</h3>' });
+    assert.deepEqual(after, { html: '<h3 id="user-content-fine">fine</h3>', refs: [] });
   } finally { await pool.close(); }
 });
 
@@ -132,7 +132,7 @@ test('R3 worker timeout: a render that exceeds it is abandoned and the pool reco
     const big = Array.from({ length: 60000 }, (_, i) => `- item **${i}** with [a link](docs/${i}.md)`).join('\n');
     const slow = await pool.render({ text: big, kind: 'markdown', base: B }, 1);
     assert.deepEqual(slow, { error: 'timeout after 1 ms' });
-    assert.deepEqual(await pool.render({ text: 'ok', kind: 'text', base: B }), { html: '<pre class="readme-text"><code>ok</code></pre>' });
+    assert.deepEqual(await pool.render({ text: 'ok', kind: 'text', base: B }), { html: '<pre class="readme-text"><code>ok</code></pre>', refs: [] });
   } finally { await pool.close(); }
 });
 

@@ -97,9 +97,32 @@ What the crate and release pages show for the README, and how it gets there. Cod
 * **Render** (every build, from the cached bytes, in a worker thread with a 5 s timeout; no new dependency: the remark/rehype stack of the long
   descriptions): `.md`/`.markdown` as GFM with raw HTML turned into text, then an allow-list sanitizer; anything else as escaped preformatted
   text. Links: `https`/`http`/`mailto`/relative after entity decoding. Relative links resolve under `<repo>/blob/<commit>/` and may not leave it.
-  A relative image becomes a link to the pinned file and an absolute image a plain link (no `<img>` is ever emitted: no visitor tracking, see
-  `src/lib/markdown.ts`). Every `id` and in-page `#fragment` carries `user-content-`, `name` is dropped, links carry
+  A relative image is an `<img>` of this site when a validated self-hosted copy exists (next bullet), else a link to the pinned file; an
+  absolute image is a plain link (no `<img>` ever points to another origin: no visitor tracking, see `src/lib/markdown.ts`). Every `id` and in-page `#fragment` carries `user-content-`, `name` is dropped, links carry
   `rel="nofollow ugc noopener noreferrer"`, headings are demoted (h1 -> h3). Addresses go through `obfuscateEmails`.
+* **Images** (D-J23: the owner wants README images displayed; self-hosted, never hotlinked, so a visitor's browser never contacts the forge).
+  Code: `scripts/lib/readme-images.mts`, `readme-build.mts` (`resolveImages`). Only relative references that stay under the pinned commit
+  are candidates (`pinnedUrl` normalizes and refuses `..` escapes, `//host`, `data:`; `imagePathOf` then refuses a query string or
+  fragment, an empty/dot/encoded-slash segment, a backslash, a control character). The URL is built from the parsed repo + commit + the
+  re-encoded path, on the same hosts as the README, same-host redirects only (at most 2), 1 request/s, gzip or identity. Accepted: PNG, JPEG,
+  GIF, WebP, by MAGIC BYTES (not the name, not the Content-Type) plus a well-formedness check (PNG IHDR + IEND, GIF trailer, JPEG frame header
+  + EOI, WebP RIFF size and chunk), at most 50 megapixels, and no HTML/SVG start tag anywhere in the bytes (a polyglot is refused). SVG is
+  never inlined (a `.svg` is not even requested). Caps: 1 MiB per image counted while streaming, 20 images per README (the first ones in
+  document order; the rest are `too_many` links). The budget `README_FETCH_MAX` is shared: one unit per README fetch, then one per image
+  with what is left (so a back-fill fetches READMEs first and the images follow in the next builds); the breaker applies to images too. Only
+  the latest release of a crate fetches images; older releases use what the cache holds. Cache: `<readme entry>/img/<sha256 of the path>/{meta.json,raw}`:
+  raw bytes only for a validated image, status `ok | not_found | too_large | bad_type | fetch_failed` (same retry rules as READMEs);
+  images the README no longer references are pruned; the whole directory goes with the README entry (takedown, removed crate or release).
+  Every build re-validates the cached bytes (a cached image that no longer validates becomes `bad_type`). Output: the copy is published as
+  `/readme-assets/<sha256>.<png|jpg|gif|webp>` (content-addressed: same bytes, same file; only files a rendered README uses; the directory
+  is rebuilt by each data step and is not committed), and the `<img>` carries `alt` from the Markdown (empty stays `alt=""`, decorative;
+  a linked image with empty alt is named "image"), `loading="lazy"`, `decoding="async"`, `width`/`height` read from the file header, no
+  `srcset`. The `src` is root-absolute in the generated HTML and rewritten to a page-relative path by the `relative-urls` integration,
+  which touches only `<img data-readme-asset src="/readme-assets/...">` inside a README (so the site works under any mount path). CSP:
+  `img-src 'self' data:`. Status per image (what the README of the LATEST release shows, key = path under the commit):
+  `inlined | not_found | too_large | bad_type | bad_path | fetch_failed | too_many | pending`, in `readme-status.json` `crates.<crate>.images`;
+  `images` at the top level counts them over every rendered README. A failing image never fails the build or the README: it keeps its link.
+  Kill switch / override: `readme_render = false` or a crate in `readme_link_only` emit no image (no README is rendered).
 * **Status per crate** (`src/generated/readme-status.json`, no wall clock): `rendered`, `not_found`, `too_large`, `sanitizer_rejected` (parser
   error, timeout, NUL byte, output over 2 MB), `fetch_failed`, `pending` (not fetched yet: over the cap), `untrusted_host`, `no_git_origin`,
   `link_only` (override), `disabled` (kill switch). One README never fails the build: each problem is a status and a warning.

@@ -16,6 +16,7 @@ import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
 import { ReadmeCache, fixtureRawFetcher, httpRawFetcher } from './lib/readme.mts';
 import { buildReadmes, loadReadmeConfig, readmeCandidates } from './lib/readme-build.mts';
 import { RenderPool } from './lib/readme-render.mts';
+import { ASSET_DIR } from './lib/readme-images.mts';
 import { CACHE_FILE, SYNC_OUTCOME_ENV, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -133,7 +134,7 @@ const feed = releasesFeed(releases);
 if (feed.skippedUndated > 0) console.warn(`build-data: ${feed.skippedUndated} release(s) without a known date are not in feeds/releases.xml (older than the index history window)`);
 
 const gen = join(root, 'src/generated');
-for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges'), join(root, 'public/feeds')]) rmSync(d, { recursive: true, force: true });
+for (const d of [gen, join(root, 'public/api'), join(root, 'public/badges'), join(root, 'public/feeds'), join(root, 'public', ASSET_DIR)]) rmSync(d, { recursive: true, force: true });
 
 function write(base: string, files: Map<string, string>) {
   for (const [rel, content] of files) {
@@ -166,13 +167,17 @@ for (const [crate, entries] of readme.pages) {
   mkdirSync(join(gen, 'readme'), { recursive: true });
   writeFileSync(join(gen, 'readme', `${crate}.json`), toJson(entries));
 }
+// The self-hosted copies of README images: content-addressed (<sha256>.<ext>), only those a rendered README references.
+if (readme.assets.size > 0) mkdirSync(join(root, 'public', ASSET_DIR), { recursive: true });
+for (const [file, bytes] of readme.assets) writeFileSync(join(root, 'public', ASSET_DIR, file), bytes);
 writeFileSync(join(gen, 'readme-status.json'), toJson({
-  render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, crates: readme.status,
+  render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, images: readme.images, crates: readme.status,
   ...(readmeScenarios ? { fixture_scenarios: readmeScenarios } : {}),
 }));
 // degraded.json: for the ops alert job (reads it after the build). Not under public/: `since` may carry the build time.
 writeFileSync(join(gen, 'degraded.json'), toJson({ degraded: ext.degraded }));
 for (const d of ext.degraded) console.warn(`build-data: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
 console.log(`build-data: crate-ci ${ci.meta.source} snapshot ${ci.meta.snapshot_at ?? 'none'}, ${Object.keys(ci.pages.crates).length} crates with results`);
+console.log(`build-data: readme images ${Object.entries(readme.images).map(([k, n]) => `${n} ${k}`).join(', ')}; ${readme.assets.size} file(s) published`);
 console.log(`build-data: readme ${readme.counts.rendered} rendered, ${Object.entries(readme.counts).filter(([k, n]) => k !== 'rendered' && n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'no other status'}; ${readme.requests} request(s), ${readme.purged.length} cache entr${readme.purged.length === 1 ? 'y' : 'ies'} deleted`);
 console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}, index_synced_at ${sync.at} (${sync.method})`);

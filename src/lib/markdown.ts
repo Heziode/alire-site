@@ -87,7 +87,8 @@ export function renderMarkdown(src: string): string {
 //  - every id (headings get a GitHub-style slug first) and every in-page #fragment carries the `user-content-` prefix, `name` is
 //    stripped, so nothing in a README can collide with an id of the page (banner, #readme, #install ...);
 //  - relative links are resolved against the PINNED COMMIT (`base`, a blob URL prefix ending with "/") and must stay under it;
-//    a relative image becomes a link to the pinned file (no <img> ever leaves the origin: tools/check-third-party.mjs);
+//    a relative image becomes a link to the pinned file, UNLESS the data step holds a validated copy of it (`images`: pinned URL ->
+//    self-hosted asset): then it is an <img> of the site's own origin. No <img> ever leaves the origin (tools/check-third-party.mjs);
 //  - task-list checkboxes become text (a disabled <input> without a label is an a11y defect).
 // ---------------------------------------------------------------------------------------------------------------------
 const USER_CONTENT = 'user-content-';
@@ -165,6 +166,38 @@ function checkboxesAsText() {
   };
 }
 
+/** A validated, self-hosted copy of a README image (scripts/lib/readme-images.mts); `src` is a root-absolute path of this site. */
+export interface ReadmeImageAsset { src: string; width: number | null; height: number | null }
+
+/**
+ * Relative images that have a self-hosted copy become <img> (alt from the Markdown: empty = decorative, lazy, async decoding,
+ * width/height when known). Every pinned image URL met is added to `refs` (document order, once), so the data step knows what to
+ * fetch. Runs after sanitize: these attributes are ours, never the author's. An image whose alt is empty inside a link would leave
+ * the link without an accessible name: it gets the label "image" (the one a linked remote image gets, remoteImagesAsLinks).
+ */
+function inlineImages(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>) {
+  const walk = (node: any, inLink: boolean) => {
+    for (const child of node.children ?? []) {
+      if (child.type !== 'element') continue;
+      if (child.tagName === 'img') {
+        const src = child.properties?.src;
+        if (typeof src !== 'string' || !src.startsWith(base)) continue;
+        refs.add(src);
+        const asset = images && Object.hasOwn(images, src) ? images[src]! : undefined;
+        const alt = typeof child.properties.alt === 'string' ? child.properties.alt : '';
+        if (!asset) continue;
+        const props: Record<string, unknown> = { src: asset.src, alt: inLink && alt.trim() === '' ? 'image' : alt, loading: 'lazy', decoding: 'async', dataReadmeAsset: '' };
+        if (asset.width && asset.height) { props.width = asset.width; props.height = asset.height; }
+        if (typeof child.properties.title === 'string') props.title = child.properties.title;
+        child.properties = props;
+        continue;
+      }
+      walk(child, inLink || child.tagName === 'a');
+    }
+  };
+  return (tree: any) => walk(tree, false);
+}
+
 function readmeRel() {
   return (tree: any) => {
     visit(tree, 'element', (node: any) => {
@@ -175,7 +208,7 @@ function readmeRel() {
   };
 }
 
-function makeReadmeProcessor(base: string) {
+function makeReadmeProcessor(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>) {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -186,6 +219,7 @@ function makeReadmeProcessor(base: string) {
     .use(prefixFragments)
     .use(pinRelativeUrls, base)
     .use(checkboxesAsText)
+    .use(inlineImages, base, images, refs)
     .use(remoteImagesAsLinks)
     .use(readmeRel)
     .use(obfuscateEmails)
@@ -194,7 +228,14 @@ function makeReadmeProcessor(base: string) {
 
 /** A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/"). */
 export function renderReadmeMarkdown(src: string, base: string): string {
-  return String(makeReadmeProcessor(base).processSync(src));
+  return renderReadmeMarkdownFull(src, base).html;
+}
+
+/** Same, with the self-hosted copies of the relative images (`images`, keyed by pinned URL) and the pinned image URLs met (`refs`). */
+export function renderReadmeMarkdownFull(src: string, base: string, images?: Readonly<Record<string, ReadmeImageAsset>>): { html: string; refs: string[] } {
+  const refs = new Set<string>();
+  const html = String(makeReadmeProcessor(base, images, refs).processSync(src));
+  return { html, refs: [...refs] };
 }
 
 const textProcessor = unified().use(obfuscateEmails).use(rehypeStringify);

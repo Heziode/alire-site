@@ -57,7 +57,7 @@ export function buildCsp({ scriptHashes, styleHashes }) {
     "default-src 'self'",
     `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
     `style-src 'self' ${styleHashes.join(' ')}`.trim(),
-    "img-src 'self' https: data:",
+    "img-src 'self' data:", // README images are self-hosted copies (/readme-assets/): no https: image source is needed
     "font-src 'self' data:", // Vite inlines small woff/woff2 as data: URIs
     "connect-src 'self'",
     "object-src 'none'",

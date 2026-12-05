@@ -112,7 +112,7 @@ test('R2 a path-like body under 256 bytes is not_found (a symlink README); a lon
   assert.equal(isPathLike(Buffer.from('# Title\n\ntext')), false);
   assert.equal(isPathLike(Buffer.from('a'.repeat(300))), false, '256 bytes or more is never "path-like"');
   assert.equal(isPathLike(Buffer.from('a'.repeat(255))), true);
-  assert.deepEqual(await fetchReadmeFile(U, route({ [U]: { status: 200, body: '../docs/README.md' } }).fetch), { kind: 'not_found', reason: 'the body is a path, not a README (symlink)' });
+  assert.deepEqual(await fetchReadmeFile(U, route({ [U]: { status: 200, body: '../docs/README.md' } }).fetch), { kind: 'not_found', reason: 'the body is a path, not a file (symlink)' });
 });
 
 test('R2 readCapped: counts decoded bytes while streaming and cancels the stream as soon as the cap is passed', async () => {

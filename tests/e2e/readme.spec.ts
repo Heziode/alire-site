@@ -7,12 +7,14 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, watch } from './helpers';
-import { FIXTURE_ADDRESS } from '../fixtures/readme/docs.mts';
+import { FIXTURE_ADDRESS, IMAGES_HOSTILE_STATUS, MANY_COUNT } from '../fixtures/readme/docs.mts';
+import { MAX_IMAGES_PER_README } from '../../scripts/lib/readme-images.mts';
 
 const gen = (f: string) => JSON.parse(readFileSync(`.fixture-build/src/generated/${f}`, 'utf8'));
 const status = gen('readme-status.json') as {
   render: boolean; link_only: string[]; counts: Record<string, number>;
-  crates: Record<string, { status: string; commit: string | null; reason: string | null }>; fixture_scenarios: Record<string, string>;
+  images: Record<string, number>;
+  crates: Record<string, { status: string; commit: string | null; reason: string | null; images?: Record<string, string> }>; fixture_scenarios: Record<string, string>;
 };
 const crates = gen('crates.json') as { name: string; versions: { version: string }[] }[];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -29,6 +31,7 @@ test('data step: each README scenario ends in exactly its status (rendered or on
   const expected: Record<string, string> = {
     benign: 'rendered', hostile: 'rendered', text_only: 'rendered', too_large: 'too_large', not_found: 'not_found', symlink: 'not_found',
     fetch_failed: 'fetch_failed', cross_host_redirect: 'fetch_failed', nested: 'sanitizer_rejected', link_only_override: 'link_only',
+    images: 'rendered', images_hostile: 'rendered', images_many: 'rendered',
   };
   for (const [label, st] of Object.entries(expected)) expect(status.crates[byLabel(label)]!.status, label).toBe(st);
   expect(status.render).toBe(true);
@@ -54,8 +57,19 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   await expect(readme.getByRole('table')).toBeVisible();
   await expect(readme.locator('pre code.language-ada')).toContainText('Ada.Text_IO.Put_Line');
   await expect(readme.getByRole('link', { name: 'relative link' })).toHaveAttribute('href', new RegExp(`^https://github\\.com/.+/blob/${commit}/docs/guide\\.md$`));
-  await expect(readme.getByRole('link', { name: 'logo' })).toHaveAttribute('href', new RegExp(`/blob/${commit}/docs/logo\\.png$`));
-  expect(await readme.locator('img').count()).toBe(0);
+  // the relative image is a copy served by the site itself (self-hosted, content-addressed), not a link and not a third-party <img>
+  const logo = readme.getByRole('img', { name: 'logo' });
+  await expect(logo).toHaveCount(1);
+  await expect(logo).toHaveAttribute('src', /^(\.\.\/)+readme-assets\/[0-9a-f]{64}\.png$/);
+  await expect(logo).toHaveAttribute('loading', 'lazy');
+  await expect(logo).toHaveAttribute('decoding', 'async');
+  await expect(logo).toHaveAttribute('width', '1');
+  await expect(logo).toHaveAttribute('height', '1');
+  expect(await logo.getAttribute('srcset')).toBeNull();
+  await logo.scrollIntoViewIfNeeded();
+  await expect.poll(() => logo.evaluate((i: HTMLImageElement) => [i.complete, i.naturalWidth, new URL(i.currentSrc).origin === location.origin])).toEqual([true, 1, true]);
+  expect(await readme.locator('img').count()).toBe(1);
+  await expect(readme.getByRole('link', { name: 'logo' })).toHaveCount(0);
   await expect(readme.getByRole('link', { name: 'relative link' })).toHaveAttribute('rel', 'nofollow ugc noopener noreferrer');
   // the pinned-commit link of increment 0 is kept next to the README
   await expect(page.getByRole('link', { name: /README at pinned commit/ })).toHaveAttribute('href', new RegExp(`/tree/${commit}$`));
@@ -69,6 +83,8 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   w.assertClean();
 });
 
+// Snapshot updated (D-J23, owner decision "display README images directly"): the relative image `![logo](docs/logo.png)` used to be
+// `link "logo"` to the pinned file; it is now `img "logo"`, a self-hosted copy served by the site itself.
 test('benign README, aria snapshot of the README region', async ({ page }) => {
   await page.goto(url(byLabel('benign')));
   await expect(page.locator('[data-readme]')).toMatchAriaSnapshot(`
@@ -109,8 +125,7 @@ test('benign README, aria snapshot of the README region', async ({ page }) => {
       - listitem: "[x] a checked item"
       - listitem: "[ ] an open item"
     - paragraph:
-      - link "logo":
-        - /url: /^https:\\/\\/github\\.com\\/.+\\/blob\\/[0-9a-f]{40}\\/docs\\/logo\\.png$/
+      - img "logo"
     - paragraph:
       - text: "Contact:"
       - button "Show email"
@@ -130,7 +145,7 @@ test('the release page of the same release shows the same README', async ({ page
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    for (const label of ['benign', 'hostile', 'text_only']) {
+    for (const label of ['benign', 'hostile', 'text_only', 'images', 'images_hostile', 'images_many']) {
       test(`${label} README crate page: 0 WCAG violations`, async ({ page }) => {
         const w = watch(page, FIX);
         await page.addInitScript((s) => localStorage.setItem('alire-theme', s), scheme);
@@ -186,6 +201,79 @@ test('hostile README in a real browser: nothing runs, nothing off-origin loads, 
   // the claim sits inside the "not checked by Alire" frame
   await expect(page.locator('[data-readme] [data-readme-frame]')).toContainText('written by the author, not checked by Alire');
   w.assertClean();
+});
+
+test('images: the four formats, a decorative image and linked images are <img> of the site\'s own origin; absolute and SVG references stay links', async ({ page }) => {
+  const c = byLabel('images');
+  const commit = status.crates[c]!.commit!;
+  const w = watch(page, FIX);
+  await page.goto(url(c), { waitUntil: 'networkidle' });
+  const readme = page.locator('[data-readme]');
+  const imgs = readme.locator('img');
+  await expect(imgs).toHaveCount(7);
+  const facts = await imgs.evaluateAll((els) => (els as HTMLImageElement[]).map((i) => ({
+    src: i.getAttribute('src')!, alt: i.getAttribute('alt'), loading: i.loading, decoding: i.decoding, w: i.getAttribute('width'), h: i.getAttribute('height'),
+    srcset: i.getAttribute('srcset'), sameOrigin: new URL(i.currentSrc || i.src).origin === location.origin, linked: !!i.closest('a'),
+  })));
+  for (const f of facts) {
+    expect(f.src).toMatch(/^(\.\.\/)+readme-assets\/[0-9a-f]{64}\.(png|jpg|gif|webp)$/);
+    expect(f.alt).not.toBeNull();
+    expect([f.loading, f.decoding, f.w, f.h, f.srcset, f.sameOrigin]).toEqual(['lazy', 'async', '1', '1', null, true]);
+  }
+  expect(facts.map((f) => f.src.split('.').pop()).sort()).toEqual(['gif', 'jpg', 'png', 'png', 'png', 'png', 'webp']);
+  expect(facts.filter((f) => f.alt === '').length, 'exactly one decorative image').toBe(1);
+  expect(facts.filter((f) => f.linked).map((f) => f.alt).sort()).toEqual(['Linked picture', 'image']);
+  await expect(readme.getByRole('img', { name: 'PNG picture' })).toHaveAttribute('title', 'a titled picture');
+  await expect(readme.getByRole('link', { name: 'Linked picture' })).toHaveAttribute('href', new RegExp(`/blob/${commit}/docs/guide\\.md$`));
+  await expect(readme.getByRole('link', { name: 'Vector picture' })).toHaveAttribute('href', new RegExp(`/blob/${commit}/img/vector\\.svg$`));
+  await expect(readme.getByRole('link', { name: 'Absolute picture' })).toHaveAttribute('href', 'https://img.example/abs.png');
+  // every <img> really loaded (scroll them in: they are lazy)
+  for (let i = 0; i < facts.length; i++) await imgs.nth(i).scrollIntoViewIfNeeded();
+  await expect.poll(() => imgs.evaluateAll((els) => (els as HTMLImageElement[]).every((i) => i.complete && i.naturalWidth === 1))).toBe(true);
+  const rel = await page.goto(releaseUrl(c));
+  expect(rel!.status()).toBe(200);
+  await expect(page.locator('[data-readme] img').first()).toHaveAttribute('src', /^(\.\.\/){2}readme-assets\/[0-9a-f]{64}\.[a-z]+$/);
+  w.assertClean();
+});
+
+test('images, hostile: nothing is inlined, every reference is a link or text, the data step recorded EXACTLY the expected status for each', async ({ page }) => {
+  const c = byLabel('images_hostile');
+  expect(status.crates[c]!.images).toEqual(IMAGES_HOSTILE_STATUS);
+  const w = watch(page, FIX);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await page.goto(url(c), { waitUntil: 'networkidle' });
+  const readme = page.locator('[data-readme]');
+  await expect(readme).toHaveCount(1);
+  expect(await readme.locator('img, svg, script, object, embed').count()).toBe(0);
+  expect(await page.content()).not.toContain('readme-assets');
+  expect(requests.filter((u) => !u.startsWith(FIX))).toEqual([]);
+  const hrefs = await readme.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
+  for (const h of hrefs) expect(h, h).toMatch(/^https:\/\/github\.com\/.+\/blob\/[0-9a-f]{40}\//);
+  // the escapes, the scheme-relative and the data references are dropped to their alt text
+  for (const alt of ['escape', 'deep escape', 'scheme-relative', 'data']) await expect(readme).toContainText(alt);
+  w.assertClean();
+});
+
+test(`images, over the cap: ${MAX_IMAGES_PER_README} of ${MANY_COUNT} are <img>, the others stay links`, async ({ page }) => {
+  const c = byLabel('images_many');
+  const st = Object.values(status.crates[c]!.images!);
+  expect(st.filter((s) => s === 'inlined').length).toBe(MAX_IMAGES_PER_README);
+  expect(st.filter((s) => s === 'too_many').length).toBe(MANY_COUNT - MAX_IMAGES_PER_README);
+  await page.goto(url(c));
+  await expect(page.locator('[data-readme] img')).toHaveCount(MAX_IMAGES_PER_README);
+  await expect(page.locator('[data-readme] a[href*="/img/p"]')).toHaveCount(MANY_COUNT - MAX_IMAGES_PER_README);
+});
+
+test('images: the counts of the data step add up and the link-only override emits no image at all', async ({ page }) => {
+  expect(status.images.pending).toBe(0);
+  const pairs = Object.values(status.crates).reduce((n, s) => n + Object.keys(s.images ?? {}).length, 0);
+  expect(Object.values(status.images).reduce((a, b) => a + b, 0)).toBe(pairs);
+  const lo = byLabel('link_only_override');
+  expect(status.crates[lo]!.images).toBeUndefined();
+  await page.goto(url(lo));
+  expect(await page.content()).not.toContain('readme-assets');
+  await expect(page.locator('img[data-readme-asset]')).toHaveCount(0);
 });
 
 test('non-Markdown README is escaped preformatted text', async ({ page }) => {

@@ -452,14 +452,14 @@ test('F5 the throttle applies to every raw request, redirect hops included (fake
   assert.equal(r.status.aa!.status, 'rendered');
 });
 
-test('F1/F2 the README fixture is synthetic: ten fixed github.com crates, whatever the live index holds', async () => {
+test('F1/F2 the README fixture is synthetic: one fixed github.com crate per scenario, whatever the live index holds', async () => {
   const { readmeManifests, readmeFixture, README_SCENARIOS, readmeCrateName } = await import('../fixtures/external/routes.mts');
   const crates = buildCrates(readmeManifests());
   const cands = readmeCandidates(crates);
   assert.deepEqual(cands.map((c) => c.crate).sort(), Object.keys(README_SCENARIOS).map(readmeCrateName).sort());
   for (const c of cands) assert.equal(c.repo.host, 'github.com');
   const fx = readmeFixture(cands);
-  assert.equal(Object.keys(fx.scenarios).length, 10);
+  assert.equal(Object.keys(fx.scenarios).length, Object.keys(README_SCENARIOS).length);
   assert.equal(fx.scenarios[readmeCrateName('benign')], 'benign');
   assert.ok(fx.routes[cands.find((c) => c.crate === readmeCrateName('benign'))!.urls[0]!]);
 });

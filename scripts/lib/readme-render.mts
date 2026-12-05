@@ -1,7 +1,7 @@
 // README bytes -> sanitized HTML, in a worker thread with a timeout. The parser and the sanitizer are the ones of
 // src/lib/markdown.ts (remark, raw HTML turned into text, rehype-sanitize); this file only adds the isolation.
 import { Worker } from 'node:worker_threads';
-import { renderReadmeMarkdown, renderReadmeText } from '../../src/lib/markdown.ts';
+import { renderReadmeMarkdownFull, renderReadmeText, type ReadmeImageAsset } from '../../src/lib/markdown.ts';
 
 /** Largest HTML a single README may produce (the source is capped at 512 KB; a pathological table could multiply it). */
 export const HTML_MAX_BYTES = 2 * 1024 * 1024;
@@ -13,16 +13,20 @@ export interface RenderJob {
   kind: 'markdown' | 'text';
   /** pinned-commit blob URL prefix, ending with "/" (relative links and images are resolved under it) */
   base: string;
+  /** self-hosted copies of relative images, keyed by pinned URL (markdown only); the others stay links */
+  images?: Record<string, ReadmeImageAsset>;
 }
-export type RenderResult = { html: string } | { error: string };
+/** `refs`: the pinned image URLs the document references (document order, once each; empty for plain text). */
+export type RenderResult = { html: string; refs?: string[] } | { error: string };
 
 /** Synchronous render (also what the worker runs). Throws on parser/stack errors; callers treat that as `sanitizer_rejected`. */
-export function renderJob(job: RenderJob): string {
+export function renderJobFull(job: RenderJob): { html: string; refs: string[] } {
   if (job.text.includes('\u0000')) throw new Error('binary content (NUL byte)');
-  const html = job.kind === 'markdown' ? renderReadmeMarkdown(job.text, job.base) : renderReadmeText(job.text);
-  if (Buffer.byteLength(html) > HTML_MAX_BYTES) throw new Error(`rendered output over ${HTML_MAX_BYTES} bytes`);
-  return html;
+  const r = job.kind === 'markdown' ? renderReadmeMarkdownFull(job.text, job.base, job.images) : { html: renderReadmeText(job.text), refs: [] };
+  if (Buffer.byteLength(r.html) > HTML_MAX_BYTES) throw new Error(`rendered output over ${HTML_MAX_BYTES} bytes`);
+  return r;
 }
+export const renderJob = (job: RenderJob): string => renderJobFull(job).html;
 
 export class RenderPool {
   private worker: Worker | null = null;

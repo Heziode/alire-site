@@ -65,8 +65,8 @@ export const blobBase = (repo: Repo, commit: string): string => TRUSTED_HOSTS[re
 // Fetch
 // ---------------------------------------------------------------------------------------------------------------------
 export interface RawResponse { status: number; headers: Record<string, string>; body: Uint8Array }
-/** ONE request, no redirect followed, body capped (throws ReadmeFetchError('too_large')). Transport failures throw ReadmeFetchError('failed'). */
-export type RawFetcher = (url: string) => Promise<RawResponse>;
+/** ONE request, no redirect followed, body capped at `cap` bytes (default README_MAX_BYTES; throws ReadmeFetchError('too_large')). Transport failures throw ReadmeFetchError('failed'). */
+export type RawFetcher = (url: string, cap?: number) => Promise<RawResponse>;
 
 export class ReadmeFetchError extends Error {
   readonly kind: 'too_large' | 'failed';
@@ -90,12 +90,12 @@ export async function readCapped(stream: ReadableStream<Uint8Array> | null, cap:
   return Buffer.concat(chunks);
 }
 
-export const httpRawFetcher: RawFetcher = async (url) => {
+export const httpRawFetcher: RawFetcher = async (url, cap = README_MAX_BYTES) => {
   try {
     const res = await fetch(url, {
       redirect: 'manual',
       // gzip or identity only: no brotli/deflate/zstd decoder is ever asked to inflate untrusted bytes
-      headers: { 'accept-encoding': 'gzip, identity', accept: 'text/plain, text/markdown, */*;q=0.1', 'user-agent': 'alire-site-build (static registry site)' },
+      headers: { 'accept-encoding': 'gzip, identity', accept: 'text/plain, text/markdown, image/*;q=0.8, */*;q=0.1', 'user-agent': 'alire-site-build (static registry site)' },
       signal: AbortSignal.timeout(15000),
     });
     const headers = Object.fromEntries(res.headers);
@@ -105,7 +105,7 @@ export const httpRawFetcher: RawFetcher = async (url) => {
     }
     const enc = (headers['content-encoding'] ?? 'identity').toLowerCase();
     if (enc !== 'gzip' && enc !== 'identity') { await res.body?.cancel(); throw new ReadmeFetchError('failed', `unsupported content-encoding ${enc}`); }
-    return { status: 200, headers, body: await readCapped(res.body) };
+    return { status: 200, headers, body: await readCapped(res.body, cap) };
   } catch (e) {
     throw e instanceof ReadmeFetchError ? e : new ReadmeFetchError('failed', `request failed: ${(e as Error).message}`);
   }
@@ -114,12 +114,12 @@ export const httpRawFetcher: RawFetcher = async (url) => {
 export interface FixtureReadmeRoute { status?: number; headers?: Record<string, string>; body?: string | Uint8Array; error?: string }
 /** Route table keyed by exact URL; an unknown URL answers 404. No network. The cap is applied like the real fetcher does. */
 export function fixtureRawFetcher(routes: Record<string, FixtureReadmeRoute>): RawFetcher {
-  return async (url) => {
+  return async (url, cap = README_MAX_BYTES) => {
     const r = Object.hasOwn(routes, url) ? routes[url]! : undefined;
     if (!r) return { status: 404, headers: {}, body: new Uint8Array() };
     if (r.error) throw new ReadmeFetchError('failed', r.error);
     const body = typeof r.body === 'string' ? Buffer.from(r.body, 'utf8') : (r.body ?? new Uint8Array());
-    if (body.length > README_MAX_BYTES) throw new ReadmeFetchError('too_large', `decoded body over ${README_MAX_BYTES} bytes`);
+    if (body.length > cap) throw new ReadmeFetchError('too_large', `decoded body over ${cap} bytes`);
     return { status: r.status ?? 200, headers: r.headers ?? {}, body };
   };
 }
@@ -135,18 +135,18 @@ export function isPathLike(bytes: Uint8Array): boolean {
   return bytes.length < PATH_LIKE_MAX && /^[\w@.\/-]+\s*$/.test(Buffer.from(bytes).toString('latin1'));
 }
 
-/** One file: same-host https redirects only (at most MAX_REDIRECTS), 404/410 = not_found, any other non-200 = failed. */
-export async function fetchReadmeFile(url: string, rawFetch: RawFetcher): Promise<FileOutcome> {
+/** One file: same-host https redirects only (at most MAX_REDIRECTS), 404/410 = not_found, any other non-200 = failed. Body capped at `cap`. */
+export async function fetchRawFile(url: string, rawFetch: RawFetcher, cap: number): Promise<FileOutcome> {
   let cur = url;
   for (let hops = 0; ; hops++) {
     let res: RawResponse;
-    try { res = await rawFetch(cur); } catch (e) {
+    try { res = await rawFetch(cur, cap); } catch (e) {
       if (e instanceof ReadmeFetchError && e.kind === 'too_large') return { kind: 'too_large', reason: e.message };
       return { kind: 'failed', reason: (e as Error).message, transport: true };
     }
     if (res.status === 200) {
-      if (res.body.length > README_MAX_BYTES) return { kind: 'too_large', reason: `body of ${res.body.length} bytes` };
-      if (isPathLike(res.body)) return { kind: 'not_found', reason: 'the body is a path, not a README (symlink)' };
+      if (res.body.length > cap) return { kind: 'too_large', reason: `body of ${res.body.length} bytes` };
+      if (isPathLike(res.body)) return { kind: 'not_found', reason: 'the body is a path, not a file (symlink)' };
       return { kind: 'ok', bytes: res.body };
     }
     if (res.status === 404 || res.status === 410) return { kind: 'not_found', reason: `HTTP ${res.status}` };
@@ -165,8 +165,10 @@ export async function fetchReadmeFile(url: string, rawFetch: RawFetcher): Promis
   }
 }
 
+export const fetchReadmeFile = (url: string, rawFetch: RawFetcher): Promise<FileOutcome> => fetchRawFile(url, rawFetch, README_MAX_BYTES);
+
 // ---------------------------------------------------------------------------------------------------------------------
-// Cache: <dir>/readme/<crate>/<commit>/{meta.json, raw}
+// Cache: <dir>/readme/<crate>/<commit>/{meta.json, raw}, and its images in <dir>/readme/<crate>/<commit>/img/<sha256 of the path>/{meta.json, raw}
 // ---------------------------------------------------------------------------------------------------------------------
 export type CacheStatus = 'ok' | 'not_found' | 'too_large' | 'fetch_failed';
 export interface CacheMeta {
@@ -179,6 +181,19 @@ export interface CacheMeta {
   fetched_at: string;
   reason: string | null;
 }
+export type ImageCacheStatus = 'ok' | 'not_found' | 'too_large' | 'bad_type' | 'fetch_failed';
+export interface ImageMeta {
+  status: ImageCacheStatus;
+  /** the path inside the repository (informative: the directory name is the hash of it) */
+  path: string;
+  sha256: string | null;
+  bytes: number;
+  /** only used to space the retries of fetch_failed, never published */
+  fetched_at: string;
+  reason: string | null;
+}
+const IMAGE_STATUSES: readonly string[] = ['ok', 'not_found', 'too_large', 'bad_type', 'fetch_failed'];
+export type ImageRead = { state: 'absent' } | { state: 'corrupt'; why: string } | { state: 'ok'; meta: ImageMeta; raw: Buffer | null };
 export type CacheRead = { state: 'absent' } | { state: 'corrupt'; why: string } | { state: 'ok'; meta: CacheMeta; raw: Buffer | null };
 
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
@@ -229,6 +244,51 @@ export class ReadmeCache {
     mkdirSync(dir, { recursive: true });
     if (raw) writeAtomic(join(dir, 'raw'), raw);
     writeAtomic(join(dir, 'meta.json'), JSON.stringify({ ...meta, sha256: raw ? sha256(raw) : null, bytes: raw ? raw.length : 0 }) + '\n');
+  }
+
+  private imageDir(crate: string, commit: string, path: string): string {
+    return join(this.entry(crate, commit), 'img', sha256(Buffer.from(path, 'utf8')));
+  }
+
+  /** Reads and VERIFIES an image entry (sha256 of the raw bytes); a damaged entry is removed and reported as corrupt. */
+  readImage(crate: string, commit: string, path: string): ImageRead {
+    const dir = this.imageDir(crate, commit, path);
+    if (!existsSync(dir)) return { state: 'absent' };
+    const bad = (why: string): ImageRead => {
+      try { rmSync(dir, { recursive: true, force: true }); } catch (e) { why += `; and it could not be deleted (${(e as Error).message})`; }
+      return { state: 'corrupt', why };
+    };
+    let meta: ImageMeta;
+    try {
+      const j = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as Record<string, unknown>;
+      const instant = typeof j.fetched_at === 'string' && !Number.isNaN(Date.parse(j.fetched_at)) && new Date(j.fetched_at).toISOString() === j.fetched_at;
+      if (typeof j.status !== 'string' || !IMAGE_STATUSES.includes(j.status) || !instant || typeof j.bytes !== 'number' || j.path !== path) return bad('meta.json is not a valid image entry');
+      meta = { status: j.status as ImageCacheStatus, path, sha256: typeof j.sha256 === 'string' ? j.sha256 : null, bytes: j.bytes, fetched_at: j.fetched_at as string, reason: typeof j.reason === 'string' ? j.reason : null };
+    } catch (e) { return bad(`meta.json unreadable (${(e as Error).message})`); }
+    if (meta.status !== 'ok') return { state: 'ok', meta, raw: null };
+    try {
+      const raw = readFileSync(join(dir, 'raw'));
+      if (sha256(raw) !== meta.sha256 || raw.length !== meta.bytes) return bad('the raw bytes do not match their sha256');
+      return { state: 'ok', meta, raw };
+    } catch (e) { return bad(`raw unreadable (${(e as Error).message})`); }
+  }
+
+  /** raw first, meta last (as for READMEs). Only a validated image keeps its bytes; a negative status keeps only the reason. */
+  writeImage(crate: string, commit: string, path: string, meta: Omit<ImageMeta, 'sha256' | 'bytes' | 'path'>, raw?: Uint8Array): void {
+    const dir = this.imageDir(crate, commit, path);
+    mkdirSync(dir, { recursive: true });
+    if (raw) writeAtomic(join(dir, 'raw'), raw);
+    writeAtomic(join(dir, 'meta.json'), JSON.stringify({ ...meta, path, sha256: raw ? sha256(raw) : null, bytes: raw ? raw.length : 0 }) + '\n');
+  }
+
+  /** Deletes the image entries of a release that its README no longer references (`keep`: the paths). */
+  pruneImages(crate: string, commit: string, keep: ReadonlySet<string>): number {
+    const imgs = join(this.entry(crate, commit), 'img');
+    if (!existsSync(imgs)) return 0;
+    const wanted = new Set([...keep].map((p) => sha256(Buffer.from(p, 'utf8'))));
+    let n = 0;
+    for (const d of readdirSync(imgs).sort()) if (!wanted.has(d)) { rmSync(join(imgs, d), { recursive: true, force: true }); n++; }
+    return n;
   }
 
   /** Deletes every entry that is not in `wanted` (crate -> its commits): removed crates, removed releases, link-only crates, junk. */

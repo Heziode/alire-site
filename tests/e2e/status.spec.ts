@@ -65,7 +65,7 @@ test.describe('no JavaScript', () => {
     await expect(page.getByTestId('status-alerts')).toContainText('Not available');
     await expect(page.getByTestId('status-operators')).toContainText('Not available');
     // only the sitewide scripts: the inline theme bootstrap and assets/site.js
-    expect(await page.locator('script').evaluateAll((s) => s.map((x) => x.getAttribute('src') ?? 'inline'))).toEqual(['inline', 'assets/site.js']);
+    expect(await page.locator('script').evaluateAll((s) => s.map((x) => x.getAttribute('src') ?? 'inline'))).toEqual(['inline', './assets/site.js']);
     await expect(page.locator('#freshness-banner')).toBeHidden();
   });
 });

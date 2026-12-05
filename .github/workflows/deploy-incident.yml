@@ -1,7 +1,7 @@
 # Incident site (criterion 22, doc 11:270-272). Manual only. `publish` replaces the live site with the hand-written
 # incident/ status page (every former crate URL answers with it); `restore` re-runs build.yml, but only when the OTHER
 # operator acknowledged the incident issue (a comment starting with ACK). No secrets: workflow GITHUB_TOKEN only.
-# Action pins: see the note in build.yml (upload-pages-artifact, deploy-pages need human verification).
+# Action pins: verified against the upstream tags, see the note in build.yml.
 name: deploy-incident
 on:
   workflow_dispatch:

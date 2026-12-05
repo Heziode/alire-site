@@ -15,7 +15,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
     {slice.map((c) => (
       <li class="py-2">
         <a class="font-semibold underline dark:text-primary" href={`${rel}crates/${c.name}.html`}>{c.name}</a>
-        {c.description && <span class="text-muted-foreground"> — {c.description}</span>}
+        {c.description && <span class="text-muted-foreground"> — <span data-user-content>{c.description}</span></span>}
       </li>
     ))}
   </ul>

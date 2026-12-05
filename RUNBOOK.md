@@ -10,9 +10,8 @@ cut-over.
 ## 0. Before first enabling the workflows (one time, human)
 
 1. Replace every `TODO-human` value in `config/ops.toml` (PO, BO, at least two org owners).
-2. Verify the pinned SHAs of `actions/download-artifact`, `actions/upload-pages-artifact` and `actions/deploy-pages`
-   in `.github/workflows/*.yml` against the upstream release tags (they were written offline). Keep every action
-   pinned to a full commit SHA.
+2. Action pins were resolved from the upstream tags with `git ls-remote` (see the header of `build.yml`). When bumping
+   an action, resolve the new tag the same way and keep every action pinned to a full commit SHA.
 3. Set the docs list URL in `config/ops.toml` (`upstream.docs_list_url`) when the docs feature is wired; empty means
    "not wired".
 4. Until the cut-over, point `upstream.live_meta_url` at the preview URL; step 6 of the cut-over switches it to
@@ -135,4 +134,7 @@ issue describing the retirement (the status page carries the dated notice and ke
   privilege, no secrets, every action pinned to a commit SHA.
 - Scripts: `scripts/ops/` (`alert.mjs`, `plan.mjs`, `watchdog.mjs`, `index-probe.mjs`, `build-incident.mjs`,
   `ack.mjs`, `size-budget.mjs`); linters in `tools/`; thresholds in `config/thresholds.toml`.
+- `lint-sinks` scope: site-authored JavaScript (`public/**/*.js` and its copies in `dist/`, and inline scripts of our
+  pages). Compiled framework output is out of scope: anything under `dist/_astro/` (Svelte, ADR-002) and the Astro
+  island runtime that Astro inlines in pages with a hydrated island (it uses `innerHTML` internally).
 - Local checks: `npm run lint:dist` (after `npm run build`), `npm run test:unit` (ops tests are mocked).

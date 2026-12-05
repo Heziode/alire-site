@@ -293,7 +293,7 @@
             >
             <span class="text-muted-foreground font-mono text-sm">{c.version}</span>
           </div>
-          {#if c.description}<p class="text-foreground text-sm">{c.description}</p>{/if}
+          {#if c.description}<p class="text-foreground text-sm" data-user-content>{c.description}</p>{/if}
           {#if c.tags.length || c.logins.length}
             <div class="flex flex-wrap gap-2 pt-1">
               {#each c.tags as t (t)}

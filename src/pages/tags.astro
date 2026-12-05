@@ -14,7 +14,7 @@ const tags = [...counts].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
   <p class="mb-6 text-muted-foreground">{tags.length} tags. Combine several in the search box: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
   <ul class="flex flex-wrap gap-2">
     {tags.map(([t, n]) => (
-      <li><a class="chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm hover:border-primary" href={`${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t} <span class="text-muted-foreground">{n}</span></a></li>
+      <li><a class="tag-chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm hover:border-primary" href={`${r}crates.html?q=${encodeURIComponent('#' + t)}`}>#{t} <span class="text-muted-foreground">{n}</span></a></li>
     ))}
   </ul>
 </Base>

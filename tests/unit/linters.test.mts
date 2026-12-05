@@ -139,6 +139,23 @@ test('lint-sinks: inline <script> in HTML is scanned; JSON script blocks are not
     assert.equal(v[0].line, 6);
   } finally { f.done(); }
 });
+test('lint-sinks: scope — _astro/ bundles and the Astro island runtime are framework output (skipped); our own inline script on the same page is still checked', () => {
+  const island = 'customElements.define(`astro-island`,class extends HTMLElement{connectedCallback(){this.innerHTML=1}})';
+  const f = fixture({
+    '_astro/client.js': 'el.innerHTML = 1;',
+    'assets/site.js': 'ok();',
+    'a.html': page(`<script>${island}</script>\n<script>\nel.innerHTML = 2;\n</script>`),
+  });
+  try {
+    const v = sinks([f.dir]);
+    assert.equal(v.length, 1);
+    assert.deepEqual([v[0].file.endsWith('/a.html'), v[0].line], [true, 6]);
+  } finally { f.done(); }
+});
+test('lint-sinks: only _astro files and nothing else scanned -> still exit-2 class (nothing to scan)', () => {
+  const f = fixture({ '_astro/client.js': 'el.innerHTML = 1;' });
+  try { assert.equal(cli('lint-sinks.mjs', f.dir).status, 2); } finally { f.done(); }
+});
 test('lint-sinks: CLI exit 1 with file:line, 2 when nothing to scan or dir missing', () => {
   const bad = fixture({ 'a.js': 'ok();\nel.innerHTML = 1;' });
   const none = fixture({ 'a.txt': 'x' });

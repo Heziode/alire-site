@@ -66,7 +66,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx>{licenses}</span>}
           {c.uses_spark_declared && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-spark>Uses SPARK (declared)</span>}
         </h1>
-        {c.description && <p class="mt-2 text-lg">{c.description}</p>}
+        {c.description && <p class="mt-2 text-lg" data-user-content>{c.description}</p>}
       </header>
 
       {variant === 'source' && (
@@ -195,7 +195,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         {logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>
             <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (
-              <li><a class="chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a></li>
+              <li><a class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a></li>
             ))}</ul></dd></div>
         )}
         {maintainers.length > 0 && (
@@ -215,7 +215,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         {c.tags.length > 0 && (
           <div><dt class="text-muted-foreground">Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
-              <li><a class="chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={q('#' + t)}>#{t}</a></li>
+              <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={q('#' + t)}>#{t}</a></li>
             ))}</ul></dd></div>
         )}
         {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono">{projectFiles.join(', ')}</dd></div>}

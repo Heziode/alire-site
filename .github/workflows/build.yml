@@ -1,8 +1,7 @@
 # Scheduled build and deploy (doc 11:238-257). No secrets: only the workflow GITHUB_TOKEN, least privilege per job.
 # Public repository assumed: fetch/alert check out with no `contents` permission (anonymous read of a public repo).
-# Action pins: checkout/setup-node/upload-artifact are the pins already used by ci.yml. download-artifact,
-# upload-pages-artifact and deploy-pages were written OFFLINE from memory: a human must verify each SHA against the
-# upstream tag before enabling this workflow (RUNBOOK.md, cut-over step 0).
+# Action pins: every SHA was resolved with `git ls-remote https://github.com/actions/<repo> refs/tags/<tag>` (all
+# lightweight tags, so the tag line is the commit). Re-verify the same way when bumping a version.
 name: build
 on:
   schedule:

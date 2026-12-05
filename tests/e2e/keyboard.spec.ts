@@ -17,7 +17,7 @@ test('keyboard-only search walk: / -> type -> ArrowDown x2 -> Enter lands on a s
   await page.keyboard.press('Enter');
   await page.waitForURL(new RegExp(`/crates/${name}\\.html$`));
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
-  const tags = page.locator('aside a.chip');
+  const tags = page.locator('aside a.tag-chip');
   await expect(tags.filter({ hasText: /^#spark$/ })).toHaveCount(1);
   await expect(tags.filter({ hasText: /^#embedded$/ })).toHaveCount(1);
   w.assertClean();

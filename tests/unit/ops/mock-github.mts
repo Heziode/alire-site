@@ -2,7 +2,7 @@
 // addLabels, listComments, dispatchWorkflow). Records every call so tests can assert exact effects.
 import { BOT } from '../../../scripts/ops/github.mjs';
 
-export interface Issue { number: number; title: string; body: string; state: 'open' | 'closed'; user: { login: string }; labels: { name: string }[]; assignees: string[]; comments: { user: { login: string }; body: string }[] }
+export interface Issue { number: number; title: string; body: string; state: 'open' | 'closed'; user: { login: string }; labels: { name: string }[]; assignees: string[]; comments: { user: { login: string }; body: string; created_at?: string; updated_at?: string }[] }
 
 export function mockGithub(seed: Partial<Issue>[] = []) {
   const issues: Issue[] = [];

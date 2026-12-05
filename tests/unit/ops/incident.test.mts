@@ -128,7 +128,8 @@ test('build-incident CLI: missing crate list -> exit 2; success -> exit 0', () =
 // ------------------------------------------------------------- restore needs the OTHER operator's ACK
 test('criterion 22: restore requires an ACK from the other operator (PO or BO), not the actor, not a stranger, not lowercase', async () => {
   const ops = ['po-login', 'bo-login'];
-  const c = (login: string, body: string) => ({ user: { login }, body });
+  const T = '2026-12-05T11:00:00Z';
+  const c = (login: string, body: string) => ({ user: { login }, body, created_at: T, updated_at: T });
   assert.equal(incidentAcknowledged({ comments: [], actor: 'bo-login', operators: ops }), false);
   assert.equal(incidentAcknowledged({ comments: [c('bo-login', 'ACK')], actor: 'bo-login', operators: ops }), false, 'own ACK');
   assert.equal(incidentAcknowledged({ comments: [c('mallory', 'ACK')], actor: 'bo-login', operators: ops }), false, 'stranger');
@@ -137,8 +138,31 @@ test('criterion 22: restore requires an ACK from the other operator (PO or BO), 
   assert.equal(incidentAcknowledged({ comments: [c('po-login', 'ACK: data verified')], actor: 'bo-login', operators: ops }), true);
   const gh = mockGithub([{ labels: ['incident'] as never }]);
   assert.equal(await checkAck({ client: gh.client as never, cfg: cfg as never, issue: 1, actor: 'bo-login' }), false);
-  gh.issues[0].comments.push({ user: { login: 'po-login' }, body: 'ACK' });
+  gh.issues[0].comments.push({ user: { login: 'po-login' }, body: 'ACK', created_at: T, updated_at: T });
   assert.equal(await checkAck({ client: gh.client as never, cfg: cfg as never, issue: 1, actor: 'bo-login' }), true);
+});
+
+test('R3-N1: an EDITED comment never counts as an ACK (edits keep the original author login); unedited ACK by the other operator counts', async () => {
+  const ops = ['po-login', 'bo-login'];
+  const T = '2026-12-05T11:00:00Z';
+  const ack = (extra: object) => [{ user: { login: 'po-login' }, body: 'ACK: verified', ...extra }];
+  const acked = (extra: object) => incidentAcknowledged({ comments: ack(extra), actor: 'bo-login', operators: ops });
+  assert.equal(acked({ created_at: T, updated_at: T }), true, 'unedited ACK by the other operator');
+  assert.equal(acked({ created_at: T, updated_at: '2026-12-05T11:05:00Z' }), false, 'edited (e.g. a maintainer rewrote "LGTM" to "ACK")');
+  assert.equal(acked({}), false, 'no timestamps: fail closed');
+  assert.equal(acked({ created_at: T }), false, 'no updated_at: fail closed');
+  assert.equal(acked({ created_at: '', updated_at: '' }), false, 'empty timestamps: fail closed');
+  // end to end through restore(): only an edited ACK on the active issue -> refused, flag unchanged
+  const r = dataRemote(ACTIVE);
+  try {
+    const gh = mockGithub(Array.from({ length: 7 }, () => ({ labels: ['incident'] as never })));
+    gh.issues[6].comments.push({ user: { login: 'po-login' }, body: 'ACK: verified', created_at: T, updated_at: '2026-12-05T12:00:00Z' });
+    const tip = r.dataTip();
+    await assert.rejects(restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' }), /no unedited ACK comment/);
+    assert.equal(r.dataTip(), tip);
+    gh.issues[6].comments.push({ user: { login: 'po-login' }, body: 'ACK: fresh', created_at: T, updated_at: T });
+    assert.equal((await restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' })).cleared, true, 'a fresh ACK works');
+  } finally { r.done(); }
 });
 
 // ------------------------------------------------------------- F2: builds must not replace an active incident site
@@ -197,7 +221,7 @@ test('F2 gate CLI against a real local remote: active flag => exit 1; restored f
 });
 
 // ------------------------------------------------------------- R2-P1: restore is bound to the ACTIVE incident (real git remote)
-import { gitIn, restore } from '../../../scripts/ops/incident-restore.mjs';
+import { LEASE_REJECTED, Refusal, gitIn, redact, restore } from '../../../scripts/ops/incident-restore.mjs';
 
 function dataRemote(flag: unknown) {
   const w = mkdtempSync(join(tmpdir(), 'restore-'));
@@ -219,7 +243,7 @@ const ghWith = (acks: Record<number, string[]>) => {
   const gh = mockGithub([{ labels: ['incident'] as never }]);
   for (const [n, logins] of Object.entries(acks)) {
     while (gh.issues.length < Number(n)) gh.add({ labels: ['incident'] as never });
-    gh.issues[Number(n) - 1].comments.push(...logins.map((login) => ({ user: { login }, body: 'ACK: verified' })));
+    gh.issues[Number(n) - 1].comments.push(...logins.map((login) => ({ user: { login }, body: 'ACK: verified', created_at: '2026-12-05T11:00:00Z', updated_at: '2026-12-05T11:00:00Z' })));
   }
   return gh.client as never;
 };
@@ -241,11 +265,11 @@ test('R2-P1 restore: on the active issue, an ACK by the publisher or by the acto
     const before = [r.remoteFlag(), r.dataTip()];
     // publisher bo-login ACKs and po-login presses restore: same operator as the publisher -> refused
     await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['bo-login'] }), cfg: cfg as never, issue: 7, actor: 'po-login' }),
-      /issue #7 has no ACK comment from an operator other than po-login \(restoring\) and bo-login \(published\)/);
+      /issue #7 has no unedited ACK comment from an operator other than po-login \(restoring\) and bo-login \(published\)/);
     // po-login ACKs and presses restore himself -> refused
-    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'po-login' }), /no ACK comment/);
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'po-login' }), /no unedited ACK comment/);
     // a non-operator ACK -> refused
-    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['mallory'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), /no ACK comment/);
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['mallory'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), /no unedited ACK comment/);
     assert.deepEqual([r.remoteFlag(), r.dataTip()], before);
   } finally { r.done(); }
 });
@@ -280,12 +304,58 @@ test('R2-P1 restore: compare-and-swap — if data moves between read and write, 
       }
       return real(args, input);
     };
-    await assert.rejects(restore({ git: racing, client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }),
-      /the data branch moved since the flag was read at [0-9a-f]{12} \(compare-and-swap failed, nothing written\)/);
+    await assert.rejects(restore({ git: racing, client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), (e: Error) => {
+      assert.ok(e instanceof Refusal, 'lease rejection is a refusal (CLI exit 1)');
+      assert.match(e.message, /the data branch moved since the flag was read at [0-9a-f]{12} \(compare-and-swap failed, nothing written\)/);
+      assert.match(e.message, /\[rejected\].*\(stale info\)/, "git's verdict is quoted");
+      return true;
+    });
     assert.equal(r.dataTip(), raced, 'the concurrent write survives');
     assert.equal(JSON.parse(r.remoteFlag()).issue, 9);
     assert.equal(JSON.parse(r.remoteFlag()).active, true);
   } finally { r.done(); }
+});
+
+test('R3-N2 restore: a push failure that is NOT a lease rejection is an operational error (exit 2) with git\'s message, credentials redacted', async () => {
+  // (a) the remote refuses the ref (hook / branch protection / permission): `[remote rejected]`, not "data moved"
+  const r = dataRemote(ACTIVE);
+  try {
+    const hook = join(r.w, 'origin.git', 'hooks', 'pre-receive');
+    writeFileSync(hook, '#!/bin/sh\necho "permission denied to github-actions[bot] (protected branch)" >&2\nexit 1\n', { mode: 0o755 });
+    const tip = r.dataTip();
+    await assert.rejects(restore({ git: gitIn(r.clone), client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), (e: Error) => {
+      assert.ok(!(e instanceof Refusal), 'not a refusal: CLI exit 2');
+      assert.match(e.message, /^pushing the cleared flag failed \(nothing written\): git push .*failed: /);
+      assert.match(e.message, /permission denied to github-actions\[bot\] \(protected branch\)/, "git's stderr is included");
+      assert.match(e.message, /\[remote rejected\].*pre-receive hook declined/);
+      assert.doesNotMatch(e.message, /branch moved|compare-and-swap/);
+      return true;
+    });
+    assert.equal(r.dataTip(), tip);
+  } finally { r.done(); }
+  // (b) transport / auth failure on a remote URL that carries a token: exit 2, token never echoed
+  const r2 = dataRemote(ACTIVE);
+  try {
+    const real = gitIn(r2.clone);
+    const broken = (args: string[], input?: string) => {
+      if (args[0] === 'push') real(['remote', 'set-url', 'origin', 'https://x-access-token:s3cr3t-T0KEN@127.0.0.1:9/o/r.git']);
+      return real(args, input);
+    };
+    await assert.rejects(restore({ git: broken, client: ghWith({ 7: ['po-login'] }), cfg: cfg as never, issue: 7, actor: 'bo-login' }), (e: Error) => {
+      assert.ok(!(e instanceof Refusal), 'not a refusal: CLI exit 2');
+      assert.match(e.message, /^pushing the cleared flag failed \(nothing written\): git push /);
+      assert.ok(!e.message.includes('s3cr3t-T0KEN'), `no secret in: ${e.message}`);
+      return true;
+    });
+    assert.equal(JSON.parse(r2.remoteFlag()).active, true);
+  } finally { r2.done(); }
+  // classifier + redaction on git's literal messages
+  assert.ok(LEASE_REJECTED.test(' ! [rejected]        abc -> data (stale info)'));
+  assert.ok(LEASE_REJECTED.test(' ! [rejected]        abc -> data (fetch first)'));
+  assert.ok(LEASE_REJECTED.test(' ! [rejected]        abc -> data (non-fast-forward)'));
+  assert.ok(!LEASE_REJECTED.test(' ! [remote rejected] abc -> data (pre-receive hook declined)'));
+  assert.ok(!LEASE_REJECTED.test("remote: Permission to o/r.git denied to bot.\nfatal: unable to access 'https://github.com/o/r/': The requested URL returned error: 403"));
+  assert.equal(redact("fatal: unable to access 'https://user:tok@github.com/o/r/'"), "fatal: unable to access 'https://***@github.com/o/r/'");
 });
 
 test('R2-P1 restore: missing or malformed flag on the data branch fails with a clear message (never clears)', async () => {

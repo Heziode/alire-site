@@ -120,9 +120,15 @@ export function quarterlyId(now) {
  * Criterion 22: restoring the normal site after an incident needs the OTHER operator's acknowledgement on the
  * incident issue: a comment starting with `ACK` by PO or BO who is neither the person triggering the restore (`actor`)
  * nor, when given, the operator who published the incident (`publisher`, read from the active flag).
- * comments: [{ user: {login}, body }].
+ * EDITED comments never count: a maintainer can edit someone else's comment and the REST API keeps the original
+ * author's login, so an edit could forge an ACK. A comment counts only when `created_at` is a string and `updated_at`
+ * equals it (fail closed: missing timestamps do not count either); the operator posts a fresh ACK instead of editing.
+ * comments: [{ user: {login}, body, created_at, updated_at }] (GitHub REST issue comments).
  */
+export const unedited = (c) => typeof c.created_at === 'string' && c.created_at !== '' && c.updated_at === c.created_at;
+
 export function incidentAcknowledged({ comments, actor, operators, publisher }) {
   const ops = new Set(operators);
-  return comments.some((c) => ops.has(c.user?.login) && c.user.login !== actor && (publisher === undefined || c.user.login !== publisher) && /^\s*ACK\b/.test(c.body ?? ''));
+  return comments.some((c) => ops.has(c.user?.login) && c.user.login !== actor && (publisher === undefined || c.user.login !== publisher)
+    && unedited(c) && /^\s*ACK\b/.test(c.body ?? ''));
 }

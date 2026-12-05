@@ -15,7 +15,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
     const [issue, actor] = process.argv.slice(2);
     if (!/^\d+$/.test(issue ?? '') || !actor) throw new Error('usage: ack.mjs <issue-number> <actor-login>');
     const ok = await checkAck({ client: createClient({ token: process.env.GITHUB_TOKEN, repo: process.env.GITHUB_REPOSITORY }), cfg: loadConfig(), issue: Number(issue), actor });
-    if (!ok) console.error(`ack: issue #${issue} has no ACK comment from an operator other than ${actor}`);
+    if (!ok) console.error(`ack: issue #${issue} has no unedited ACK comment from an operator other than ${actor} (edited comments never count)`);
     process.exitCode = ok ? 0 : 1;
   } catch (e) {
     console.error(`ack: ${e.message}`);

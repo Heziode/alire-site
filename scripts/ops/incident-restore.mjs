@@ -2,10 +2,11 @@
 //  1. read data/incident.json from the `data` branch (commit S); it must be an object with active:true, an integer
 //     `issue` and a `published_by` login, otherwise refuse (missing/malformed flag = nothing safe to clear);
 //  2. the supplied issue must equal flag.issue (an ACK on an older incident cannot clear the current one);
-//  3. that issue needs an `ACK` comment from an operator who is neither the actor nor the publisher (ack.mjs rules);
+//  3. that issue needs an UNEDITED `ACK` comment from an operator who is neither the actor nor the publisher (ack.mjs rules);
 //  4. clear with a compare-and-swap: a commit on top of S writing {active:false, ...} is pushed with
 //     --force-with-lease=refs/heads/data:S, so it lands only if `data` still points at S (the flag read in step 1).
-// Exit 0 = cleared, 1 = refused (no/other incident, wrong issue, no ACK, data branch moved), 2 = operational error.
+// Exit 0 = cleared, 1 = refused (no/other incident, wrong issue, no ACK, data branch moved = lease rejected),
+// 2 = operational error (git/GitHub failure incl. push auth/permission/hook/transport errors; git's message, redacted).
 //   node scripts/ops/incident-restore.mjs --issue <n> --actor <login>
 //   Env: GITHUB_TOKEN, GITHUB_REPOSITORY. cwd: a checkout with push credentials whose `origin` is this repository.
 import { execFileSync } from 'node:child_process';
@@ -58,19 +59,31 @@ export function casWriteFlag(git, { sha, content, message }) {
   const tree = git(['mktree'], entries.join('\n') + '\n').trim();
   const commit = git([...BOT_ID, 'commit-tree', tree, '-p', sha, '-m', message]).trim();
   try {
-    git(['push', '--quiet', `--force-with-lease=refs/heads/data:${sha}`, 'origin', `${commit}:refs/heads/data`]);
+    git(['push', `--force-with-lease=refs/heads/data:${sha}`, 'origin', `${commit}:refs/heads/data`]);
   } catch (e) {
-    throw new Refusal(`the data branch moved since the flag was read at ${sha.slice(0, 12)} (compare-and-swap failed, nothing written); re-run restore after checking the current flag. ${e.message}`);
+    const detail = redact(e.message);
+    // Only a lease / fast-forward rejection of OUR ref means "data moved" (refusal, exit 1). Anything else (auth,
+    // permission, hook or protection rejection, transport) is an operational error (exit 2) with git's own message.
+    if (LEASE_REJECTED.test(e.message)) {
+      throw new Refusal(`the data branch moved since the flag was read at ${sha.slice(0, 12)} (compare-and-swap failed, nothing written); re-run restore after checking the current flag. ${detail}`);
+    }
+    throw new Error(`pushing the cleared flag failed (nothing written): ${detail}`);
   }
   return commit;
 }
+
+// git's verdict lines (stderr) for a lease or fast-forward failure: ` ! [rejected] <src> -> data (stale info|fetch first|
+// non-fast-forward)`. `[remote rejected]` (hooks, branch protection, permissions) is NOT one.
+export const LEASE_REJECTED = /(?<!remote )\[rejected\][^\n]*\((?:stale info|fetch first|non-fast-forward)\)/;
+/** Never echo credentials that a remote URL may carry (scheme://user:token@host). */
+export const redact = (s) => String(s).replace(/([a-z][\w+.-]*:\/\/)[^\s/@]+@/gi, '$1***@');
 
 export async function restore({ git, client, cfg, issue, actor }) {
   if (!Number.isInteger(issue) || issue <= 0) throw new Error(`--issue must be a positive integer, got ${JSON.stringify(issue)}`);
   const { sha, flag } = readActiveFlag(git);
   if (flag.issue !== issue) throw new Refusal(`issue #${issue} is not the active incident: the flag names issue #${flag.issue}; restore that one (its ACK is what counts)`);
   const acked = await checkAck({ client, cfg, issue, actor, publisher: flag.published_by });
-  if (!acked) throw new Refusal(`issue #${issue} has no ACK comment from an operator other than ${actor} (restoring) and ${flag.published_by} (published)`);
+  if (!acked) throw new Refusal(`issue #${issue} has no unedited ACK comment from an operator other than ${actor} (restoring) and ${flag.published_by} (published); edited comments never count, post a fresh ACK`);
   const content = JSON.stringify({ ...flagContent('clear', { issue, actor }), published_by: flag.published_by, since: flag.since }, null, 2) + '\n';
   const commit = casWriteFlag(git, { sha, content, message: `incident: restored (issue #${issue})` });
   return { cleared: true, issue, commit, previous: sha };

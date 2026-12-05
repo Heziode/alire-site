@@ -12,7 +12,7 @@ import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { rawHtmlAsText } from '../../src/lib/markdown.ts';
 import { encodeEmail } from './obfuscate.mts';
-import { INLINE_TAGS, decodeAll, emailHits, findEmails, maskEmails, scanEmails } from './emails.mts';
+import { INLINE_TAGS, decodeAll, emailHits, maskEmails, scanEmails } from './emails.mts';
 
 /** Sections of the legacy /docs/ page, in order (alire.ada.dev docs/index.md `include_relative` list). */
 export const INDEX_ORDER = ['introduction', 'getting-started', 'toolchains', 'publishing', 'catalog-format-spec', 'settings', 'policies', 'user-changes'];
@@ -113,8 +113,8 @@ export function obfuscateEmails(opts: { warn?: (msg: string) => void } = {}) {
   const attrs = (el: any) => {
     for (const [k, v] of Object.entries(el.properties ?? {})) {
       if (k === 'dataEmailObf' || typeof v === 'boolean' || typeof v === 'number' || v === null || v === undefined) continue;
-      const val = decodeAll(Array.isArray(v) ? v.join(' ') : String(v));
-      if (findEmails(val).length === 0) continue;
+      const val = Array.isArray(v) ? v.join(' ') : String(v);
+      if (scanEmails(val).length === 0) continue;
       if (URL_ATTRS.has(k)) { delete el.properties[k]; warn(`<${el.tagName}> ${k} holds an e-mail address: attribute dropped`); }
       else { el.properties[k] = maskEmails(val, EMAIL_PLACEHOLDER); warn(`<${el.tagName}> ${k} holds an e-mail address: replaced by ${EMAIL_PLACEHOLDER}`); }
     }
@@ -142,7 +142,7 @@ export function obfuscateEmails(opts: { warn?: (msg: string) => void } = {}) {
       const out: any[] = [];
       for (const child of parent.children ?? []) {
         if (child.type === 'element' && child.tagName === 'a' && typeof child.properties?.href === 'string' && /^mailto:/i.test(child.properties.href)) {
-          const addrs = findEmails(decodeAll(child.properties.href.slice(7))).map((f) => f.addr);
+          const addrs = scanEmails(child.properties.href.slice(7)).flatMap((x) => x.addrs);
           walk(child);
           if (addrs.length === 0) { attrs(child); out.push(child); continue; } // reserved example address: an ordinary link
           const autolink = child.children.length > 0 && child.children.every(isButton); // <a@b.c>: the text WAS the address

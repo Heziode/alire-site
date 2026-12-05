@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EMAIL_PLACEHOLDER, INDEX_ORDER, aepTitle, firstIdsOf, hideEmailsInRaw, rawDocsInInventory, renderDocument } from './lib/docs.mts';
-import { decodeAll, emailHits, findEmails, maskEmails } from './lib/emails.mts';
+import { emailHits, maskEmails, scanEmails } from './lib/emails.mts';
 import { toJson } from './lib/emit.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,7 +50,7 @@ const warnings: string[] = [];
 // a file or directory NAME holding an e-mail address would publish it in a URL: such files are not published (reported;
 // links to them then report as links to an unknown page)
 const publishable = (r: string) => {
-  if (findEmails(decodeAll(r)).length === 0) return true;
+  if (scanEmails(r).length === 0) return true;
   warnings.push(`doc/${maskEmails(r, EMAIL_PLACEHOLDER)}: file name holds an e-mail address: not published`);
   return false;
 };

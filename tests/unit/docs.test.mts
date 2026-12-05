@@ -4,9 +4,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { INDEX_ORDER, aepTitle, hideEmailsInRaw, kramdownId, rawDocsInInventory, renderDocument, type Ctx } from '../../scripts/lib/docs.mts';
+import { EMAIL_PLACEHOLDER, INDEX_ORDER, aepTitle, hideEmailsInRaw, kramdownId, rawDocsInInventory, renderDocument, type Ctx } from '../../scripts/lib/docs.mts';
 import { decodeObf } from './helpers.mts';
 import { emailHits } from '../support/emails.mts';
+import { maskEmails, scanEmails } from '../../scripts/lib/emails.mts';
 import { buildToc } from '../../src/lib/toc.ts';
 import { rootPrefix } from '../../src/lib/paths.ts';
 import { root } from './helpers.mts';
@@ -372,6 +373,80 @@ test('detector local part = RFC 5322 atext + Unicode, RFC dot rules (N3): render
   // a quoted address ('…' or `…`): the quotes are not part of it
   assert.deepEqual(btns(render("set it to 'q@corp.org' or `r@corp.org`.").html), ['q@corp.org', 'r@corp.org']);
   assert.deepEqual(emailHits("x = 'q@corp.org';"), ['q@corp.org']);
+});
+
+test('encoded forms (R4): the raw text is searched first, a decoded match maps back to its exact raw span and reveals the exact address', () => {
+  // [text node content, revealed addresses, text left around the buttons]
+  const cases: [string, string[], string][] = [
+    ['a*b%40corp.org', ['a*b@corp.org'], 'see  now'],                       // '*' is atext: not dropped
+    ['a%40@corp.org', ['a%40@corp.org'], 'see  now'],                       // a plain address: '%40' is its local part
+    ['x%2Ey%40corp.org', ['x.y@corp.org'], 'see  now'],
+    ['a&#64;b.org', ['a@b.org'], 'see  now'],
+    ['a%2540%40corp.org', ['a%40@corp.org'], 'see  now'],                   // the URL-encoded form of a%40@corp.org
+    ['a%41b&#64;corp.org', ['a%41b@corp.org'], 'see  now'],                 // entity level first: '%41' is literal there
+    ['j%C3%B6hn%40b%C3%BCcher.de', ['jöhn@bücher.de'], 'see  now'],
+    ['p@corp.org, q%40lab.org; r&#x40;uni.es (s%40@corp.org)', ['p@corp.org', 'q@lab.org', 'r@uni.es', 's%40@corp.org'], 'see , ;  () now'],
+    ['100%25 of a@b.io%2c c%40d.io', ['a@b.io', 'c@d.io'], 'see 100%25 of %2c  now'],
+  ];
+  for (const [raw, addrs, rest] of cases) {
+    const text = `see ${raw} now`;
+    const spans = scanEmails(text);
+    assert.deepEqual(spans.flatMap((x) => x.addrs), addrs, raw);
+    assert.equal(maskEmails(text, ''), rest, raw);
+    assert.deepEqual(emailHits(maskEmails(text, EMAIL_PLACEHOLDER)), [], raw);
+    // renderer: the same string as a text node (every Markdown-significant character escaped)
+    const r = render(`see ${raw.replace(/[!-/:-@[-`{-~]/g, '\\$&')} now`);
+    assert.deepEqual(btns(r.html), addrs, raw);
+    assert.deepEqual(emailHits(r.html), [], raw);
+    assert.equal(r.html.replace(/<button[^>]*>Show email<\/button>/g, ''), `<p>${rest}</p>`, raw);
+  }
+  // a single-address case has one span, exactly the raw address token
+  assert.deepEqual(scanEmails('see a*b%40corp.org now'), [{ start: 4, end: 18, addrs: ['a*b@corp.org'] }]);
+  assert.deepEqual(scanEmails('<x%2Ey%40corp.org>'), [{ start: 1, end: 17, addrs: ['x.y@corp.org'] }]);
+  // attributes, mailto: links and raw copies go through the same scan
+  const r = render('[m](mailto:a%2540%40corp.org) [t](https://x.org/ "by a%40@corp.org") [f](https://f.org/?u=b%40@corp.org)');
+  assert.deepEqual(btns(r.html), ['a%40@corp.org']);
+  assert.deepEqual(emailHits(r.html), []);
+  assert.match(r.html, /title="by \[email\]"/);
+  assert.match(r.html, /<a>f<\/a>/);
+  assert.equal(hideEmailsInRaw('a%40@corp.org, a*b%40corp.org', 'p.html'), '[email hidden — see p.html], [email hidden — see p.html]');
+  // raw Markdown: markers are only removed where no address shows without removing them
+  assert.deepEqual(scanEmails('alice**@**corp.org').flatMap((x) => x.addrs), ['alice@corp.org']);
+  assert.deepEqual(scanEmails('- *dave@*corp.org, **a*b@corp.org'), [{ start: 2, end: 17, addrs: ['dave@corp.org'] }, { start: 19, end: 33, addrs: ['**a*b@corp.org'] }]);
+  // raw first: what is an address as written is that address; only the text around it is decoded
+  assert.deepEqual(scanEmails('x&#46;y@corp.org'), [{ start: 6, end: 16, addrs: ['y@corp.org'] }]);
+  assert.deepEqual(scanEmails('a@b.io%40c.io'), [{ start: 0, end: 6, addrs: ['a@b.io'] }]);
+});
+
+test('encoded forms (R4), property: 200 random atext local parts x {raw, %40-encoded, entity-encoded} reveal the exact address; the gate finds nothing on the output', () => {
+  let seed = 0x5eed1234;
+  const rnd = (n: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
+  const ATEXT = "abcxyzABCXYZ0123456789!#$%&'*+/=?^_`{|}~-" + '%%%&&**4040aAfF'; // weighted towards the ambiguous characters
+  const mdEscape = (t: string) => t.replace(/[!-/:-@[-`{-~]/g, '\\$&');
+  let n = 0;
+  for (let i = 0; i < 200; i++) {
+    const atoms = Array.from({ length: 1 + rnd(3) }, () => Array.from({ length: 1 + rnd(8) }, () => ATEXT[rnd(ATEXT.length)]).join(''));
+    const local = atoms.join('.');
+    const domain = ['corp.org', 'lab.uni.es', 'bücher.de'][rnd(3)]!;
+    const addr = `${local}@${domain}`;
+    const forms = {
+      raw: addr,
+      percent: `${encodeURIComponent(local)}%40${domain}`,              // the address as a URL component
+      entity: `${local.replace(/&/g, '&amp;')}&#64;${domain}`,           // the address as HTML text
+    };
+    for (const [form, token] of Object.entries(forms)) {
+      const text = `see ${token} now`, what = `${form}: ${token}`;
+      assert.deepEqual(scanEmails(text), [{ start: 4, end: 4 + token.length, addrs: [addr] }], what);
+      assert.equal(maskEmails(text, EMAIL_PLACEHOLDER), 'see [email] now', what);
+      assert.ok(emailHits(text).includes(addr), what);
+      const r = render(`see ${mdEscape(token)} now`);
+      assert.deepEqual(btns(r.html), [addr], what);
+      assert.match(r.html, /^<p>see <button[^>]*>Show email<\/button> now<\/p>$/, what);
+      assert.deepEqual(emailHits(r.html), [], what);
+      n++;
+    }
+  }
+  assert.equal(n, 600);
 });
 
 test('detector runs in linear time (N1): 200k chars without "@" and 200k chars of "@" noise each < 100 ms', () => {

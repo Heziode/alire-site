@@ -2,8 +2,9 @@
 // Owner rule: no address is ever published in plaintext; addresses are rot18+reverse+base64 click-to-reveal buttons.
 // Forms detected: plain ASCII, internationalized (Unicode local part, IDN or punycode domain), HTML-entity masked
 // (&#64; &#x40; &commat;, also double-escaped), percent-encoded (a%40b.com, UTF-8 escapes), and split by inline markup
-// (per-block text with inline tags stripped). Reserved example domains (RFC 2606 / RFC 6761) are not personal data and
-// are exempt everywhere (code samples stay readable).
+// (per-block text with inline tags stripped). The raw text is searched before any decoded view of it (scanEmails).
+// Reserved example domains (RFC 2606 / RFC 6761) are not personal data and are exempt everywhere (code samples stay
+// readable).
 
 const CH = '\\p{L}\\p{M}\\p{N}';
 // Local part: RFC 5322 dot-atom (atext = letters, digits and ! # $ % & ' * + - / = ? ^ _ ` { | } ~, dot-separated; no
@@ -59,28 +60,53 @@ export function findEmails(text: string): Found[] {
 }
 
 const NAMED: Record<string, string> = { commat: '@', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", period: '.', dot: '.', hyphen: '-', dash: '-', percnt: '%', nbsp: ' ' };
+const ENTITY_RE = /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g;
+/** the character an entity stands for, or null (unknown name, out of range): the entity then stays as written */
+function entityChar(dec: string | undefined, hex: string | undefined, name: string | undefined): string | null {
+  if (dec !== undefined || hex !== undefined) {
+    const cp = dec !== undefined ? Number(dec) : parseInt(hex!, 16);
+    return cp <= 0x10ffff ? String.fromCodePoint(cp) : null;
+  }
+  return NAMED[name!] ?? null;
+}
 export function decodeEntities(s: string): string {
-  return s.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g, (m, dec, hex, name) => {
-    if (dec !== undefined || hex !== undefined) {
-      const cp = dec !== undefined ? Number(dec) : parseInt(hex, 16);
-      return cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
-    }
-    return NAMED[name] ?? m;
-  });
+  return s.replace(ENTITY_RE, (m, dec, hex, name) => entityChar(dec, hex, name) ?? m);
+}
+const PERCENT_RE = /(?:%[0-9A-Fa-f]{2})+/g;
+/** A run of %XX escapes, UTF-8 sequence by sequence: [decoded text, source length] (invalid bytes -> U+FFFD). */
+function percentPieces(run: string): [string, number][] {
+  const bytes = Buffer.from(run.replace(/%/g, ''), 'hex');
+  const out: [string, number][] = [];
+  for (let k = 0; k < bytes.length;) {
+    const b = bytes[k]!, want = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : b >= 0xc0 ? 2 : 1;
+    let n = 1;
+    while (n < want && k + n < bytes.length && (bytes[k + n]! & 0xc0) === 0x80) n++;
+    out.push([bytes.subarray(k, k + n).toString('utf8'), 3 * n]);
+    k += n;
+  }
+  return out;
 }
 /** Lenient percent-decoding (never throws): each run of %XX escapes is decoded as UTF-8 (invalid bytes -> U+FFFD). */
 export function decodePercent(s: string): string {
-  return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => Buffer.from(run.replace(/%/g, ''), 'hex').toString('utf8'));
+  return s.replace(PERCENT_RE, (run) => percentPieces(run).map((p) => p[0]).join(''));
+}
+// Decoding levels: entities, then percent escapes, alternately, until two steps in a row change nothing (bounded).
+// Each level is one view of the text; an address may show at any of them (a%2540%40b.org is a%40@b.org one level down).
+const MAX_STEPS = 8;
+/** `visit` is called with each decoding level of `s` that differs from the previous one (not with `s` itself). */
+function decodeLevels(s: string, visit: (t: string) => void): string {
+  let t = s;
+  for (let i = 0, idle = 0; i < MAX_STEPS && idle < 2; i++) {
+    const d = i % 2 === 0 ? decodeEntities(t) : decodePercent(t);
+    if (d === t) { idle++; continue; }
+    idle = 0;
+    visit(t = d);
+  }
+  return t;
 }
 /** Entity + percent decoding, repeated until stable (bounded): &amp;#64; and %2540 are decoded too. */
 export function decodeAll(s: string): string {
-  let t = s;
-  for (let i = 0; i < 4; i++) {
-    const d = decodePercent(decodeEntities(t));
-    if (d === t) break;
-    t = d;
-  }
-  return t;
+  return decodeLevels(s, () => {});
 }
 
 /** Inline (phrasing) elements: they do not separate words. Every other tag is a block boundary. */
@@ -91,30 +117,96 @@ export function blockText(html: string): string {
   return html.replace(INLINE_TAG_RE, '').replace(/<\/?[A-Za-z][^<>]*>/g, '\n');
 }
 
-// A "token": a maximal run of characters that can belong to an address in any of the masked forms above
-// (atext, entity syntax & # ; , percent escapes, Markdown emphasis/code markers * ` ~ inside raw Markdown).
-const TOKEN_RE = new RegExp(`[${CH}.!#$%&'*+/=?^_\`{|}~;@-]+`, 'gu');
 export interface Span { start: number; end: number; addrs: string[] }
+/** A decoded view of a raw text with its index map: the code unit v[k] was produced by raw[s[k], e[k]). */
+interface View { v: string; s: Int32Array; e: Int32Array }
 /**
- * Spans of `text` that carry a non-reserved address, in any form. A plain address is located precisely; an encoded or
- * Markdown-split one covers its whole token (the decoded addresses are returned). Used for text, raw files, headings.
+ * Rewrites a view, index map kept: each match of `re` is replaced by the pieces `dec` gives for it ([text, length
+ * consumed in the view]; null = left as written). The same view is returned when nothing changed.
+ */
+function rewrite(w: View, re: RegExp, dec: (m: RegExpMatchArray) => [string, number][] | null): View {
+  const parts: string[] = [], S: number[] = [], E: number[] = [];
+  const keep = (a: number, b: number) => {
+    if (b <= a) return;
+    parts.push(w.v.slice(a, b));
+    for (let k = a; k < b; k++) { S.push(w.s[k]!); E.push(w.e[k]!); }
+  };
+  let last = 0, changed = false;
+  for (const m of w.v.matchAll(re)) {
+    const pieces = dec(m);
+    if (!pieces) continue;
+    keep(last, m.index!);
+    let o = m.index!;
+    for (const [t, len] of pieces) {
+      parts.push(t);
+      for (let k = 0; k < t.length; k++) { S.push(w.s[o]!); E.push(w.e[o + len - 1]!); }
+      o += len;
+    }
+    last = o;
+    changed = true;
+  }
+  if (!changed) return w;
+  keep(last, w.v.length);
+  return { v: parts.join(''), s: Int32Array.from(S), e: Int32Array.from(E) };
+}
+const MARKERS = /[*`~]+/g;
+const isMarker = (c: string | undefined) => c === '*' || c === '`' || c === '~';
+
+/**
+ * Spans of `text` that carry a non-reserved address, in any form, each with the exact address it stands for.
+ * Used for text, raw files, headings, attribute values, mailto: links, file names.
+ *  1. The RAW text is searched first: a plain address is taken as written, '%' and '&' included (a%40@corp.org).
+ *  2. Then each decoding level (entities, percent escapes, alternately) of the REMAINING text: every address found so
+ *     far is cut out (it is one line break in the view: never decoded, never part of another match); the rest is
+ *     decoded with an index map back to the raw text, so a match is its exact raw span and its address is the decoded
+ *     text, character for character (a*b%40corp.org -> a*b@corp.org).
+ *  3. Last, the remaining text without the Markdown markers * ` ~ (alice**@**corp.org in raw Markdown; the span takes
+ *     the markers around it): only strings that hold an address at no level above get here.
+ * Spans are disjoint and sorted.
  */
 export function scanEmails(text: string): Span[] {
+  if (!/[@%&]/.test(text)) return [];
+  const n = text.length;
+  let w: View = { v: text, s: new Int32Array(n), e: new Int32Array(n) };
+  for (let k = 0; k < n; k++) { w.s[k] = k; w.e[k] = k + 1; }
   const out: Span[] = [];
-  for (const m of text.matchAll(TOKEN_RE)) {
-    const tok = m[0];
-    if (!/[@%&]/.test(tok)) continue;
-    const at = m.index!;
-    const dec = decodeAll(tok);
-    const direct = findEmails(tok);
-    if (dec === tok && direct.length) {
-      for (const f of direct) out.push({ start: at + f.index, end: at + f.index + f.length, addrs: [f.addr] });
-      continue;
+  const taken = new Uint8Array(n + 1); // raw characters of the spans found so far
+  const collect = (markers = false) => {
+    const found = findEmails(w.v);
+    if (found.length === 0) return;
+    const parts: string[] = [], S: number[] = [], E: number[] = [];
+    let last = 0;
+    for (const f of found) {
+      const end = f.index + f.length;
+      let start = w.s[f.index]!, stop = w.e[end - 1]!;
+      if (markers) {
+        while (start > 0 && isMarker(text[start - 1]) && !taken[start - 1]) start--;
+        while (isMarker(text[stop]) && !taken[stop]) stop++;
+      }
+      taken.fill(1, start, stop);
+      out.push({ start, end: stop, addrs: [f.addr] });
+      parts.push(w.v.slice(last, f.index), '\n');
+      for (let k = last; k < f.index; k++) { S.push(w.s[k]!); E.push(w.e[k]!); }
+      S.push(w.s[f.index]!); E.push(w.e[end - 1]!);
+      last = end;
     }
-    const hits = findEmails(dec.replace(/[*`~]/g, ''));
-    if (hits.length) out.push({ start: at, end: at + tok.length, addrs: hits.map((h) => h.addr) });
+    parts.push(w.v.slice(last));
+    for (let k = last; k < w.v.length; k++) { S.push(w.s[k]!); E.push(w.e[k]!); }
+    w = { v: parts.join(''), s: Int32Array.from(S), e: Int32Array.from(E) };
+  };
+  collect();
+  for (let i = 0, idle = 0; i < MAX_STEPS && idle < 2; i++) {
+    const d = i % 2 === 0
+      ? rewrite(w, ENTITY_RE, (m) => { const c = entityChar(m[1], m[2], m[3]); return c === null ? null : [[c, m[0].length]]; })
+      : rewrite(w, PERCENT_RE, (m) => percentPieces(m[0]));
+    if (d === w) { idle++; continue; }
+    idle = 0;
+    w = d;
+    collect();
   }
-  return out;
+  const md = rewrite(w, MARKERS, (m) => [['', m[0].length]]);
+  if (md !== w) { w = md; collect(true); }
+  return out.sort((a, b) => a.start - b.start);
 }
 /** Replaces every address span (any form) of `text` by `rep`. */
 export function maskEmails(text: string, rep: string): string {
@@ -125,19 +217,14 @@ export function maskEmails(text: string, rep: string): string {
 
 /**
  * Gate: every non-reserved address in `text`, looked for in the raw text, in its per-block text (inline tags stripped)
- * and in both after entity + percent decoding (each decoding step is checked, up to a fixed point).
+ * and in each decoding level of both (entities, percent escapes, alternately, up to a fixed point).
  */
 export function emailHits(text: string): string[] {
   const hits = new Set<string>();
+  const look = (t: string) => { for (const f of findEmails(t)) hits.add(f.addr); };
   for (const view of [text, blockText(text)]) {
-    let t = view;
-    for (const f of findEmails(t)) hits.add(f.addr);
-    for (let i = 0; i < 4; i++) {
-      const d = decodePercent(decodeEntities(t));
-      if (d === t) break;
-      t = d;
-      for (const f of findEmails(t)) hits.add(f.addr);
-    }
+    look(view);
+    decodeLevels(view, look);
   }
   return [...hits];
 }

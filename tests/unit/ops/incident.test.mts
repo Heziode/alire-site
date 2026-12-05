@@ -126,16 +126,25 @@ test('build-incident CLI: missing crate list -> exit 2; success -> exit 0', () =
 });
 
 // ------------------------------------------------------------- restore needs the OTHER operator's ACK
+// A REST issue comment (id + node_id as GitHub sends them) and the GraphQL node GitHub answers for a NEVER-edited comment.
+type RestComment = { id: number; node_id: string; user: { login: string }; body?: string; created_at?: string; updated_at?: string };
+let commentSeq = 3_100_000_000;
+const rest = <T extends object>(c: T) => { const id = commentSeq++; return { id, node_id: `IC_test${id}`, ...c } as T & RestComment; };
+const cleanNode = (c: RestComment) => ({ __typename: 'IssueComment', id: c.node_id, fullDatabaseId: String(c.id), lastEditedAt: null, includesCreatedEdit: false, author: { login: c.user.login } });
+const cleanProofs = (comments: RestComment[]) => new Map(comments.map((c) => [c.node_id, cleanNode(c)]));
+
 test('criterion 22: restore requires an ACK from the other operator (PO or BO), not the actor, not a stranger, not lowercase', async () => {
   const ops = ['po-login', 'bo-login'];
   const T = '2026-12-05T11:00:00Z';
-  const c = (login: string, body: string) => ({ user: { login }, body, created_at: T, updated_at: T });
-  assert.equal(incidentAcknowledged({ comments: [], actor: 'bo-login', operators: ops }), false);
-  assert.equal(incidentAcknowledged({ comments: [c('bo-login', 'ACK')], actor: 'bo-login', operators: ops }), false, 'own ACK');
-  assert.equal(incidentAcknowledged({ comments: [c('mallory', 'ACK')], actor: 'bo-login', operators: ops }), false, 'stranger');
-  assert.equal(incidentAcknowledged({ comments: [c('po-login', 'ack')], actor: 'bo-login', operators: ops }), false, 'lowercase');
-  assert.equal(incidentAcknowledged({ comments: [c('po-login', 'I do not ACK this')], actor: 'bo-login', operators: ops }), false, 'ACK not first word');
-  assert.equal(incidentAcknowledged({ comments: [c('po-login', 'ACK: data verified')], actor: 'bo-login', operators: ops }), true);
+  const c = (login: string, body: string) => rest({ user: { login }, body, created_at: T, updated_at: T });
+  // every comment below comes with GitHub's never-edited proof: only the WHO/WHAT rules are under test here
+  const ackd = (comments: RestComment[]) => incidentAcknowledged({ comments, proofs: cleanProofs(comments), actor: 'bo-login', operators: ops });
+  assert.equal(ackd([]), false);
+  assert.equal(ackd([c('bo-login', 'ACK')]), false, 'own ACK');
+  assert.equal(ackd([c('mallory', 'ACK')]), false, 'stranger');
+  assert.equal(ackd([c('po-login', 'ack')]), false, 'lowercase');
+  assert.equal(ackd([c('po-login', 'I do not ACK this')]), false, 'ACK not first word');
+  assert.equal(ackd([c('po-login', 'ACK: data verified')]), true);
   const gh = mockGithub([{ labels: ['incident'] as never }]);
   assert.equal(await checkAck({ client: gh.client as never, cfg: cfg as never, issue: 1, actor: 'bo-login' }), false);
   gh.issues[0].comments.push({ user: { login: 'po-login' }, body: 'ACK', created_at: T, updated_at: T });
@@ -145,8 +154,9 @@ test('criterion 22: restore requires an ACK from the other operator (PO or BO), 
 test('R3-N1: an EDITED comment never counts as an ACK (edits keep the original author login); unedited ACK by the other operator counts', async () => {
   const ops = ['po-login', 'bo-login'];
   const T = '2026-12-05T11:00:00Z';
-  const ack = (extra: object) => [{ user: { login: 'po-login' }, body: 'ACK: verified', ...extra }];
-  const acked = (extra: object) => incidentAcknowledged({ comments: ack(extra), actor: 'bo-login', operators: ops });
+  const ack = (extra: object) => [rest({ user: { login: 'po-login' }, body: 'ACK: verified', ...extra })];
+  // the GraphQL proof is clean throughout: the REST timestamp rule alone must still refuse (it stays an additional check)
+  const acked = (extra: object) => { const comments = ack(extra); return incidentAcknowledged({ comments, proofs: cleanProofs(comments), actor: 'bo-login', operators: ops }); };
   assert.equal(acked({ created_at: T, updated_at: T }), true, 'unedited ACK by the other operator');
   assert.equal(acked({ created_at: T, updated_at: '2026-12-05T11:05:00Z' }), false, 'edited (e.g. a maintainer rewrote "LGTM" to "ACK")');
   assert.equal(acked({}), false, 'no timestamps: fail closed');
@@ -163,6 +173,136 @@ test('R3-N1: an EDITED comment never counts as an ACK (edits keep the original a
     gh.issues[6].comments.push({ user: { login: 'po-login' }, body: 'ACK: fresh', created_at: T, updated_at: T });
     assert.equal((await restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' })).cleared, true, 'a fresh ACK works');
   } finally { r.done(); }
+});
+
+// ------------------------------------------------------------- R4-P1: the never-edited proof is GitHub's edit marker, not timestamps
+test('R4-P1 decision: an ACK counts only with a positive never-edited proof (lastEditedAt null, includesCreatedEdit false, same comment)', () => {
+  const ops = ['po-login', 'bo-login'];
+  const T = '2026-12-05T11:00:00Z';
+  const c = rest({ user: { login: 'po-login' }, body: 'ACK: verified', created_at: T, updated_at: T }); // REST timestamps EQUAL
+  const node = cleanNode(c);
+  const withProof = (proof: unknown, comment: object = c) => incidentAcknowledged({ comments: [comment] as never, proofs: new Map([[c.node_id, proof]]), actor: 'bo-login', operators: ops });
+  assert.equal(withProof(node), true, 'clean proof of that very comment');
+  // no proof at all: the pre-R4 rule (timestamps only) is gone
+  assert.equal(incidentAcknowledged({ comments: [c], actor: 'bo-login', operators: ops } as never), false, 'no proofs: timestamps alone never suffice');
+  assert.equal(incidentAcknowledged({ comments: [c], proofs: new Map(), actor: 'bo-login', operators: ops }), false, 'no proof for that comment');
+  assert.equal(incidentAcknowledged({ comments: [c], proofs: { [c.node_id]: node } as never, actor: 'bo-login', operators: ops }), false, 'proofs not a Map');
+  // edited, including the same-second edit that leaves created_at === updated_at
+  assert.equal(withProof({ ...node, lastEditedAt: '2026-12-05T11:05:00Z' }), false, 'edited later');
+  assert.equal(withProof({ ...node, lastEditedAt: T }), false, 'edited within the second of creation (timestamps equal)');
+  assert.equal(withProof({ ...node, includesCreatedEdit: true }), false, 'includesCreatedEdit true');
+  assert.equal(withProof({ ...node, lastEditedAt: T, includesCreatedEdit: true }), false);
+  // missing or wrongly typed markers are not a proof
+  const { lastEditedAt: _l, ...noLast } = node;
+  const { includesCreatedEdit: _i, ...noInc } = node;
+  assert.equal(withProof(noLast), false, 'lastEditedAt missing');
+  assert.equal(withProof(noInc), false, 'includesCreatedEdit missing');
+  for (const v of [undefined, false, 0, '']) assert.equal(withProof({ ...node, lastEditedAt: v }), false, `lastEditedAt = ${JSON.stringify(v)}`);
+  for (const v of [undefined, null, 0, '', 'false']) assert.equal(withProof({ ...node, includesCreatedEdit: v }), false, `includesCreatedEdit = ${JSON.stringify(v)}`);
+  for (const p of [undefined, null, 'x', 1, true, [], [node]]) assert.equal(withProof(p), false, `proof = ${JSON.stringify(p)}`);
+  // the proof must be about the comment evaluated: REST node_id / id / author all have to match
+  assert.equal(withProof({ ...node, id: 'IC_other' }), false, 'another node id');
+  assert.equal(withProof({ ...node, fullDatabaseId: String(c.id + 1) }), false, 'another database id');
+  assert.equal(withProof({ ...node, fullDatabaseId: c.id }), false, 'database id of the wrong type');
+  assert.equal(withProof({ ...node, author: { login: 'bo-login' } }), false, 'another author');
+  assert.equal(withProof({ ...node, author: null }), false, 'no author');
+  const { id: _id, ...noRestId } = c;
+  const { node_id: _n, ...noNodeId } = c;
+  assert.equal(withProof(node, noRestId), false, 'REST comment without id');
+  assert.equal(withProof(node, noNodeId), false, 'REST comment without node_id');
+  assert.equal(withProof(node, { ...c, id: String(c.id) }), false, 'REST id not an integer');
+  // the timestamp rule stays an additional check
+  assert.equal(withProof(node, { ...c, updated_at: '2026-12-05T11:00:01Z' }), false, 'clean proof but REST timestamps differ');
+});
+
+test('R4-P1 restore: edited ACKs are refused through restore() (same-second edit included) and the flag stays set; a clean ACK clears it', async () => {
+  const T = '2026-12-05T11:00:00Z';
+  const cases: [string, Record<string, unknown>][] = [
+    ['edited later, REST timestamps still equal', { lastEditedAt: '2026-12-05T11:30:00Z' }],
+    ['edited within the second of creation', { lastEditedAt: T }],
+    ['includesCreatedEdit true', { includesCreatedEdit: true }],
+    ['proof of another comment (node id)', { id: 'IC_other' }],
+    ['proof of another comment (database id)', { fullDatabaseId: '1' }],
+    ['proof by another author', { author: { login: 'bo-login' } }],
+  ];
+  for (const [name, gql] of cases) {
+    const r = dataRemote(ACTIVE);
+    try {
+      const gh = mockGithub(Array.from({ length: 7 }, () => ({ labels: ['incident'] as never })));
+      gh.issues[6].comments.push({ user: { login: 'po-login' }, body: 'ACK: verified', created_at: T, updated_at: T, gql });
+      const before = [r.remoteFlag(), r.dataTip()];
+      if (gql.id === 'IC_other') {
+        // a node that is not the comment asked for is an unreadable answer: operational error, not "no ACK"
+        await assert.rejects(restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' }), (e: Error) => !(e instanceof Refusal) && /is unusable \(the node is not that issue comment\)/.test(e.message), name);
+      } else {
+        await assert.rejects(restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' }), (e: Error) => e instanceof Refusal && /no unedited ACK comment/.test(e.message), name);
+      }
+      assert.deepEqual([r.remoteFlag(), r.dataTip()], before, `${name}: flag untouched`);
+      assert.equal(JSON.parse(r.remoteFlag()).active, true);
+      assert.deepEqual(gh.calls.filter((x) => x.op === 'commentEditStates').map((x) => x.args), [[[gh.issues[6].comments[0].node_id]]], 'the edit state of exactly that comment was asked');
+      // the other operator posts a fresh, never-edited ACK: accepted end to end, flag cleared
+      gh.issues[6].comments.push({ user: { login: 'po-login' }, body: 'ACK: fresh', created_at: T, updated_at: T });
+      if (gql.id === 'IC_other') gh.issues[6].comments.shift();
+      const res = await restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' });
+      assert.equal(res.cleared, true, `${name}: a clean ACK by the other operator clears`);
+      assert.deepEqual(JSON.parse(r.remoteFlag()), { active: false, issue: 7, cleared_by: 'bo-login', published_by: 'bo-login', since: '2026-12-05T10:00:00Z' });
+      assert.equal(incidentBlocksDeploy(JSON.parse(r.remoteFlag())).blocked, false);
+    } finally { r.done(); }
+  }
+});
+
+test('R4-P1 restore: a GraphQL error or an unreadable edit state is an operational error (CLI exit 2), never an accepted ACK; flag unchanged', async () => {
+  const T = '2026-12-05T11:00:00Z';
+  const run = async (prep: (gh: ReturnType<typeof mockGithub>) => void, re: RegExp) => {
+    const r = dataRemote(ACTIVE);
+    try {
+      const gh = mockGithub(Array.from({ length: 7 }, () => ({ labels: ['incident'] as never })));
+      gh.issues[6].comments.push({ user: { login: 'po-login' }, body: 'ACK: verified', created_at: T, updated_at: T });
+      prep(gh);
+      const before = [r.remoteFlag(), r.dataTip()];
+      await assert.rejects(restore({ git: gitIn(r.clone), client: gh.client as never, cfg: cfg as never, issue: 7, actor: 'bo-login' }), (e: Error) => {
+        assert.ok(!(e instanceof Refusal), `not a refusal (CLI exit 2): ${e.message}`);
+        assert.match(e.message, re);
+        return true;
+      });
+      assert.deepEqual([r.remoteFlag(), r.dataTip()], before, 'flag and data branch untouched');
+    } finally { r.done(); }
+  };
+  const gqlOf = (gh: ReturnType<typeof mockGithub>, gql: Record<string, unknown> | null) => { gh.issues[6].comments[0].gql = gql; };
+  await run((gh) => { gh.state.graphqlError = new Error('GitHub GraphQL errors: [{"type":"FORBIDDEN","message":"Resource not accessible by integration"}]'); }, /GitHub GraphQL errors: .*FORBIDDEN/);
+  await run((gh) => gqlOf(gh, null), /is unusable \(no IssueComment node returned\)/);
+  await run((gh) => gqlOf(gh, { __typename: 'Issue' }), /is unusable \(the node is not that issue comment\)/);
+  await run((gh) => gqlOf(gh, { lastEditedAt: undefined }), /lastEditedAt missing or neither null nor a string/);
+  await run((gh) => gqlOf(gh, { lastEditedAt: false }), /lastEditedAt missing or neither null nor a string/);
+  await run((gh) => gqlOf(gh, { lastEditedAt: 0 }), /lastEditedAt missing or neither null nor a string/);
+  await run((gh) => gqlOf(gh, { includesCreatedEdit: undefined }), /includesCreatedEdit missing or not a boolean/);
+  await run((gh) => gqlOf(gh, { includesCreatedEdit: null }), /includesCreatedEdit missing or not a boolean/);
+  await run((gh) => gqlOf(gh, { includesCreatedEdit: 'false' }), /includesCreatedEdit missing or not a boolean/);
+  await run((gh) => gqlOf(gh, { fullDatabaseId: undefined }), /fullDatabaseId missing or not a decimal string/);
+  // a client that answers fewer / more nodes than asked, or nothing
+  for (const answer of [[], undefined, null, {}]) {
+    await run((gh) => { (gh.client as { commentEditStates: unknown }).commentEditStates = async () => answer; }, /GitHub GraphQL returned (0|no) node\(s\) for 1 comment\(s\)/);
+  }
+  await run((gh) => { (gh.client as { commentEditStates: unknown }).commentEditStates = async (ids: string[]) => [...ids, ...ids].map(() => null); }, /returned 2 node\(s\) for 1 comment\(s\)/);
+  // a client without the method at all (an old mock, a partial client) cannot accept either
+  await run((gh) => { delete (gh.client as { commentEditStates?: unknown }).commentEditStates; }, /commentEditStates is not a function/);
+});
+
+test('R4-P1 checkAck: REST comments without node_id never count and no proof is asked for non-candidates', async () => {
+  const T = '2026-12-05T11:00:00Z';
+  const asked: string[][] = [];
+  const client = (comments: object[]) => ({ listComments: async () => comments, commentEditStates: async (ids: string[]) => { asked.push(ids); return ids.map((id) => ({ __typename: 'IssueComment', id, fullDatabaseId: '3200000001', lastEditedAt: null, includesCreatedEdit: false, author: { login: 'po-login' } })); } });
+  const ok = (comments: object[]) => checkAck({ client: client(comments) as never, cfg: cfg as never, issue: 7, actor: 'bo-login' });
+  const base = { id: 3200000001, user: { login: 'po-login' }, body: 'ACK', created_at: T, updated_at: T };
+  assert.equal(await ok([base]), false, 'no node_id');
+  assert.equal(await ok([{ ...base, node_id: '' }]), false, 'empty node_id');
+  assert.equal(await ok([{ ...base, node_id: 7 }]), false, 'node_id not a string');
+  assert.equal(await ok([{ ...base, node_id: 'IC_a', user: { login: 'mallory' } }, { ...base, node_id: 'IC_b', body: 'LGTM' }, { ...base, node_id: 'IC_c', updated_at: '2026-12-05T11:00:09Z' }]), false);
+  assert.deepEqual(asked, [], 'GraphQL is not called without a candidate');
+  assert.equal(await ok([{ ...base, node_id: 'IC_a', id: undefined }]), false, 'no REST id: the proof cannot be bound to the comment');
+  assert.equal(await ok([{ ...base, node_id: 'IC_a', id: 3200000002 }]), false, 'REST id differs from the node fullDatabaseId');
+  assert.equal(await ok([{ ...base, node_id: 'IC_a' }]), true);
+  assert.deepEqual(asked, [['IC_a'], ['IC_a'], ['IC_a']]);
 });
 
 // ------------------------------------------------------------- F2: builds must not replace an active incident site

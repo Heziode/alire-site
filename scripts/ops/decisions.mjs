@@ -121,14 +121,38 @@ export function quarterlyId(now) {
  * incident issue: a comment starting with `ACK` by PO or BO who is neither the person triggering the restore (`actor`)
  * nor, when given, the operator who published the incident (`publisher`, read from the active flag).
  * EDITED comments never count: a maintainer can edit someone else's comment and the REST API keeps the original
- * author's login, so an edit could forge an ACK. A comment counts only when `created_at` is a string and `updated_at`
- * equals it (fail closed: missing timestamps do not count either); the operator posts a fresh ACK instead of editing.
- * comments: [{ user: {login}, body, created_at, updated_at }] (GitHub REST issue comments).
+ * author's login, so an edit could forge an ACK. Two independent checks, BOTH required:
+ *  1. REST timestamps (`unedited`): `created_at` is a string and `updated_at` equals it. Necessary, NOT sufficient:
+ *     GitHub timestamps have second precision, an edit within the second of creation leaves them equal (review R4).
+ *  2. GitHub's own edit marker (`neverEdited`): the GraphQL `IssueComment` node of that very comment says
+ *     `lastEditedAt === null` and `includesCreatedEdit === false`. This is the positive never-edited proof.
+ * Fail closed everywhere: a missing timestamp, id, proof or proof field does not count; the operator posts a fresh ACK.
+ * comments: [{ id, node_id, user: {login}, body, created_at, updated_at }] (GitHub REST issue comments).
+ * proofs: Map<node_id, { id, fullDatabaseId, author: {login}, lastEditedAt, includesCreatedEdit }> (GraphQL nodes).
  */
 export const unedited = (c) => typeof c.created_at === 'string' && c.created_at !== '' && c.updated_at === c.created_at;
 
-export function incidentAcknowledged({ comments, actor, operators, publisher }) {
-  const ops = new Set(operators);
-  return comments.some((c) => ops.has(c.user?.login) && c.user.login !== actor && (publisher === undefined || c.user.login !== publisher)
-    && unedited(c) && /^\s*ACK\b/.test(c.body ?? ''));
+/** Everything but the edit proof: an operator other than actor/publisher, equal REST timestamps, body starts with ACK. */
+export function ackCandidate(c, { actor, operators, publisher }) {
+  const login = c?.user?.login;
+  return typeof login === 'string' && operators.includes(login) && login !== actor && (publisher === undefined || login !== publisher)
+    && unedited(c) && /^\s*ACK\b/.test(c.body ?? '');
+}
+
+/**
+ * Positive proof that REST comment `c` was never edited. `proof` must be the GraphQL node of the SAME comment (global id
+ * = REST `node_id`, `fullDatabaseId` = REST `id`, same author) and carry both edit markers with exactly the never-edited
+ * values. Anything absent, of another type, or about another comment is NOT a proof.
+ */
+export function neverEdited(c, proof) {
+  if (proof === null || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  if (typeof c?.node_id !== 'string' || c.node_id === '' || proof.id !== c.node_id) return false;
+  if (!Number.isSafeInteger(c.id) || c.id <= 0 || proof.fullDatabaseId !== String(c.id)) return false;
+  if (typeof c.user?.login !== 'string' || proof.author?.login !== c.user.login) return false;
+  return Object.hasOwn(proof, 'lastEditedAt') && proof.lastEditedAt === null && proof.includesCreatedEdit === false;
+}
+
+export function incidentAcknowledged({ comments, actor, operators, publisher, proofs }) {
+  if (!(proofs instanceof Map)) return false;
+  return comments.some((c) => ackCandidate(c, { actor, operators, publisher }) && neverEdited(c, proofs.get(c.node_id)));
 }

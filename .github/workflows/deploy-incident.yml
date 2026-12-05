@@ -117,6 +117,8 @@ jobs:
       # One step, one read of the flag: the issue must be the ACTIVE incident named by data/incident.json, the ACK must come
       # from an operator who is neither the actor nor the publisher, and the flag is cleared by compare-and-swap (the push
       # lands only if `data` still points at the commit that was read). Any refusal fails the job; build is not re-run.
+      # The ACK must be a NEVER-edited comment: GitHub's GraphQL edit markers (lastEditedAt null, includesCreatedEdit false)
+      # are read with this token (`issues: read`); a GraphQL failure fails the step (exit 2), nothing is cleared.
       - name: Check the ACK on the active incident and clear its flag (compare-and-swap)
         run: node scripts/ops/incident-restore.mjs --issue "$ISSUE" --actor "$ACTOR"
         env:

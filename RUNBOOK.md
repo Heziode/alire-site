@@ -95,14 +95,21 @@ Restore (after the cause is fixed and a normal build would pass):
 1. The OTHER operator comments on the incident issue with a line starting with `ACK` (capital letters), for example
    `ACK: index repaired, build verified on the fork`. The ACK must come from an operator who did NOT publish the incident
    and will NOT press the restore button: in practice the operator who published presses restore, the other one ACKs.
-   Do NOT edit an existing comment into an ACK: edited comments never count (GitHub keeps the original author on an
-   edit, so a maintainer could otherwise forge one). To fix a typo, post a new ACK comment.
+   Do NOT edit an existing comment into an ACK, and do not touch the ACK after posting it: edited comments never count
+   (GitHub keeps the original author on an edit, so a maintainer could otherwise forge one). To fix a typo, post a new
+   ACK comment. How "never edited" is established: the workflow asks GitHub's GraphQL API for the edit markers of that
+   very comment (`lastEditedAt` must be null and `includesCreatedEdit` false; the "edited" label GitHub shows next to
+   the comment date is the same information) and also requires equal REST `created_at` / `updated_at`. Timestamps alone
+   are not trusted: they have second precision, so an edit within the second of creation would not show.
 2. Actions, `deploy-incident`, "Run workflow": mode `restore`, issue `N`, where `N` is the issue named in the active
    `incident.json` on the `data` branch (an ACK on any other issue does not count). The workflow refuses when `N` is not
    the active incident, when the flag is missing or malformed (fix `incident.json` by hand first), or when no valid ACK
    exists; otherwise it clears the flag (only if `data` has not changed since it was read; if it has, re-run) and starts
    `build`. Until then every build stays blocked. A present `incident.json` that is not an object with a boolean
-   `active` also blocks every build.
+   `active` also blocks every build. The restore step ends with exit 1 on a refusal (message starts with `refused:`) and
+   with exit 2 on an operational error. If GitHub's GraphQL API fails or its answer cannot be read, that is exit 2 and
+   nothing is cleared (an ACK is never accepted without the edit markers): re-run the workflow later. The job needs no
+   more than `issues: read` for this (workflow `GITHUB_TOKEN`, no other credential).
 3. Verify the live `meta.json` `built_at` is new and a crate page is back. Close the incident issue.
 4. Record the restore elapsed time. Both times go into the decision log.
 

@@ -98,6 +98,47 @@ test('GitHub client: pages, drops pull requests, sends the label filter, and rej
   assert.throws(() => createClient({ token: 't', repo: 'nope' }), /owner\/name/);
 });
 
+test('R4-P1 github client: commentEditStates is one GraphQL POST for the edit markers; HTTP errors, GraphQL errors and short answers reject', async () => {
+  const node = (id: string) => ({ __typename: 'IssueComment', id, fullDatabaseId: '3000000001', lastEditedAt: null, includesCreatedEdit: false, author: { login: 'po' } });
+  const sent: { url: string; init: { method: string; headers: Record<string, string>; body: string } }[] = [];
+  const answering = (answer: (ids: string[]) => { ok?: boolean; status?: number; text: string }) => createClient({
+    token: 't', repo: 'o/r', fetch: (async (url: string, init: never) => {
+      sent.push({ url, init });
+      const a = answer(JSON.parse((init as { body: string }).body).variables.ids);
+      return { ok: a.ok ?? true, status: a.status ?? 200, text: async () => a.text };
+    }) as never,
+  });
+  const good = answering((ids) => ({ text: JSON.stringify({ data: { nodes: ids.map(node) } }) }));
+  assert.deepEqual(await good.commentEditStates(['IC_a', 'IC_b']), [node('IC_a'), node('IC_b')]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, 'https://api.github.com/graphql');
+  assert.equal(sent[0].init.method, 'POST');
+  assert.equal(sent[0].init.headers.authorization, 'Bearer t');
+  const q = JSON.parse(sent[0].init.body);
+  assert.deepEqual(q.variables, { ids: ['IC_a', 'IC_b'] });
+  for (const field of ['nodes(ids:$ids)', '... on IssueComment', 'id', 'fullDatabaseId', 'lastEditedAt', 'includesCreatedEdit', 'author{login}']) assert.ok(q.query.includes(field), field);
+  assert.ok(!/mutation/.test(q.query), 'read only');
+  // more than 100 ids: batched, order kept
+  const many = Array.from({ length: 150 }, (_, i) => `IC_${i}`);
+  sent.length = 0;
+  assert.deepEqual((await good.commentEditStates(many)).map((n) => (n as { id: string }).id), many);
+  assert.deepEqual(sent.map((s) => JSON.parse(s.init.body).variables.ids.length), [100, 50]);
+  const rejects = (answer: { ok?: boolean; status?: number; text: string }, re: RegExp) => assert.rejects(answering(() => answer).commentEditStates(['IC_a']), re);
+  await rejects({ ok: false, status: 401, text: 'Bad credentials' }, /GitHub GraphQL -> 401: Bad credentials/);
+  await rejects({ ok: false, status: 502, text: '' }, /GitHub GraphQL -> 502/);
+  // GraphQL reports failures with HTTP 200 and an `errors` member, possibly next to partial data
+  await rejects({ text: JSON.stringify({ errors: [{ type: 'FORBIDDEN', message: 'Resource not accessible by integration' }] }) }, /GitHub GraphQL errors: .*Resource not accessible/);
+  await rejects({ text: JSON.stringify({ data: { nodes: [node('IC_a')] }, errors: [{ message: 'partial' }] }) }, /GitHub GraphQL errors: .*partial/);
+  await rejects({ text: JSON.stringify({ data: { nodes: [node('IC_a')] }, errors: [] }) }, /GitHub GraphQL errors/);
+  await rejects({ text: '<html>oops' }, /answer is not JSON/);
+  await rejects({ text: 'null' }, /GitHub GraphQL errors/);
+  await rejects({ text: '{}' }, /has no data/);
+  await rejects({ text: JSON.stringify({ data: null }) }, /has no data/);
+  await rejects({ text: JSON.stringify({ data: {} }) }, /answered no node\(s\) for 1 id\(s\)/);
+  await rejects({ text: JSON.stringify({ data: { nodes: [] } }) }, /answered 0 node\(s\) for 1 id\(s\)/);
+  await rejects({ text: JSON.stringify({ data: { nodes: [node('IC_a'), node('IC_b')] } }) }, /answered 2 node\(s\) for 1 id\(s\)/);
+});
+
 test('config: real config/ops.toml loads, flags TODO-human placeholders; fewer than 2 org owners is refused', () => {
   const real = loadConfig();
   assert.ok(real.placeholders.length >= 4);

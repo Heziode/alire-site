@@ -2,11 +2,12 @@
 //  1. read data/incident.json from the `data` branch (commit S); it must be an object with active:true, an integer
 //     `issue` and a `published_by` login, otherwise refuse (missing/malformed flag = nothing safe to clear);
 //  2. the supplied issue must equal flag.issue (an ACK on an older incident cannot clear the current one);
-//  3. that issue needs an UNEDITED `ACK` comment from an operator who is neither the actor nor the publisher (ack.mjs rules);
+//  3. that issue needs a NEVER-EDITED `ACK` comment from an operator who is neither the actor nor the publisher (ack.mjs
+//     rules: REST timestamps equal AND GitHub's GraphQL edit markers say never edited; unreadable edit state = exit 2);
 //  4. clear with a compare-and-swap: a commit on top of S writing {active:false, ...} is pushed with
 //     --force-with-lease=refs/heads/data:S, so it lands only if `data` still points at S (the flag read in step 1).
 // Exit 0 = cleared, 1 = refused (no/other incident, wrong issue, no ACK, data branch moved = lease rejected),
-// 2 = operational error (git/GitHub failure incl. push auth/permission/hook/transport errors; git's message, redacted).
+// 2 = operational error (git/GitHub failure incl. a GraphQL error or unreadable comment edit state, and push auth/permission/hook/transport errors; git's message, redacted).
 //   node scripts/ops/incident-restore.mjs --issue <n> --actor <login>
 //   Env: GITHUB_TOKEN, GITHUB_REPOSITORY. cwd: a checkout with push credentials whose `origin` is this repository.
 import { execFileSync } from 'node:child_process';

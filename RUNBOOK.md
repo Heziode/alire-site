@@ -159,6 +159,8 @@ sanitizer advisory), in this order:
 2. Everything at once (one unresolved request, or a sanitizer advisory unpatched for more than 14 days): set `readme_render = false` in the same
    file and push. The next build is link-only for every crate (no fetch, no render, no image: `/readme-assets/` is empty). The cache is kept, so turning it back on needs no refetch;
    only the PO turns it back on.
+   After a deploy, `/readme-assets/*` must answer with the image `Content-Type` and `X-Content-Type-Options: nosniff` (they come from
+   `_headers`: honoured by Cloudflare Pages / Workers Static Assets and Netlify, ignored by GitHub Pages; see `docs/data-model.md`, Images).
 3. Delete a cached copy by hand only if the build cannot run: remove `readme/<crate>` under the external cache dir (README and images together).
    To remove ONE image: delete its directory `readme/<crate>/<commit>/img/<sha256 of the path>/` (the next build fetches it again unless the
    crate is link-only; list the crate in `readme_link_only` for a lasting removal).

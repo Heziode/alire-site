@@ -114,7 +114,10 @@ test('state badges: <crate>/state.json for every crate; legacy <crate>.json unto
 
 test('_headers: no per-path rule: release pages get exactly the headers of /crates/<name>.html (CSP only, no immutable cache rule)', () => {
   const h = read('_headers');
-  assert.match(h, /^\/\*\n {2}Content-Security-Policy: [^\n]+\n$/, 'one rule, for /*');
+  assert.match(h, /^\/\*\n {2}Content-Security-Policy: [^\n]+\n/, 'the first rule is /*');
+  // the only other rules are the README image copies (D-J23); nothing that matches /crates/**
+  const paths = h.split('\n').filter((l) => l !== '' && !/^\s/.test(l));
+  assert.deepEqual(paths.filter((p) => p !== '/*'), paths.filter((p) => p.startsWith('/readme-assets/')));
   assert.doesNotMatch(h, /Cache-Control/i);
 });
 

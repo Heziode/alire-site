@@ -122,6 +122,15 @@ What the crate and release pages show for the README, and how it gets there. Cod
   `img-src 'self' data:`. Status per image (what the README of the LATEST release shows, key = path under the commit):
   `inlined | not_found | too_large | bad_type | bad_path | fetch_failed | too_many | pending`, in `readme-status.json` `crates.<crate>.images`;
   `images` at the top level counts them over every rendered README. A failing image never fails the build or the README: it keeps its link.
+  Only references that are RELATIVE as written are fetched or inlined (`markRelativeImages` marks them before the URLs are rewritten): an
+  absolute image (any scheme, including an absolute `github.com/<o>/<r>/blob/<commit>/..` or raw URL of the same repo, `//host`) and a
+  root-absolute `/a.png` stay links, with no request and no status. Headers (`dist/_headers`, written by `scripts/write-headers.mjs`):
+  `/readme-assets/*` carries `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` and `Content-Security-Policy: default-src 'none';
+  sandbox` (a copy opened directly can run nothing), and `/readme-assets/*.<ext>` the exact `Content-Type` (image/png, image/jpeg, image/gif,
+  image/webp). Hosts that read `_headers` (Cloudflare Pages / Workers Static Assets, Netlify) apply all of it; a host that ignores the file
+  (GitHub Pages) is ASSUMED to serve by extension, which is right because every file is `<sha256>.<png|jpg|gif|webp>` and only validated
+  bytes are published; nosniff and the sandbox are then not guaranteed there (not verified against that host's documentation). The e2e
+  server (`tests/support/serve.mjs`) applies the generated file, and `readme.spec.ts` asserts status, type and nosniff for each format.
   Kill switch / override: `readme_render = false` or a crate in `readme_link_only` emit no image (no README is rendered).
 * **Status per crate** (`src/generated/readme-status.json`, no wall clock): `rendered`, `not_found`, `too_large`, `sanitizer_rejected` (parser
   error, timeout, NUL byte, output over 2 MB), `fetch_failed`, `pending` (not fetched yet: over the cap), `untrusted_host`, `no_git_origin`,

@@ -236,6 +236,30 @@ test('images: the four formats, a decorative image and linked images are <img> o
   w.assertClean();
 });
 
+test('images: every self-hosted copy is served with its exact image type, nosniff, inline and a sandboxing CSP (one asset of each format)', async ({ page, request }) => {
+  const c = byLabel('images');
+  await page.goto(url(c));
+  const srcs = await page.locator('[data-readme] img').evaluateAll((els) => (els as HTMLImageElement[]).map((i) => i.src));
+  const types: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+  for (const [ext, type] of Object.entries(types)) {
+    const src = srcs.find((s) => s.endsWith(`.${ext}`));
+    expect(src, ext).toBeDefined();
+    const res = await request.get(src!);
+    expect(res.status(), ext).toBe(200);
+    const h = res.headers();
+    expect(h['content-type'], ext).toBe(type);
+    expect(h['x-content-type-options'], ext).toBe('nosniff');
+    expect(h['content-disposition'], ext).toBe('inline');
+    expect(h['content-security-policy'], ext).toContain("default-src 'none'; sandbox");
+    const bytes = await res.body();
+    expect(bytes.length, ext).toBeGreaterThan(20);
+  }
+  // pages keep their own CSP without the asset rules
+  const doc = await request.get(url(c));
+  expect(doc.headers()['x-content-type-options']).toBeUndefined();
+  expect(doc.headers()['content-security-policy']).toContain("img-src 'self' data:");
+});
+
 test('images, hostile: nothing is inlined, every reference is a link or text, the data step recorded EXACTLY the expected status for each', async ({ page }) => {
   const c = byLabel('images_hostile');
   expect(status.crates[c]!.images).toEqual(IMAGES_HOSTILE_STATUS);

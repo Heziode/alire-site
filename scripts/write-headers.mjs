@@ -69,6 +69,15 @@ export function buildCsp({ scriptHashes, styleHashes }) {
   ].join('; ');
 }
 
+/** README image copies (/readme-assets/<sha256>.<ext>, scripts/lib/readme-images.mts): the exact type per extension, no sniffing, and a
+ * navigated copy can never run anything. Order matters to nothing: every matching rule applies. */
+export const ASSET_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+export function buildHeadersFile(csp) {
+  const lines = ['/*', `  Content-Security-Policy: ${csp}`, '', '/readme-assets/*', '  X-Content-Type-Options: nosniff', '  Content-Disposition: inline', "  Content-Security-Policy: default-src 'none'; sandbox"];
+  for (const [ext, type] of Object.entries(ASSET_TYPES)) lines.push('', `/readme-assets/*.${ext}`, `  Content-Type: ${type}`);
+  return lines.join('\n') + '\n';
+}
+
 export async function computeCsp(dist) {
   const { scripts, styles, styleAttrs } = await scanInline(dist);
   if (styleAttrs > 0) {
@@ -85,7 +94,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // output dir: argv, else dist
   const dist = resolve(root, process.argv[2] ?? 'dist');
   const { csp, scripts, styles } = await computeCsp(dist);
-  await writeFile(join(dist, '_headers'), `/*\n  Content-Security-Policy: ${csp}\n`);
+  await writeFile(join(dist, '_headers'), buildHeadersFile(csp));
   console.log(`[write-headers] ${scripts.size} inline script hash(es), ${styles.size} inline style hash(es):`);
   for (const [h, e] of scripts) console.log(`  script ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);
   for (const [h, e] of styles) console.log(`  style  ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);

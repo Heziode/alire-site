@@ -152,6 +152,21 @@ function pinRelativeUrls(base: string) {
   };
 }
 
+/**
+ * Marks the <img> nodes whose Markdown reference was RELATIVE as the author wrote it (`a.png`, `./a.png`, `docs/a.png`, `../a.png`), BEFORE
+ * pinRelativeUrls rewrites every src: afterwards an absolute `https://github.com/o/r/blob/<commit>/a.png` and a relative path look alike, and a
+ * root-absolute `/a.png` has become a repo path. Only marked images are ever fetched or inlined; absolute (any scheme, `//host`, `/path`,
+ * backslash) references stay what they were: links.
+ */
+function markRelativeImages(relative: WeakSet<object>) {
+  return (tree: any) => {
+    visit(tree, 'element', (node: any) => {
+      const v = node.tagName === 'img' ? node.properties?.src : null;
+      if (typeof v === 'string' && v.trim() !== '' && !/^\s*[/\\#]/.test(v) && !SCHEME.test(v.trim())) relative.add(node);
+    });
+  };
+}
+
 function checkboxesAsText() {
   return (tree: any) => {
     const walk = (parent: any) => {
@@ -175,13 +190,13 @@ export interface ReadmeImageAsset { src: string; width: number | null; height: n
  * fetch. Runs after sanitize: these attributes are ours, never the author's. An image whose alt is empty inside a link would leave
  * the link without an accessible name: it gets the label "image" (the one a linked remote image gets, remoteImagesAsLinks).
  */
-function inlineImages(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>) {
+function inlineImages(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>, relative: WeakSet<object>) {
   const walk = (node: any, inLink: boolean) => {
     for (const child of node.children ?? []) {
       if (child.type !== 'element') continue;
       if (child.tagName === 'img') {
         const src = child.properties?.src;
-        if (typeof src !== 'string' || !src.startsWith(base)) continue;
+        if (typeof src !== 'string' || !src.startsWith(base) || !relative.has(child)) continue;
         refs.add(src);
         const asset = images && Object.hasOwn(images, src) ? images[src]! : undefined;
         const alt = typeof child.properties.alt === 'string' ? child.properties.alt : '';
@@ -209,6 +224,7 @@ function readmeRel() {
 }
 
 function makeReadmeProcessor(base: string, images: Readonly<Record<string, ReadmeImageAsset>> | undefined, refs: Set<string>) {
+  const relative = new WeakSet<object>();
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -217,9 +233,10 @@ function makeReadmeProcessor(base: string, images: Readonly<Record<string, Readm
     .use(headingIds)
     .use(rehypeSanitize, readmeSchema)
     .use(prefixFragments)
+    .use(markRelativeImages, relative)
     .use(pinRelativeUrls, base)
     .use(checkboxesAsText)
-    .use(inlineImages, base, images, refs)
+    .use(inlineImages, base, images, refs, relative)
     .use(remoteImagesAsLinks)
     .use(readmeRel)
     .use(obfuscateEmails)

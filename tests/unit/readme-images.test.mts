@@ -433,3 +433,56 @@ test('I6 deterministic: the same inputs give the same pages, statuses and asset 
     assert.deepEqual([...r1.assets.keys()], [...r1.assets.keys()].sort());
   } finally { await pool.close(); }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R1/F1: only references that were RELATIVE as written are fetched and inlined
+// ---------------------------------------------------------------------------------------------------------------------
+test('R1/F1 markdown: relative references are refs; absolute pinned-blob, absolute raw, root-absolute and scheme-relative ones are NOT, whatever copies exist', () => {
+  const abs = `${BASE}img/abs.png`;
+  const raw = `https://raw.githubusercontent.com/o/r/${COMMIT}/img/raw.png`;
+  const md = [
+    '![rel](img/a.png)', '![dot](./img/b.png)', '![nested](docs/../img/c.png)',
+    `![blob](${abs})`, `![raw](${raw})`, '![root](/img/root.png)', '![sr](//t.example/x.png)',
+  ].join('\n\n');
+  const every = Object.fromEntries([`${BASE}img/a.png`, `${BASE}img/b.png`, `${BASE}img/c.png`, abs, `${BASE}img/root.png`, raw].map((u) => [u, asset('zz')]));
+  const r = renderReadmeMarkdownFull(md, BASE, every);
+  assert.deepEqual(r.refs, [`${BASE}img/a.png`, `${BASE}img/b.png`, `${BASE}img/c.png`]);
+  assert.equal(imgTags(r.html).length, 3, 'exactly the three relative ones are <img>');
+  assert.ok(r.html.includes(`<a href="${abs}" rel="nofollow ugc noopener noreferrer">blob</a>`), 'absolute pinned-blob URL stays a link');
+  assert.ok(r.html.includes(`<a href="${raw}" rel="nofollow ugc noopener noreferrer">raw</a>`), 'absolute raw URL stays a link');
+  assert.ok(r.html.includes(`<a href="${BASE}img/root.png" rel="nofollow ugc noopener noreferrer">root</a>`), 'root-absolute path stays a link (to the pinned file)');
+  assert.ok(!r.html.includes('t.example'));
+});
+
+test('R1/F1 data step: absolute pinned-blob URL, absolute raw URL and root-absolute path produce no request and no status; the relative one is inlined', async () => {
+  const { parseManifest } = await import('../../scripts/lib/manifest.mts');
+  const { buildReadmeUrl } = await import('../../scripts/lib/readme.mts');
+  const commit = 'cd'.repeat(20);
+  const m = parseManifest('zz_f1-1.0.0.toml', 'zz_f1', '1.0.0', `name = "zz_f1"\nversion = "1.0.0"\n[origin]\nurl = "git+https://github.com/o/zz_f1"\ncommit = "${commit}"\n`, 'zz');
+  const crates = buildCrates([m]);
+  const raw = (p: string) => `https://raw.githubusercontent.com/o/zz_f1/${commit}/${p}`;
+  const md = `![rel](img/rel.png)\n![blob](https://github.com/o/zz_f1/blob/${commit}/img/blob.png)\n![raw](${raw('img/raw.png')})\n![root](/img/root.png)\n`;
+  const routes: Record<string, FixtureReadmeRoute> = {
+    [buildReadmeUrl({ host: 'github.com', owner: 'o', repo: 'zz_f1' }, commit, 'README.md')!]: { body: md },
+    [raw('img/rel.png')]: { body: PNG_1X1 }, [raw('img/blob.png')]: { body: PNG_1X1 }, [raw('img/raw.png')]: { body: PNG_1X1 }, [raw('img/root.png')]: { body: PNG_1X1 },
+  };
+  const calls: string[] = [];
+  const inner = fixtureRawFetcher(routes);
+  const pool = new RenderPool();
+  try {
+    const r = await run({ crates, rawFetch: async (u, c) => { calls.push(u); return inner(u, c); } }, pool);
+    assert.deepEqual(r.status.zz_f1!.images, { 'img/rel.png': 'inlined' });
+    assert.deepEqual(calls.filter((u) => u.includes('/img/')), [raw('img/rel.png')]);
+    assert.equal(imgTags(Object.values(r.pages.get('zz_f1')!)[0]!.html).length, 1);
+  } finally { await pool.close(); }
+});
+
+test('R1/F2 headers file: nosniff, inline, a sandboxing CSP and the exact type per extension for /readme-assets/*', async () => {
+  const { buildHeadersFile, ASSET_TYPES } = await import('../../scripts/write-headers.mjs');
+  const h = buildHeadersFile("default-src 'self'");
+  assert.ok(h.startsWith("/*\n  Content-Security-Policy: default-src 'self'\n"));
+  const block = /\/readme-assets\/\*\n((?:  .+\n)+)/.exec(h)![1]!;
+  assert.deepEqual(block.trim().split('\n').map((l) => l.trim()), ['X-Content-Type-Options: nosniff', 'Content-Disposition: inline', "Content-Security-Policy: default-src 'none'; sandbox"]);
+  assert.deepEqual(ASSET_TYPES, { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' });
+  for (const [ext, type] of Object.entries(ASSET_TYPES)) assert.ok(h.includes(`/readme-assets/*.${ext}\n  Content-Type: ${type}\n`), ext);
+});

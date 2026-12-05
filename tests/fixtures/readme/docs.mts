@@ -142,7 +142,7 @@ export const IMAGES_HOSTILE_MD = `# Hostile pictures
 export const IMAGES_HOSTILE_STATUS: Record<string, string> = {
   'img/polyglot-trailing.png': 'bad_type', 'img/polyglot-chunk.png': 'bad_type', 'img/disguised.png': 'bad_type', 'img/huge.png': 'too_large',
   'img/bomb.png': 'bad_type', 'img/missing.png': 'not_found', 'img/broken.png': 'fetch_failed', 'img/redirect.png': 'fetch_failed',
-  'img/evil.svg': 'bad_type', 'img/query.png?raw=true': 'bad_path', 'rooted.png': 'not_found',
+  'img/evil.svg': 'bad_type', 'img/query.png?raw=true': 'bad_path',
 };
 export const IMAGES_HOSTILE_FILES: Record<string, Buffer> = {
   'img/polyglot-trailing.png': POLYGLOT_TRAILING, 'img/polyglot-chunk.png': POLYGLOT_CHUNK, 'img/disguised.png': SVG_SCRIPT,

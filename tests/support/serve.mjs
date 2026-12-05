@@ -18,16 +18,28 @@ if (!prefix.endsWith('/')) prefix += '/';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
 };
 
-let csp = '';
+// dist/_headers (Netlify / Cloudflare Pages format): a path pattern line, then indented "Name: value" lines. `*` matches anything.
+const rules = [];
 try {
-  const h = await readFile(join(dist, '_headers'), 'utf8');
-  csp = /Content-Security-Policy:\s*(.+)/.exec(h)?.[1]?.trim() ?? '';
+  let cur = null;
+  for (const line of (await readFile(join(dist, '_headers'), 'utf8')).split('\n')) {
+    if (line.trim() === '') continue;
+    if (!/^\s/.test(line)) { cur = { re: new RegExp('^' + line.trim().split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$'), headers: [] }; rules.push(cur); continue; }
+    const m = /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line);
+    if (cur && m) cur.headers.push([m[1].toLowerCase(), m[2].trim()]);
+  }
 } catch { /* no _headers yet: build not finished */ }
-if (!csp) throw new Error(`${dist}/_headers has no CSP: run \`npm run build\` (and \`node scripts/build-fixture.mjs\` for the fixture site) first`);
+if (!rules.some((r) => r.headers.some(([n]) => n === 'content-security-policy'))) throw new Error(`${dist}/_headers has no CSP: run \`npm run build\` (and \`node scripts/build-fixture.mjs\` for the fixture site) first`);
+/** headers of every rule matching a SITE path (prefix removed); repeated names are kept (several CSPs are all enforced) */
+function headersFor(sitePath) {
+  const out = {};
+  for (const r of rules) if (r.re.test(sitePath)) for (const [n, v] of r.headers) (out[n] ??= []).push(v);
+  return out;
+}
 
 const run = process.env.ORACLE_RUN;
 if (!run) throw new Error('ORACLE_RUN is required (set by playwright.config.ts)');
@@ -40,8 +52,11 @@ async function readIfFile(p) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const send = (status, type, body) => {
-    res.writeHead(status, { 'content-type': type, 'content-security-policy': csp, 'cache-control': 'no-store' });
+  const send = (status, type, body, sitePath = '/') => {
+    const h = headersFor(sitePath);
+    const ct = h['content-type']?.at(-1) ?? type;
+    delete h['content-type'];
+    res.writeHead(status, { ...h, 'content-type': ct, 'cache-control': 'no-store' });
     res.end(body);
   };
   if (url.pathname === '/__escapes') return send(200, MIME['.json'], JSON.stringify(escapes));
@@ -59,7 +74,7 @@ createServer(async (req, res) => {
   let body = null;
   if (rel === '' || rel.endsWith('/')) { file = join(base, 'index.html'); body = await readIfFile(file); }
   else { body = (await readIfFile(base)) ?? (file = base + '.html', await readIfFile(base + '.html')); }
-  if (body) return send(200, MIME[extname(file)] ?? 'application/octet-stream', body);
+  if (body) return send(200, MIME[extname(file)] ?? 'application/octet-stream', body, '/' + rel);
   const nf = await readIfFile(join(dist, '404.html'));
   return send(404, MIME['.html'], nf ?? 'not found');
 }).listen(port, '127.0.0.1', () => console.log(`serving ${dist} at http://127.0.0.1:${port}${prefix}`));

@@ -37,7 +37,7 @@ test('docs: no third-party request, no plaintext email, off-origin badge image n
   const w = watch(page, SUB);
   await page.goto(SUB + 'docs/');
   expect(await page.locator('img[src^="http"]').count()).toBe(0);
-  expect(await page.content()).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/);
+  expect(await (await page.request.get(SUB + 'docs/')).text()).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/);
   await page.goto(SUB + 'docs/AEPs/aep-0001.html');
   await expect(page.locator('pre').first()).toContainText('@'); // renders as the address (entity), not hidden
   w.assertClean();

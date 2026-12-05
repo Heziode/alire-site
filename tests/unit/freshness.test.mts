@@ -238,8 +238,20 @@ test('real index: dates only inside the window, null elsewhere; withdrawn flag f
   applyReleaseDates(crates, readHistory(cloneDir, info.shallow).adds);
   const all = crates.flatMap((c) => c.versions);
   const dated = all.filter((v) => v.added_on !== null);
-  const window = Date.parse(info.committed_at) - 400 * 24 * 3600_000;
-  assert.ok(dated.every((v) => Date.parse(v.added_on!) <= Date.parse(info.committed_at) && Date.parse(v.added_on!) >= window), 'no date from before the clone window');
-  if (info.shallow.size > 0) assert.ok(dated.length < all.length / 2, 'shallow clone: most releases predate the window and must be null');
+  assert.ok(dated.every((v) => Date.parse(v.added_on!) <= Date.parse(info.committed_at)), 'no date after the index head');
+  if (info.shallow.size > 0) {
+    // depth-limited cache: only the clone window can carry dates
+    const window = Date.parse(info.committed_at) - 400 * 24 * 3600_000;
+    assert.ok(dated.every((v) => Date.parse(v.added_on!) >= window), 'no date from before the clone window');
+    assert.ok(dated.length < all.length / 2, 'shallow clone: most releases predate the window and must be null');
+  } else {
+    // full history (scripts/sync-index.sh): a crate lacks a dated release EXACTLY when it has no release at all,
+    // and those are external-only (system package / toolchain) crates, which have no release commit to date.
+    const undated = crates.filter((c) => !c.versions.some((v) => v.added_on !== null)).map((c) => c.name);
+    const releaseless = crates.filter((c) => c.versions.length === 0);
+    assert.deepEqual(undated, releaseless.map((c) => c.name));
+    assert.ok(releaseless.every((c) => c.external), 'every release-less crate is external-only');
+    assert.ok(releaseless.length > 0 && releaseless.length < crates.length);
+  }
   assert.ok(all.some((v) => !v.available), 'the index contains withdrawn releases');
 });

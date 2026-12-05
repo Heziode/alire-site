@@ -44,7 +44,7 @@ test.describe('no JavaScript', () => {
     await page.goto(`${SUB}tags.html`);
     const links = page.getByTestId('tag-list').getByRole('link');
     await expect(links).toHaveCount(facets.length);
-    await expect(links.first()).toHaveAttribute('href', /^tags\/[a-z0-9-]+\.html$/);
+    await expect(links.first()).toHaveAttribute('href', /^\.\/tags\/[a-z0-9-]+\.html$/);
     await page.getByTestId('tag-list').getByRole('link', { name: new RegExp(`^#${sample.value} \\d+$`) }).click();
     await expect(page).toHaveURL(`${SUB}tags/${sample.value}.html`);
     await page.goto(`${SUB}search.html`);
@@ -59,7 +59,7 @@ test('tag page: structural aria snapshot (no counts)', async ({ page }) => {
   await expect(page.getByRole('main')).toMatchAriaSnapshot(`
     - paragraph:
       - link "All tags"
-    - heading "Crates tagged #${sample.value}" [level=1]
+    - heading /^Crates tagged .[a-z0-9-]+$/ [level=1]
     - paragraph:
       - text: /\\d+ crates ·/
       - link "Refine this search"

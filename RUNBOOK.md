@@ -162,3 +162,8 @@ issue describing the retirement (the status page carries the dated notice and ke
   (titles, notices, navigation, table of contents) is ours and is linted. No other linter and not the URL rewriter
   treats `data-upstream-content` specially. Do not put the attribute on anything else.
 - Local checks: `npm run lint:dist` (after `npm run build`), `npm run test:unit` (ops tests are mocked).
+- Lighthouse accessibility gate (`npm run test:lighthouse`, NOT in `test:gates`): needs `npm run build` first, Playwright's
+  Chromium, and the npm registry (the first run fetches `lighthouse@12` through `npx -y`; it is not a dependency). Runs
+  `/`, `/crates.html`, `/crates/hal.html`, `/crates/gnat.html` (a real tombstone) and `/install.html` in the light and the dark
+  theme (dark = the site's own `alire-theme` localStorage choice, seeded into a private Chrome profile; Chrome colour-scheme
+  flags do not work in headless) and fails below 90. Summary: `tests/artifacts/lighthouse/summary.json` (git-ignored).

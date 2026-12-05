@@ -29,8 +29,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="color-scheme" content="light dark" />
-    {/* lint-sinks-allow: THEME_INIT is a build-time constant from src/lib/theme-init.mjs, no user data */}
-    <script is:inline set:html={THEME_INIT}></script>
+    <script is:inline set:html={THEME_INIT /* lint-sinks-allow: build-time constant from src/lib/theme-init.mjs, no user data */}></script>
     <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />

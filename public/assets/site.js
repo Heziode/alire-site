@@ -4,8 +4,13 @@
   'use strict';
   var root = document.documentElement;
 
-  // ---- Header wordmark: folded ("alr") as soon as the page is scrolled past 8 px, "alire" only back at the top ----
-  function fold() { root.classList.toggle('wm-folded', window.scrollY > 8); }
+  // ---- Header wordmark: folds ("alr") once scrolled past 8 px, unfolds ("alire") only at the real top ----
+  // Hysteresis: between 1 and 8 px the current state is kept, so jitter near the threshold never reverses the
+  // transition; scrollY <= 0 (incl. negative overscroll) is the top.
+  function fold() {
+    var y = window.scrollY;
+    if (y > 8 || y <= 0) root.classList.toggle('wm-folded', y > 8);
+  }
   window.addEventListener('scroll', fold, { passive: true });
   fold();
 

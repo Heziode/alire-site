@@ -1,8 +1,9 @@
 /* Header wordmark: "alire" folds into "alr" once the page is scrolled away from the top (one ~350 ms pass), and unfolds
    in one pass when the page is back at the top. Two discrete states: public/assets/site.js toggles
-   html.wm-folded (scrollY > 8px); the fold itself is a CSS transition. Fold geometry ported from brand-logo/Main.dc.html
-   (concept pli). The SVG keeps its full "alire" width in both states, so the nav never moves.
-   No JS: static "alire". prefers-reduced-motion: reduce: the state switches instantly (no transition). */
+   html.wm-folded (added when scrollY > 8px, removed only at scrollY <= 0); the fold itself is a CSS transition. Fold
+   geometry ported from brand-logo/Main.dc.html (concept pli). The SVG keeps its full "alire" width in both states, so
+   the nav never moves. No JS: static "alire". Print: always the full "alire". prefers-reduced-motion: reduce: the state
+   switches instantly (no transition). */
 .wm-L,.wm-R,.wm-stem{transform-box:fill-box;transform-origin:0 0}
 .wm-I,.wm-E{transform-box:fill-box;transform-origin:50% 100%}
 .wm-L{transform:translateX(104.22px) skewX(0deg)}
@@ -11,12 +12,14 @@
 .wm-I{transform:scale(1)}
 .wm-E{transform:translateX(0) scale(1)}
 .wm-L,.wm-R,.wm-stem,.wm-ltip,.wm-I,.wm-E{transition:transform .35s cubic-bezier(.7,0,.25,1),opacity .35s cubic-bezier(.7,0,.25,1)}
+@media not print{
 .wm-folded .wm-L{transform:translateX(75.00px) skewX(20.13deg)}
 .wm-folded .wm-R{transform:translateX(87.77px) skewX(20.13deg)}
 .wm-folded .wm-stem{transform:scaleY(0);opacity:0}
 .wm-folded .wm-ltip{opacity:0}
 .wm-folded .wm-I{transform:scale(.2,0);opacity:0}
 .wm-folded .wm-E{transform:translateX(30px) scale(.4);opacity:0}
-@media (prefers-reduced-motion: reduce){
+}
+@media print,(prefers-reduced-motion: reduce){
 .wm-L,.wm-R,.wm-stem,.wm-ltip,.wm-I,.wm-E{transition:none}
 }

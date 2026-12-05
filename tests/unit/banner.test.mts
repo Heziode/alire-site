@@ -110,20 +110,41 @@ test('banner: the page has no banner element -> nothing thrown', () => {
   assert.equal(els[0]!.textContent, '9 d ago');
 });
 
-// Header wordmark fold (same script): two discrete states around an 8 px threshold, applied at load and on every scroll.
-test('wordmark fold: folded only above 8 px of scroll, set at load and on scroll, passive listener', () => {
+// Header wordmark fold (same script): two discrete states with hysteresis — fold above 8 px, unfold only at the real
+// top (scrollY <= 0, negative overscroll included); in between the current state is kept. Applied at load and on scroll.
+function foldHarness(initialY: number) {
   const classes = new Set<string>();
   let onScroll: (() => void) | undefined;
   let passive: unknown;
-  const win = { scrollY: 0, addEventListener: (t: string, f: () => void, o: unknown) => { if (t === 'scroll') { onScroll = f; passive = o; } } };
+  const win = { scrollY: initialY, addEventListener: (t: string, f: () => void, o: unknown) => { if (t === 'scroll') { onScroll = f; passive = o; } } };
   const documentElement = { getAttribute: () => 'light', setAttribute: () => {}, classList: { toggle: (c: string, on: boolean) => { if (on) classes.add(c); else classes.delete(c); } } };
   const document = { documentElement, querySelectorAll: () => [], getElementById: () => null, querySelector: () => null, addEventListener: () => {} };
   const ctx = vm.createContext({ document, window: win, Date, localStorage: { getItem: () => null, setItem: () => {} }, console, atob, TextDecoder, Uint8Array, Array });
   vm.runInContext(SOURCE, ctx);
-  assert.deepEqual([...classes], [], 'top: alire');
-  assert.equal((passive as { passive: boolean }).passive, true);
-  for (const [y, folded] of [[8, false], [9, true], [60, true], [300, true], [8, false], [0, false]] as const) {
-    win.scrollY = y; onScroll!();
-    assert.equal(classes.has('wm-folded'), folded, `scrollY ${y}`);
+  const scroll = (y: number) => { win.scrollY = y; onScroll!(); return classes.has('wm-folded'); };
+  return { classes, scroll, passive: passive as { passive: boolean } };
+}
+
+test('wordmark fold: folds above 8 px, unfolds only at the real top (hysteresis), passive listener', () => {
+  const h = foldHarness(0);
+  assert.deepEqual([...h.classes], [], 'top: alire');
+  assert.equal(h.passive.passive, true);
+  for (const [y, folded] of [[8, false], [4, false], [9, true], [60, true], [300, true], [4, true], [8, true], [1, true], [0, false]] as const) {
+    assert.equal(h.scroll(y), folded, `scrollY ${y}`);
   }
+});
+
+test('wordmark fold: jitter between 7 and 9 px after folding never unfolds; negative overscroll counts as the top', () => {
+  const h = foldHarness(0);
+  assert.equal(h.scroll(300), true);
+  for (let i = 0; i < 10; i++) {
+    assert.equal(h.scroll(7), true, `jitter ${i} at 7`);
+    assert.equal(h.scroll(9), true, `jitter ${i} at 9`);
+  }
+  assert.equal(h.scroll(-12), false, 'overscroll above the top: alire');
+});
+
+test('wordmark fold: state at load — mid-page is folded, at the top is alire', () => {
+  assert.deepEqual([...foldHarness(500).classes], ['wm-folded']);
+  assert.deepEqual([...foldHarness(0).classes], []);
 });

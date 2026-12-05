@@ -13,6 +13,8 @@ import { chipHref, tagPageSet } from '../../../lib/tags';
 import { releaseDate } from '../../../lib/dates';
 import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
+import Readme from '../../../components/crate/Readme.astro';
+import { pinnedReadme } from '../../../lib/readme';
 
 export function getStaticPaths() {
   return (releases as any[]).map((r) => ({ params: { name: r.crate, version: r.version }, props: { release: r } }));
@@ -34,6 +36,8 @@ const condText = (c?: { on: string; is: string }[]) =>(c && c.length ? c.map((x)
 const date = releaseDate(rel.date);
 const origin = rel.origin;
 const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
+// README of THIS release's pinned commit, when the data step holds one (otherwise nothing is added to the page).
+const readme = await pinnedReadme(import.meta.glob('../../../generated/readme/*.json', { import: 'default' }), '../../../generated/readme/', rel.crate, origin?.commit);
 const title = `${rel.crate} ${rel.version} — Alire`;
 const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
@@ -82,6 +86,13 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
               ? <a class={LINK} data-user-link rel={USER_REL} href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></a>
               : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
           </p>
+        </section>
+      )}
+
+      {readme && (
+        <section aria-labelledby="readme" class="mb-8">
+          <h2 id="readme" class="mb-2 text-lg font-bold">README</h2>
+          <Readme entry={readme} />
         </section>
       )}
 

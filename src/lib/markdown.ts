@@ -5,6 +5,7 @@
  *   so it shows literally; `{{ x }}` / `{% %}` are plain text for this pipeline.
  * - Output passes rehype-sanitize (GitHub schema: drops javascript:/data: URLs, event handlers).
  * - User links get rel="nofollow ugc noopener noreferrer".
+ * - E-mail addresses never reach the output in plaintext: obfuscateEmails (scripts/lib/docs.mts) runs after sanitize.
  * - No off-origin <img> is ever emitted (tools/check-third-party.mjs; no visitor tracking): an absolute or
  *   protocol-relative image becomes a plain link to it, its alt text (or "image") as the label. An image that is
  *   itself inside a link becomes plain text (links cannot nest). Images without a usable src are dropped to their alt
@@ -14,9 +15,10 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
-import rehypeSanitize from 'rehype-sanitize';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
+import { obfuscateEmails } from '../../scripts/lib/docs.mts';
 
 export function rawHtmlAsText() {
   return (tree: any) => {
@@ -72,8 +74,132 @@ const processor = unified()
   .use(rehypeSanitize)
   .use(userLinkRel)
   .use(remoteImagesAsLinks)
+  .use(obfuscateEmails)
   .use(rehypeStringify);
 
 export function renderMarkdown(src: string): string {
   return String(processor.processSync(src));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// README rendering (increment 4). Same stack as above, no new dependency, stricter in four ways:
+//  - href schemes http/https/mailto/relative only (checked by rehype-sanitize on the entity-DECODED value);
+//  - every id (headings get a GitHub-style slug first) and every in-page #fragment carries the `user-content-` prefix, `name` is
+//    stripped, so nothing in a README can collide with an id of the page (banner, #readme, #install ...);
+//  - relative links are resolved against the PINNED COMMIT (`base`, a blob URL prefix ending with "/") and must stay under it;
+//    a relative image becomes a link to the pinned file (no <img> ever leaves the origin: tools/check-third-party.mjs);
+//  - task-list checkboxes become text (a disabled <input> without a label is an a11y defect).
+// ---------------------------------------------------------------------------------------------------------------------
+const USER_CONTENT = 'user-content-';
+const readmeSchema = { ...defaultSchema, protocols: { ...defaultSchema.protocols, href: ['http', 'https', 'mailto'] } };
+const REL_TOKENS = ['nofollow', 'ugc', 'noopener', 'noreferrer'];
+
+function textContent(n: any): string {
+  return typeof n.value === 'string' ? n.value : (n.children ?? []).map(textContent).join('');
+}
+
+/** GitHub-style heading slug, deduplicated per document. Runs before sanitize, which adds the user-content- prefix. */
+function headingIds() {
+  return (tree: any) => {
+    const used = new Map<string, number>();
+    visit(tree, 'element', (node: any) => {
+      if (!/^h[1-6]$/.test(node.tagName) || node.properties?.id) return;
+      let slug = textContent(node).toLowerCase().replace(/[^\p{L}\p{N}\p{M}_ -]/gu, '').trim().replace(/ /g, '-');
+      if (slug === '') slug = 'section';
+      const n = used.get(slug);
+      used.set(slug, (n ?? 0) + 1);
+      node.properties = { ...node.properties, id: n === undefined ? slug : `${slug}-${n}` };
+    });
+  };
+}
+
+/** In-page links point at the prefixed ids (sanitize prefixed the ids, not the hrefs). */
+function prefixFragments() {
+  return (tree: any) => {
+    visit(tree, 'element', (node: any) => {
+      const h = node.properties?.href;
+      if (node.tagName === 'a' && typeof h === 'string' && h.startsWith('#') && !h.startsWith(`#${USER_CONTENT}`)) node.properties.href = `#${USER_CONTENT}${h.slice(1).toLowerCase()}`;
+    });
+  };
+}
+
+const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+/** A relative reference resolved under the pinned-commit prefix `base`, or null when it would leave it (../../x, //host, \\host). */
+export function pinnedUrl(href: string, base: string): string | null {
+  if (href.startsWith('//')) return null;
+  try {
+    const root = new URL(base);
+    const target = new URL(href.startsWith('/') ? `.${href}` : href, root);
+    return target.href.startsWith(root.href) ? target.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function pinRelativeUrls(base: string) {
+  return (tree: any) => {
+    visit(tree, 'element', (node: any) => {
+      const p = node.properties;
+      if (!p) return;
+      const key = node.tagName === 'a' ? 'href' : node.tagName === 'img' ? 'src' : null;
+      const v = key && p[key];
+      if (typeof v !== 'string' || v.startsWith('#') || SCHEME.test(v)) return;
+      const to = pinnedUrl(v, base);
+      if (to) p[key!] = to;
+      else delete p[key!];
+    });
+  };
+}
+
+function checkboxesAsText() {
+  return (tree: any) => {
+    const walk = (parent: any) => {
+      if (!Array.isArray(parent.children)) return;
+      parent.children = parent.children.map((c: any) => {
+        if (c.type === 'element' && c.tagName === 'input' && c.properties?.type === 'checkbox') return { type: 'text', value: c.properties.checked ? '[x]' : '[ ]' };
+        walk(c);
+        return c;
+      });
+    };
+    walk(tree);
+  };
+}
+
+function readmeRel() {
+  return (tree: any) => {
+    visit(tree, 'element', (node: any) => {
+      if (node.tagName === 'a' && node.properties?.href) node.properties.rel = REL_TOKENS;
+      const m = /^h([1-6])$/.exec(node.tagName);
+      if (m) node.tagName = `h${Math.min(6, Number(m[1]) + 2)}`;
+    });
+  };
+}
+
+function makeReadmeProcessor(base: string) {
+  return unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(rawHtmlAsText)
+    .use(remarkRehype, { clobberPrefix: '' })
+    .use(headingIds)
+    .use(rehypeSanitize, readmeSchema)
+    .use(prefixFragments)
+    .use(pinRelativeUrls, base)
+    .use(checkboxesAsText)
+    .use(remoteImagesAsLinks)
+    .use(readmeRel)
+    .use(obfuscateEmails)
+    .use(rehypeStringify);
+}
+
+/** A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/"). */
+export function renderReadmeMarkdown(src: string, base: string): string {
+  return String(makeReadmeProcessor(base).processSync(src));
+}
+
+const textProcessor = unified().use(obfuscateEmails).use(rehypeStringify);
+/** A README that is not Markdown (.rst, .txt, no extension): escaped preformatted text, nothing interpreted. */
+export function renderReadmeText(src: string): string {
+  const tree = { type: 'root', children: [{ type: 'element', tagName: 'pre', properties: { className: ['readme-text'] }, children: [{ type: 'element', tagName: 'code', properties: {}, children: [{ type: 'text', value: src }] }] }] };
+  return String(textProcessor.stringify(textProcessor.runSync(tree as any) as any));
 }

@@ -73,7 +73,40 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
   shown as "Uses SPARK (declared)": a maintainer declaration, never proof.
 * `maintainer_count` = max(#maintainers, #maintainers-logins) of the latest release. Emails are never printed.
 * `origin.readme_href` = `<repository>/tree/<commit>` for git origins on github.com / gitlab.com, via `safeUrl()`; the page links it ("README at pinned
-  commit"), nothing is fetched.
+  commit"). Kept on every page, whatever follows: the README rendering below is an addition, never a replacement of this link.
+
+## README at the pinned commit (increment 4)
+What the crate and release pages show for the README, and how it gets there. Code: `scripts/lib/readme*.mts`, `src/lib/markdown.ts`
+(`renderReadme*`), `src/components/crate/Readme.astro`.
+
+* **Which releases**: the latest release of every source crate whose origin is `git` with a 40-hex `commit` on a trusted host (`github.com`,
+  `gitlab.com`; the host is matched EXACTLY on the parsed URL: `https://github.com@evil.tld/..` and `github.com.evil.tld` are refused). Archive
+  origins have no commit and stay link-only; so do other hosts (`untrusted_host`). Older releases show their README only when the cache still
+  holds the entry fetched while they were the latest (the cache keeps an entry for as long as the release exists in the index).
+* **Fetch** (data step, no separate job yet, no token, no secret): the URL is built from parsed components (`owner/repo` `^[A-Za-z0-9_.-]+$`,
+  commit `^[0-9a-f]{40}$`, file name from the allow-list `README.md, README.markdown, README.rst, README.txt, README`) on the forge's raw host
+  (`raw.githubusercontent.com`, or `gitlab.com/<o>/<r>/-/raw/`). Same-host https redirects only, at most 2. gzip or identity only. The body is
+  capped at 512 KB of DECODED bytes while it streams (a gzip bomb is cut when it passes the cap). A body under 256 bytes that is just a path
+  (a symlink served as text) is `not_found`. A live build fetches only what the cache lacks, at most `README_FETCH_MAX` crates per build
+  (default 300), one request per `README_FETCH_DELAY_MS` (default 1000); after 5 consecutive transport failures the fetch stops for that build.
+  Fixture builds (`ALIRE_FETCH_FIXTURE`) never touch the network.
+* **Cache** `../.cache/external/readme/<crate>/<commit>/{meta.json,raw}`: the RAW bytes + `sha256` + a status (`ok`, `not_found`, `too_large`,
+  `fetch_failed`), never HTML. A damaged entry (bytes not matching their sha256) is deleted and fetched again. `not_found` / `too_large` are
+  final (a commit is immutable), `fetch_failed` is retried after 24 h. Entries of a release or crate that is gone, and of a link-only crate,
+  are deleted by the build.
+* **Render** (every build, from the cached bytes, in a worker thread with a 5 s timeout; no new dependency: the remark/rehype stack of the long
+  descriptions): `.md`/`.markdown` as GFM with raw HTML turned into text, then an allow-list sanitizer; anything else as escaped preformatted
+  text. Links: `https`/`http`/`mailto`/relative after entity decoding. Relative links resolve under `<repo>/blob/<commit>/` and may not leave it.
+  A relative image becomes a link to the pinned file and an absolute image a plain link (no `<img>` is ever emitted: no visitor tracking, see
+  `src/lib/markdown.ts`). Every `id` and in-page `#fragment` carries `user-content-`, `name` is dropped, links carry
+  `rel="nofollow ugc noopener noreferrer"`, headings are demoted (h1 -> h3). Addresses go through `obfuscateEmails`.
+* **Status per crate** (`src/generated/readme-status.json`, no wall clock): `rendered`, `not_found`, `too_large`, `sanitizer_rejected` (parser
+  error, timeout, NUL byte, output over 2 MB), `fetch_failed`, `pending` (not fetched yet: over the cap), `untrusted_host`, `no_git_origin`,
+  `link_only` (override), `disabled` (kill switch). One README never fails the build: each problem is a status and a warning.
+* **Switches** (`config/thresholds.toml`): `readme_render` (global kill switch; false = link-only pages from the next build, no fetch, no render)
+  and `readme_link_only` (crate names; takedown override). See RUNBOOK section 7a.
+* **Page**: fallback chain rendered README > long description ("About") > the "README at pinned commit" link, which is always shown. The README
+  sits in a frame: "README from <repository>@<12 hex>, written by the author, not checked by Alire."
 
 ## Tombstones
 Crates removed from the index. Sources: (1) `git log --no-renames --name-status` over `index/` in the clone window (a crate is tombstoned when a

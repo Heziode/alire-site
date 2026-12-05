@@ -13,6 +13,9 @@ import { buildOutputs, toJson } from './lib/emit.mts';
 import { homeFacts, parseCollections, type Collection } from './lib/home.mts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
+import { ReadmeCache, fixtureRawFetcher, httpRawFetcher } from './lib/readme.mts';
+import { buildReadmes, loadReadmeConfig, readmeCandidates } from './lib/readme-build.mts';
+import { RenderPool } from './lib/readme-render.mts';
 import { CACHE_FILE, SYNC_OUTCOME_ENV, ciOutputs, loadCrateCi } from './lib/crate-ci.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,6 +80,42 @@ for (const m of ciWarnings.slice(0, CI_WARN_LIMIT)) console.warn(`build-data: ${
 if (ciWarnings.length > CI_WARN_LIMIT) console.warn(`build-data: crate-ci: ... and ${ciWarnings.length - CI_WARN_LIMIT} more warning(s) (${ciLoad.skipped} entries skipped in total)`);
 const ext = await loadExternal({ fetcher, token: process.env.GH_TOKEN || undefined, cacheDir, fetchClock, crateCi: { source: ciLoad.source, reason: ciLoad.reason, snapshotAt: ciLoad.snapshot?.snapshot_at ?? null } });
 
+// README at the pinned commit (increment 4). Runs in this step (no separate job yet), with no token and no secret: public raw files,
+// read-only. Live builds fetch only the entries missing from the cache (../.cache/external/readme/<crate>/<commit>, raw bytes +
+// sha256), at most README_FETCH_MAX crates per build (default 300), one request per README_FETCH_DELAY_MS (default 1000); every
+// build re-sanitizes everything it holds. Fixture builds never touch the network: the fixture module supplies the responses.
+const readmeConfig = loadReadmeConfig(join(root, 'config/thresholds.toml'));
+const intEnv = (name: string, dflt: number): number => {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return dflt;
+  if (!/^\d+$/.test(raw)) throw new Error(`${name} must be a non-negative integer, got ${JSON.stringify(raw)}`);
+  return Number(raw);
+};
+let readmeRaw = fixtureRawFetcher({});
+let readmeScenarios: Record<string, string> | null = null;
+if (fixtureMod?.readmeFixture) {
+  const fx = fixtureMod.readmeFixture(readmeCandidates(crates));
+  readmeRaw = fixtureRawFetcher(fx.routes);
+  readmeScenarios = fx.scenarios;
+}
+const readmeWarnings: string[] = [];
+const readmePool = new RenderPool();
+let readme;
+try {
+  readme = await buildReadmes({
+    crates, config: readmeConfig, cache: cacheDir ? new ReadmeCache(cacheDir) : null,
+    rawFetch: fixtureMod ? readmeRaw : httpRawFetcher,
+    maxFetch: fixtureMod ? Number.MAX_SAFE_INTEGER : intEnv('README_FETCH_MAX', 300),
+    delayMs: fixtureMod ? 0 : intEnv('README_FETCH_DELAY_MS', 1000),
+    pool: readmePool, warn: (m) => readmeWarnings.push(m),
+  });
+} finally {
+  await readmePool.close();
+}
+const README_WARN_LIMIT = 30;
+for (const m of readmeWarnings.slice(0, README_WARN_LIMIT)) console.warn(`build-data: readme: ${m}`);
+if (readmeWarnings.length > README_WARN_LIMIT) console.warn(`build-data: readme: ... and ${readmeWarnings.length - README_WARN_LIMIT} more warning(s)`);
+
 const out = buildOutputs(crates, git, {
   tombstones,
   meta: { builtAt, indexSyncedAt: sync.at, indexSyncedMethod: sync.method, generatorCommit, lastMatchingCheckAt: null, degraded: ext.degraded },
@@ -119,8 +158,19 @@ writeFileSync(join(gen, 'ci-meta.json'), toJson(ci.meta));
 writeFileSync(join(gen, 'freshness.json'), toJson({ built_at: builtAt, index_synced_at: sync.at }));
 writeFileSync(join(gen, 'install.json'), toJson(ext.install));
 writeFileSync(join(gen, 'pending.json'), toJson({ snapshot: ext.pending.snapshot, status: ext.pending.status, checked_at: ext.pending.checked_at, stale: ext.pending.stale }));
+// README: one file per crate (src/generated/readme/<crate>.json: commit -> rendered entry), and the per-crate status for the
+// pages and for the ops summary. No wall-clock value in either (the cache's fetched_at stays in the cache).
+for (const [crate, entries] of readme.pages) {
+  mkdirSync(join(gen, 'readme'), { recursive: true });
+  writeFileSync(join(gen, 'readme', `${crate}.json`), toJson(entries));
+}
+writeFileSync(join(gen, 'readme-status.json'), toJson({
+  render: readmeConfig.render, link_only: readmeConfig.linkOnly, counts: readme.counts, crates: readme.status,
+  ...(readmeScenarios ? { fixture_scenarios: readmeScenarios } : {}),
+}));
 // degraded.json: for the ops alert job (reads it after the build). Not under public/: `since` may carry the build time.
 writeFileSync(join(gen, 'degraded.json'), toJson({ degraded: ext.degraded }));
 for (const d of ext.degraded) console.warn(`build-data: DEGRADED ${d.feature}: ${d.reason} (since ${d.since})`);
 console.log(`build-data: crate-ci ${ci.meta.source} snapshot ${ci.meta.snapshot_at ?? 'none'}, ${Object.keys(ci.pages.crates).length} crates with results`);
+console.log(`build-data: readme ${readme.counts.rendered} rendered, ${Object.entries(readme.counts).filter(([k, n]) => k !== 'rendered' && n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'no other status'}; ${readme.requests} request(s), ${readme.purged.length} cache entr${readme.purged.length === 1 ? 'y' : 'ies'} deleted`);
 console.log(`build-data: ${crates.length} crates, ${tombstones.length} tombstones, ${manifests.length} manifests, index ${git.commit.slice(0, 8)} (${git.branch}), built_at ${builtAt}, index_synced_at ${sync.at} (${sync.method})`);

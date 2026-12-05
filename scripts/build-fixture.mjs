@@ -1,12 +1,14 @@
 // Test infrastructure (run by `npm run test:e2e` via the pretest hook): builds a SECOND copy of the site into
 // .fixture-build/dist whose config/tombstones.toml is tests/fixtures/tombstones.toml. The real index has no removed
 // crate, so this is the only way to render and exercise real tombstone pages in a browser. Nothing here ships.
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from './lib/manifest.mts';
 import { buildCrates } from './lib/model.mts';
+import { readmeCandidates } from './lib/readme-build.mts';
+import { readmeFixture } from '../tests/fixtures/external/routes.mts';
 import { writeCiFixture } from '../tests/fixtures/crates-ci/make.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,6 +25,7 @@ for (const f of ['.npmrc']) if (existsSync(join(root, f))) cpSync(join(root, f),
 cpSync(join(root, 'tests/fixtures/tombstones.toml'), join(out, 'config/tombstones.toml'));
 mkdirSync(join(out, 'tests/fixtures'), { recursive: true });
 cpSync(join(root, 'tests/fixtures/external'), join(out, 'tests/fixtures/external'), { recursive: true });
+cpSync(join(root, 'tests/fixtures/readme'), join(out, 'tests/fixtures/readme'), { recursive: true });
 // public/api, public/badges and src/generated are outputs of the data step: regenerated inside the copy.
 for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated']) rmSync(join(out, d), { recursive: true, force: true });
 
@@ -34,6 +37,15 @@ for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated'])
 const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
 const withRelease = buildCrates(readIndex(join(indexDir, 'index'))).filter((c) => c.versions.length > 0);
 if (withRelease.length < 4) throw new Error('crate-CI fixture: the index needs at least 4 crates with a release');
+// README link-only override (takedown rule): the crate the fixture serves a valid README for under the 'link_only_override' scenario
+// is listed in the COPY's config/thresholds.toml; the data step must then show link-only pages for it although a README is served.
+// The pick is read back from readme-status.json (fixture_scenarios) by the specs.
+const linkOnlyPick = Object.entries(readmeFixture(readmeCandidates(withRelease)).scenarios).find(([, label]) => label === 'link_only_override')?.[0];
+if (!linkOnlyPick) throw new Error('README fixture: no candidate for the link_only_override scenario (the index needs at least as many git/github source crates as README scenarios)');
+const thresholds = join(out, 'config/thresholds.toml');
+const th = readFileSync(thresholds, 'utf8');
+if (!/^readme_link_only = \[\]$/m.test(th)) throw new Error('README fixture: config/thresholds.toml has no empty readme_link_only line to replace');
+writeFileSync(thresholds, th.replace(/^readme_link_only = \[\]$/m, `readme_link_only = [${JSON.stringify(linkOnlyPick)}]`));
 const [recent, staleOnly, none, untestedOnly] = withRelease.slice(0, 4).map((c) => ({ name: c.name, version: c.versions[0].version }));
 const ciDir = join(out, 'crates-ci');
 const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none, untestedOnly });

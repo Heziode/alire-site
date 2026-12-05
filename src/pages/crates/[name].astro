@@ -17,6 +17,8 @@ import UsedBy from '../../components/crate/UsedBy.astro';
 import dependentsData from '../../generated/dependents.json';
 import ciData from '../../generated/ci.json';
 import CiSummary from '../../components/crate/CiSummary.astro';
+import Readme from '../../components/crate/Readme.astro';
+import { pinnedReadme, readmeView, type ReadmeEntry } from '../../lib/readme';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
 export function getStaticPaths() {
@@ -30,8 +32,8 @@ export function getStaticPaths() {
 const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 type Person = { name: string | null; email_obf: string | null };
-// tagPages: never passed by getStaticPaths (the build uses this build's set); tests inject a synthetic set (D-J14).
-const { crate, tombstone, tagPages } = Astro.props as { crate: any | null; tombstone: any | null; tagPages?: Set<string> };
+// tagPages, readmeEntry: never passed by getStaticPaths (the build uses its own data); tests inject synthetic ones (D-J14).
+const { crate, tombstone, tagPages, readmeEntry } = Astro.props as { crate: any | null; tombstone: any | null; tagPages?: Set<string>; readmeEntry?: ReadmeEntry | null };
 const r = rootPrefix(Astro.url.pathname);
 const known = new Set((crates as any[]).map((c) => c.name));
 const removed = new Set(tombstones.tombstones.map((t) => t.name));
@@ -57,6 +59,9 @@ const licenses = Array.isArray(c.licenses) ? c.licenses.join(', ') : c.licenses 
 const latest = c.versions?.[0] ?? null;
 const origin = latest?.origin ?? null;
 const longHtml = c.long_description ? renderMarkdown(c.long_description) : null;
+// README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
+const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(import.meta.glob('../../generated/readme/*.json', { import: 'default' }), '../../generated/readme/', crate.name, latest?.origin?.commit) : null;
+const aboutView = readmeView(readme, longHtml);
 const maintainers: Person[] = c.maintainers ?? [];
 const authors: Person[] = c.authors ?? [];
 const logins: string[] = c.maintainers_logins ?? [];
@@ -109,8 +114,10 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
       {variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
 
       <section aria-labelledby="readme" class="mb-8">
-        <h2 id="readme" class="mb-2 text-lg font-bold">About</h2>
-        {longHtml ? (
+        <h2 id="readme" class="mb-2 text-lg font-bold">{aboutView === 'readme' ? 'README' : 'About'}</h2>
+        {aboutView === 'readme' ? (
+          <Readme entry={readme!} />
+        ) : aboutView === 'long' ? (
           <div class="prose-md" data-user-content set:html={longHtml /* lint-sinks-allow: longHtml is rehype-sanitize output produced in this build (src/lib/markdown.ts) */} />
         ) : (
           <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>

@@ -1,0 +1,85 @@
+// The README section of the REAL crate page template (Astro container API, like page-emails.test.mts): the fallback chain
+// rendered README > long description > link, the visible frame, the pinned-commit link kept in every case. Synthetic README
+// entries and a synthetic crate derived from the first source crate of the generated data (no live crate is named).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer, type ViteDevServer } from 'vite';
+import { getViteConfig } from 'astro/config';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { renderReadmeMarkdown } from '../../src/lib/markdown.ts';
+import { BENIGN_MD, HOSTILE_MD } from '../fixtures/readme/docs.mts';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const COMMIT = 'd'.repeat(40);
+const REPO = 'https://github.com/o/synthetic';
+const BASE = `${REPO}/blob/${COMMIT}/`;
+const LONG = 'A long description that is **not** the README.';
+
+let server: ViteDevServer;
+let container: Awaited<ReturnType<typeof AstroContainer.create>>;
+before(async () => {
+  const cfg = await getViteConfig({ root }, { root, logLevel: 'error' })({ mode: 'development', command: 'serve' });
+  server = await createServer({ ...cfg, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  container = await AstroContainer.create();
+});
+after(async () => {
+  await (server as unknown as Record<symbol, Promise<void> | undefined>)[Symbol.for('astro.devServerAppReady')];
+  await server?.close();
+});
+
+function crate(over: Record<string, unknown> = {}) {
+  const all = JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as any[];
+  const c = all.find((x) => x.variant === 'source' && x.versions.length > 0);
+  assert.ok(c, 'src/generated/crates.json has a source crate (run npm run build first)');
+  const v0 = { ...c.versions[0], origin: { ...c.versions[0].origin, kind: 'git', repository: REPO, commit: COMMIT, readme_href: `${REPO}/tree/${COMMIT}`, source_href: `${REPO}/tree/${COMMIT}`, source_link: `${REPO}/tree/${COMMIT}` } };
+  return { ...c, long_description: null, versions: [v0, ...c.versions.slice(1)], ...over };
+}
+const page = async (c: any, readmeEntry: unknown) => {
+  const mod = (await server.ssrLoadModule('/src/pages/crates/[name].astro')).default;
+  return container.renderToString(mod, { props: { crate: c, tombstone: null, readmeEntry }, request: new Request(`http://localhost/crates/${c.name}.html`) });
+};
+const entry = (md: string) => ({ repository: REPO, commit: COMMIT, file: 'README.md', kind: 'markdown', sha256: 'x', bytes: md.length, html: renderReadmeMarkdown(md, BASE) });
+// the dev server adds data-astro-source-* attributes to every element: not part of what is asserted
+const plain = (html: string) => html.replace(/ data-astro-source-(?:file|loc)="[^"]*"/g, '');
+const section = (html: string) => /<section aria-labelledby="readme"[\s\S]*?<\/section>/.exec(plain(html))?.[0] ?? '';
+const LINK = `href="${REPO}/tree/${COMMIT}"`;
+
+test('chain 1: a rendered README replaces the long description; the frame names its source; the pinned-commit link stays', async () => {
+  const s = section(await page(crate({ long_description: LONG }), entry(BENIGN_MD)));
+  assert.match(s, /<h2 id="readme"[^>]*>README<\/h2>/);
+  assert.match(s, /<p [^>]*data-readme-frame>README from <span class="break-all">https:\/\/github\.com\/o\/synthetic<\/span>@<code class="font-mono">d{12}<\/code>, written by the author, not checked by Alire\.<\/p>/);
+  assert.ok(s.includes('data-readme-commit="' + COMMIT + '"'));
+  assert.ok(s.includes('<h3 id="user-content-fixture-project">Fixture Project</h3>'));
+  assert.ok(!s.includes('A long description') && !s.includes('>About<'));
+  assert.ok(s.includes(LINK) && s.includes('README at pinned commit'));
+  assert.ok(!/acme-widgets/.test(s));
+});
+
+test('chain 2: no README -> the long description under "About"; the link stays', async () => {
+  const s = section(await page(crate({ long_description: LONG }), null));
+  assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);
+  assert.ok(s.includes('A long description that is <strong>not</strong> the README.'));
+  assert.ok(!s.includes('data-readme'));
+  assert.ok(s.includes(LINK));
+});
+
+test('chain 3: neither -> the plain notice and the link', async () => {
+  const s = section(await page(crate(), null));
+  assert.ok(s.includes('This crate has no long description.'));
+  assert.ok(!s.includes('data-readme'));
+  assert.ok(s.includes(LINK) && s.includes('README at pinned commit'));
+});
+
+test('a hostile README page: nothing active in the section, ids prefixed, frame present', async () => {
+  const html = await page(crate(), entry(HOSTILE_MD));
+  const s = section(html);
+  assert.ok(s.includes('data-readme-frame'));
+  assert.ok(!/<(script|svg|img|iframe)\b/i.test(s) && !/javascript:/i.test(s));
+  for (const m of s.matchAll(/<[a-z][^>]*\sid="([^"]*)"/g)) assert.ok(m[1] === 'readme' || m[1]!.startsWith('user-content-'), m[1]);
+  // no id of the page is duplicated by the README
+  const idsOfPage = [...html.matchAll(/<[a-z][^>]*\sid="([^"]*)"/g)].map((m) => m[1]!);
+  assert.deepEqual(idsOfPage.filter((id, i) => idsOfPage.indexOf(id) !== i), [], 'duplicate ids');
+});

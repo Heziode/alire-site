@@ -99,6 +99,7 @@
 .docs-content { min-width: 0; }
 .prose-md h5, .prose-md h6 { font-weight: 700; margin: 1.2em 0 .4em; }
 .prose-md pre { tab-size: 4; }
+.prose-md pre.readme-text { white-space: pre-wrap; }
 @media (min-width: 60em) {
   .docs-layout { display: flex; gap: 1.5rem; align-items: flex-start; }
   .docs-toc { flex: 0 0 16rem; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 1rem 0; }

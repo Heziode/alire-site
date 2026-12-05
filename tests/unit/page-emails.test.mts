@@ -55,7 +55,8 @@ test('maskAttr / hasEmail: the shared detector, every form; reserved example dom
 });
 
 test('release page: address in description (meta/title/body), people names (diff + facts, visible + sr-only), other manifest strings: none in plaintext anywhere', async () => {
-  // "Contact <addr>" parses as a NAME only (no <...>); "Team <addr> <ann@...>" = a name holding an address + an address
+  // "Contact <addr>" / "Team <addr> <ann@...>": an address inside a NAME is cut out of the name by parseMaintainer (dette 007 b)
+  // into the person's one click-to-reveal address (the <...> address wins when there is one)
   const people = `maintainers = ["Contact ${MAIL}", "Team ${MAIL} <ann@acme-mail.io>"]\nauthors = ["Written by ${ENC}"]\n`;
   const rs = buildReleases([
     man('1.0.0', 'description = "old"\nmaintainers = ["Ann <ann@acme-mail.io>"]\nauthors = ["Zed"]\n'),
@@ -80,7 +81,7 @@ test('release page: address in description (meta/title/body), people names (diff
   assert.ok(got.filter((a) => a === MAIL).length >= 6, `address revealable from the page: ${JSON.stringify(got)}`);
   assert.ok(got.includes('ann@acme-mail.io'));
   for (const s of srOnly(html)) assert.ok(!hasEmail(s), s);
-  assert.ok(srOnly(html).includes(' of Team [email hidden]'), 'neutral screen-reader label for a name holding an address');
+  assert.ok(srOnly(html).includes(' of Team'), 'the name is what is left once the address is cut out of it (dette 007 b): the label holds no address and no placeholder');
   // a URL holding an address is not linked
   assert.ok(!/href="[^"]*u\/jo/.test(html));
 });
@@ -108,5 +109,5 @@ test('crate page: address in description (meta/title/body), people names (visibl
   const got = revealed(html);
   assert.ok(got.filter((a) => a === MAIL).length >= 6, `address revealable from the page: ${JSON.stringify(got)}`);
   for (const s of srOnly(html)) assert.ok(!hasEmail(s), s);
-  assert.ok(srOnly(html).includes(' of Team [email hidden]'));
+  assert.ok(srOnly(html).includes(' of Team'), 'dette 007 (b): the address is no longer part of the name');
 });

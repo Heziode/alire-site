@@ -1,6 +1,8 @@
 // Anti-harvesting friction (NOT security). encode: reverse (code points) -> base64(UTF-8) -> rot18.
 // rot18 = rot13 on ASCII letters + rot5 on digits; base64 '+/=' pass through. rot18 is self-inverse.
 
+import { scanEmails } from './emails.mts';
+
 function rot18(s: string): string {
   return s.replace(/[A-Za-z0-9]/g, (ch) => {
     const c = ch.charCodeAt(0);
@@ -31,7 +33,23 @@ export interface Maintainer {
   email_obf: string | null;
 }
 
-/** "Name <addr>" | "addr" | "Name". Never throws, never drops the entry. */
+/**
+ * An address embedded in a NAME ("Contact a@b.org", "Name (a@b.org)", any form the shared detector knows) is cut out of the
+ * name; the first one is returned (the people list publishes one address per entry), the others are dropped with a warning.
+ */
+function scrubName(name: string, warn: (msg: string) => void): { name: string | null; addr: string | null } {
+  const spans = scanEmails(name);
+  if (spans.length === 0) return { name, addr: null };
+  let out = '', last = 0;
+  for (const s of spans) { out += name.slice(last, s.start); last = s.end; }
+  out += name.slice(last);
+  const addrs = spans.flatMap((s) => s.addrs);
+  out = out.replace(/[<(\[]\s*[>)\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (addrs.length > 1) warn(`maintainer "${out}": ${addrs.length} addresses in the name, only the first is kept`);
+  return { name: out === '' ? null : out, addr: addrs[0]! };
+}
+
+/** "Name <addr>" | "addr" | "Name" | "Name addr" (an address inside the name). Never throws, never drops the entry. */
 export function parseMaintainer(raw: string, warn: (msg: string) => void = console.warn): Maintainer {
   const m = /^\s*(.*?)\s*<([^<>]*)>\s*$/.exec(raw);
   let name: string | null;
@@ -43,7 +61,13 @@ export function parseMaintainer(raw: string, warn: (msg: string) => void = conso
     name = null;
     addr = raw.trim();
   } else {
-    return { name: raw, email_obf: null };
+    name = raw;
+    addr = null;
+  }
+  if (name !== null) {
+    const s = scrubName(name, warn);
+    name = s.name;
+    addr ??= s.addr;
   }
   if (addr === null) return { name, email_obf: null };
   try {

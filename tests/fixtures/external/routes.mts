@@ -87,3 +87,38 @@ function routes(): Record<string, Route> {
   return r;
 }
 export default routes();
+
+// ---- README fixtures (increment 4). The build offers its candidates (latest release of each source crate with a git origin on a trusted
+// host, in crate order); the first ones WITHOUT a long description (so the existing pages that show one are left alone) get one
+// scenario each, the rest get no route (= not_found). No live crate is named; only the order of the live index decides who gets what.
+import type { FixtureReadmeRoute } from '../../../scripts/lib/readme.mts';
+import type { Candidate } from '../../../scripts/lib/readme-build.mts';
+import { BENIGN_MD, HOSTILE_MD, NESTED_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
+
+/** scenario label -> what the fixture serves for the crate's README files (index 0 = README.md ... 4 = README) */
+export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string, FixtureReadmeRoute>> = {
+  benign: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
+  hostile: (u) => ({ [u[0]!]: { body: HOSTILE_MD } }),
+  too_large: (u) => ({ [u[0]!]: { body: TOO_LARGE } }),
+  not_found: () => ({}),
+  fetch_failed: (u) => ({ [u[0]!]: { status: 500 } }),
+  cross_host_redirect: (u) => ({ [u[0]!]: { status: 302, headers: { location: 'https://evil.example/README.md' } } }),
+  text_only: (u) => ({ [u[3]!]: { body: TEXT_README } }),
+  symlink: (u) => ({ [u[0]!]: { body: 'docs/README.md' } }),
+  nested: (u) => ({ [u[0]!]: { body: NESTED_MD } }),
+  // served like 'benign', but listed in readme_link_only by scripts/build-fixture.mjs: the page must stay link-only
+  link_only_override: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
+};
+
+export function readmeFixture(candidates: Candidate[]): { routes: Record<string, FixtureReadmeRoute>; scenarios: Record<string, string> } {
+  const ordered = [...candidates.filter((c) => !c.longDescription), ...candidates.filter((c) => c.longDescription)];
+  const routes: Record<string, FixtureReadmeRoute> = {};
+  const scenarios: Record<string, string> = {};
+  Object.keys(README_SCENARIOS).forEach((label, i) => {
+    const c = ordered[i];
+    if (!c) return;
+    Object.assign(routes, README_SCENARIOS[label]!(c.urls));
+    scenarios[c.crate] = label;
+  });
+  return { routes, scenarios };
+}

@@ -145,6 +145,25 @@ issue describing the retirement (the status page carries the dated notice and ke
 (3) leave the DNS record in place; (4) record the date and who did it. Re-activating is section 1 plus
 `deploy-incident` mode `restore`.
 
+## 7a. README takedown (owner: PO)
+
+The pages show READMEs written by third parties, fetched at the pinned commit. On a takedown request for the README of a crate (or a
+sanitizer advisory), in this order:
+
+1. Per crate: add the crate name to `readme_link_only` in `config/thresholds.toml` (for example `readme_link_only = ["some_crate"]`) and push.
+   The next build shows link-only pages for it (the "README at pinned commit" link stays) and DELETES its cache entries
+   (`../.cache/external/readme/<crate>/`, raw bytes included). Nothing else is needed; it is not fetched again while the crate is listed.
+2. Everything at once (one unresolved request, or a sanitizer advisory unpatched for more than 14 days): set `readme_render = false` in the same
+   file and push. The next build is link-only for every crate (no fetch, no render). The cache is kept, so turning it back on needs no refetch;
+   only the PO turns it back on.
+3. Delete a cached copy by hand only if the build cannot run: remove `readme/<crate>` under the external cache dir.
+4. Rewrite the `data` branch history only if a legal obligation requires it: the raw bytes live in the cache, not in the `data` branch, but the
+   pages of earlier snapshots may still contain the text.
+5. Record the request, the date and who acted in the incident issue.
+
+A README that cannot be fetched or sanitized is never an incident: it is a status in `src/generated/readme-status.json` and a warning in the
+build log. A sanitizer bump re-renders every cached README at the next build, with no network.
+
 ## 8. Reference
 
 - Workflows: `.github/workflows/build.yml` (every 3 h at minute 17, on dispatch, on push to `main`),

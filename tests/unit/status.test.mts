@@ -124,7 +124,7 @@ test('actual fallback path: API down + a releases cache dated in the future -> t
 });
 
 test('crateCiRow: the snapshot keeps its own date; age = fetch instant - snapshot; cache and none say so; bad dates degrade the row', () => {
-  const live = 'Results branch of alire-crates-ci synced for this build (unsigned, published by crate-CI)';
+  const live = 'Results branch of alire-crates-ci as of the last completed sync (unsigned, published by crate-CI)';
   const cached = 'Last good copy kept from an earlier build (the results branch could not be read)';
   assert.deepEqual(crateCiRow({ snapshot_at: T, source: 'sync' }, plus(5 * H)), { name: 'Crate CI results', state: live, dataAt: T, age: '5 h' });
   assert.deepEqual(crateCiRow({ snapshot_at: T, source: 'cache' }, plus(3 * D)), { name: 'Crate CI results', state: cached, dataAt: T, age: '3 d' });

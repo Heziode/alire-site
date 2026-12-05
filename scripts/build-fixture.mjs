@@ -29,15 +29,15 @@ for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated'])
 // node_modules is resolved from the parent directory (site/node_modules).
 // External data comes from the fixture route table (hostile PR fields, look-alike download URLs), never the network.
 // Crate-CI results: a synthetic tree (tests/fixtures/crates-ci/make.mjs) for three releases picked from whatever the live index holds
-// (the first three crates, in name order, that have a release): no live crate is named anywhere. The picks are written to
+// (the first four crates, in name order, that have a release): no live crate is named anywhere. The picks are written to
 // .fixture-build/ci-fixture.json for tests/e2e/crate-ci.spec.ts.
 const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
 const withRelease = buildCrates(readIndex(join(indexDir, 'index'))).filter((c) => c.versions.length > 0);
-if (withRelease.length < 3) throw new Error('crate-CI fixture: the index needs at least 3 crates with a release');
-const [recent, staleOnly, none] = withRelease.slice(0, 3).map((c) => ({ name: c.name, version: c.versions[0].version }));
+if (withRelease.length < 4) throw new Error('crate-CI fixture: the index needs at least 4 crates with a release');
+const [recent, staleOnly, none, untestedOnly] = withRelease.slice(0, 4).map((c) => ({ name: c.name, version: c.versions[0].version }));
 const ciDir = join(out, 'crates-ci');
-const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none });
-writeFileSync(join(out, 'ci-fixture.json'), JSON.stringify({ recent, staleOnly, none, snapshotAt }) + '\n');
+const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none, untestedOnly });
+writeFileSync(join(out, 'ci-fixture.json'), JSON.stringify({ recent, staleOnly, none, untestedOnly, snapshotAt }) + '\n');
 const env = { ...process.env, ALIRE_CRATES_CI_DIR: ciDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index'), ALIRE_DOCS_DIR: resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs') };
 execFileSync('npm', ['run', 'build'], { cwd: out, env, stdio: ['ignore', 'ignore', 'inherit'] });
 console.log(`[build-fixture] ${join(out, 'dist')} built with fixture tombstones`);

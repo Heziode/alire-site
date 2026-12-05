@@ -112,5 +112,5 @@ export function crateCiRow(c: CrateCiInput, checkedAt: string): SourceRow {
   const name = 'Crate CI results';
   if (c.source === 'none' || c.snapshot_at === null) return { name, state: 'Unavailable: the results branch of alire-crates-ci could not be read and no earlier copy exists; pages show no CI data', dataAt: null, age: null };
   if (c.source === 'cache') return dated(name, 'Last good copy kept from an earlier build (the results branch could not be read)', c.snapshot_at, checkedAt);
-  return dated(name, 'Results branch of alire-crates-ci synced for this build (unsigned, published by crate-CI)', c.snapshot_at, checkedAt);
+  return dated(name, 'Results branch of alire-crates-ci as of the last completed sync (unsigned, published by crate-CI)', c.snapshot_at, checkedAt);
 }

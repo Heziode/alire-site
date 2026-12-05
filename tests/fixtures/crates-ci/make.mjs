@@ -26,6 +26,7 @@ export function writeResult(dir, o) {
  *  - recent:    recent pass, recent fail, recent missing-dependencies, an `untested` cell, a stale pass (no recent data), a result exactly
  *               90 days before the snapshot (recent), one a second older (stale), and an entry with an impossible date (skipped, warned)
  *  - staleOnly: one result, far older than 90 days: "No recent CI data" with a stale matrix
+ *  - untestedOnly: a single `untested` entry (never run): "No recent CI data", but NOT "older than 90 days"
  *  - none:      no entry at all
  * plus one result for a release the index does not have (dropped, counted) and a stray non-result file (skipped, warned).
  */
@@ -46,6 +47,7 @@ export function writeCiFixture(dir, crates) {
   for (const c of cells) writeResult(dir, c);
   writeResult(dir, base({ distro: 'arch', lastAttempt: '2026-02-30 00:00:00.000000+00:00' }));
   writeResult(dir, { ...base({}), crate: crates.staleOnly.name, version: crates.staleOnly.version, status: 'failing', lastAttempt: at('2025-01-01T00:00:00Z') });
+  if (crates.untestedOnly) writeResult(dir, { ...base({}), crate: crates.untestedOnly.name, version: crates.untestedOnly.version, status: 'untested', lastAttempt: 'never' });
   writeResult(dir, { ...base({}), version: '0.0.0-not-in-index', lastAttempt: at('2026-01-01T00:00:00Z') });
   const stray = join(dir, 'status', 'README.txt');
   mkdirSync(dirname(stray), { recursive: true });

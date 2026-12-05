@@ -1,6 +1,6 @@
 ---
 // Crate page: summary of the LATEST release's crate-CI results and the link to the release page that holds the matrix. No JS.
-import { CI_CAVEAT, CI_MENTION, STALE_AFTER_DAYS, isFresh, summarize, summaryText, type CiCell } from '../../lib/ci';
+import { CI_CAVEAT, CI_MENTION, isFresh, noRecentDetail, summarize, summaryText, type CiCell } from '../../lib/ci';
 import { humanUtc } from '../../lib/pending';
 interface Props { crate: string; version: string; cells: CiCell[] | undefined; snapshotAt: string | null; href: string }
 const { crate, version, cells = [], snapshotAt, href } = Astro.props;
@@ -14,7 +14,7 @@ const LINK = 'underline hover:underline hover:decoration-primary hover:decoratio
   {summary && recent > 0 ? (
     <p class="mb-2" data-ci-summary>Latest release {version}: {summaryText(summary)}. <a class={LINK} href={href} data-ci-link>Matrix for {crate} {version}<span class="sr-only"> (release page)</span></a></p>
   ) : (
-    <p class="mb-2" data-ci-empty>No recent CI data for {crate} {version}.{cells.length > 0 && usable ? ` Its results are older than ${STALE_AFTER_DAYS} days before the snapshot; ` : ' '}<a class={LINK} href={href} data-ci-link>Release page</a></p>
+    <p class="mb-2" data-ci-empty>No recent CI data for {crate} {version}.{noRecentDetail(summary, 'link') || ''} <a class={LINK} href={href} data-ci-link>Release page</a></p>
   )}
   <p class="text-sm text-muted-foreground" data-ci-mention>{CI_MENTION} {usable ? <>Snapshot of <time datetime={snapshotAt}>{humanUtc(snapshotAt)}</time>. </> : ''}{CI_CAVEAT}</p>
 </section>

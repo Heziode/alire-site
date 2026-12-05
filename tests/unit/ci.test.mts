@@ -1,7 +1,7 @@
 // Crate-CI presentation rules (src/lib/ci.ts): staleness against the snapshot date, matrix shape, summaries. Synthetic values only (D-J14).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CI_STATUS, STALE_AFTER_DAYS, buildMatrix, compareDotted, isCiStatus, isFresh, isStale, summarize, summaryText, type CiCell } from '../../src/lib/ci.ts';
+import { CI_STATUS, STALE_AFTER_DAYS, buildMatrix, compareDotted, isCiStatus, isFresh, isStale, noRecentDetail, summarize, summaryText, type CiCell } from '../../src/lib/ci.ts';
 
 const S = '2026-01-05T00:00:00Z';
 const D = 86_400_000;
@@ -72,4 +72,19 @@ test('summarize / summaryText: counts by group, stale and untested apart, exact 
   assert.equal(summaryText({ pass: 1, fail: 0, unsupported: 0, error: 2, stale: 0, untested: 0, recent: 3 }), '1 pass, 0 fail, 2 CI or alr errors across 3 recent results');
   assert.equal(summaryText({ pass: 1, fail: 0, unsupported: 0, error: 0, stale: 0, untested: 0, recent: 1 }), '1 pass, 0 fail across 1 recent result');
   assert.deepEqual(summarize([], S), { pass: 0, fail: 0, unsupported: 0, error: 0, stale: 0, untested: 0, recent: 0 });
+});
+
+test('noRecentDetail: untested-only, stale dated results and no result at all are three different statements (F3)', () => {
+  const z = { pass: 0, fail: 0, unsupported: 0, error: 0, stale: 0, untested: 0, recent: 0 };
+  assert.equal(noRecentDetail(null, 'below'), '');
+  assert.equal(noRecentDetail(z, 'below'), '');
+  assert.equal(noRecentDetail({ ...z, stale: 2 }, 'below'), ' Its results are older than 90 days before the snapshot (shown below for reference).');
+  assert.equal(noRecentDetail({ ...z, stale: 2 }, 'link'), ' Its results are older than 90 days before the snapshot;');
+  assert.equal(noRecentDetail({ ...z, untested: 3 }, 'below'), ' It has only "Not tested" entries (crate-CI has not run it yet) (shown below for reference).');
+  assert.equal(noRecentDetail({ ...z, untested: 3 }, 'link'), ' It has only "Not tested" entries (crate-CI has not run it yet);');
+  assert.doesNotMatch(noRecentDetail({ ...z, untested: 1 }, 'link'), /older than/);
+  // a mix: the dated results are what makes it stale
+  assert.match(noRecentDetail({ ...z, stale: 1, untested: 1 }, 'link'), /older than 90 days/);
+  // end to end through summarize: an untested-only release
+  assert.equal(noRecentDetail(summarize([['14', 'linux', 'd', 'untested', null]], S), 'link'), ' It has only "Not tested" entries (crate-CI has not run it yet);');
 });

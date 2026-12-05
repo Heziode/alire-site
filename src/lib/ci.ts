@@ -94,6 +94,17 @@ export function summarize(cells: readonly CiCell[], snapshotAt: string): CiSumma
   return s;
 }
 
+/**
+ * Why a release has no recent data, as a sentence tail (leading space) or '' when it has no result at all. Callers only use it when
+ * there is no recent result: dated results older than the threshold and "never tested" entries are different facts.
+ */
+export function noRecentDetail(s: CiSummary | null, detail: 'below' | 'link'): string {
+  if (s === null || s.stale + s.untested === 0) return '';
+  const end = detail === 'below' ? ' (shown below for reference).' : ';';
+  if (s.stale > 0) return ` Its results are older than ${STALE_AFTER_DAYS} days before the snapshot${end}`;
+  return ` It has only "${CI_STATUS.untested.label}" entries (crate-CI has not run it yet)${end}`;
+}
+
 /** One sentence for the crate page; callers only call it when `recent > 0`. */
 export function summaryText(s: CiSummary): string {
   const parts = [`${s.pass} pass`, `${s.fail} fail`];

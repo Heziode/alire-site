@@ -5,10 +5,12 @@
 # run (status/**/*.yaml.log, about half of the data), which the site never reads, so those blobs are not downloaded
 # (--filter=blob:none + non-cone sparse checkout). Read-only against the remote (clone/fetch only; no token needed).
 # <dir> absent: clone. <dir> already a clone: fetch the branch (depth 1) and check it out (the clone is a cache: local changes
-# are discarded). Only after git succeeds is <dir>/.alire-ci-snapshot-at written: the COMMITTER DATE of the fetched head as
-# RFC 3339 UTC seconds (atomic rename). It is the "snapshot date" of the data: cells are aged against it, never against the
-# build clock (scripts/lib/crate-ci.mts). A failed sync exits non-zero and leaves the previous tree and marker untouched, so
-# the site never claims a snapshot it does not have; the workflow treats that failure as non-fatal (last good copy or none).
+# are discarded). The marker <dir>/.alire-ci-snapshot-at is INVALIDATED (removed) before git runs and written LAST, only after the
+# fetch and checkout succeeded: line 1 = the COMMITTER DATE of the fetched head (RFC 3339 UTC seconds), line 2 = that head's commit id
+# (the loader checks it against the tree). The date is the "snapshot date" of the data: cells are aged against it, never against
+# the build clock (scripts/lib/crate-ci.mts). So a failed sync (fetch, checkout or marker write) exits non-zero and leaves NO marker: the
+# loader then ignores the tree and uses the last good copy, and a tree and a marker can never describe different commits. The
+# workflow treats that failure as non-fatal (last good copy or none).
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -18,6 +20,9 @@ fi
 dir=$1
 url=${2:-https://github.com/alire-project/alire-crates-ci.git}
 branch=results
+
+marker="$dir/.alire-ci-snapshot-at"
+rm -f "$marker" "$marker.tmp"
 
 if [ -d "$dir/.git" ]; then
   git -C "$dir" fetch --quiet --depth 1 --filter=blob:none "$url" "$branch"
@@ -29,9 +34,8 @@ else
 fi
 
 at=$(TZ=UTC git -C "$dir" log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
-marker="$dir/.alire-ci-snapshot-at"
 mkdir -p "$dir/.git/info"
 grep -qxF '/.alire-ci-snapshot-at' "$dir/.git/info/exclude" 2>/dev/null || echo '/.alire-ci-snapshot-at' >> "$dir/.git/info/exclude"
-printf '%s\n' "$at" > "$marker.tmp"
+printf '%s\n%s\n' "$at" "$(git -C "$dir" rev-parse HEAD)" > "$marker.tmp"
 mv -f "$marker.tmp" "$marker"
 echo "sync-crates-ci: $dir @ $(git -C "$dir" rev-parse --short HEAD) ($branch, depth 1, sparse status/**/*.yaml), snapshot $at"

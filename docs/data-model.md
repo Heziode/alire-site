@@ -175,8 +175,9 @@ unexpected path depth, a directory that is not `gnat=<v>`, a file name other tha
 `last_attempt` is missing, impossible (`2026-02-30`, checked with `isIsoSeconds`), not UTC, or after the snapshot, and any other file under `status/`. An `untested` entry needs no date (its `last_attempt` is ignored).
 A tree where entries exist but none parses is treated as unusable (a format change must not look like "no results").
 
-**Snapshot date and staleness.** `scripts/sync-crates-ci.sh <dir>` (shallow, `--filter=blob:none`, sparse `status/**/*.yaml`; about 1 GB on disk, 20-30 s) writes `<dir>/.alire-ci-snapshot-at` = the
-committer date of the fetched head (RFC 3339 UTC seconds). A cell is **stale** ("No recent data") when its `last_attempt` is more than `STALE_AFTER_DAYS` = 90 days before the snapshot date;
+**Snapshot date and staleness.** `scripts/sync-crates-ci.sh <dir>` (shallow, `--filter=blob:none`, sparse `status/**/*.yaml`; about 1 GB on disk, 20-30 s) removes `<dir>/.alire-ci-snapshot-at` before syncing and writes it
+LAST, after fetch and checkout succeeded: line 1 = the committer date of the fetched head (RFC 3339 UTC seconds), line 2 = the head's commit id. A failed or interrupted sync therefore leaves no marker (the tree is
+ignored, the last good copy is used) and the loader refuses a marker whose commit id is not the tree's `HEAD` (`treeMismatch`; a marker without line 2, as in synthetic trees, skips that check). A cell is **stale** ("No recent data") when its `last_attempt` is more than `STALE_AFTER_DAYS` = 90 days before the snapshot date;
 exactly 90 days is still recent. Ages are differences between two data dates, never the build clock, so the pages are deterministic (`test:determinism` reads the same tree in both builds).
 A tree without a valid marker is unusable.
 

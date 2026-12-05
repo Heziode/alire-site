@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { FIX, SUB, watch } from './helpers';
 
 interface Pick { name: string; version: string }
-const fx = JSON.parse(readFileSync('.fixture-build/ci-fixture.json', 'utf8')) as { recent: Pick; staleOnly: Pick; none: Pick; snapshotAt: string };
+const fx = JSON.parse(readFileSync('.fixture-build/ci-fixture.json', 'utf8')) as { recent: Pick; staleOnly: Pick; none: Pick; untestedOnly: Pick; snapshotAt: string };
 const rel = (p: Pick) => `${FIX}crates/${p.name}/${p.version}.html`;
 const crate = (p: Pick) => `${FIX}crates/${p.name}.html`;
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -102,11 +102,23 @@ test('only stale results: "No recent CI data" on both pages, the old matrix is s
   await page.goto(rel(fx.staleOnly));
   const section = page.locator('[data-ci]');
   await expect(section).toHaveAttribute('data-ci-state', 'stale');
-  await expect(section.locator('[data-ci-empty]')).toContainText(`No recent CI data for ${fx.staleOnly.name} ${fx.staleOnly.version}.`);
+  await expect(section.locator('[data-ci-empty]')).toHaveText(`No recent CI data for ${fx.staleOnly.name} ${fx.staleOnly.version}. Its results are older than 90 days before the snapshot (shown below for reference).`);
   await expect(section.locator('[data-ci-cell="stale"]')).toHaveCount(1);
   await expect(section.locator('[data-ci-cell="recent"]')).toHaveCount(0);
   await page.goto(crate(fx.staleOnly));
-  await expect(page.locator('[data-ci] [data-ci-empty]')).toContainText(`No recent CI data for ${fx.staleOnly.name} ${fx.staleOnly.version}.`);
+  await expect(page.locator('[data-ci] [data-ci-empty]')).toContainText(`No recent CI data for ${fx.staleOnly.name} ${fx.staleOnly.version}. Its results are older than 90 days before the snapshot;`);
+});
+
+test('only untested entries: "No recent CI data" but never "older than 90 days" (F3), on both pages', async ({ page }) => {
+  const p = fx.untestedOnly;
+  await page.goto(rel(p));
+  const section = page.locator('[data-ci]');
+  await expect(section.locator('[data-ci-empty]')).toHaveText(`No recent CI data for ${p.name} ${p.version}. It has only "Not tested" entries (crate-CI has not run it yet) (shown below for reference).`);
+  await expect(section.locator('[data-ci-cell="untested"]')).toHaveCount(1);
+  await page.goto(crate(p));
+  const empty = page.locator('[data-ci] [data-ci-empty]');
+  await expect(empty).toContainText(`No recent CI data for ${p.name} ${p.version}. It has only "Not tested" entries (crate-CI has not run it yet);`);
+  await expect(empty).not.toContainText('older than');
 });
 
 test('no results at all: "No recent CI data", no table, the existing chips (dates, used by) stay as they are', async ({ page }) => {
@@ -126,7 +138,7 @@ test('no results at all: "No recent CI data", no table, the existing chips (date
 
 test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with stale flags, no file for a crate without results', async ({ request }) => {
   const meta = await (await request.get(`${FIX}api/v1/ci.json`)).json();
-  expect(meta).toMatchObject({ schema_version: '1.0', source: 'sync', snapshot_at: fx.snapshotAt, stale_after_days: 90, crates_with_results: 2, releases_with_results: 2, results: 9 });
+  expect(meta).toMatchObject({ schema_version: '1.0', source: 'sync', snapshot_at: fx.snapshotAt, stale_after_days: 90, crates_with_results: 3, releases_with_results: 3, results: 10 });
   expect(meta.notice).toContain('unsigned, published by crate-CI');
   const c = await (await request.get(`${FIX}api/v1/ci/${fx.recent.name}.json`)).json();
   expect(c.releases.map((r: { version: string }) => r.version)).toEqual([fx.recent.version]);
@@ -146,14 +158,14 @@ test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with s
 test('status.html: a crate-CI row with the snapshot date and its age at the fetch instant', async ({ page }) => {
   await page.goto(`${FIX}status.html`);
   const row = page.locator('main tbody tr').filter({ has: page.locator('th', { hasText: 'Crate CI results' }) });
-  await expect(row.locator('td').nth(0)).toContainText('synced for this build (unsigned, published by crate-CI)');
+  await expect(row.locator('td').nth(0)).toContainText('as of the last completed sync (unsigned, published by crate-CI)');
   await expect(row.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
   await expect(row.locator('td').nth(1)).toHaveText('2026-01-05 00:00 UTC');
   await expect(row.locator('td').nth(2)).toHaveText('2 d'); // snapshot 2026-01-05T00:00Z, fixture fetch instant 2026-01-07T12:00Z
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const which of ['recent', 'staleOnly', 'none'] as const) {
+  for (const which of ['recent', 'staleOnly', 'none', 'untestedOnly'] as const) {
     for (const kind of ['release', 'crate'] as const) {
       test(`axe: crate-CI ${kind} page, ${which} (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
@@ -205,8 +217,8 @@ test('live build invariants: ci.json is coherent; every sampled crate shows eith
     const j = await res.json();
     expect(j.snapshot_at).toBe(meta.snapshot_at);
     const latest = (await page.locator('[data-release]').first().getAttribute('data-release'))!;
-    const rel = (j.releases as { version: string; results: { stale: boolean }[] }[]).find((r) => r.version === latest);
-    const fresh = rel ? rel.results.filter((r) => !r.stale).length : 0;
+    const rel = (j.releases as { version: string; results: { stale: boolean; status: string }[] }[]).find((r) => r.version === latest);
+    const fresh = rel ? rel.results.filter((r) => !r.stale && r.status !== 'untested').length : 0;
     expect(await section.locator('[data-ci-empty]').count() === 0, `${name}: summary vs data`).toBe(fresh > 0);
     // the release page of any release in the JSON shows exactly its cells
     const first = j.releases[0] as { version: string; results: unknown[] };

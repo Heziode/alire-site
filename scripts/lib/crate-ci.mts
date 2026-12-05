@@ -1,6 +1,7 @@
 // Crate-CI results: parser and loader for the `results` branch of alire-project/alire-crates-ci (format: docs/data-model.md
 // "Crate-CI results"). Read-only. Tolerant by construction: an entry that is unknown, malformed or impossible is SKIPPED with
 // a warning (never a crash, never silently); a missing or unusable tree degrades to the last good copy, then to "none".
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isIsoSeconds } from '../../src/lib/dates.ts';
@@ -11,7 +12,10 @@ export interface CiRecord { crate: string; version: string; gnat: string; platfo
 export interface CiSnapshot { snapshot_at: string; records: CiRecord[] }
 export type CiSource = 'sync' | 'cache' | 'none';
 
-/** `<dir>/.alire-ci-snapshot-at`: committer date of the results branch head, RFC 3339 UTC seconds, written by scripts/sync-crates-ci.sh. */
+/**
+ * `<dir>/.alire-ci-snapshot-at`: line 1 = committer date of the results branch head (RFC 3339 UTC seconds), line 2 (optional) = that head's
+ * commit id. scripts/sync-crates-ci.sh removes it before syncing and writes it last, so its presence means the last sync completed.
+ */
 export const SNAPSHOT_MARKER = '.alire-ci-snapshot-at';
 export const CACHE_FILE = 'crate-ci.json';
 
@@ -138,6 +142,16 @@ function writeAtomic(p: string, text: string) {
   renameSync(`${p}.tmp`, p);
 }
 
+/** null when the tree is at the commit the marker names; else why it is not (the marker and the tree describe different commits). */
+export function treeMismatch(dir: string, sha: string): string | null {
+  if (!/^[0-9a-f]{40,64}$/.test(sha)) return `snapshot marker ${SNAPSHOT_MARKER} names an invalid commit id`;
+  let head: string;
+  try { head = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch {
+    return `snapshot marker ${SNAPSHOT_MARKER} names a commit but the tree is not a readable git checkout`;
+  }
+  return head === sha ? null : `snapshot marker ${SNAPSHOT_MARKER} names commit ${sha.slice(0, 12)} but the tree is at ${head.slice(0, 12)}`;
+}
+
 export interface CiLoad {
   snapshot: CiSnapshot | null;
   source: CiSource;
@@ -161,8 +175,10 @@ export function loadCrateCi(o: { dir: string | null; cachePath: string | null; w
     if (o.dir === null || !existsSync(o.dir)) reason = 'no synced results tree';
     else if (!existsSync(join(o.dir, 'status'))) reason = 'the synced tree has no status/ directory';
     else {
-      const marker = existsSync(join(o.dir, SNAPSHOT_MARKER)) ? readFileSync(join(o.dir, SNAPSHOT_MARKER), 'utf8').trim() : null;
-      if (!isIsoSeconds(marker)) reason = `snapshot date marker ${SNAPSHOT_MARKER} is missing or not an RFC 3339 UTC instant`;
+      const [marker = null, sha] = existsSync(join(o.dir, SNAPSHOT_MARKER)) ? readFileSync(join(o.dir, SNAPSHOT_MARKER), 'utf8').split('\n').map((l) => l.trim()) : [];
+      const mismatch = isIsoSeconds(marker) && sha ? treeMismatch(o.dir, sha) : null;
+      if (!isIsoSeconds(marker)) reason = `snapshot date marker ${SNAPSHOT_MARKER} is missing or not an RFC 3339 UTC instant (a sync that failed or was interrupted leaves none)`;
+      else if (mismatch) reason = mismatch;
       else {
         const { records, skipped: n } = readResults(o.dir, marker, warn);
         skipped = n;

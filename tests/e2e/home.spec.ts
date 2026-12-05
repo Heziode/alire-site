@@ -75,8 +75,8 @@ test.describe('no JavaScript', () => {
   test('home: recently updated lists dated releases, newest first, each linking to an existing crate page', async ({ page }) => {
     await page.goto(SUB);
     if (home.recent.length === 0) {
-      // valid live state (no release with a real, post-migration date): an honest note, no list; the populated state is
-      // covered on synthetic crates by tests/unit/home.test.mts (homeFacts)
+      // valid live state (no release with a real, post-migration date): an honest note, no list. Both states are also
+      // rendered from synthetic facts, whatever the live index holds, by tests/e2e/home-render.spec.ts
       await expect(page.getByTestId('home-recent')).toHaveCount(0);
       await expect(page.getByTestId('home-recent-empty')).toBeVisible();
       return;
@@ -179,45 +179,96 @@ test('search (live index): SPARK declared and embedded facets follow facets.json
   w.assertClean();
 });
 
-// Synthetic index served in place of the live one: the unconditional click paths, with literal values (D-J14: fixtures only).
-test('search (synthetic index): SPARK declared, embedded and OS facets carry exact counts and toggle exactly their terms', async ({ page }) => {
-  const mk = (name: string, over: Record<string, unknown> = {}) => deriveSearchDoc({
-    name, version: '1.0.0', description: `${name} crate`, tags: [], maintainers_logins: [], dependencies: [], variant: 'source',
-    executables: [], external: false, versions: [{ prerelease: false, added_on: null, origin: null }], ...over,
-  } as never);
-  const docs = [
-    mk('aa', { tags: ['spark', 'embedded'], os_available: ['linux', 'windows'] }),
-    mk('bb', { tags: ['spark'], os_available: ['linux'] }),
-    mk('cc', { tags: ['embedded'] }),
-    mk('dd'),
-  ];
-  const body = JSON.stringify(createIndex(docs)) + '\n';
-  await page.route('**/api/v1/search-minisearch.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body }));
-  await page.goto(SUB + 'search.html');
+// Synthetic index served in place of the live one (page.route): every facet group the lot added is clicked
+// UNCONDITIONALLY, with literal values (D-J14: literals on fixtures only). Whatever the live index holds, a broken
+// SPARK / embedded / OS click handler or a broken alias fails here.
+//   aa: spark + embedded, linux + windows | bb: spark, linux | cc: embedded, no OS | dd: nothing
+const synthMk = (name: string, over: Record<string, unknown> = {}) => deriveSearchDoc({
+  name, version: '1.0.0', description: `${name} crate`, tags: [], maintainers_logins: [], dependencies: [], variant: 'source',
+  executables: [], external: false, versions: [{ prerelease: false, added_on: null, origin: null }], ...over,
+} as never);
+const SYNTH_BODY = JSON.stringify(createIndex([
+  synthMk('aa', { tags: ['spark', 'embedded'], os_available: ['linux', 'windows'] }),
+  synthMk('bb', { tags: ['spark'], os_available: ['linux'] }),
+  synthMk('cc', { tags: ['embedded'] }),
+  synthMk('dd'),
+])) + '\n';
+
+async function synthetic(page: Page, q = '') {
+  await page.route('**/api/v1/search-minisearch.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: SYNTH_BODY }));
+  await page.goto(`${SUB}search.html${q ? `?q=${q}` : ''}`);
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText('4 crates');
-  await expect(facetBtn(page, /^SPARK declared 2 crates$/)).toBeVisible();
-  await expect(facetBtn(page, /^embedded 2 crates$/)).toBeVisible();
-  const osBtn = (re: RegExp) => page.getByRole('region', { name: 'Filters' }).locator('div:has(> h3:text-is("OS (declared)"))').getByRole('button', { name: re });
-  await expect(osBtn(/^linux 2 crates$/)).toBeVisible();
-  await expect(osBtn(/^windows 1 crates?$/)).toBeVisible();
-  await facetBtn(page, /^SPARK declared /).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark`);
+}
+// Scoped to ONE facet group (an OS name or a flag could also be a tag/target value).
+const groupBtn = (page: Page, group: string, name: RegExp) =>
+  page.getByRole('region', { name: 'Filters' }).locator(`div:has(> h3:text-is("${group}"))`).getByRole('button', { name });
+const resultNames = async (page: Page) =>
+  (await page.getByTestId('results').locator(':scope > li > div:first-child > a').allInnerTexts()).sort();
+
+const SYNTH_FACETS = [
+  { group: 'Type', label: 'SPARK declared', term: 'is%3Aspark', count: 2, names: ['aa', 'bb'] },
+  { group: 'Type', label: 'embedded', term: 'is%3Aembedded', count: 2, names: ['aa', 'cc'] },
+  { group: 'OS (declared)', label: 'linux', term: 'os%3Alinux', count: 2, names: ['aa', 'bb'] },
+  { group: 'OS (declared)', label: 'windows', term: 'os%3Awindows', count: 1, names: ['aa'] },
+] as const;
+
+for (const f of SYNTH_FACETS) {
+  test(`search (synthetic index): the ${f.group} facet "${f.label}" toggles on (pressed, URL, exact results) and off`, async ({ page }) => {
+    const w = watch(page, SUB);
+    await synthetic(page);
+    await expect(page.getByTestId('result-count')).toHaveText('4 crates');
+    const btn = groupBtn(page, f.group, new RegExp(`^${f.label} ${f.count} crates$`));
+    await expect(btn).toHaveCount(1);
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    await btn.click();
+    await expect(page).toHaveURL(`${SUB}search.html?q=${f.term}`);
+    await expect(page.getByTestId('result-count')).toHaveText(`${f.count} crate${f.count === 1 ? '' : 's'}`);
+    expect(await resultNames(page)).toEqual(f.names);
+    await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    await btn.click(); // toggles off: back to the full set, nothing pressed
+    await expect(page).toHaveURL(`${SUB}search.html`);
+    await expect(page.getByTestId('result-count')).toHaveText('4 crates');
+    expect(await resultNames(page)).toEqual(['aa', 'bb', 'cc', 'dd']);
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    w.assertClean();
+  });
+}
+
+test('search (synthetic index): facets combine (all must match) and removing one keeps the other', async ({ page }) => {
+  await synthetic(page);
+  await groupBtn(page, 'Type', /^embedded /).click();
+  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded`);
+  await groupBtn(page, 'OS (declared)', /^linux /).click();
+  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded+os%3Alinux`);
+  await expect(page.getByTestId('result-count')).toHaveText('1 crate');
+  expect(await resultNames(page)).toEqual(['aa']);
+  await groupBtn(page, 'Type', /^embedded /).click();
+  await expect(page).toHaveURL(`${SUB}search.html?q=os%3Alinux`);
   await expect(page.getByTestId('result-count')).toHaveText('2 crates');
-  await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
-  await osBtn(/^windows /).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark+os%3Awindows`);
+  expect(await resultNames(page)).toEqual(['aa', 'bb']);
+});
+
+test('search (synthetic index): the is:spark-declared alias shows the SPARK facet pressed, filters like is:spark, and toggling removes the alias term', async ({ page }) => {
+  const w = watch(page, SUB);
+  await synthetic(page, 'is%3Aspark-declared');
+  await expect(page.getByTestId('result-count')).toHaveText('2 crates');
+  expect(await resultNames(page)).toEqual(['aa', 'bb']);
+  const spark = groupBtn(page, 'Type', /^SPARK declared /);
+  await expect(spark).toHaveAttribute('aria-pressed', 'true');
+  await spark.click();
+  await expect(page).toHaveURL(`${SUB}search.html`);
+  await expect(page.getByTestId('result-count')).toHaveText('4 crates');
+  await expect(spark).toHaveAttribute('aria-pressed', 'false');
+  // with another term: only the alias is removed
+  await synthetic(page, 'is%3Aspark-declared+is%3Aembedded');
   await expect(page.getByTestId('result-count')).toHaveText('1 crate');
-  await facetBtn(page, /^SPARK declared /).click(); // toggles off
-  await expect(page).toHaveURL(`${SUB}search.html?q=os%3Awindows`);
-  // the alias is the same facet: pressed, and toggling removes it
-  await page.goto(SUB + 'search.html?q=is%3Aspark-declared+is%3Aembedded');
-  await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText('1 crate');
-  await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
-  await facetBtn(page, /^SPARK declared /).click();
+  await expect(spark).toHaveAttribute('aria-pressed', 'true');
+  await expect(groupBtn(page, 'Type', /^embedded /)).toHaveAttribute('aria-pressed', 'true');
+  await spark.click();
   await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded`);
   await expect(page.getByTestId('result-count')).toHaveText('2 crates');
+  expect(await resultNames(page)).toEqual(['aa', 'cc']);
+  w.assertClean();
 });
 
 test('search: the OS facet group lists every os value of facets.json with its count; clicking one filters to exactly that many', async ({ page }) => {

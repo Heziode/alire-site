@@ -1,20 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import LogoPli from '../components/LogoPli.astro';
-import Parts from '../components/crate/Parts.astro';
+import HomeData from '../components/home/HomeData.astro';
 import home from '../generated/home.json';
+import type { HomeFacts } from '../../scripts/lib/home.mts';
 import { rootPrefix } from '../lib/paths';
 
 // Every figure below comes from src/generated/home.json (scripts/lib/home.mts): computed at build time from ONE index
-// commit, which the page prints. No figure is written by hand and none is undated.
+// commit, which the page prints. No figure is written by hand and none is undated (components/home/HomeData.astro).
 const r = rootPrefix(Astro.url.pathname);
-const search = (s: string) => `${r}search.html?q=${encodeURIComponent(s)}`;
-const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
-// Deterministic, locale-pinned number formatting (SPEC-DIGEST §7) — safe at build time.
-const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows', freebsd: 'FreeBSD' };
-const tile = 'rounded-lg border border-border bg-card p-4';
-const linkTile = `${tile} block hover:underline hover:decoration-primary hover:decoration-2`;
 ---
 <Base title="Alire — the Ada & SPARK package registry" description="Browse Ada and SPARK crates in the Alire index." wide>
   <section aria-labelledby="hero-title" class="py-8 text-center sm:py-14">
@@ -32,74 +26,5 @@ const linkTile = `${tile} block hover:underline hover:decoration-primary hover:d
     <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr init --bin my_project</code></pre>
   </section>
 
-  <section aria-label="Index statistics" class="my-8" data-testid="home-stats" data-as-of={home.as_of}>
-    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      <li class={tile}><span class="block text-2xl font-extrabold">{fmt(home.crates)}</span><span class="text-sm text-muted-foreground">crates</span></li>
-      <li class={tile}><span class="block text-2xl font-extrabold">{fmt(home.releases)}</span><span class="text-sm text-muted-foreground">releases</span></li>
-      <li><a class={linkTile} href={search('is:spark-declared')} data-stat="spark-declared"><span class="block text-2xl font-extrabold">{home.spark_declared_pct.toFixed(1)}%</span><span class="text-sm text-muted-foreground">of crates declare SPARK ({fmt(home.spark_declared)})</span></a></li>
-      <li><a class={linkTile} href={search('is:embedded')} data-stat="embedded"><span class="block text-2xl font-extrabold">{fmt(home.embedded)}</span><span class="text-sm text-muted-foreground">Embedded crates</span></a></li>
-      <li><a class={linkTile} href={`${r}crates.html?q=${encodeURIComponent('#spark #embedded')}`} data-stat="spark-embedded"><span class="block text-2xl font-extrabold">{fmt(home.spark_declared_embedded)}</span><span class="text-sm text-muted-foreground">SPARK + Embedded crates</span></a></li>
-    </ul>
-    <p class="mt-3 text-sm text-muted-foreground" data-testid="home-as-of">
-      As of <time datetime={home.as_of}>{home.as_of}</time> (index commit <code>{home.index_commit.slice(0, 7)}</code>), computed when this site was built.
-      “Declare SPARK” means the crate's manifest carries the <code>spark</code> tag: a declaration by its maintainers, not a proof.
-    </p>
-  </section>
-
-  <section aria-labelledby="facets" class="my-8">
-    <h2 id="facets" class="mb-3 text-lg font-bold">Search by facet</h2>
-    <ul class="flex flex-wrap gap-2" data-testid="home-facets">
-      <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search('is:spark-declared')}>SPARK declared <span>{fmt(home.spark_declared)}</span></a></li>
-      <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search('is:embedded')}>Embedded <span>{fmt(home.embedded)}</span></a></li>
-      {home.os.map((o) => (
-        <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search(`os:${o.value}`)}>{OS_LABEL[o.value] ?? o.value} <span>{fmt(o.count)}</span></a></li>
-      ))}
-    </ul>
-    <p class="mt-3 text-sm text-muted-foreground">
-      As of {home.as_of}. The OS counts only cover crates whose manifest names the operating systems it is available on; the others are not counted under any OS.
-      <a class="underline hover:decoration-primary hover:decoration-2" href={`${r}tags.html`}>All tags</a>
-    </p>
-  </section>
-
-  <div class="grid gap-8 md:grid-cols-2">
-    <section aria-labelledby="recent">
-      <h2 id="recent" class="mb-3 text-lg font-bold">Recently updated</h2>
-      {home.recent.length === 0 ? (
-        <p data-testid="home-recent-empty">No release with a known date yet.</p>
-      ) : (
-        <ul class="grid gap-2" data-testid="home-recent">
-          {home.recent.map((c) => (
-            <li class="flex items-baseline justify-between gap-2">
-              <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(c.name)}>{c.name} <span class="text-muted-foreground">{c.version}</span></a>
-              <time class="text-sm text-muted-foreground" datetime={c.date}>{c.date}</time>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p class="mt-3 text-sm text-muted-foreground">Latest release of each crate, by the date it was added to the index, as of {home.as_of}.</p>
-    </section>
-
-    {home.collections.length > 0 && (
-      <section aria-labelledby="collections" data-testid="home-collections">
-        <h2 id="collections" class="mb-3 text-lg font-bold">Collections</h2>
-        <div class="grid gap-5">
-          {home.collections.map((c) => (
-            <section aria-labelledby={`collection-${c.id}`} data-collection={c.id}>
-              <h3 id={`collection-${c.id}`} class="font-semibold">{c.title}</h3>
-              {c.description && <p class="text-sm text-muted-foreground">{c.description}</p>}
-              <ul class="mt-1 grid gap-1">
-                {c.crates.map((k) => (
-                  <li>
-                    <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(k.name)}>{k.name}</a>
-                    {k.description && <span class="text-sm text-muted-foreground"> — <span data-user-content><Parts text={k.description} /></span></span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-        <p class="mt-3 text-sm text-muted-foreground">Editorial picks from a file kept in the repository, not a ranking.</p>
-      </section>
-    )}
-  </div>
+  <HomeData home={home as HomeFacts} />
 </Base>

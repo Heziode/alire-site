@@ -10,7 +10,7 @@ const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name >
   <h1 class="text-3xl font-semibold">Crates</h1>
   <p class="text-muted-foreground mt-2 mb-6">Search by name or description. Use <code class="font-mono">#tag</code> to filter by tag and <code class="font-mono">@login</code> by maintainer.</p>
   <p class="mb-6 text-sm"><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for.</p>
-  <CrateSearch client:load indexUrl="./api/v1/search-index.json" base="./" />
+  <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" />
   <!-- No-JS fallback: page 1 of the static list (+ numbered pages); hidden by the island once the search index has loaded. -->
   <StaticList id="crates-static" crates={crates} page={1} rel="./" />
 </Base>

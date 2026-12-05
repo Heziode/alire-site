@@ -1,0 +1,258 @@
+// Dedicated search page (/search.html): facets, extended grammar, no-JS, header form, history, a11y, JS budget.
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { gzipSync } from 'node:zlib';
+import { SUB, ROOT, hydrated, sparkEmbeddedCount, watch } from './helpers';
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const count = (page: Page) => page.getByTestId('result-count').innerText();
+const facets = (page: Page) => page.getByRole('region', { name: 'Filters' });
+const facet = (page: Page, name: RegExp | string) => facets(page).getByRole('button', { name });
+
+test.describe('no JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('search.html: plain GET form to search.html, static list, notice linking to crates.html, no dead UI', async ({ page }) => {
+    await page.goto(SUB + 'search.html?q=%23spark');
+    const form = page.locator('main form[method="get"][action$="search.html"]');
+    await expect(form).toHaveCount(1);
+    await expect(form.locator('input[name="q"]')).toBeVisible();
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Filters' })).toHaveCount(0);
+    await expect(page.getByText(/Searching and filtering need JavaScript/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'the full crate list' })).toHaveAttribute('href', './crates.html');
+    expect(await page.locator('#crates-static [data-testid="static-results"] > li').count()).toBe(50);
+    await page.getByRole('link', { name: 'the full crate list' }).click();
+    await expect(page).toHaveURL(SUB + 'crates.html');
+  });
+  test('header form on a crate page is a GET form to search.html (submits without JS)', async ({ page }) => {
+    await page.goto(SUB + 'crates/hal.html');
+    const form = page.locator('header form[role="search"]');
+    await expect(form).toHaveAttribute('action', '../search.html');
+    await expect(form).toHaveAttribute('method', 'get');
+    await form.getByRole('searchbox').fill('#spark depends:hal');
+    await form.getByRole('searchbox').press('Enter');
+    await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+depends%3Ahal');
+  });
+});
+
+test.describe('header search, reading pages carry no framework JS', () => {
+  for (const path of ['', 'crates/hal.html', 'tags.html', 'crates.html']) {
+    test(`header form on ${path || 'home'} targets search.html`, async ({ page }) => {
+      await page.goto(SUB + path);
+      const action = await page.locator('header form[role="search"]').getAttribute('action');
+      expect(action).toMatch(/(^|\/)search\.html$/);
+    });
+  }
+  test('crate page has no island and no module script', async ({ page }) => {
+    const html = await (await page.request.get(SUB + 'crates/hal.html')).text();
+    expect(html).not.toContain('<astro-island');
+    expect(html).not.toMatch(/<script[^>]*type="module"/);
+  });
+});
+
+test('search.html hydrates with facets; counts match the query; q round-trips', async ({ page }) => {
+  const w = watch(page, SUB);
+  await page.goto(SUB + 'search.html');
+  await hydrated(page);
+  await expect(facets(page)).toBeVisible();
+  await expect(page.getByTestId('result-count')).toHaveText('870 crates');
+  await expect(facet(page, /^#embedded 195 crates$/)).toBeVisible();
+
+  // facet click edits the query, URL and results
+  await facet(page, /^#spark /).click();
+  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark');
+  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('#spark');
+  await expect(page.getByTestId('result-count')).toHaveText('58 crates');
+  await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
+  // counts follow the query: #embedded within #spark = the home-stat intersection
+  const both = await (async () => {
+    await facet(page, /^#embedded /).click();
+    await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+%23embedded');
+    return page.getByTestId('result-count').innerText();
+  })();
+  expect(both).toBe('23 crates');
+  await expect(facet(page, /^#embedded 23 crates$/)).toBeVisible();
+  // toggling off removes the term
+  await facet(page, /^#spark /).click();
+  await expect(page).toHaveURL(SUB + 'search.html?q=%23embedded');
+  await expect(page.getByTestId('result-count')).toHaveText('195 crates');
+  w.assertClean();
+});
+
+test('#spark #embedded on the page equals the home stat (grammar ratified)', async ({ page }) => {
+  const expected = await sparkEmbeddedCount(page, SUB);
+  await page.goto(SUB + 'search.html?q=%23spark%20%23embedded');
+  await hydrated(page);
+  await expect(page.getByTestId('result-count')).toHaveText(`${expected} crates`);
+  expect(expected).toBe(23);
+});
+
+test('extended grammar through ?q= (shared link): every qualifier, exact counts', async ({ page }) => {
+  const cases: [string, string][] = [
+    ['-#embedded', '675 crates'],
+    ['depends:hal', '30 crates'],
+    ['target:arm', '46 crates'],
+    ['is:library', '623 crates'],
+    ['state:prerelease', '4 crates'],
+    ['target:arm -#nostd is:library', '' ],
+    ['state:removed', '0 crates'],
+    ['is:bogus', '0 crates'],
+  ];
+  for (const [q, n] of cases) {
+    await page.goto(SUB + 'search.html?q=' + encodeURIComponent(q));
+    const box = await hydrated(page);
+    await expect(box).toHaveValue(q);
+    if (n) await expect(page.getByTestId('result-count')).toHaveText(n);
+    else await expect(page.getByTestId('result-count')).toContainText(/\d+ crates?/);
+  }
+  // an empty result is explained, not blank; sort: in the query is shown by the select
+  await page.goto(SUB + 'search.html?q=depends%3Ano_such_crate');
+  await hydrated(page);
+  await expect(page.getByText('No crates found matching “depends:no_such_crate”')).toBeVisible();
+  await page.goto(SUB + 'search.html?q=%23spark+sort%3Anew');
+  await hydrated(page);
+  await expect(page.getByLabel('Sort')).toHaveValue('updated');
+  await page.goto(SUB + 'search.html?q=%23spark+sort%3Apopular');
+  await hydrated(page);
+  await expect(page.getByLabel('Sort')).toHaveValue('relevance'); // invalid sort: is plain text, so the query has text and relevance applies
+  await expect(page.getByTestId('result-count')).toHaveText('0 crates');
+});
+
+test('legacy /crates.html?q= links keep working, and understand the extended grammar', async ({ page }) => {
+  await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
+  await hydrated(page);
+  await expect(page.getByTestId('result-count')).toHaveText('23 crates');
+  await expect(facets(page)).toHaveCount(0); // facets live on the search page only
+  await page.goto(SUB + 'crates.html?s=hal');
+  await hydrated(page);
+  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('hal');
+  await page.goto(SUB + 'crates.html?q=depends%3Ahal');
+  await hydrated(page);
+  await expect(page.getByTestId('result-count')).toHaveText('30 crates');
+});
+
+test('Back/Forward restores query and facet state', async ({ page }) => {
+  await page.goto(SUB + 'search.html');
+  const box = await hydrated(page);
+  await facet(page, /^#spark /).click();
+  await facet(page, /^is:library|^library /).first().click();
+  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+is%3Alibrary');
+  const n2 = await count(page);
+  await page.goBack();
+  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark');
+  await expect(box).toHaveValue('#spark');
+  await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(SUB + 'search.html');
+  await expect(box).toHaveValue('');
+  await expect(page.getByTestId('result-count')).toHaveText('870 crates');
+  await page.goForward();
+  await page.goForward();
+  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+is%3Alibrary');
+  await expect(box).toHaveValue('#spark is:library');
+  expect(await count(page)).toBe(n2);
+});
+
+test('sort select edits the query: changing it drops a sort: term', async ({ page }) => {
+  await page.goto(SUB + 'search.html?q=%23spark+sort%3Anew');
+  const box = await hydrated(page);
+  await page.getByLabel('Sort').selectOption('name-desc');
+  await expect(box).toHaveValue('#spark');
+  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark&sort=name-desc');
+});
+
+test('keyboard-only: / focuses the box, type, Tab reaches a facet, Space toggles it, Enter on a result link', async ({ page }) => {
+  await page.goto(SUB + 'search.html');
+  const box = await hydrated(page);
+  await page.keyboard.press('/');
+  await expect(box).toBeFocused();
+  await page.keyboard.type('json');
+  await page.keyboard.press('Escape');
+  // Tab order: input -> (sort select) -> facets (before the results in DOM order)
+  let seen = '';
+  for (let i = 0; i < 12 && !/^#|^is:|^library|^embedded/.test(seen); i++) {
+    await page.keyboard.press('Tab');
+    seen = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  }
+  const focused = page.locator(':focus');
+  await expect(focused).toHaveAttribute('aria-pressed', 'false');
+  const before = await count(page);
+  await page.keyboard.press('Space');
+  await expect(focused).toHaveAttribute('aria-pressed', 'true');
+  expect(await count(page)).not.toBe(before);
+  expect(await box.inputValue()).toMatch(/^json .+/);
+  // the result links are reachable by keyboard and open a crate page
+  const link = page.getByTestId('results').getByRole('link').first();
+  await link.focus();
+  const name = (await link.innerText()).trim();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(new RegExp(`/crates/${name}\\.html$`));
+});
+
+test('aria: filters panel', async ({ page }) => {
+  await page.goto(SUB + 'search.html?q=%23spark+%23embedded');
+  await hydrated(page);
+  await expect(facet(page, /^#spark 23 crates$/)).toBeVisible();
+  await expect(page.getByTestId('facets').locator('h3').first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Filters' }).locator('div').first()).toMatchAriaSnapshot({ name: 'search-filters-tags.aria.yml' });
+});
+
+const themes = [
+  { name: 'light', scheme: 'light' as const, expected: 'light', init: false },
+  { name: 'dark', scheme: 'light' as const, expected: 'dark', init: true },
+];
+for (const th of themes) {
+  test(`axe ${th.name}: search.html (pressed facets, dropdown open, tags expanded, no results)`, async ({ page }) => {
+    const w = watch(page, SUB);
+    if (th.init) await page.addInitScript(() => localStorage.setItem('alire-theme', 'dark'));
+    await page.goto(SUB + 'search.html?q=%23spark+%23embedded+-%23linux', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', th.expected);
+    const box = await hydrated(page);
+    const audit = async (label: string) => {
+      const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      const summary = res.violations.map((v) => `${label}: ${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' ;; ')}`);
+      expect(summary, summary.join('\n')).toEqual([]);
+    };
+    await audit('pressed facets');
+    await box.fill('hal');
+    await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
+    await audit('dropdown open');
+    await box.fill('');
+    await page.getByRole('button', { name: /^Show all \d+ tags$/ }).click();
+    await expect(page.getByRole('button', { name: /^Show fewer tags$/ })).toHaveAttribute('aria-expanded', 'true');
+    await audit('tags expanded');
+    await box.fill('depends:no_such_crate');
+    await expect(page.getByText(/No crates found/)).toBeVisible();
+    await audit('no results');
+    w.assertClean();
+  });
+}
+
+test('JS budget: search.html <= 70 KB gz, crate page 0 B of framework JS', async ({ page }) => {
+  const seen = new Set<string>();
+  let total = 0;
+  page.on('response', async (r) => {
+    const u = r.url();
+    if (/\.js(\?|$)/.test(u) && !seen.has(u)) {
+      seen.add(u);
+      total += gzipSync(await r.body()).length;
+    }
+  });
+  await page.goto(SUB + 'search.html', { waitUntil: 'networkidle' });
+  await hydrated(page);
+  expect(seen.size).toBeGreaterThan(1);
+  expect(total).toBeLessThanOrEqual(70 * 1024);
+  const crate = new Set<string>();
+  const p2 = await page.context().newPage();
+  p2.on('response', (r) => { if (/\/_astro\/.*\.js/.test(r.url())) crate.add(r.url()); });
+  await p2.goto(SUB + 'crates/hal.html', { waitUntil: 'networkidle' });
+  expect([...crate]).toEqual([]);
+});
+
+test('root deployment: search.html works at /', async ({ page }) => {
+  const w = watch(page, ROOT);
+  await page.goto(ROOT + 'search.html?q=target%3Aarm', { waitUntil: 'networkidle' });
+  await hydrated(page);
+  await expect(page.getByTestId('result-count')).toHaveText('46 crates');
+  w.assertClean();
+});

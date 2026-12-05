@@ -1,4 +1,4 @@
-// Search grammar for /crates (port of the VitePress prototype CrateSearch.vue, SPEC-DIGEST §4).
+// Search grammar for /search.html and /crates.html (port of the VitePress prototype CrateSearch.vue, SPEC-DIGEST §4; extended: docs/data-model.md "Search").
 // Erasable TS only (Node 24 type stripping); consumers import with an explicit .ts extension.
 //
 // Deviations from the prototype (all documented in SPEC-DIGEST §4):
@@ -7,6 +7,7 @@
 //  - Query param is ?q= (legacy site) with ?s= accepted as an alias; no double URL encoding; malformed
 //    percent-encoding never throws; no minimum query length.
 import MiniSearch from 'minisearch';
+import { IS_ALIASES, IS_FLAGS, STATES } from './derive.ts';
 
 export type CrateDoc = {
   id?: string;
@@ -14,57 +15,179 @@ export type CrateDoc = {
   description: string;
   tags: string[];
   logins: string[];
-  version: string;
+  version: string | null;
+  /** Attributes below exist in the prebuilt index (derive.ts); a doc without them simply has none. */
+  depends?: string[];
+  targets?: string[];
+  flags?: string[];
+  state?: string;
+  updated?: string | null;
+};
+export type SortKey = 'relevance' | 'name-asc' | 'name-desc' | 'updated';
+
+export const SORT_KEYS: readonly SortKey[] = ['relevance', 'name-asc', 'name-desc', 'updated'];
+
+/**
+ * Query grammar (docs/data-model.md "Search"). Terms are separated by one space; qualifier names and values are
+ * case-insensitive; every other term is free text. A qualifier that is malformed (empty value) or whose value is not
+ * in its fixed vocabulary (is:, state:, sort:) is NOT an error: the whole term degrades to free text.
+ *   #tag  -#tag  @login  depends:<crate>  target:<target>  is:<flag>  state:<state>  sort:<key>
+ */
+export type Filters = {
+  tags: string[];
+  logins: string[];
+  notTags?: string[];
+  depends?: string[];
+  targets?: string[];
+  is?: string[];
+  states?: string[];
 };
 export type ParsedQuery = { text: string; tags: string[]; logins: string[] };
-export type SortKey = 'relevance' | 'name-asc' | 'name-desc';
+export type FullQuery = Required<Filters> & { text: string; sort?: SortKey };
 
-export const SORT_KEYS: readonly SortKey[] = ['relevance', 'name-asc', 'name-desc'];
+/** `sort:` values -> SortKey. `new` and `name` are the SM:94-108 spellings. */
+export const SORT_QUALIFIER: Readonly<Record<string, SortKey>> = {
+  relevance: 'relevance',
+  name: 'name-asc',
+  'name-asc': 'name-asc',
+  'name-desc': 'name-desc',
+  new: 'updated',
+  updated: 'updated',
+};
+/** `state:` aliases: a query value that stands for several doc states. */
+export const STATE_ALIASES: Readonly<Record<string, readonly string[]>> = { active: ['stable', 'prerelease'] };
 
-export function parseQuery(q: string): ParsedQuery {
-  const tags: string[] = [];
-  const logins: string[] = [];
+const QUALIFIERS = new Set(['depends', 'target', 'is', 'state', 'sort']);
+
+/** Full parse. Never throws. */
+export function parseQueryFull(q: string): FullQuery {
+  const out: FullQuery = { text: '', tags: [], logins: [], notTags: [], depends: [], targets: [], is: [], states: [] };
   const rest: string[] = [];
   for (const term of q.split(' ')) {
     if (term.startsWith('#')) {
       const t = term.slice(1).toLowerCase();
-      if (t) tags.push(t);
+      if (t) out.tags.push(t);
     } else if (term.startsWith('@')) {
       const l = term.slice(1).toLowerCase();
-      if (l) logins.push(l);
-    } else {
+      if (l) out.logins.push(l);
+    } else if (term.startsWith('-#') && term.length > 2) {
+      out.notTags.push(term.slice(2).toLowerCase());
+    } else if (!applyQualifier(out, term)) {
       rest.push(term);
     }
   }
-  return { text: rest.join(' ').trim(), tags, logins };
+  out.text = rest.join(' ').trim();
+  return out;
 }
 
-export function filterDocs<T extends CrateDoc>(docs: T[], p: Pick<ParsedQuery, 'tags' | 'logins'>): T[] {
+/** True when `term` was a valid qualifier and has been applied to `out`. */
+function applyQualifier(out: FullQuery, term: string): boolean {
+  const i = term.indexOf(':');
+  if (i <= 0) return false;
+  const name = term.slice(0, i).toLowerCase();
+  const value = term.slice(i + 1).toLowerCase();
+  if (!QUALIFIERS.has(name) || value === '') return false;
+  switch (name) {
+    case 'depends':
+      out.depends.push(value);
+      return true;
+    case 'target':
+      out.targets.push(value);
+      return true;
+    case 'is': {
+      const f = IS_ALIASES[value] ?? value;
+      if (!IS_FLAGS.includes(f)) return false;
+      out.is.push(f);
+      return true;
+    }
+    case 'state': {
+      const s = STATE_ALIASES[value] ?? (STATES.includes(value) ? [value] : null);
+      if (!s) return false;
+      out.states.push(...s);
+      return true;
+    }
+    default: {
+      const k = SORT_QUALIFIER[value];
+      if (!k) return false;
+      out.sort = k; // the last valid sort: wins
+      return true;
+    }
+  }
+}
+
+/** Legacy-shaped projection of parseQueryFull: free text plus #tag and @login. */
+export function parseQuery(q: string): ParsedQuery {
+  const { text, tags, logins } = parseQueryFull(q);
+  return { text, tags, logins };
+}
+
+export function filterDocs<T extends CrateDoc>(docs: T[], p: Filters): T[] {
   return docs.filter((d) => {
     const dt = d.tags.map((t) => t.toLowerCase());
     if (!p.tags.every((t) => dt.includes(t))) return false;
+    if (p.notTags && p.notTags.some((t) => dt.includes(t))) return false;
+    if (p.depends && !p.depends.every((x) => (d.depends ?? []).includes(x))) return false;
+    if (p.targets && !p.targets.every((x) => (d.targets ?? []).includes(x))) return false;
+    if (p.is && !p.is.every((x) => (d.flags ?? []).includes(x))) return false;
+    if (p.states && p.states.length > 0 && !p.states.includes(d.state ?? '')) return false;
     if (p.logins.length === 0) return true;
     const dl = d.logins.map((l) => l.toLowerCase());
     return p.logins.some((l) => dl.some((x) => x.includes(l)));
   });
 }
 
+/** The ONE set of index options: createIndex (build + tests) and loadIndex (browser) must agree, or loadJSON misreads. */
+export const DOC_KEYS = ['id', 'name', 'description', 'tags', 'logins', 'version', 'depends', 'targets', 'flags', 'state', 'updated'] as const;
+export const INDEX_OPTIONS = {
+  idField: 'id',
+  fields: ['name', 'description'],
+  storeFields: [...DOC_KEYS],
+};
+export const SEARCH_OPTIONS = { boost: { name: 2 }, fuzzy: 0.2, prefix: true, combineWith: 'AND' } as const;
+
 export function createIndex(docs: CrateDoc[]): MiniSearch<CrateDoc> {
-  const ms = new MiniSearch<CrateDoc>({
-    idField: 'id',
-    fields: ['name', 'description'],
-    storeFields: ['id', 'name', 'description', 'tags', 'logins', 'version'],
-  });
+  const ms = new MiniSearch<CrateDoc>(INDEX_OPTIONS);
   ms.addAll(docs.map((d) => ({ ...d, id: d.id ?? d.name })));
   return ms;
 }
 
-/** The order search() really applies: 'relevance' only exists for a text query; otherwise it is A–Z. */
-export function effectiveSort(q: string, sort: SortKey): SortKey {
-  return sort === 'relevance' && parseQuery(q).text === '' ? 'name-asc' : sort;
+/** Browser side of the prebuilt index (api/v1/search-minisearch.json). Throws on a malformed file (the caller shows the error state). */
+export function loadIndex(json: string): MiniSearch<CrateDoc> {
+  return MiniSearch.loadJSON<CrateDoc>(json, INDEX_OPTIONS);
 }
 
-const byName =(a: CrateDoc, b: CrateDoc) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+/** Every document of an index, from its stored fields, A-Z. The prebuilt index carries them, so no second file is needed. */
+export function allDocs(ms: MiniSearch<CrateDoc>): CrateDoc[] {
+  const docs = ms.search(MiniSearch.wildcard).map((h) => {
+    const d: Record<string, unknown> = {};
+    for (const k of DOC_KEYS) if (h[k] !== undefined) d[k] = h[k];
+    return d as unknown as CrateDoc;
+  });
+  return docs.sort(byName);
+}
+
+/** The order search() really applies: a query `sort:` wins over the argument; 'relevance' only exists for a text query, else A-Z. */
+export function effectiveSort(q: string, sort: SortKey): SortKey {
+  const p = parseQueryFull(q);
+  const s = p.sort ?? sort;
+  return s === 'relevance' && p.text === '' ? 'name-asc' : s;
+}
+
+/** `q` without its `sort:` terms (the sort select takes over). */
+export function withoutSortQualifier(q: string): string {
+  return q
+    .split(' ')
+    .filter((t) => !(t.toLowerCase().startsWith('sort:') && parseQueryFull(t).sort))
+    .join(' ');
+}
+
+const byName = (a: CrateDoc, b: CrateDoc) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+// Newest release first; crates with no known release date last; ties A-Z.
+const byUpdated = (a: CrateDoc, b: CrateDoc) => {
+  const x = a.updated ?? '';
+  const y = b.updated ?? '';
+  return x === y ? byName(a, b) : x < y ? 1 : -1;
+};
 
 export function search(
   ms: MiniSearch<CrateDoc>,
@@ -72,18 +195,26 @@ export function search(
   q: string,
   sort?: SortKey,
 ): CrateDoc[] {
-  const p = parseQuery(q);
+  const p = parseQueryFull(q);
+  const s = p.sort ?? sort;
+  let out: CrateDoc[];
   if (p.text) {
-    const hits = ms.search(p.text, { boost: { name: 2 }, fuzzy: 0.2, prefix: true, combineWith: 'AND' });
+    // Scores equal to 9 decimals are ordered A-Z. MiniSearch breaks ties by internal term order and sums floats in that
+    // order, so an index built by addAll() and the same index restored by loadJSON() can differ in the last ulp and in
+    // tie order; the order shown must not depend on how the index got here (tests/unit/search-grammar.test.mts).
+    const sc = (h: { score: number }) => h.score.toFixed(9);
+    const hits = ms.search(p.text, SEARCH_OPTIONS).sort((x, y) => (sc(x) === sc(y) ? (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0) : Number(sc(y)) - Number(sc(x))));
     const docById = new Map(docs.map((d) => [d.id ?? d.name, d]));
     const found = hits.map((h) => docById.get(String(h.id))).filter((d): d is CrateDoc => !!d);
-    const out = filterDocs(found, p); // filter keeps relevance order
-    if (sort === 'name-asc') return [...out].sort(byName);
-    if (sort === 'name-desc') return [...out].sort(byName).reverse();
-    return out;
+    out = filterDocs(found, p); // filter keeps relevance order
+    if (s === 'name-asc') return [...out].sort(byName);
+    if (s === 'name-desc') return [...out].sort(byName).reverse();
+  } else {
+    out = filterDocs(docs, p);
+    if (s === 'name-desc') return [...out].sort(byName).reverse();
+    if (s !== 'updated') return [...out].sort(byName);
   }
-  const out = [...filterDocs(docs, p)].sort(byName);
-  return sort === 'name-desc' ? out.reverse() : out;
+  return s === 'updated' ? [...out].sort(byUpdated) : out;
 }
 
 function toParams(url: string | URL | URLSearchParams): URLSearchParams {

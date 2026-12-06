@@ -1,8 +1,11 @@
 // Which README images may be displayed from where (D-J28). One list, read by the renderer (src/lib/markdown.ts), by the CSP
 // (scripts/write-headers.mjs) and by the third-party lint (tools/check-third-party.mjs), so the three can never disagree.
 
-/** Hosts an absolute README image may be loaded from: these exact hostnames only. */
-export const IMAGE_HOSTS: readonly string[] = ['github.com', 'gitlab.com', 'codeberg.org', 'sourceforge.net', 'sourceforge.io'];
+/**
+ * Hosts an absolute README image may be loaded from: these exact hostnames only. `a.fsdn.com` (D-J39) is SourceForge's own CDN for project
+ * screenshots (gwindows links its pictures there); exactly that host, no other fsdn.com subdomain.
+ */
+export const IMAGE_HOSTS: readonly string[] = ['github.com', 'gitlab.com', 'codeberg.org', 'sourceforge.net', 'sourceforge.io', 'a.fsdn.com'];
 /**
  * Parent domains whose SUBDOMAINS are accepted too (azip.sourceforge.io). A CSP host-source without a wildcard does not match
  * subdomains, so exactly these appear as `https://*.<domain>` in img-src: the list is the minimal expansion that lets a project

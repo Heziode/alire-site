@@ -130,7 +130,7 @@ test('check-third-party: failing fixtures per element kind, CSS and JS', () => {
 });
 test('check-third-party (D-J28): a README <img> on a forge host passes; every other third-party target still fails', () => {
   const user = (inner: string) => `<div data-user-content>${inner}</div>`;
-  const ok = fixture({ 'a.html': page(user(['github.com', 'gitlab.com', 'codeberg.org', 'sourceforge.net', 'sourceforge.io', 'azip.sourceforge.io'].map((h) => `<a href="https://${h}/x"><img src="https://${h}/a.png"></a>`).join('\n'))) });
+  const ok = fixture({ 'a.html': page(user(['github.com', 'gitlab.com', 'codeberg.org', 'sourceforge.net', 'sourceforge.io', 'azip.sourceforge.io', 'a.fsdn.com'].map((h) => `<a href="https://${h}/x"><img src="https://${h}/a.png"></a>`).join('\n'))) });
   const bad = fixture({ 'a.html': page([
     '<img src="https://github.com/a.png">', // forge host, but outside a README
     user('<img src="https://example.org/a.png">'), // README, other host

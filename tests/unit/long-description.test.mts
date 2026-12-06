@@ -50,7 +50,8 @@ test('<script>, on* handlers, javascript: and style are removed, not escaped', (
 test('images: forge host shown, other host a link only, data: refused, http refused (link), image in a link keeps the outer link', () => {
   assert.equal(renderMarkdown('![a](https://github.com/o/r/raw/x/a.png)', PINNED), `<p><img src="https://github.com/o/r/raw/x/a.png" alt="a" ${IMG}></p>`);
   assert.equal(renderMarkdown('<img src="https://x.sourceforge.io/p.png" alt="p">', PINNED), `<img src="https://x.sourceforge.io/p.png" alt="p" ${IMG}>`);
-  assert.equal(renderMarkdown('![t](https://a.fsdn.com/p.png)', PINNED), `<p><a href="https://a.fsdn.com/p.png" ${REL}>t</a></p>`);
+  assert.equal(renderMarkdown('![t](https://a.fsdn.com/p.png)', PINNED), `<p><img src="https://a.fsdn.com/p.png" alt="t" ${IMG}></p>`); // D-J39
+  assert.equal(renderMarkdown('![t](https://b.fsdn.com/p.png)', PINNED), `<p><a href="https://b.fsdn.com/p.png" ${REL}>t</a></p>`);
   assert.equal(renderMarkdown('![t](http://github.com/p.png)', PINNED), `<p><a href="http://github.com/p.png" ${REL}>t</a></p>`);
   assert.equal(renderMarkdown('![pic](data:image/png;base64,AAAA)', PINNED), '<p>pic</p>');
   assert.equal(renderMarkdown('<img src="data:image/png;base64,AAAA" alt="pic">', PINNED), 'pic');

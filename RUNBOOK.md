@@ -171,7 +171,8 @@ The crate page shows two shields.io badge images (latest version, state) and the
 the site's public URL: `SITE_URL=https://alire.ada.dev/` (https, no query or fragment; a subpath such as `https://org.github.io/repo/` is fine).
 Unset: no image and no snippet, the plain "badge" / "state badge" links stay. A set but invalid value fails the build. The CSP `img-src`
 names `https://img.shields.io` for this (the visitor's IP reaches shields.io, accepted by the owner); the JSON endpoints are unchanged.
-The deploy workflow does not set SITE_URL yet: set it in the build job's environment at cut-over (step 6).
+The build job of `.github/workflows/build.yml` sets it to the repository variable `SITE_URL` when defined, else to `https://<owner>.github.io/<repo>/`.
+At cut-over (step 6) define the variable as `https://alire.ada.dev/`.
 
 ## 8. Reference
 

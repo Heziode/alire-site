@@ -99,7 +99,7 @@ test('R3 absolute images elsewhere are not loaded: a link (or text inside a link
   for (const src of [
     'https://example.org/a.png', 'http://github.com/a.png', 'https://github.com.evil.example/a.png', 'https://evilgithub.com/a.png',
     'https://raw.githubusercontent.com/o/r/m/a.png', 'https://www.github.com/a.png', 'https://foo.sourceforge.net/a.png', 'https://sourceforge.io.evil.example/a.png',
-    'https://github.com:8443/a.png', 'https://img.shields.io/x.svg',
+    'https://github.com:8443/a.png', 'https://img.shields.io/x.svg', 'https://b.fsdn.com/a.png', 'https://fsdn.com/a.png', 'https://a.fsdn.com.evil.example/a.png', 'http://a.fsdn.com/a.png',
   ]) {
     assert.equal(md(`![x](${src})`), `<p><a href="${src}" ${REL}>x</a></p>`, src);
     assert.equal(md(`[![x](${src})](https://example.org/l)`), `<p><a href="https://example.org/l" ${REL}>x</a></p>`, `${src} inside a link`);
@@ -140,9 +140,9 @@ test('image host list: exact hosts, subdomains of sourceforge.io only', () => {
 });
 
 test('CSP img-src: the owner list plus the justified additions (raw.githubusercontent.com for the 302, D-J37 img.shields.io for the crate badge), nothing else; _headers has one rule', () => {
-  assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com', 'https://img.shields.io']);
+  assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://a.fsdn.com', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com', 'https://img.shields.io']);
   const csp = buildCsp({ scriptHashes: ["'sha256-a'"], styleHashes: [] });
-  assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io"), csp);
+  assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io"), csp);
   assert.equal(buildHeadersFile(csp), `/*\n  Content-Security-Policy: ${csp}\n`);
   assert.ok(!buildHeadersFile(csp).includes('readme-assets'));
 });

@@ -1,35 +1,42 @@
-// SPDX license display on the crate and release pages (server-rendered; no parser in the browser). The expectations are
-// computed from the generated data with the same pure helper the build uses, so no live crate or count is named (D-J14).
-import { readFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+// SPDX license display on the crate and release pages (server-rendered; no parser in the browser). Synthetic fixture crates
+// (zzlic_*, tests/fixtures/external/routes.mts licenseManifests) hold one license shape each: no live crate or index content
+// is assumed (D-J14).
+import { test, expect, type Page } from '@playwright/test';
 import { FIX, watch } from './helpers';
-import { licenseEntries, licenseTokens } from '../../src/lib/license.ts';
+import { licenseCrateName } from '../fixtures/external/routes.mts';
 
-const crates = JSON.parse(readFileSync('.fixture-build/src/generated/crates.json', 'utf8')) as { name: string; licenses: string[] | string | null }[];
-const text = (c: { licenses: string[] | string | null }) => (Array.isArray(c.licenses) ? c.licenses.join(', ') : c.licenses ? String(c.licenses) : '');
-const valid = crates.find((c) => licenseEntries(text(c)).some((e) => licenseTokens(e) !== null));
-const invalid = crates.find((c) => licenseEntries(text(c)).length > 0 && licenseEntries(text(c)).every((e) => licenseTokens(e) === null));
+const REL = 'nofollow ugc noopener noreferrer';
+const CAL = (id: string) => `https://choosealicense.com/licenses/${id}`;
+const SPDX = (id: string) => `https://spdx.org/licenses/${id}.html`;
+const places = ['[data-spdx]', 'aside dd.font-mono'];
 
-test('valid SPDX: header and facts link each id with the full user-link rel, operators as text', async ({ page }) => {
-  expect(valid, 'the data has at least one crate with a valid SPDX license').toBeDefined();
+async function check(page: Page, key: string, text: string, links: [string, string][], ops: string[]) {
   const w = watch(page, FIX);
-  await page.goto(FIX + `crates/${valid!.name}.html`);
-  const ids = licenseEntries(text(valid!)).flatMap((e) => licenseTokens(e) ?? []).filter((t) => 'href' in t && t.href !== null) as { text: string; href: string }[];
-  expect(ids.length).toBeGreaterThan(0);
-  for (const where of ['[data-spdx]', 'aside dd.font-mono']) {
-    const links = page.locator(`${where} a[data-spdx-id]`);
-    await expect(links).toHaveText(ids.map((i) => i.text));
-    for (const [n, id] of ids.entries()) {
-      await expect(links.nth(n)).toHaveAttribute('href', id.href);
-      await expect(links.nth(n)).toHaveAttribute('rel', 'nofollow ugc noopener noreferrer');
+  for (const url of [`crates/${licenseCrateName(key)}.html`, `crates/${licenseCrateName(key)}/1.0.0.html`]) {
+    await page.goto(FIX + url);
+    const where = url.endsWith('1.0.0.html') ? ['aside dd.font-mono'] : places;
+    for (const p of where) {
+      const box = page.locator(p).filter({ hasText: /\S/ }).first();
+      await expect(box).toHaveText(text);
+      const a = box.locator('a[data-spdx-id]');
+      await expect(a).toHaveText(links.map((l) => l[0]));
+      for (const [n, [, href]] of links.entries()) {
+        await expect(a.nth(n)).toHaveAttribute('href', href);
+        await expect(a.nth(n)).toHaveAttribute('rel', REL);
+      }
+      await expect(box.locator('small[data-spdx-op]')).toHaveText(ops);
     }
   }
   w.assertClean();
-});
+}
 
-test('invalid / legacy license: plain text, no link', async ({ page }) => {
-  expect(invalid, 'the data has at least one crate whose licenses are not SPDX (legacy names, custom-*)').toBeDefined();
-  await page.goto(FIX + `crates/${invalid!.name}.html`);
-  await expect(page.locator('[data-spdx]')).toHaveText(text(invalid!));
-  await expect(page.locator('[data-spdx] a, aside dd.font-mono a')).toHaveCount(0);
-});
+test('simple id: one link', async ({ page }) => check(page, 'simple', 'MIT', [['MIT', CAL('mit')]], []));
+test('OR expression: both ids linked, operator as text', async ({ page }) =>
+  check(page, 'or', 'MIT OR Apache-2.0', [['MIT', CAL('mit')], ['Apache-2.0', CAL('apache-2.0')]], ['OR']));
+test('WITH exception inside parentheses: license and exception linked, parentheses kept', async ({ page }) =>
+  check(page, 'with', '(GPL-3.0-or-later WITH GCC-exception-3.1) OR MIT',
+    [['GPL-3.0-or-later', SPDX('GPL-3.0-or-later')], ['GCC-exception-3.1', SPDX('GCC-exception-3.1')], ['MIT', CAL('mit')]], ['WITH', 'OR']));
+test('LicenseRef-*: text, no link', async ({ page }) => check(page, 'ref', 'LicenseRef-Proprietary', [], []));
+test('legacy non-SPDX string: plain text, no link', async ({ page }) => check(page, 'legacy', 'GPL 3.0', [], []));
+test('list "MIT, GPL 3.0": the valid entry linked, the legacy one plain', async ({ page }) =>
+  check(page, 'list', 'MIT, GPL 3.0', [['MIT', CAL('mit')]], []));

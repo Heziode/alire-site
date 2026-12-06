@@ -153,3 +153,23 @@ export function searchManifests() {
     parseManifest(`${name}-1.${i}.0.toml`, name, `1.${i}.0`,
       `name = "${name}"\nversion = "1.${i}.0"\ndescription = "${i === 0 ? LONG : `Synthetic autocomplete crate ${i}`}"\ntags = ["${SEARCH_PREFIX}", "fixture"]\n[origin]\nurl = "https://fixture-owner.example/${name}-1.${i}.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, SEARCH_PREFIX.slice(0, 2)));
 }
+
+// ---- License display fixtures (L6-meta). SYNTHETIC crates (prefix no real crate uses) with one license shape each, so the
+// e2e license tests never depend on what the live index holds (D-J14). `licenses` is the manifest TOML value.
+export const LICENSE_PREFIX = 'zzlic';
+export const LICENSE_CRATES: Record<string, string> = {
+  simple: '"MIT"',
+  or: '"MIT OR Apache-2.0"',
+  with: '"(GPL-3.0-or-later WITH GCC-exception-3.1) OR MIT"',
+  ref: '"LicenseRef-Proprietary"',
+  legacy: '"GPL 3.0"',
+  list: '["MIT", "GPL 3.0"]',
+};
+export const licenseCrateName = (k: string): string => `${LICENSE_PREFIX}_${k}`;
+export function licenseManifests() {
+  return Object.entries(LICENSE_CRATES).map(([k, lic]) => {
+    const name = licenseCrateName(k);
+    return parseManifest(`${name}-1.0.0.toml`, name, '1.0.0',
+      `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic license fixture ${k}"\nlicenses = ${lic}\n[origin]\nurl = "https://fixture-owner.example/${name}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LICENSE_PREFIX.slice(0, 2)));
+  });
+}

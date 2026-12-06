@@ -35,8 +35,8 @@ if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(builtAt) || Number.isNaN(Date
 // ALIRE_FETCH_FIXTURE=<module with a default route table> replaces the network (tests, determinism, fixture site).
 const fixture = process.env.ALIRE_FETCH_FIXTURE;
 const fixtureMod = fixture ? await import(pathToFileURL(resolve(root, fixture)).href) : null;
-// Fixture builds add the synthetic crates of the README scenarios and of the search autocomplete tests (a fixed set, independent of what the live index holds).
-const manifests = [...readIndex(join(cloneDir, 'index')), ...(fixtureMod?.readmeManifests?.() ?? []), ...(fixtureMod?.searchManifests?.() ?? [])];
+// Fixture builds add the synthetic crates of the README scenarios, of the search autocomplete tests and of the license display tests (a fixed set, independent of what the live index holds).
+const manifests = [...readIndex(join(cloneDir, 'index')), ...(fixtureMod?.readmeManifests?.() ?? []), ...(fixtureMod?.searchManifests?.() ?? []), ...(fixtureMod?.licenseManifests?.() ?? [])];
 const crates = buildCrates(manifests);
 
 const git = readIndexGit(cloneDir);

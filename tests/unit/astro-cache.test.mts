@@ -1,73 +1,138 @@
 // D-J44: the Astro incremental cache is checked against the manifest written after the last successful build
-// (scripts/astro-cache.mjs); any doubt deletes the whole cache directory (full render), never a partial restore.
+// (scripts/astro-cache.mjs); any doubt discards Astro's entries (full render), never a partial restore. The script only ever removes
+// dist/, incremental-build.json and the manifest inside the cache directory, never follows a symlink, and refuses (deleting
+// nothing) a cache directory that would hold the project, its dist/ or public/, the home directory or the filesystem root.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MANIFEST, sealCache, verifyCache } from '../../scripts/astro-cache.mjs';
+import { MANIFEST, cacheDirProblem, sealCache, verifyCache } from '../../scripts/astro-cache.mjs';
 
-/** A sealed cache directory like Astro leaves it: state file, cached pages, an unrelated subdirectory. */
-function sealed(t: { after: (fn: () => void) => void }) {
-  const dir = mkdtempSync(join(tmpdir(), 'astro-cache-test-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+type T = { after: (fn: () => void) => void };
+/** <base>/project (with dist/ and public/) and a sealed cache <base>/cache like Astro leaves it, plus files that are not Astro's. */
+function setup(t: T) {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'astro-cache-test-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const root = join(base, 'project');
+  for (const d of ['dist', 'public', 'src']) mkdirSync(join(root, d), { recursive: true });
+  writeFileSync(join(root, 'dist/index.html'), 'site');
+  const dir = join(base, 'cache');
   mkdirSync(join(dir, 'dist/crates'), { recursive: true });
   mkdirSync(join(dir, 'vite-sync'));
   writeFileSync(join(dir, 'incremental-build.json'), '{"version":1}');
   writeFileSync(join(dir, 'dist/crates/a.html'), '<!DOCTYPE html><p>a</p>');
   writeFileSync(join(dir, 'dist/index.html'), '<!DOCTYPE html><p>i</p>');
   writeFileSync(join(dir, 'vite-sync/x.json'), '{}');
-  assert.equal(sealCache(dir), 3);
-  return dir;
+  writeFileSync(join(dir, 'keep.txt'), 'not an Astro entry');
+  assert.equal(sealCache(dir, root), 3);
+  return { base, root, dir };
+}
+/** Discarded: Astro's entries and the manifest are gone, the directory and everything else in it are still there. */
+function discarded(dir: string) {
+  for (const e of ['dist', 'incremental-build.json', MANIFEST]) assert.equal(existsSync(join(dir, e)), false, `${e} left behind`);
+  assert.equal(readFileSync(join(dir, 'keep.txt'), 'utf8'), 'not an Astro entry');
+  assert.ok(existsSync(join(dir, 'vite-sync/x.json')));
 }
 
 test('verify: an intact cache is kept (files outside dist/ and the state file are not covered)', (t) => {
-  const dir = sealed(t);
+  const { root, dir } = setup(t);
   writeFileSync(join(dir, 'vite-sync/x.json'), '{"changed":true}');
-  assert.equal(verifyCache(dir), null);
+  assert.equal(verifyCache(dir, root), null);
   assert.ok(existsSync(join(dir, 'dist/crates/a.html')));
 });
 
-test('verify: a changed or truncated page, or a changed state file, deletes the whole cache', (t) => {
+test('verify: a changed or truncated page, or a changed state file, discards the cache entries (only them)', (t) => {
   for (const [f, body] of [['dist/crates/a.html', '<!DOCTYPE html><p>'], ['incremental-build.json', '{"version":2}']] as const) {
-    const dir = sealed(t);
+    const { root, dir } = setup(t);
     writeFileSync(join(dir, f), body);
-    assert.match(verifyCache(dir) ?? '', new RegExp(`${f} does not match the manifest`));
-    assert.equal(existsSync(dir), false);
+    assert.match(verifyCache(dir, root) ?? '', new RegExp(`${f} does not match the manifest`));
+    discarded(dir);
   }
 });
 
-test('verify: a missing or unreadable manifest deletes the cache; no cache or an empty one is fine', (t) => {
-  const dir = sealed(t);
+test('verify: a missing or unreadable manifest discards the cache; no cache or an empty one is fine', (t) => {
+  const { root, dir } = setup(t);
   unlinkSync(join(dir, MANIFEST));
-  assert.match(verifyCache(dir) ?? '', /manifest missing/);
-  assert.equal(existsSync(dir), false);
-  const bad = sealed(t);
-  writeFileSync(join(bad, MANIFEST), '{"version":1,"fi');
-  assert.match(verifyCache(bad) ?? '', /manifest unreadable/);
-  assert.equal(existsSync(bad), false);
-  assert.equal(verifyCache(join(tmpdir(), 'astro-cache-test-absent')), null);
-  const empty = mkdtempSync(join(tmpdir(), 'astro-cache-test-'));
-  t.after(() => rmSync(empty, { recursive: true, force: true }));
-  assert.equal(verifyCache(empty), null);
-  assert.ok(existsSync(empty));
+  assert.match(verifyCache(dir, root) ?? '', /manifest missing/);
+  discarded(dir);
+  const bad = setup(t);
+  writeFileSync(join(bad.dir, MANIFEST), '{"version":1,"fi');
+  assert.match(verifyCache(bad.dir, bad.root) ?? '', /manifest unreadable/);
+  discarded(bad.dir);
+  assert.equal(verifyCache(join(bad.base, 'absent'), bad.root), null);
+  mkdirSync(join(bad.base, 'empty'));
+  assert.equal(verifyCache(join(bad.base, 'empty'), bad.root), null);
+  assert.ok(existsSync(join(bad.base, 'empty')));
 });
 
-test('verify: an extra file (or a symlink) under dist/ deletes the cache', (t) => {
-  const dir = sealed(t);
+test('verify: an extra file, or a symlinked file, under dist/ discards the cache', (t) => {
+  const { root, dir } = setup(t);
   writeFileSync(join(dir, 'dist/crates/b.html'), '<!DOCTYPE html><p>b</p>');
-  assert.match(verifyCache(dir) ?? '', /unexpected dist\/crates\/b\.html/);
-  assert.equal(existsSync(dir), false);
-  const linked = sealed(t);
-  rmSync(join(linked, 'dist/index.html'));
-  symlinkSync(join(linked, 'dist/crates/a.html'), join(linked, 'dist/index.html'));
-  assert.match(verifyCache(linked) ?? '', /dist\/index\.html/);
-  assert.equal(existsSync(linked), false);
+  assert.match(verifyCache(dir, root) ?? '', /unexpected dist\/crates\/b\.html/);
+  discarded(dir);
+  const linked = setup(t);
+  writeFileSync(join(linked.base, 'same.html'), '<!DOCTYPE html><p>i</p>');
+  rmSync(join(linked.dir, 'dist/index.html'));
+  symlinkSync(join(linked.base, 'same.html'), join(linked.dir, 'dist/index.html'));
+  assert.match(verifyCache(linked.dir, linked.root) ?? '', /dist\/index\.html/);
+  discarded(linked.dir);
+  assert.ok(existsSync(join(linked.base, 'same.html')), 'the symlink target was touched');
 });
 
-test('verify: a missing file deletes the cache', (t) => {
-  const dir = sealed(t);
+test('verify: a missing file discards the cache', (t) => {
+  const { root, dir } = setup(t);
   unlinkSync(join(dir, 'dist/index.html'));
-  assert.match(verifyCache(dir) ?? '', /dist\/index\.html missing/);
-  assert.equal(existsSync(dir), false);
+  assert.match(verifyCache(dir, root) ?? '', /dist\/index\.html missing/);
+  discarded(dir);
+});
+
+test('verify: a symlinked dist/, state file or manifest is discarded (the link removed, its matching target untouched)', (t) => {
+  for (const name of ['dist', 'incremental-build.json', MANIFEST]) {
+    const { base, root, dir } = setup(t);
+    const target = join(base, `moved-${name}`);
+    renameSync(join(dir, name), target); // the very tree the manifest describes: following the link would verify
+    symlinkSync(target, join(dir, name));
+    assert.match(verifyCache(dir, root) ?? '', new RegExp(`${name.replace('.', '\\.')} is a link`));
+    discarded(dir);
+    assert.ok(existsSync(target), `${name}: the symlink target was removed`);
+  }
+});
+
+test('refused, nothing deleted: a symlinked cache directory', (t) => {
+  const { base, root, dir } = setup(t);
+  symlinkSync(dir, join(base, 'link'));
+  assert.throws(() => verifyCache(join(base, 'link'), root), /refusing .* is a symlink/);
+  assert.throws(() => sealCache(join(base, 'link'), root), /refusing .* is a symlink/);
+  assert.equal(verifyCache(dir, root), null); // the real cache is intact (and still verifies)
+});
+
+test('refused, nothing deleted: the project root, a parent of it, its dist/ or public/ or a directory inside them', (t) => {
+  const { base, root } = setup(t);
+  // like ALIRE_ASTRO_CACHE_DIR=. after a build: a dist/ and no manifest would otherwise be "discarded"
+  for (const d of [root, base, join(root, 'dist'), join(root, 'public'), join(root, 'dist/cache')]) {
+    mkdirSync(d, { recursive: true });
+    assert.throws(() => verifyCache(d, root), /refusing/, d);
+    assert.throws(() => sealCache(d, root), /refusing/, d);
+    assert.equal(readFileSync(join(root, 'dist/index.html'), 'utf8'), 'site');
+    assert.equal(existsSync(join(d, MANIFEST)), false);
+  }
+  assert.equal(cacheDirProblem(join(root, 'node_modules/.astro'), root), null); // the default stays allowed
+  assert.equal(cacheDirProblem(join(base, 'cache'), root), null);
+});
+
+test('refused: the filesystem root and the home directory', (t) => {
+  const { root } = setup(t);
+  assert.match(cacheDirProblem('/', root) ?? '', /filesystem root/);
+  assert.match(cacheDirProblem(homedir(), root) ?? '', /home directory/);
+  // through verify too, where that cannot delete anything even if the refusal were broken (no Astro entry there)
+  for (const d of ['/', homedir()]) {
+    if (['dist', 'incremental-build.json', MANIFEST].some((e) => existsSync(join(d, e)))) continue;
+    assert.throws(() => verifyCache(d, root), /refusing/);
+  }
+  // a home directory given as a symlink is still recognized
+  const home = join(root, '..', 'home-link');
+  mkdirSync(join(root, 'src2'));
+  symlinkSync(join(root, 'src2'), home);
+  assert.match(cacheDirProblem(join(root, 'src2'), root, home) ?? '', /home directory/);
 });

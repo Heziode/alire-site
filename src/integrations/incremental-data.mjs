@@ -8,23 +8,37 @@
 // reads from src/generated (and the environment), or the route must return no cacheKey (always rendered). Code, templates, CSS
 // and dependencies stay in the dependency hash. scripts/check-incremental.mjs proves incremental == clean on fixture changes.
 // src/lib/readme-files.ts (only the lazy glob of src/generated/readme/*.json, whose code is the list of README files) is marked
-// too: an excluded module is pruned with its imports.
+// too: an excluded module is pruned with its imports. Exactly these modules of THIS project, nothing else
+// (tests/unit/incremental-data.test.mts pins the set and the source of readme-files.ts).
 // If a later astro drops this marker, data modules are hashed again: every keyed page re-renders (slower, never stale).
-const GENERATED = /\/src\/(?:generated\/.+\.json|lib\/readme-files\.ts)$/;
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 export const CONTENT_DATA_META = { astroIncremental: { kind: 'content-data' } };
+export const DATA_ONLY_MODULE = 'src/lib/readme-files.ts';
+
+/** Module id (query stripped) -> true for the modules marked as content data; `root` is the project root, '/'-terminated. */
+export function isDataModule(root, id) {
+  const path = id.split('?')[0];
+  if (!path.startsWith(root)) return false;
+  const rel = path.slice(root.length);
+  return (/^src\/generated\/[^?#]+\.json$/.test(rel) && !rel.split('/').includes('..')) || rel === DATA_ONLY_MODULE;
+}
 
 export default function incrementalData() {
   return {
     name: 'incremental-data',
     hooks: {
-      'astro:config:setup': ({ updateConfig }) => {
+      'astro:config:setup': ({ config, updateConfig }) => {
+        // module ids are real paths (Vite resolves symlinks); the root as configured may not be (/var -> /private/var on macOS)
+        const roots = [...new Set([fileURLToPath(config.root), `${realpathSync(fileURLToPath(config.root))}/`])];
         updateConfig({
           vite: {
             plugins: [{
               name: 'incremental-data-modules',
               enforce: 'post',
               transform(code, id) {
-                if (GENERATED.test(id.split('?')[0])) return { code, map: null, meta: CONTENT_DATA_META };
+                if (roots.some((root) => isDataModule(root, id))) return { code, map: null, meta: CONTENT_DATA_META };
               },
             }],
           },

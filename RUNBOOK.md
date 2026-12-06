@@ -221,9 +221,17 @@ and a scenario to `scripts/check-incremental.mjs`.
 Integrity: Astro copies a cached page without checking it, so `npm run build` seals the cache after every successful `astro build`
 (`scripts/astro-cache.mjs seal`: sha256 of `incremental-build.json` and of every cached page, in `alire-cache-manifest.json` inside
 the cache) and checks it before the next one (`verify`). A missing or unreadable manifest, or a missing, extra or altered file,
-deletes the whole cache: the build log shows `[astro-cache] WARNING: cache discarded, every page is rendered: <reason>` and that
+discards the cache: the build log shows `[astro-cache] WARNING: cache discarded, every page is rendered: <reason>` and that
 run renders everything (slower, never wrong). Once is harmless (an interrupted build, for example); on every run, look for whatever
-writes into the cache between builds.
+writes into the cache between builds. Discarding removes only `dist/`, `incremental-build.json` and the manifest inside the cache
+directory (a symlink is unlinked, never followed). `[astro-cache] refusing to use ...` fails the build and deletes nothing: the cache
+directory is a symlink, `/`, the home directory, or holds the project, its `dist/` or `public/` (or lies inside them); fix
+`ALIRE_ASTRO_CACHE_DIR`.
+
+Limits: the manifest detects accidental corruption, not a forged cache: whoever can write the Actions cache of the default branch
+can rewrite the cache and its manifest together. The raw README copy ("Copy as Markdown") needs no scenario of its own: its link
+is in the crate and release page keys (`rawReadme`, from `readme-md.json`, next to the README entry). `src/lib/readme-files.ts`
+is excluded from the route hash like the generated data: it must stay a bare glob (`tests/unit/incremental-data.test.mts` pins it).
 
 Cache size (measured): the Astro cache is about 124 MB raw, about 10 MB compressed in `actions/cache`; the external inputs cache is
 about 18 MB raw. At 8 runs a day this stays far below the 10 GB repository quota for weeks, and GitHub evicts the least recently

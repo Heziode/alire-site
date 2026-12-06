@@ -58,7 +58,7 @@ READMEs and other external inputs are fetched from the network during that step 
 Astro cache (`node_modules/.astro`, or `ALIRE_ASTRO_CACHE_DIR`) instead of rendered; the log marks it `(restored)`. For a full render,
 delete that directory before `npm run build` (or run `npx astro build --force`, then the post-build steps of the `build` script).
 The cache is checked against a sha256 manifest before every build (`scripts/astro-cache.mjs`); a cache that does not match it is
-deleted (full render, `[astro-cache] WARNING` in the log).
+discarded (full render, `[astro-cache] WARNING` in the log).
 
 Environment variables:
 

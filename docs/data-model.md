@@ -174,7 +174,7 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     template change, per-crate external inputs (CI, README, tombstone, docs degradation), SITE_URL and a corrupted cache entry. Cache:
     `ALIRE_ASTRO_CACHE_DIR`, else `node_modules/.astro`; delete it (or `npx astro build --force`) for a full render. Astro copies a cached
     page without checking it: `scripts/astro-cache.mjs` seals the cache after `astro build` (sha256 manifest inside it) and verifies it
-    before the next one; any doubt deletes the whole cache (full render, one warning line).
+    before the next one; any doubt discards its entries (full render, one warning line; dist/, incremental-build.json and the manifest only).
 * **Index sync time** (`index_synced_at`, `scripts/lib/git.mts` `readIndexSync`), first that applies:
   1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> [url]` after a
      successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.

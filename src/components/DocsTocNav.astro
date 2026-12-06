@@ -1,0 +1,18 @@
+---
+// The contents navigation of a docs page (DocsView.astro renders it twice: the sticky column from 60em, a closed <details> below).
+import TocList from './TocList.astro';
+import type { TocNode } from '../lib/toc';
+interface Props { label: string; nodes: TocNode[]; others: { slug: string; title: string }[]; class?: string }
+const { label, nodes, others, class: cls } = Astro.props;
+---
+<nav class:list={['docs-toc', cls]} aria-label={label}>
+  <TocList nodes={nodes} />
+  {others.length > 0 && (
+    <Fragment>
+      <p class="mt-4 font-semibold">More documents</p>
+      <ul class="toc-list">
+        {others.map((p) => <li><a href={`${p.slug}.html`}>{p.title}</a></li>)}
+      </ul>
+    </Fragment>
+  )}
+</nav>

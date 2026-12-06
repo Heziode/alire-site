@@ -96,12 +96,12 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
   </Base>
 ) : (
 <Base title={title} description={description} wide>
-  <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant={variant}>
+  <article class="grid gap-10 break-words lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant={variant}>
     <div class="min-w-0 lg:col-start-1 lg:row-start-1">
       <header class="mb-6">
         <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: c.name }]} />
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
-          {c.name}
+          <span class="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
           {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
           <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-crate-type>{typeLabel}</span>
           {licenses.length > 0 && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><License entries={licenses} /></span>}
@@ -114,13 +114,13 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         <section aria-labelledby="install" class="mb-8">
           <h2 id="install" class="mb-2 text-lg font-bold">Install</h2>
           {executables.length > 0 ? (
-            <pre class="rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr install {c.name}</code>
+            <pre class="max-w-full overflow-x-auto rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr install {c.name}</code>
 <code class="prompt">alr get {c.name}</code></pre>
           ) : (
-            <pre class="rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr with {c.name}</code>
+            <pre class="max-w-full overflow-x-auto rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr with {c.name}</code>
 <code class="prompt">alr get {c.name}</code></pre>
           )}
-          {executables.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Executables: <span class="font-mono"><Parts text={executables.join(', ')} /></span></p>}
+          {executables.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Executables: <span class="font-mono [overflow-wrap:anywhere]"><Parts text={executables.join(', ')} /></span></p>}
         </section>
       )}
 
@@ -186,7 +186,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
     </div>
 
     <aside aria-label="Crate facts" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-      <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
+      <dl class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-card p-4 text-sm">
         {licenses.length > 0 && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
         <div>
           <dt class="text-muted-foreground">Last updated</dt>
@@ -210,7 +210,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         {c.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(c.website_href) && !hasEmail(c.website)
           ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={c.website_href}>{c.website}</a>
           : <span class="break-all"><Parts text={c.website} /></span>}</dd></div>}
-        <div><dt class="text-muted-foreground">Documentation</dt><dd><a class={LINK} href={c.docs_url}>docs.ada.dev/{c.name}</a></dd></div>
+        <div><dt class="text-muted-foreground">Documentation</dt><dd><a class={`[overflow-wrap:anywhere] ${LINK}`} href={c.docs_url}>docs.ada.dev/{c.name}</a></dd></div>
         <div><dt class="text-muted-foreground">Maintainer count</dt><dd data-maintainer-count>{c.maintainer_count}</dd></div>
         {logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>
@@ -240,7 +240,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
                 : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={chipHref(r, t, pages)}>#{t}</a>}</li>
             ))}</ul></dd></div>
         )}
-        {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono"><Parts text={projectFiles.join(', ')} /></dd></div>}
+        {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="break-all font-mono"><Parts text={projectFiles.join(', ')} /></dd></div>}
         <div><dt class="text-muted-foreground">Data</dt>
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a> ·
             <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a> ·
@@ -250,7 +250,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
             <dd>
               <p class="flex flex-wrap items-center gap-2">{badges.map((b) => <img data-badge-img src={b.src} alt={b.alt} height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer" />)}</p>
               <p class="mt-2 text-muted-foreground">Markdown for your README:</p>
-              <pre class="mt-1 overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label="Markdown for the badges" data-badge-markdown><code>{badges.map((b) => b.markdown).join('\n')}</code></pre>
+              <pre class="mt-1 max-w-full overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label="Markdown for the badges" data-badge-markdown><code>{badges.map((b) => b.markdown).join('\n')}</code></pre>
             </dd></div>
         )}
       </dl>

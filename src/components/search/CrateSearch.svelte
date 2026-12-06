@@ -199,7 +199,10 @@
     page = clampPage(n, pages);
     commit();
     await tick();
-    resultsEl?.focus();
+    // The pager sits below the list: bring the top of the new page into view (instant, never smooth: no motion to opt out of;
+    // html scroll-padding-top keeps it clear of the sticky header), then move focus there without a second scroll.
+    resultsEl?.focus({ preventScroll: true });
+    resultsEl?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
   // Modified clicks (new tab/window) keep the link's real href.
   const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -331,12 +334,13 @@
 {:else}
 <div class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'space-y-4'} role={lite ? 'search' : undefined} onfocusout={onFocusOut}>
   <div class={compact ? 'flex gap-2' : ''}>
-  <div class="relative min-w-0 flex-1">
+  <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
+  <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <div
       class="border-border focus-within:ring-ring flex items-center rounded-md border shadow-xs focus-within:ring-2 {compact
         ? 'bg-card'
         : header
-          ? 'bg-background h-9 w-48 sm:w-64'
+          ? 'bg-background h-9 w-full sm:w-64'
           : 'bg-background h-10'}"
     >
     <Input
@@ -380,7 +384,7 @@
       role="listbox"
       aria-label="Crate suggestions"
       hidden={!showPanel}
-      class="bg-card border-border absolute left-0 z-20 mt-1 {header ? 'w-full sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
+      class="bg-card border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
     >
       {#each dropdown as c, i (c.name)}
         <li

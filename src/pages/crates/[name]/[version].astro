@@ -49,7 +49,7 @@ const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
 ---
 <Base title={title} description={description} wide>
-  <article class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant="release" data-cache-key={rel.cacheKey}>
+  <article class="grid gap-10 break-words lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant="release" data-cache-key={rel.cacheKey}>
     <div class="min-w-0">
       {!isLatest && (
         <div role="note" aria-label="Not the latest version" class="mb-6 rounded-md border-2 border-foreground bg-card px-4 py-3" data-latest-banner>
@@ -59,7 +59,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
       <header class="mb-6">
         <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: rel.crate, href: crateHref(rel.crate) }, { label: rel.version }]} />
         <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
-          {rel.crate}
+          <span class="min-w-0 [overflow-wrap:anywhere]">{rel.crate}</span>
           <span class="font-mono text-lg font-semibold text-foreground">{rel.version}</span>
           {rel.prerelease && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-prerelease>pre-release</span>}
           {!rel.available && <span class="rounded border border-border px-2 py-0.5 text-sm font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
@@ -68,7 +68,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
         <p class="mt-2 text-sm text-muted-foreground" data-release-date>Added to the index: {date.iso ? <Time iso={date.iso} text={date.text} relative={date.kind === 'date'} /> : <span>{date.text}</span>}</p>
       </header>
 
-      <nav aria-label="Release navigation" class="mb-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <nav aria-label="Release navigation" class="mb-8 flex flex-wrap gap-x-6 gap-y-2 text-sm [overflow-wrap:anywhere] *:min-w-0">
         {rel.prev ? <a class={LINK} rel="prev" href={releaseHref(rel.prev)}>← Previous release <span class="font-mono">{rel.prev}</span></a> : <span class="text-muted-foreground">First release of {rel.crate}</span>}
         {rel.next ? <a class={LINK} rel="next" href={releaseHref(rel.next)}>Next release <span class="font-mono">{rel.next}</span> →</a> : <span class="text-muted-foreground" data-no-next>No newer release when this site was built</span>}
         <a class={LINK} href={crateHref(rel.crate)}>All releases and the latest version of {rel.crate}</a>
@@ -76,7 +76,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
 
       <section aria-labelledby="get" class="mb-8">
         <h2 id="get" class="mb-2 text-lg font-bold">Get this release</h2>
-        <pre class="rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr get {rel.crate}={rel.version}</code></pre>
+        <pre class="max-w-full overflow-x-auto rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr get {rel.crate}={rel.version}</code></pre>
       </section>
 
       {origin && (
@@ -123,10 +123,10 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
     </div>
 
     <aside aria-label="Release facts" class="min-w-0">
-      <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
+      <dl class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-card p-4 text-sm">
         {rel.licenses_list.length > 0 && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License entries={rel.licenses_list} /></dd></div>}
-        {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
-        {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
+        {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
+        {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
         {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
           ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={rel.website_href}>{rel.website}</a>
           : <span class="break-all"><Parts text={rel.website} /></span>}</dd></div>}

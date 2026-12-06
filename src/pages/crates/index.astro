@@ -6,7 +6,7 @@ import index from '../../generated/index.json';
 
 const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 ---
-<Base title="Crates" description="Browse and search all crates in the Alire index">
+<Base title="Crates" description="Browse and search all crates in the Alire index" showHeaderSearch={false}>
   <h1 class="text-3xl font-semibold">Crates</h1>
   <p class="text-muted-foreground mt-2 mb-6">Search by name or description. Use <code class="font-mono">#tag</code> to filter by tag and <code class="font-mono">@login</code> by maintainer.</p>
   <p class="mb-6 text-sm"><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for.</p>

@@ -37,7 +37,7 @@ const [latest, ...older] = data.releases;
                     <th scope="row" class="py-2 pr-4 text-left font-normal">{a.kind}</th>
                     <td class="py-2 pr-4"><a class={link} href={a.url}>{a.name}</a></td>
                     <td class="py-2 pr-4">{mb(a.size)}</td>
-                    <td class="py-2 break-all">{a.sha256 ? <code class="text-xs">{a.sha256}</code> : <span class="text-muted-foreground">not published</span>}</td>
+                    <td class="whitespace-nowrap py-2">{a.sha256 ? <code class="text-xs">{a.sha256}</code> : <span class="text-muted-foreground">not published</span>}</td>
                   </tr>
                 ))}
               </tbody>

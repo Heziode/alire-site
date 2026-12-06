@@ -31,8 +31,11 @@ const READING = [
 // Pages that already carry an island: it owns the shortcut (H5).
 const WITH_ISLAND = [
   { name: 'home', path: '', pageBox: 'Search crates' },
-  { name: 'search page', path: 'search.html', pageBox: 'Search crates' },
-  { name: 'crates page', path: 'crates.html', pageBox: 'Search crates' },
+];
+// Pages whose main content IS a search box: no second box in the header (showHeaderSearch={false}).
+const SEARCH_PAGES = [
+  { name: 'search page', path: 'search.html' },
+  { name: 'crates page', path: 'crates.html' },
 ];
 
 const plain = (page: Page) => page.locator('header form[role="search"]');
@@ -277,6 +280,16 @@ for (const p of WITH_ISLAND) {
       await page.keyboard.press('/'); // a bare "/" inside a field is text, not the shortcut
       await expect(headerBox(page)).toHaveValue(`${Q}/`);
     });
+  });
+}
+
+for (const p of SEARCH_PAGES) {
+  test(`H5: the ${p.name} shows one search box (its own), none in the header`, async ({ page }) => {
+    await page.goto(FIX + p.path, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('combobox', { name: 'Search crates', exact: true })).toBeVisible();
+    await expect(page.locator('header form[role="search"]')).toHaveCount(0);
+    await expect(page.locator('header [data-site-search]')).toHaveCount(0);
+    await expect(page.locator('input[role="combobox"]')).toHaveCount(1);
   });
 }
 

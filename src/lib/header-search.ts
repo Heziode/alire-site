@@ -10,6 +10,7 @@ export function upgrade(form: HTMLFormElement): void {
   const input = form.querySelector<HTMLInputElement>('input[name="q"]');
   if (!input) throw new Error('header search: no q input in the form');
   const target = document.createElement('div');
+  target.className = form.className; // same box in the header row (full width below sm), so the upgrade does not shift the layout
   const props = {
     header: true,
     indexUrl: form.dataset.searchIndex ?? '',

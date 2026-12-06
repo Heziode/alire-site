@@ -199,6 +199,14 @@ const byUpdated = (a: CrateDoc, b: CrateDoc) => {
   return x === y ? byName(a, b) : x < y ? 1 : -1;
 };
 
+/** Relevance order, except that the crate whose name IS the free text (case-insensitive, trimmed) comes first: a short exact
+ * name can score below longer names that repeat the term (boosted prefix and fuzzy matches) and must not be buried. */
+export function exactNameFirst<T extends CrateDoc>(docs: T[], text: string): T[] {
+  const want = text.trim().toLowerCase();
+  const i = docs.findIndex((d) => d.name.toLowerCase() === want);
+  return i <= 0 ? docs : [docs[i]!, ...docs.slice(0, i), ...docs.slice(i + 1)];
+}
+
 export function search(
   ms: MiniSearch<CrateDoc>,
   docs: CrateDoc[],
@@ -219,6 +227,7 @@ export function search(
     out = filterDocs(found, p); // filter keeps relevance order
     if (s === 'name-asc') return [...out].sort(byName);
     if (s === 'name-desc') return [...out].sort(byName).reverse();
+    if (s !== 'updated') out = exactNameFirst(out, p.text);
   } else {
     out = filterDocs(docs, p);
     if (s === 'name-desc') return [...out].sort(byName).reverse();

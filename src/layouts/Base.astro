@@ -54,20 +54,20 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
           <ul class="flex gap-5 text-sm font-medium">
             {nav.map((n) => (
               <li>
-                <a href={n.href} class="hover:underline hover:decoration-primary hover:decoration-2"
+                <a href={n.href} class="inline-block py-1 hover:underline hover:decoration-primary hover:decoration-2"
                    aria-current={path === n.key ? 'page' : undefined}>{n.label}</a>
               </li>
             ))}
           </ul>
         </nav>
-        <div class="ml-auto flex items-center gap-3">
+        <div class="flex w-full items-center gap-3 sm:ml-auto sm:w-auto">
           {showHeaderSearch && (
-            <form role="search" method="get" action={`${r}search.html`} class="flex"
+            <form role="search" method="get" action={`${r}search.html`} class="flex min-w-0 flex-1 sm:flex-none"
                   data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__">
               <label for="site-search" class="sr-only">Search crates</label>
               <input id="site-search" name="q" type="search" placeholder="Search crates ( / )"
                      data-site-search
-                     class="w-48 rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-64" />
+                     class="h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-64" />
             </form>
           )}
           <button type="button" data-theme-toggle aria-pressed="false"
@@ -85,11 +85,11 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
         <p data-freshness>{syncedAt
           ? <Fragment>Index synced <time datetime={syncedAt} data-volatile="synced">{syncedAt}</time></Fragment>
           : 'Index sync time unknown'}{' '}
-          (<a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}>{index.index_commit.slice(0, 7)}</a>) · built <time datetime={builtAt} data-volatile="built">{builtAt}</time></p>
-        <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
-        <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}status.html`}>Status</a></p>
-        <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>
-        <p><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</a></p>
+          (<a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}>{index.index_commit.slice(0, 7)}</a>) · built <time datetime={builtAt} data-volatile="built">{builtAt}</time></p>
+        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
+        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}status.html`}>Status</a></p>
+        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>
+        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</a></p>
       </div>
     </footer>
   </body>

@@ -23,7 +23,7 @@ const POPULATED: HomeFacts = {
   spark_declared_pct: 4.5,
   embedded: 789,
   spark_declared_embedded: 12,
-  os: [{ value: 'linux', count: 3 }, { value: 'windows', count: 2 }, { value: 'openbsd', count: 1 }],
+  os: [{ value: 'linux', count: 3 }, { value: 'windows', count: 2 }, { value: 'openbsd', count: 1 }, { value: 'solaris', count: 1 }],
   recent: [
     { name: 'zeta', version: '2.0.0', date: '2026-03-04' },
     { name: 'alpha', version: '1.0.0-rc1', date: '2025-12-31' },
@@ -77,13 +77,15 @@ test('home render (synthetic, populated): facet chips, one per OS in the given o
       - listitem:
         - link "Windows 2"
       - listitem:
-        - link "openbsd 1"
+        - link "OpenBSD 1"
+      - listitem:
+        - link "solaris 1"
   `);
-  await expect(chips.getByRole('link')).toHaveCount(5);
+  await expect(chips.getByRole('link')).toHaveCount(6); // an OS without a label (solaris) shows its manifest value
   const hrefs = await chips.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   expect(hrefs).toEqual([
     './search.html?q=is%3Aspark-declared', './search.html?q=is%3Aembedded',
-    './search.html?q=os%3Alinux', './search.html?q=os%3Awindows', './search.html?q=os%3Aopenbsd',
+    './search.html?q=os%3Alinux', './search.html?q=os%3Awindows', './search.html?q=os%3Aopenbsd', './search.html?q=os%3Asolaris',
   ]);
   await expect(page.getByRole('region', { name: 'Search by facet' })).toContainText('As of 2026-03-05.');
 });

@@ -10,7 +10,7 @@ const LINK = 'underline hover:underline hover:decoration-primary hover:decoratio
 <nav aria-label="Breadcrumb" class="text-sm text-muted-foreground" data-breadcrumb>
   <ol class="flex flex-wrap gap-x-1">
     {items.map((it, i) => (
-      <li class:list={[i > 0 && "before:mr-1 before:content-['/']"]}>
+      <li class:list={['min-w-0 [overflow-wrap:anywhere]', i > 0 && "before:mr-1 before:content-['/']"]}>
         {it.href && i < items.length - 1 ? <a class={LINK} href={it.href}>{it.label}</a> : <span aria-current="page">{it.label}</span>}
       </li>
     ))}

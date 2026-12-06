@@ -261,7 +261,7 @@ for (const p of pages) {
       await expect(b).not.toBeFocused();
       await page.keyboard.press('ControlOrMeta+/');
       await expect(b).toBeFocused();
-      await page.locator('#site-search').focus();
+      await page.locator('#site-search, main select').first().focus(); // another field: the header box (home) or the sort select (search page, no header box)
       await expect(b).not.toBeFocused();
       await page.keyboard.press('ControlOrMeta+/');
       await expect(b).toBeFocused();

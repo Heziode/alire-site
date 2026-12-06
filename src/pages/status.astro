@@ -64,8 +64,8 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
             <tr class="border-b border-border align-top">
               <th scope="row" class="py-2 pr-4 text-left font-normal">{row.name}</th>
               <td class="py-2 pr-4">{row.state}</td>
-              <td class="py-2 pr-4">{row.dataAt ? <Time iso={row.dataAt} text={humanUtc(row.dataAt)} /> : 'none'}</td>
-              <td class="py-2">{row.age ?? 'not applicable'}</td>
+              <td class="whitespace-nowrap py-2 pr-4">{row.dataAt ? <Time iso={row.dataAt} text={humanUtc(row.dataAt)} /> : 'none'}</td>
+              <td class="whitespace-nowrap py-2">{row.age ?? 'not applicable'}</td>
             </tr>
           ))}
         </tbody>

@@ -46,7 +46,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
                 <tr class="border-b border-border align-top">
                   <th scope="row" class="py-2 pr-4 text-left font-normal"><code>{row.crate} {row.version}</code></th>
                   <td class="py-2 pr-4">{KIND_TEXT[row.kind]}</td>
-                  <td class="py-2 pr-4">{row.age_band}</td>
+                  <td class="whitespace-nowrap py-2 pr-4">{row.age_band}</td>
                   <td class="py-2 pr-4">
                     {row.state === 'failed'
                       ? <Fragment>Build failed on {row.failing_platforms.join(', ')}{row.failing_job_url && <Fragment> · <a class={link} href={row.failing_job_url}>Failing job log ↗</a></Fragment>}</Fragment>

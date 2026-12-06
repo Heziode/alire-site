@@ -14,7 +14,7 @@ export function getStaticPaths() {
 const { page } = Astro.props as { page: number };
 const r = rootPrefix(Astro.url.pathname);
 ---
-<Base title={`Crates, page ${page}`} description="Browse all crates in the Alire index">
+<Base title={`Crates, page ${page} — Alire`} description="Browse all crates in the Alire index">
   <h1 class="text-3xl font-semibold">Crates <span class="text-lg font-normal text-muted-foreground">(page {page})</span></h1>
   <p class="text-muted-foreground mt-2 mb-6">Looking for something specific? <a class="underline" href={`${r}crates.html`}>Search all crates</a>.</p>
   <StaticList crates={crates} page={page} rel={r} />

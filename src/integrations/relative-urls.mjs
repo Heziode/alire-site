@@ -8,6 +8,7 @@ import { parse } from 'parse5';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { siteBase } from '../lib/badges.ts';
 
 const URL_ATTRS = new Set([
   'href', 'src', 'action', 'poster', 'data', 'formaction', 'xlink:href',
@@ -75,10 +76,37 @@ function rewriteAttrValue(name, raw, fromDir) {
   return raw;
 }
 
-/** Rewrite one HTML document. `relFile` is the path relative to dist/ (posix), e.g. 'crates/hal.html'. */
-export function rewriteHtml(html, relFile) {
+// 404.html is the one page a host serves at OTHER paths, at any depth (GitHub Pages: /<repo>/crates/x). Page-relative URLs would then
+// resolve too deep (no stylesheet, script or icons), and a <base> element is ruled out by the CSP (base-uri 'none'). When the build
+// knows its public URL (SITE_URL, D-J37), the URLs of 404.html are made root-absolute under that URL's path instead (/ or /<repo>/).
+// Without SITE_URL the mount path is unknown (invariant b): 404.html stays page-relative, right for a miss at the root level.
+export const NOT_FOUND_PAGE = '404.html';
+/** Data attributes of the header search form that site.js / the island use as URLs. */
+const NOT_FOUND_URL_ATTRS = new Set(['data-search-index', 'data-search-base']);
+
+/** An internal URL ('/x', './x', '../x', 'x', with ?query/#fragment) of a page in `fromDir`, made root-absolute under `absBase`
+ * ('/' or '/repo/'). External and in-page URLs (scheme:, //host, #frag, ?query, empty) are returned as-is. */
+export function absolutize(url, fromDir, absBase) {
+  if (url === '' || url.startsWith('//') || url.startsWith('#') || url.startsWith('?') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) return url;
+  const m = /^([^?#]*)([\s\S]*)$/.exec(url);
+  const target = m[1];
+  let path = target.startsWith('/') ? posix.normalize(target) : posix.join('/', fromDir, target);
+  if ((target.endsWith('/') || target === '.' || target === '' ) && !path.endsWith('/')) path += '/';
+  return absBase + path.slice(1) + m[2];
+}
+
+/** The public base path of the build, from SITE_URL ('/', '/alire-site/'), or null when SITE_URL is unset. */
+function siteBasePath() {
+  const base = siteBase(process.env.SITE_URL);
+  return base ? new URL(base).pathname : null;
+}
+
+/** Rewrite one HTML document. `relFile` is the path relative to dist/ (posix), e.g. 'crates/hal.html'. `basePath` (404.html only): see
+ * NOT_FOUND_PAGE; defaults to the path of SITE_URL. */
+export function rewriteHtml(html, relFile, basePath = relFile === NOT_FOUND_PAGE ? siteBasePath() : null) {
   const d = posix.dirname(relFile);
   const fromDir = d === '.' ? '' : d;
+  const absBase = basePath;
   const doc = parse(html, { sourceCodeLocationInfo: true });
   const edits = [];
   const walk = (node, user = false) => {
@@ -97,7 +125,10 @@ export function rewriteHtml(html, relFile) {
         let val = seg.slice(eq + 1);
         let q = '';
         if (val[0] === '"' || val[0] === "'") { q = val[0]; val = val.slice(1, val.endsWith(q) ? -1 : undefined); }
-        const next = rewriteAttrValue(name.toLowerCase(), val, fromDir);
+        const lower = name.toLowerCase();
+        const next = absBase !== null
+          ? (URL_ATTRS.has(lower) || NOT_FOUND_URL_ATTRS.has(lower) ? absolutize(val, fromDir, absBase) : rewriteAttrValue(lower, val, fromDir))
+          : rewriteAttrValue(lower, val, fromDir);
         if (next !== val) edits.push({ start: loc.startOffset, end: loc.endOffset, text: lead + q + next + q });
       }
     }

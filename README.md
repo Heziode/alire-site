@@ -59,7 +59,7 @@ Environment variables:
 
 | Variable | Effect |
 | --- | --- |
-| `SITE_URL` | Public URL of the site (https, with a trailing slash). Enables the badge images and snippets on crate pages. Unset: plain links only. An invalid value fails the build. See RUNBOOK 7b. |
+| `SITE_URL` | Public URL of the site (https, with a trailing slash). Enables the badge images and snippets on crate pages, and makes the URLs of `404.html` root-absolute under its path (so the page is styled at any depth of a missing URL). Unset: plain links only, `404.html` page-relative. An invalid value fails the build. See RUNBOOK 7b. |
 | `CRATE_CI_SYNC` | Outcome of the crate-CI sync (`success`, `failure`, ...). Only `success` makes the build read `../.cache/alire-crates-ci`; unset means last good cached copy, or no CI data. CI sets it from the sync step. |
 | `README_FETCH_MAX` | Maximum number of READMEs fetched per build (default 300). `README_FETCH_DELAY_MS` sets the delay between requests (default 1000). |
 | `GH_TOKEN` | Optional. Sent to api.github.com to raise the rate limit for the pending-PR snapshot. The build works without it. |

@@ -16,9 +16,9 @@ const search = (s: string) => `${r}search.html?q=${encodeURIComponent(s)}`;
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
 // Exact counts (facet chips, tooltips): deterministic, locale-pinned (SPEC-DIGEST §7). Tile figures are compactCount (src/lib/format.ts).
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows', freebsd: 'FreeBSD' };
+const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows', freebsd: 'FreeBSD', openbsd: 'OpenBSD' };
 const tile = 'rounded-lg border border-border bg-card p-4';
-const linkTile = `${tile} block hover:underline hover:decoration-primary hover:decoration-2`;
+const linkTile = `${tile} block h-full hover:underline hover:decoration-primary hover:decoration-2`;
 ---
 <section aria-label="Index statistics" class="my-8" data-testid="home-stats" data-as-of={home.as_of}>
   <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -44,7 +44,7 @@ const linkTile = `${tile} block hover:underline hover:decoration-primary hover:d
     ))}
   </ul>
   <p class="mt-3 text-sm text-muted-foreground">
-    As of <Time iso={home.as_of} text={home.as_of} />. The OS counts only cover crates whose manifest names the operating systems it is available on; the others are not counted under any OS.
+    As of <Time iso={home.as_of} text={home.as_of} />. The OS counts only cover crates whose manifest names the operating systems it is available on; the others are not counted under any OS.{' '}
     <a class="underline hover:decoration-primary hover:decoration-2" href={`${r}tags.html`}>All tags</a>
   </p>
 </section>

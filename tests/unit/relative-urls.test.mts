@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-expect-error plain .mjs integration
-import { relativize, rewriteHtml, rewriteCssText, rewriteSrcset } from '../../src/integrations/relative-urls.mjs';
+import { absolutize, relativize, rewriteHtml, rewriteCssText, rewriteSrcset } from '../../src/integrations/relative-urls.mjs';
 
 test('relativize: depth, query, fragment, dir targets', () => {
   assert.equal(relativize('/_astro/a.css', ''), './_astro/a.css');
@@ -81,4 +81,30 @@ test('data-user-content subtrees are skipped entirely (links, imgs, nested), sib
     rewriteHtml(html, 'crates/x.html'),
     '<a href="../a">x</a><div data-user-content><p><a href="/foo">f</a><img src="/i.png" srcset="/i.png 1x"><span style="background:url(/b.png)"></span></p></div><a href="../z">z</a>',
   );
+});
+
+// 404.html is served at any depth: with a known public base (SITE_URL path) its URLs are root-absolute under it; without, page-relative.
+test('404.html: internal URLs root-absolute under the SITE_URL path (GitHub Pages subpath and root), others unchanged', () => {
+  const html = '<link rel="stylesheet" href="/_astro/a.css"><link rel="icon" href="./favicon.svg"><script src="./assets/site.js" defer></script>'
+    + '<a href="./">home</a><a href="./crates.html?q=%23x#r">list</a><a href="https://github.com/x">gh</a><a href="#main">skip</a>'
+    + '<form action="./search.html" data-search-index="./api/v1/search-minisearch.json" data-search-base="./" data-search-module="header-search.X.js"></form>';
+  assert.equal(
+    rewriteHtml(html, '404.html', '/alire-site/'),
+    '<link rel="stylesheet" href="/alire-site/_astro/a.css"><link rel="icon" href="/alire-site/favicon.svg"><script src="/alire-site/assets/site.js" defer></script>'
+      + '<a href="/alire-site/">home</a><a href="/alire-site/crates.html?q=%23x#r">list</a><a href="https://github.com/x">gh</a><a href="#main">skip</a>'
+      + '<form action="/alire-site/search.html" data-search-index="/alire-site/api/v1/search-minisearch.json" data-search-base="/alire-site/" data-search-module="header-search.X.js"></form>',
+  );
+  assert.equal(rewriteHtml('<a href="./docs/">d</a>', '404.html', '/'), '<a href="/docs/">d</a>');
+  // no SITE_URL: the default relative rewrite (a miss at the root level still works under any mount)
+  assert.equal(rewriteHtml('<link href="/_astro/a.css"><a data-search-base="./">x</a>', '404.html', null), '<link href="./_astro/a.css"><a data-search-base="./">x</a>');
+  // any other page is never made absolute
+  assert.equal(rewriteHtml('<a href="/x.html">x</a>', 'crates/hal.html'), '<a href="../x.html">x</a>');
+});
+
+test('absolutize: relative forms, query and fragment kept, external and in-page URLs untouched', () => {
+  assert.equal(absolutize('../_astro/a.css', 'crates', '/r/'), '/r/_astro/a.css');
+  assert.equal(absolutize('x.html', 'docs', '/r/'), '/r/docs/x.html');
+  assert.equal(absolutize('../', 'crates', '/r/'), '/r/');
+  assert.equal(absolutize('/a/b/?q=1#f', '', '/'), '/a/b/?q=1#f');
+  for (const u of ['', '//cdn.example/x', 'https://a.b/c', 'mailto:a@b.c', '#f', '?q=1', 'data:image/png;base64,AA']) assert.equal(absolutize(u, 'crates', '/r/'), u);
 });

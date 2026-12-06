@@ -123,6 +123,8 @@
   var siteScript = document.querySelector('script[src$="assets/site.js"]');
   var searchInput = document.querySelector('[data-site-search]');
   var searchForm = searchInput && searchInput.form;
+  // Touch-only screens have no "/" key to press: the placeholder drops the shortcut hint there.
+  if (searchInput && window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) searchInput.placeholder = 'Search crates';
   if (searchForm && siteScript && siteScript.src && searchForm.getAttribute('data-search-module')) {
     // The entry is content-hashed; the build writes its file name into the page; it lives in _astro/ next to assets/ (any mount path works).
     var moduleUrl = new URL('../_astro/' + searchForm.getAttribute('data-search-module'), siteScript.src).href;

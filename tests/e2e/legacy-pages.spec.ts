@@ -1,5 +1,5 @@
 // Legacy URL shapes in a browser: /search/ keeps the query, extension-less /crates/<name>, system/toolchain variants.
-import { test, expect } from './base';
+import { test, expect, isBadgeRequest } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, hydrated, watch } from './helpers';
 
@@ -102,7 +102,7 @@ test('toolchain page (gnat_arm_elf): provided to N crates, target, alr toolchain
 
 test('source page: README link is link-only (no request to the host), SPARK declared, executable install', async ({ page }) => {
   const external: string[] = [];
-  page.on('request', (r) => { if (!r.url().startsWith(SUB.slice(0, SUB.indexOf('/', 8)))) external.push(r.url()); });
+  page.on('request', (r) => { if (!r.url().startsWith(SUB.slice(0, SUB.indexOf('/', 8))) && !isBadgeRequest(r.url())) external.push(r.url()); /* the D-J37 badge image is expected when the build has a SITE_URL */ });
   await page.goto(SUB + 'crates/sparknacl.html');
   await expect(page.locator('[data-spark]')).toHaveText('Uses SPARK (declared)');
   const link = page.getByRole('link', { name: 'README at pinned commit ↗' });

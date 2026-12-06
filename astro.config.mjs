@@ -5,14 +5,20 @@ import { fileURLToPath } from 'node:url';
 import docsIndex from './src/integrations/docs-index.mjs';
 import relativeUrls from './src/integrations/relative-urls.mjs';
 import headerSearch from './src/integrations/header-search.mjs';
+import incrementalData from './src/integrations/incremental-data.mjs';
 
 // Static output; legacy URL contract: /crates/<name>.html (build.format 'file').
+// Incremental build (D-J44, src/integrations/incremental-data.mjs): keyed pages whose inputs did not change are restored from the
+// cache instead of rendered. Cache: ALIRE_ASTRO_CACHE_DIR (build.yml: <ALIRE_CACHE_ROOT>/astro, kept across runs), else Astro's default
+// node_modules/.astro. Full build: `npx astro build --force`, or delete the cache directory (README, RUNBOOK 7d).
 export default defineConfig({
   output: 'static',
   outDir: './dist',
   trailingSlash: 'never',
   build: { format: 'file' },
-  integrations: [svelte(), docsIndex(), headerSearch(), relativeUrls()],
+  ...(process.env.ALIRE_ASTRO_CACHE_DIR ? { cacheDir: process.env.ALIRE_ASTRO_CACHE_DIR } : {}),
+  experimental: { incrementalBuild: true },
+  integrations: [svelte(), incrementalData(), docsIndex(), headerSearch(), relativeUrls()],
   vite: {
     plugins: [tailwindcss()],
     resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },

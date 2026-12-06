@@ -20,9 +20,26 @@ import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
 import Readme from '../../../components/crate/Readme.astro';
 import { pinnedReadme } from '../../../lib/readme';
+import { pageKey } from '../../../lib/page-key';
 
-export function getStaticPaths() {
-  return (releases as any[]).map((r) => ({ params: { name: r.crate, version: r.version }, props: { release: r } }));
+// cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
+// generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot, the pinned README and its raw copy.
+export async function getStaticPaths() {
+  const known = new Set((crates as any[]).map((c) => c.name));
+  const pages = tagPageSet(crates as any[]);
+  const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
+  const files = import.meta.glob('../../../generated/readme/*.json', { import: 'default' });
+  return Promise.all((releases as any[]).map(async (r) => {
+    const readme = await pinnedReadme(files, '../../../generated/readme/', r.crate, r.origin?.commit);
+    const cacheKey = pageKey({
+      release: r,
+      deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
+      tags: r.tags.map((t: string) => chipHref('', t, pages)),
+      ci: [ci.snapshot_at, ci.crates[r.crate]?.[r.version] ?? null, Boolean(ci.crates[r.crate])],
+      readme, rawReadme: readme ? rawReadmeHref('', readmeMd as Record<string, string[]>, r.crate, readme.commit) : null,
+    });
+    return { params: { name: r.crate, version: r.version }, props: { release: r }, cacheKey };
+  }));
 }
 
 const USER_REL = 'nofollow ugc noopener noreferrer';

@@ -1,0 +1,227 @@
+// Incremental build equivalence gate (D-J44), `npm run test:incremental`: a build that restores pages from the Astro incremental
+// cache must publish exactly what a clean full build publishes. Fixture mode, in a scratch clone, like scripts/check-determinism.mjs
+// (whose scratch guard, clone, fixture environment and helpers it reuses). One Astro cache directory (<scratch>/astro-cache) is kept
+// across the incremental builds; every clean build gets a new empty one (no manifest = every page rendered, as `astro build --force`).
+//   (a) clean build, empty cache                                   -> dist0
+//   (b) incremental build, no input change, other clocks            == dist0 except the footer clocks and meta.json built_at /
+//       index_synced_at; pages must be restored (the cache is used) and every footer must carry (b)'s clocks;
+//       the cached copies must be the pre-hook output (placeholders, no CSP tag): hooks and post-build steps run once per build
+//   (f) same inputs except the per-run ones (the pending fetch instant PENDING_FETCHED_AT and the clocks): incremental == clean, and the
+//       pending page, status page, pending.json and meta.json show the new values (they are never restored from the cache)
+//   (c) one crate's data changes (a fixture manifest)               incremental == clean, byte for byte; that crate's pages re-render,
+//       few other keyed pages do
+//   (d) global data change: one crate removed, one added that depends on another crate (counts, lists, Used by)   incremental == clean
+//   (e) template change (a component of the crate page)            incremental == clean
+// Prints the restored / rendered page counts of every build. Exit 0 = all equal, 1 = a difference or a broken expectation,
+// 2 = operational error.
+//   node scripts/check-incremental.mjs [--allow-dirty]       (clean working tree required otherwise)
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { OperationalError, cloneCheckout, files, firstDifference, fixtureEnv, isoPlus, normalizeMeta, resolveScratch, META } from './check-determinism.mjs';
+import { normalizeVolatile } from '../tests/support/volatile.mjs';
+import { FRESHNESS_PLACEHOLDER } from './write-freshness.mjs';
+
+const log = (m) => console.log(`[incremental] ${m}`);
+const fail = (m) => { throw new OperationalError(m); };
+const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
+/** Pages of the routes that return a cacheKey (the others always render). */
+export const KEYED = /^\/(?:crates\/[^/]+\.html|crates\/[^/]+\/[^/]+\.html|tags\/[^/]+\.html|docs\/.+\.html)$/;
+
+/** Astro's per-page log lines -> { rendered: [path], restored: [path] }. */
+export function pageLog(stdout) {
+  const rendered = [];
+  const restored = [];
+  for (const line of strip(stdout).split('\n')) {
+    const m = /├─ (\/\S+)\s+\((restored|cached|\+[^)]*)\)/.exec(line);
+    if (!m) continue;
+    (m[2] === 'restored' || m[2] === 'cached' ? restored : rendered).push(m[1]);
+  }
+  return { rendered, restored };
+}
+
+/** Differences between two dist trees; `volatile` = compare HTML modulo the footer clocks and meta.json modulo its two clocks. */
+export function compareDist(a, b, { volatile = false } = {}) {
+  const problems = [];
+  const fa = files(a);
+  const fb = files(b);
+  const sb = new Set(fb);
+  const sa = new Set(fa);
+  for (const f of fa) if (!sb.has(f)) problems.push(`${f}: only in ${a}`);
+  for (const f of fb) if (!sa.has(f)) problems.push(`${f}: only in ${b}`);
+  for (const f of fa.filter((x) => sb.has(x))) {
+    const x = readFileSync(join(a, f));
+    const y = readFileSync(join(b, f));
+    if (x.equals(y)) continue;
+    if (volatile && f === META) {
+      const [na, nb] = [normalizeMeta(x.toString('utf8')), normalizeMeta(y.toString('utf8'))];
+      if (na.text !== nb.text) problems.push(`${f}: differs outside built_at / index_synced_at; ${firstDifference(na.text, nb.text)}`);
+      continue;
+    }
+    if (volatile && f.endsWith('.html')) {
+      const [na, nb] = [normalizeVolatile(x.toString('utf8')).html, normalizeVolatile(y.toString('utf8')).html];
+      if (na !== nb) problems.push(`${f}: differs outside the footer clocks; ${firstDifference(na, nb)}`);
+      continue;
+    }
+    problems.push(`${f}: bytes differ; ${firstDifference(x.toString('latin1'), y.toString('latin1'))}`);
+  }
+  return problems;
+}
+
+/** Every footer page of `dist` carries exactly these clocks (a restored page with an older build's values would not). */
+function footerClocks(dist, built, synced) {
+  const problems = [];
+  for (const f of files(dist).filter((x) => x.endsWith('.html'))) {
+    const html = readFileSync(join(dist, f), 'utf8');
+    if (!html.includes('<footer')) continue;
+    if (!html.includes(`<time datetime="${built}" data-volatile="built">${built}</time>`) || !html.includes(`<time datetime="${synced}" data-volatile="synced">${synced}</time>`)) {
+      problems.push(`${f}: footer does not carry this build's clocks ${built} / ${synced}`);
+    }
+  }
+  return problems;
+}
+
+/** The cached copies are what the page rendered, before any astro:build:done hook or post-build step. */
+function preHookCache(cacheDir) {
+  const dir = join(cacheDir, 'dist');
+  if (!existsSync(dir)) return { count: 0, problems: [`no cached page under ${dir}`] };
+  const html = files(dir).filter((f) => f.endsWith('.html'));
+  const problems = [];
+  for (const f of html) {
+    const t = readFileSync(join(dir, f), 'utf8');
+    if (!t.includes(FRESHNESS_PLACEHOLDER) || t.includes('data-alire-csp')) problems.push(`cache ${f}: not the pre-hook output (freshness placeholder ${t.includes(FRESHNESS_PLACEHOLDER) ? 'present' : 'missing'}, CSP tag ${t.includes('data-alire-csp') ? 'present' : 'absent'})`);
+  }
+  if (html.length === 0) problems.push(`no cached page under ${dir}`);
+  return { count: html.length, problems };
+}
+
+/** Text edit of a file of the scratch clone; the `from` text must occur exactly once (a stale scenario must fail loudly). */
+function editClone(clone, rel, from, to) {
+  const p = join(clone, rel);
+  const s = readFileSync(p, 'utf8');
+  if (s.split(from).length !== 2) fail(`scenario edit: ${rel} does not contain exactly one ${JSON.stringify(from)}`);
+  writeFileSync(p, s.replace(from, () => to));
+}
+
+export const FIXTURE = 'tests/fixtures/external/routes.mts';
+/** The scenario edits (fixture data of the synthetic zzqa_* crates; one crate page component). */
+export const EDITS = {
+  // (c) one crate's description (zzqa_delta, i = 3). No class-like word in these strings: Tailwind scans this file (not gitignored).
+  crate: [FIXTURE, '`Synthetic autocomplete crate ${i}`', '`${i === 3 ? \'Changed autocomplete crate\' : \'Synthetic autocomplete crate\'} ${i}`'],
+  // (d) zzqa_kappa removed, zzqa_lambda added (same index i = 9) with a dependency on zzqa_alpha: crate count, lists, tag pages,
+  // pagination, the Used by section of zzqa_alpha
+  removeAdd: [FIXTURE, "'iota', 'kappa']", "'iota', 'lambda']"],
+  depends: [FIXTURE, 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n`, SEARCH_PREFIX.slice(0, 2))', 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n${name.endsWith(\'lambda\') ? \'[[depends-on]]\\nzzqa_alpha = "*"\\n\' : \'\'}`, SEARCH_PREFIX.slice(0, 2))'],
+  // (e) a component of the crate page route only
+  template: ['src/components/crate/UsedBy.astro', 'data-used-by>', 'data-used-by data-fixture-edit>'],
+};
+
+export function main(argv = process.argv.slice(2)) {
+  try {
+    const args = new Set(argv);
+    for (const a of args) if (a !== '--allow-dirty') fail(`unknown argument ${a}`);
+    const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const name = `alire-site-incremental-${createHash('sha256').update(realpathSync(here)).digest('hex').slice(0, 12)}`;
+    const { root, scratch, exists } = resolveScratch(here, process.env.TMPDIR || '/tmp', name);
+    const clone = join(scratch, 'site');
+    cloneCheckout({ root, scratch, exists, clone, args });
+    const env = fixtureEnv(root);
+    log('npm ci --prefer-offline');
+    execFileSync('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], { cwd: clone, stdio: ['ignore', 'ignore', 'inherit'] });
+
+    const cache = join(scratch, 'astro-cache');
+    let cleanCaches = 0;
+    const base = Date.now();
+    const table = [];
+    const problems = [];
+    // clean = a new empty cache directory; (a) is clean too but fills the shared cache that the incremental builds then use
+    const build = (label, { clean, clock, extraEnv = {}, seed = false }) => {
+      const at = isoPlus(base + clock * ((25 * 60 + 1) * 60 + 1) * 1000);
+      const synced = isoPlus(Date.parse(at) - ((2 * 60 + 2) * 60 + 2) * 1000);
+      if (seed && existsSync(cache)) fail(`${cache} exists before the first build`);
+      const cacheDir = clean && !seed ? join(scratch, `astro-cache-clean-${++cleanCaches}`) : cache;
+      log(`build ${label}: ${clean ? 'clean (empty cache)' : 'incremental'}, BUILT_AT=${at}`);
+      const out = execFileSync('npm', ['run', 'build'], { cwd: clone, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...env, ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced, ALIRE_ASTRO_CACHE_DIR: cacheDir }, stdio: ['ignore', 'pipe', 'inherit'] });
+      const pl = pageLog(out);
+      const keyed = pl.rendered.filter((p) => KEYED.test(p));
+      table.push({ build: label, restored: pl.restored.length, rendered: pl.rendered.length, 'rendered keyed': keyed.length });
+      log(`  ${pl.restored.length} restored, ${pl.rendered.length} rendered (${keyed.length} of them keyed: ${keyed.slice(0, 8).join(' ')}${keyed.length > 8 ? ' ...' : ''})`);
+      if (clean && pl.restored.length > 0) problems.push(`${label}: a clean build restored ${pl.restored.length} page(s)`);
+      if (pl.rendered.length + pl.restored.length === 0) fail(`${label}: no page line in the astro log (log format changed?)`);
+      const dist = join(scratch, `dist-${label}`);
+      renameSync(join(clone, 'dist'), dist); // out of the clone: Tailwind must not scan a built tree in the next build
+      return { dist, at, synced, ...pl, keyed };
+    };
+    const expect = (cond, msg) => { if (!cond) problems.push(msg); };
+    const same = (label, a, b, opts) => { const d = compareDist(a, b, opts); for (const p of d.slice(0, 15)) problems.push(`${label}: ${p}`); if (d.length > 15) problems.push(`${label}: ... and ${d.length - 15} more`); return d.length === 0; };
+
+    // (a), (b)
+    const a = build('a', { clean: true, clock: 0, seed: true });
+    const b = build('b', { clean: false, clock: 1 });
+    expect(b.restored.length > 0 && b.keyed.length === 0, `(b) no change: expected every keyed page restored, got ${b.restored.length} restored and ${b.keyed.length} keyed rendered`);
+    same('(b) vs (a)', a.dist, b.dist, { volatile: true });
+    problems.push(...footerClocks(b.dist, b.at, b.synced).slice(0, 5).map((p) => `(b) ${p}`));
+    const hook = preHookCache(cache);
+    problems.push(...hook.problems.slice(0, 5));
+    log(`  cache: ${hook.count} cached page(s), all pre-hook: ${hook.problems.length === 0}`);
+
+    // (f) per-run inputs only: a scheduled run on unchanged data
+    const fetched = '2026-02-16T03:04:05Z';
+    if (fetched === env.PENDING_FETCHED_AT) fail('(f) needs a fetch instant other than the fixture default');
+    const f = build('f-incremental', { clean: false, clock: 5, extraEnv: { PENDING_FETCHED_AT: fetched } });
+    const fc = build('f-clean', { clean: true, clock: 5, extraEnv: { PENDING_FETCHED_AT: fetched } });
+    same('(f) incremental vs clean', f.dist, fc.dist);
+    const text = (rel) => readFileSync(join(f.dist, rel), 'utf8');
+    expect(text('publish/pending.html').includes(`id="pending-snapshot" datetime="${fetched}"`), '(f) publish/pending.html does not show the new fetch instant');
+    expect(text('status.html').includes(`datetime="${fetched}"`), '(f) status.html does not show the new fetch instant');
+    expect(JSON.parse(text('api/v1/pending.json')).snapshot_at === fetched, '(f) api/v1/pending.json snapshot_at is not the new fetch instant');
+    expect(JSON.parse(text('api/v1/meta.json')).built_at === f.at, '(f) api/v1/meta.json built_at is not this build\'s');
+    for (const p of ['/publish/pending.html', '/status.html', '/index.html', '/install.html']) expect(f.rendered.includes(p), `(f) ${p} was not re-rendered`);
+    problems.push(...footerClocks(f.dist, f.at, f.synced).slice(0, 5).map((p) => `(f) ${p}`));
+
+    // (c)
+    editClone(clone, ...EDITS.crate);
+    const c = build('c-incremental', { clean: false, clock: 2 });
+    const cc = build('c-clean', { clean: true, clock: 2 });
+    same('(c) incremental vs clean', c.dist, cc.dist);
+    for (const p of ['/crates/zzqa_delta.html', '/crates/zzqa_delta/1.3.0.html']) expect(c.rendered.includes(p), `(c) ${p} was not re-rendered`);
+    expect(c.keyed.length <= 25, `(c) one crate changed but ${c.keyed.length} keyed pages re-rendered (generated data in the route hash again?)`);
+
+    // (d)
+    editClone(clone, ...EDITS.removeAdd);
+    editClone(clone, ...EDITS.depends);
+    const d = build('d-incremental', { clean: false, clock: 3 });
+    const dc = build('d-clean', { clean: true, clock: 3 });
+    same('(d) incremental vs clean', d.dist, dc.dist);
+    expect(!existsSync(join(d.dist, 'crates/zzqa_kappa.html')) && existsSync(join(d.dist, 'crates/zzqa_lambda.html')), '(d) zzqa_kappa not removed or zzqa_lambda not added');
+    expect(d.rendered.includes('/crates/zzqa_alpha.html'), '(d) zzqa_alpha (new dependent) was not re-rendered');
+
+    // (e)
+    editClone(clone, ...EDITS.template);
+    const e = build('e-incremental', { clean: false, clock: 4 });
+    const ec = build('e-clean', { clean: true, clock: 4 });
+    same('(e) incremental vs clean', e.dist, ec.dist);
+    expect(e.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(e.dist, 'crates/zzqa_alpha.html'), 'utf8').includes('data-fixture-edit'), '(e) the template change did not reach the crate pages');
+
+    console.table(table);
+    if (problems.length) {
+      console.error(`\n[incremental] FAIL: ${problems.length} problem(s):`);
+      for (const p of problems) console.error(`  - ${p}`);
+      console.error(`  builds kept for inspection under ${scratch}`);
+      return 1;
+    }
+    log('OK: every incremental build equals the clean build of the same input');
+    return 0;
+  } catch (e) {
+    const kind = e instanceof OperationalError ? 'refused' : 'operational error';
+    console.error(`check-incremental: ${kind} (exit 2): ${e?.stack ?? e}`);
+    return 2;
+  }
+}
+
+const invoked = process.argv[1] && (() => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+})();
+if (invoked) process.exitCode = main();

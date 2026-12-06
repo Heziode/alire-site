@@ -30,6 +30,9 @@
 //                                                      untracked non-ignored files; ignored files never are
 //   node scripts/check-determinism.mjs --compare-only  re-run only the comparison on the existing scratch builds
 //
+// Each build gets its own empty Astro cache directory (ALIRE_ASTRO_CACHE_DIR under the scratch dir): two FULL renders, never a page of
+// build B restored from build A (D-J44 incremental build; scripts/check-incremental.mjs checks the cache).
+// Helpers shared with scripts/check-incremental.mjs: resolveScratch, cloneCheckout, fixtureEnv, files, firstDifference.
 // Dependencies: `npm ci --prefer-offline` inside the clone (its own node_modules; a symlink to the checkout's would
 // let Vite/Astro write caches into the checkout). ALIRE_INDEX_DIR (default ../.cache/alire-index, resolved against
 // the checkout) is passed to the clone as an absolute path and only read.
@@ -258,7 +261,7 @@ export function compareMeta(a, b) {
   return problems;
 }
 
-function cloneCheckout(ctx) {
+export function cloneCheckout(ctx) {
   const { root, scratch, clone, args } = ctx;
   const head = git(root, ['rev-parse', 'HEAD']).trim();
   const dirty = git(root, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all']).trim();
@@ -283,14 +286,12 @@ function cloneCheckout(ctx) {
   }
 }
 
-function isoPlus(ms) {
+export function isoPlus(ms) {
   return new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(/\.000Z$/, 'Z');
 }
 
-function buildBoth(ctx) {
-  const { root, clone, distA, distB } = ctx;
-  const run = (cmd, cmdArgs, env = {}) =>
-    execFileSync(cmd, cmdArgs, { cwd: clone, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
+/** The environment of a fixture build of the scratch clone (no network: fixture routes; the index, docs and CI trees read only). */
+export function fixtureEnv(root) {
   const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
   if (!existsSync(indexDir)) fail(`ALIRE_INDEX_DIR ${indexDir} does not exist`);
   const docsDir = resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs');
@@ -298,6 +299,14 @@ function buildBoth(ctx) {
   // Crate-CI results (read only). Absent is fine (the site degrades to "no CI data" the same way in both builds), but the path is absolute so the scratch clone reads the checkout's copy.
   // CRATE_CI_SYNC=success: both builds read whatever tree is there (no cache is read or written in fixture mode); the check is that they agree.
   const ciDir = resolve(root, process.env.ALIRE_CRATES_CI_DIR ?? '../.cache/alire-crates-ci');
+  return { ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_DOCS_DIR: docsDir, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success' };
+}
+
+function buildBoth(ctx) {
+  const { root, clone, scratch, distA, distB } = ctx;
+  const run = (cmd, cmdArgs, env = {}) =>
+    execFileSync(cmd, cmdArgs, { cwd: clone, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
+  const env = fixtureEnv(root);
   log('npm ci --prefer-offline');
   run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund']);
   // two clocks that differ in every field (day, hour, minute, second); each sync clock is 2 h 2 min 2 s before its build
@@ -310,12 +319,12 @@ function buildBoth(ctx) {
   if (new Set(all).size !== all.length) fail(`clocks and input timestamps must all differ: ${all.join(' ')}`);
   for (const [i, clock] of clocks.entries()) {
     log(`build ${'AB'[i]} with BUILT_AT=${clock} INDEX_SYNCED_AT=${syncs[i]}`);
-    run('npm', ['run', 'build'], { BUILT_AT: clock, INDEX_SYNCED_AT: syncs[i], ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_DOCS_DIR: docsDir, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success' });
+    run('npm', ['run', 'build'], { ...env, BUILT_AT: clock, INDEX_SYNCED_AT: syncs[i], ALIRE_ASTRO_CACHE_DIR: join(scratch, `astro-cache-${'ab'[i]}`) });
     if (i === 0) renameSync(distB, distA);
   }
 }
 
-function files(dir) {
+export function files(dir) {
   const acc = [];
   const walk = (d) => {
     for (const e of readdirSync(d)) {
@@ -328,7 +337,7 @@ function files(dir) {
   return acc.sort();
 }
 
-function firstDifference(x, y) {
+export function firstDifference(x, y) {
   let i = 0;
   while (i < x.length && i < y.length && x[i] === y[i]) i++;
   const ctx = (s) => JSON.stringify(s.slice(Math.max(0, i - 60), i + 60));

@@ -48,12 +48,15 @@ mkdir -p ../.cache
 scripts/sync-index.sh ../.cache/alire-index stable-1.4.0   # full-history clone of the index branch
 scripts/sync-docs.sh ../.cache/alire-docs                  # alire docs, branch DOC_BRANCH (default release/2.1)
 scripts/sync-crates-ci.sh ../.cache/alire-crates-ci        # optional: crate-CI results (shallow, sparse)
-npm run build                                              # data, astro build, stubs, CSP <meta> -> dist/
+npm run build                                              # data, astro build, footer freshness, stubs, CSP <meta> -> dist/
 npm run preview                                            # serves dist/ (astro preview)
 ```
 
 `npm run build` runs `npm run data` first (`scripts/build-data.mts`, then `scripts/build-docs.mts`).
 READMEs and other external inputs are fetched from the network during that step and cached in `../.cache/external`.
+`astro build` is incremental (D-J44): a crate, release, tag, list or docs page whose inputs did not change is restored from the
+Astro cache (`node_modules/.astro`, or `ALIRE_ASTRO_CACHE_DIR`) instead of rendered; the log marks it `(restored)`. For a full render,
+delete that directory before `npm run build` (or run `npx astro build --force`, then the post-build steps of the `build` script).
 
 Environment variables:
 
@@ -64,6 +67,7 @@ Environment variables:
 | `README_FETCH_MAX` | Maximum number of READMEs fetched per build (default 300). `README_FETCH_DELAY_MS` sets the delay between requests (default 1000). |
 | `GH_TOKEN` | Optional. Sent to api.github.com to raise the rate limit for the pending-PR snapshot. The build works without it. |
 | `ALIRE_INDEX_DIR`, `ALIRE_DOCS_DIR`, `ALIRE_CRATES_CI_DIR`, `ALIRE_CACHE_DIR` | Override the `../.cache/...` locations. |
+| `ALIRE_ASTRO_CACHE_DIR` | Astro incremental build cache (default `node_modules/.astro`). `build.yml` keeps it across runs under `../.cache/astro`. |
 | `DOC_BRANCH`, `DOC_REPO_URL`, `ALR_BIN` | Read by `scripts/sync-docs.sh`. Without `alr` installed the settings built-ins are skipped and recorded (a `docs` degradation). `build.yml` installs a pinned, checksum-verified `alr` with `scripts/install-alr.sh` (Linux x86_64) and passes it as `ALR_BIN`. |
 
 ## Tests and gates
@@ -75,8 +79,9 @@ Environment variables:
 | `npm run lint:dist` | Linters on `dist`, `public` and `src`: dates, wording claims, third-party requests, unsafe sinks. Run after a build. |
 | `npm run test:e2e` | Playwright end-to-end tests on the built site (first runs `scripts/build-fixture.mjs`). |
 | `npm run test:determinism` | Two builds of the same commit are byte-identical, except the build and index sync clocks (`BUILT_AT`, `INDEX_SYNCED_AT`). Needs a clean working tree. |
+| `npm run test:incremental` | An incremental build (pages restored from the Astro cache) equals a clean build: no change, one crate changed, crates added and removed, a template changed. Fixture mode, about 8 builds. Needs a clean working tree. |
 | `npm run audit:lighthouse` | Opt-in Lighthouse accessibility audit (score of 90 or more, light and dark). Not part of `test:gates`. |
-| `npm run test:gates` | `test:unit`, `test:legacy`, `lint:dist`, `test:determinism` and `test:e2e` in a row. This is what `ci.yml` runs. |
+| `npm run test:gates` | `test:unit`, `test:legacy`, `lint:dist`, `test:determinism`, `test:incremental` and `test:e2e` in a row. This is what `ci.yml` runs. |
 
 Browser tests for first-time setup need `npx playwright install chromium`. Lighthouse needs `npm run audit:lighthouse:install` once.
 

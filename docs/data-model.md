@@ -166,6 +166,12 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     refused unless `--allow-dirty` (replays tracked diffs and untracked non-ignored files). `tests/support/volatile.mjs` is strict: exactly
     one `built` and at most one `synced`, only inside the single `<footer>`, exact attributes, ISO-8601 UTC text equal to `datetime`;
     anything else fails. `tests/unit/freshness.test.mts` checks the data step, `tests/unit/volatile.test.mts` the normalizer.
+  * Incremental build (D-J44): `experimental.incrementalBuild`; every `getStaticPaths` route returns a `cacheKey` (`src/lib/page-key.ts`) that
+    covers all the generated data the page reads, since `src/integrations/incremental-data.mjs` keeps `src/generated/*.json` out of Astro's
+    route dependency hash (code, templates and CSS stay in it). The cache keeps the pages as rendered, before the `astro:build:done` hooks and
+    the post-build scripts, which therefore run once on every page of every build. `npm run test:incremental` (`scripts/check-incremental.mjs`,
+    fixture mode, scratch clone like the determinism check) proves an incremental build equals a clean one after a data, a global and a
+    template change. Cache: `ALIRE_ASTRO_CACHE_DIR`, else `node_modules/.astro`; delete it (or `npx astro build --force`) for a full render.
 * **Index sync time** (`index_synced_at`, `scripts/lib/git.mts` `readIndexSync`), first that applies:
   1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> [url]` after a
      successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.
@@ -272,8 +278,9 @@ page. No JS; the scrollable matrix is a focusable `role="region"`.
 
 ## Freshness, legacy URLs, pagination, history (site behaviour)
 * **Footer/banner** (doc 11:235, D15): the HTML footer reads "Index synced <ISO> (<short sha>) · built <ISO>" with ABSOLUTE times in
-  `<time datetime data-volatile="synced|built">` (from `src/generated/freshness.json`, written by the data step); without sync evidence,
-  "Index sync time unknown (<short sha>) · built <ISO>". That is the no-JS text. `public/assets/site.js` rewrites each valid time to relative
+  `<time datetime data-volatile="synced|built">`; without sync evidence,
+  "Index sync time unknown (<short sha>) · built <ISO>". Pages render a placeholder there; `scripts/write-freshness.mjs` fills it in every page
+  after `astro build` from `api/v1/meta.json` (D-J44: a page restored by the incremental build gets this build's values). That is the no-JS text. `public/assets/site.js` rewrites each valid time to relative
   text (absolute kept in `title`) and shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured from the page's built time (doc 11:347,
   criterion 5: "Setting built_at back 40 h ... shows the amber banner"); no fetch. `config/thresholds.toml` holds the contract keys; the two
   banner constants in site.js are mirrored from it and a unit test fails if they diverge. A built time that is not RFC 3339 UTC seconds: text

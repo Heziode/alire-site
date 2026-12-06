@@ -4,12 +4,16 @@ import Base from '../../layouts/Base.astro';
 import StaticList from '../../components/crates/StaticList.astro';
 import index from '../../generated/index.json';
 import { rootPrefix } from '../../lib/paths';
-import { totalPages } from '../../lib/pagination';
+import { PAGE_SIZE, totalPages } from '../../lib/pagination';
+import { pageKey } from '../../lib/page-key';
 
 const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+// cacheKey (D-J44): the page count (navigation) and the name + description of the crates on this page (StaticList.astro).
 export function getStaticPaths() {
   const total = totalPages(index.crates.length);
-  return Array.from({ length: Math.max(0, total - 1) }, (_, i) => ({ params: { n: String(i + 2) }, props: { page: i + 2 } }));
+  const sorted = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const key = (page: number) => pageKey({ total, crates: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((c) => [c.name, c.description]) });
+  return Array.from({ length: Math.max(0, total - 1) }, (_, i) => ({ params: { n: String(i + 2) }, props: { page: i + 2 }, cacheKey: key(i + 2) }));
 }
 const { page } = Astro.props as { page: number };
 const r = rootPrefix(Astro.url.pathname);

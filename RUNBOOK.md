@@ -208,6 +208,16 @@ governs content after it and cannot carry `frame-ancestors`, `report-uri`, `repo
 not reported (accepted). There is no `X-Content-Type-Options: nosniff` either. The e2e server sends no CSP header, so the e2e tests prove the meta
 policy alone is enforced.
 
+## 7d. Incremental build (D-J44)
+
+Incremental build: the `build` job restores the Astro cache (`../.cache/astro`, its own `actions/cache` entry `astro-<run id>`), so
+crate, release, tag, list and docs pages whose inputs did not change are copied from the previous build instead of rendered (the
+`npm run build` log marks them `(restored)`). Templates, CSS, the Astro config and `package-lock.json` invalidate it on their own; the
+footer clocks and index commit are filled after the build in every page. If a page looks stale anyway: delete the `astro-*` entries
+(Actions, Caches) and "Run workflow" for a full render; locally, delete `node_modules/.astro` (or `ALIRE_ASTRO_CACHE_DIR`) or run
+`npx astro build --force`. A wrong page in a restored build is a bug of a `cacheKey` (`src/lib/page-key.ts`): add the missing input
+and a scenario to `scripts/check-incremental.mjs`.
+
 ## 8. Reference
 
 - Hosting: GitHub Pages only (section 7c: limits, 10-minute deployment timeout, CSP as `<meta>`).

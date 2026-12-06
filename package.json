@@ -8,7 +8,7 @@
   },
   "scripts": {
     "data": "node scripts/build-data.mts && node scripts/build-docs.mts",
-    "build": "npm run data && astro build && node scripts/write-stubs.mjs && node scripts/write-headers.mjs",
+    "build": "npm run data && astro build && node scripts/write-freshness.mjs && node scripts/write-stubs.mjs && node scripts/write-headers.mjs",
     "preview": "astro preview",
     "test:unit": "node --test \"tests/unit/**/*.test.mts\"",
     "check": "node --check scripts/build-data.mts",
@@ -16,11 +16,12 @@
     "pretest:e2e": "node scripts/build-fixture.mjs",
     "test:e2e": "playwright test",
     "test:determinism": "node scripts/check-determinism.mjs",
+    "test:incremental": "node scripts/check-incremental.mjs",
     "audit:lighthouse": "node scripts/lighthouse.mjs",
     "audit:lighthouse:install": "node scripts/lighthouse.mjs --install",
     "gen:shiki-css": "node scripts/gen-shiki-css.mts",
     "lint:dist": "node tools/lint-dist.mjs dist public src",
-    "test:gates": "npm run test:unit && npm run test:legacy && npm run lint:dist && npm run test:determinism && npm run test:e2e"
+    "test:gates": "npm run test:unit && npm run test:legacy && npm run lint:dist && npm run test:determinism && npm run test:incremental && npm run test:e2e"
   },
   "dependencies": {
     "@astrojs/svelte": "9.1.6",

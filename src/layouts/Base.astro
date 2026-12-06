@@ -3,9 +3,7 @@ import '../styles/global.css';
 import Wordmark from '../components/Wordmark.astro';
 import { rootPrefix } from '../lib/paths';
 import { THEME_INIT } from '../lib/theme-init.mjs';
-import index from '../generated/index.json';
-import freshness from '../generated/freshness.json';
-
+import { FRESHNESS_PLACEHOLDER } from '../../scripts/write-freshness.mjs';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 
 interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
@@ -17,9 +15,9 @@ const description = maskAttr(Astro.props.description ?? '');
 const r = root ?? rootPrefix(Astro.url.pathname);
 // Footer freshness (doc 11:235, D15): ABSOLUTE sync and build times in the HTML (the no-JS text); assets/site.js
 // rewrites them to relative text and drives the banner from the built time. These two <time data-volatile> elements
-// are the only wall-clock values in any page (scripts/check-determinism.mjs normalizes exactly them).
-const syncedAt: string | null = freshness.index_synced_at;
-const builtAt: string = freshness.built_at;
+// are the only wall-clock values in any page (scripts/check-determinism.mjs normalizes exactly them). Pages render a
+// fixed placeholder instead (D-J44: a page restored by the incremental build must not carry an older build's clocks or
+// index commit); scripts/write-freshness.mjs fills it after astro build from dist/api/v1/meta.json, in every page.
 const nav = [
   { href: `${r}crates.html`, label: 'Crates', key: '/crates' },
   { href: `${r}tags.html`, label: 'Tags', key: '/tags' },
@@ -82,10 +80,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     </main>
     <footer class="border-t border-border text-sm text-muted-foreground">
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
-        <p data-freshness>{syncedAt
-          ? <Fragment>Index synced <time datetime={syncedAt} data-volatile="synced">{syncedAt}</time></Fragment>
-          : 'Index sync time unknown'}{' '}
-          (<a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}>{index.index_commit.slice(0, 7)}</a>) · built <time datetime={builtAt} data-volatile="built">{builtAt}</time></p>
+        <p data-freshness>{FRESHNESS_PLACEHOLDER}</p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}status.html`}>Status</a></p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>

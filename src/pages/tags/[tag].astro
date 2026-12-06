@@ -6,11 +6,13 @@ import Parts from '../../components/crate/Parts.astro';
 import crates from '../../generated/crates.json';
 import { rootPrefix } from '../../lib/paths';
 import { groupByTag, refineHref, warnSkipped } from '../../lib/tags';
+import { pageKey } from '../../lib/page-key';
 
 export function getStaticPaths() {
   const { tags, skipped } = groupByTag(crates as any[]);
   warnSkipped(skipped);
-  return tags.map((t) => ({ params: { tag: t.slug }, props: { group: t } }));
+  // cacheKey (D-J44): the page shows its group only (slug, crate names and descriptions)
+  return tags.map((t) => ({ params: { tag: t.slug }, props: { group: t }, cacheKey: pageKey({ group: t }) }));
 }
 
 const { group } = Astro.props as { group: ReturnType<typeof groupByTag>['tags'][number] };

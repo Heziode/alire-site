@@ -27,12 +27,33 @@ import Readme from '../../components/crate/Readme.astro';
 import { pinnedReadme, readmeView, type ReadmeEntry } from '../../lib/readme';
 import { rawReadmeHref } from '../../lib/readme-raw';
 import readmeMd from '../../generated/readme-md.json';
+import { pageKey } from '../../lib/page-key';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
-export function getStaticPaths() {
+// cacheKey (D-J44, src/lib/page-key.ts): everything below that the page reads from src/generated and the environment, as it uses it.
+export async function getStaticPaths() {
+  const known = new Set((crates as any[]).map((c) => c.name));
+  const removed = new Set(tombstones.tombstones.map((t) => t.name));
+  const pages = tagPageSet(crates as any[]);
+  const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
+  const files = import.meta.glob('../../generated/readme/*.json', { import: 'default' });
+  const live = await Promise.all((crates as any[]).map(async (c) => {
+    const latest = c.versions?.[0] ?? null;
+    const readme = await pinnedReadme(files, '../../generated/readme/', c.name, latest?.origin?.commit);
+    const cacheKey = pageKey({
+      crate: c,
+      deps: c.dependencies.map((d: any) => [d.name, known.has(d.name), removed.has(d.name)]),
+      tags: c.tags.map((t: string) => chipHref('', t, pages)),
+      usedBy: (dependentsData.crates as Record<string, unknown>)[c.name] ?? null, usedByMethod: dependentsData.method,
+      ci: [ci.snapshot_at, latest ? ci.crates[c.name]?.[latest.version] ?? null : null],
+      readme, rawReadme: readme ? rawReadmeHref('', readmeMd as Record<string, string[]>, c.name, readme.commit) : null,
+      siteUrl: process.env.SITE_URL ?? null,
+    });
+    return { params: { name: c.name }, props: { crate: c, tombstone: null }, cacheKey };
+  }));
   return [
-    ...(crates as any[]).map((c) => ({ params: { name: c.name }, props: { crate: c, tombstone: null } })),
-    ...tombstones.tombstones.map((t) => ({ params: { name: t.name }, props: { crate: null, tombstone: t } })),
+    ...live,
+    ...tombstones.tombstones.map((t) => ({ params: { name: t.name }, props: { crate: null, tombstone: t }, cacheKey: pageKey({ tombstone: t, incidentsUrl: tombstones.incidents_url }) })),
   ];
 }
 

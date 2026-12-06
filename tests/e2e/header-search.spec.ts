@@ -3,8 +3,9 @@
 // fixture's published index with the island's own grammar code.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { readFileSync } from 'node:fs';
-import { FIX, watch } from './helpers';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { FIX, SUB, watch } from './helpers';
 import { SEARCH_CRATES, SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 import { allDocs, loadIndex, search } from '../../src/lib/search/grammar.ts';
 
@@ -141,7 +142,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
       await headerBox(page).fill(Q);
       await expect(headerOptions(page).first()).toBeVisible();
       const all = [...seen];
-      expect(all.some((u) => u === 'assets/header-search.js'), all.join()).toBe(true);
+      expect(all.some((u) => /^_astro\/header-search\.[^/]+\.js$/.test(u)), all.join()).toBe(true);
       expect(all.some((u) => /^_astro\/client\.[^/]+\.js$/.test(u)), all.join()).toBe(true);
       expect(all.some((u) => /^_astro\/CrateSearch\.[^/]+\.js$/.test(u)), all.join()).toBe(true);
       expect(all.some((u) => SEARCH_INDEX.test(u)), all.join()).toBe(true);
@@ -165,7 +166,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
   });
 
   test('text typed BEFORE the upgrade finishes (module import delayed) is carried over with the caret at the end', async ({ page }) => {
-    await page.route('**/assets/header-search.js', async (route) => {
+    await page.route('**/_astro/header-search.*.js', async (route) => {
       await new Promise((r) => setTimeout(r, 400));
       await route.continue();
     });
@@ -183,7 +184,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
   });
 
   test('when the header module cannot load the plain GET form keeps working and says so', async ({ page }) => {
-    await page.route('**/assets/header-search.js', (route) => route.abort());
+    await page.route('**/_astro/header-search.*.js', (route) => route.abort());
     await page.goto(FIX + path);
     const input = page.locator('[data-site-search]');
     await input.focus();
@@ -304,4 +305,65 @@ test('H3: with JavaScript off the header is a GET form to search.html?q= and sub
   await form.getByRole('searchbox').press('Enter');
   await expect(page).toHaveURL(FIX + 'search.html?q=zzqa+depends%3Ahal');
   await ctx.close();
+});
+
+test.describe('F1: the module URL is content-hashed, written into the page, and importable (also under a subpath)', () => {
+  for (const [label, base, path] of [['fixture site (root)', FIX, READING[0]!.path], ['subpath /alire/preview/v2/', SUB, 'crates/hal.html'], ['subpath, a directory page', SUB, 'docs/']] as const) {
+    test(label, async ({ page, request }) => {
+      await page.goto(base + path);
+      const attr = await plain(page).getAttribute('data-search-module');
+      expect(attr).toMatch(/^header-search\.[A-Za-z0-9_-]+\.js$/);
+      const url = new URL(`../_astro/${attr}`, new URL('assets/site.js', new URL(base)).href).href;
+      expect(url.startsWith(base), url).toBe(true);
+      expect((await request.get(url)).status()).toBe(200);
+      // the upgrade really imports that URL
+      const loaded = page.waitForRequest((r) => r.url() === url);
+      await page.locator('[data-site-search]').focus();
+      await loaded;
+      await expect(page.locator('header').getByRole('combobox', { name: 'Search crates (header)' })).toBeFocused();
+    });
+  }
+  test('no built page keeps the placeholder', () => {
+    const left: string[] = [];
+    const walk = (d: string) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const p = join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.name.endsWith('.html') && readFileSync(p, 'utf8').includes('__HEADER_SEARCH_MODULE__')) left.push(p);
+      }
+    };
+    walk('.fixture-build/dist');
+    expect(left).toEqual([]);
+  });
+});
+
+test('F2: an IME composition in progress is not discarded: the swap waits for compositionend and keeps the committed value', async ({ page }) => {
+  let moduleServed = false;
+  await page.route('**/_astro/header-search.*.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 400));
+    await route.continue();
+    moduleServed = true;
+  });
+  await page.goto(FIX + READING[0]!.path, { waitUntil: 'networkidle' });
+  const input = page.locator('[data-site-search]');
+  await input.focus(); // first interaction: the import starts
+  await input.evaluate((el: HTMLInputElement) => {
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    el.value = 'zz'; // uncommitted composition text
+  });
+  await expect.poll(() => moduleServed).toBe(true);
+  await page.waitForTimeout(300); // the import has resolved by now; the swap must still be waiting
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('zz');
+  await input.evaluate((el: HTMLInputElement) => {
+    el.value = 'zzqa'; // composition committed
+    el.setSelectionRange(2, 4);
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'zzqa' }));
+  });
+  const b = headerBox(page);
+  await expect(b).toBeFocused();
+  await expect(b).toHaveValue('zzqa');
+  expect(await b.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 4]);
+  await expect(headerOptions(page).first()).toBeVisible();
 });

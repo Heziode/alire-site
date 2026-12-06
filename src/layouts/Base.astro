@@ -63,7 +63,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
         <div class="ml-auto flex items-center gap-3">
           {showHeaderSearch && (
             <form role="search" method="get" action={`${r}search.html`} class="flex"
-                  data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r}>
+                  data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__">
               <label for="site-search" class="sr-only">Search crates</label>
               <input id="site-search" name="q" type="search" placeholder="Search crates ( / )"
                      data-site-search

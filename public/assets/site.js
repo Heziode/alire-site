@@ -73,7 +73,7 @@
 
   // ---- Header search: "/" and Cmd+/ / Ctrl+/ focus it; the first interaction loads the live autocomplete ----
   // The header is a plain GET form to search.html?q= (works with JS off). On the FIRST focus, pointerdown or keydown inside it
-  // (the shortcut focuses it, so it counts) we import() assets/header-search.js, which swaps the form for the CrateSearch island
+  // (the shortcut focuses it, so it counts) we import() the content-hashed _astro/header-search.<hash>.js (file name in the form's data-search-module), which swaps the form for the CrateSearch island
   // (header variant) and carries over the typed text and the focus. Until then no framework JS and no search index is
   // downloaded. If the import fails the plain form keeps working and the form gets data-search-error.
   // Shortcut owner: this file, on every page WITHOUT a page-level island (the home page, /search.html and /crates.html carry an
@@ -81,14 +81,28 @@
   var siteScript = document.querySelector('script[src$="assets/site.js"]');
   var searchInput = document.querySelector('[data-site-search]');
   var searchForm = searchInput && searchInput.form;
-  if (searchForm && siteScript && siteScript.src) {
+  if (searchForm && siteScript && siteScript.src && searchForm.getAttribute('data-search-module')) {
+    // The entry is content-hashed; the build writes its file name into the page; it lives in _astro/ next to assets/ (any mount path works).
+    var moduleUrl = new URL('../_astro/' + searchForm.getAttribute('data-search-module'), siteScript.src).href;
+    // The swap replaces the focused input: during an IME composition it would discard the uncommitted text, so it waits for
+    // compositionend (the committed value and selection then carry over).
+    var composing = false;
+    var afterComposition = null;
+    searchForm.addEventListener('compositionstart', function () { composing = true; }, true);
+    searchForm.addEventListener('compositionend', function () {
+      composing = false;
+      if (afterComposition) { var run = afterComposition; afterComposition = null; setTimeout(run, 0); }
+    }, true);
     var upgrading = false;
     var upgrade = function () {
       if (upgrading) return;
       upgrading = true;
       ['focusin', 'pointerdown', 'keydown'].forEach(function (t) { searchForm.removeEventListener(t, upgrade, true); });
-      import(new URL('header-search.js', siteScript.src).href)
-        .then(function (m) { m.upgrade(searchForm); })
+      import(moduleUrl)
+        .then(function (m) {
+          var swap = function () { m.upgrade(searchForm); };
+          if (composing) afterComposition = swap; else swap();
+        })
         .catch(function (e) { searchForm.setAttribute('data-search-error', String(e && e.message || e)); });
     };
     ['focusin', 'pointerdown', 'keydown'].forEach(function (t) { searchForm.addEventListener(t, upgrade, true); });

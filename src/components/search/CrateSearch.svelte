@@ -29,6 +29,7 @@
     header = false,
     initialQuery = '',
     autofocus = false,
+    initialSelection = undefined,
   }: {
     indexUrl: string;
     base?: string;
@@ -39,6 +40,7 @@
     header?: boolean;
     initialQuery?: string;
     autofocus?: boolean;
+    initialSelection?: [number, number];
   } = $props();
   // compact = the home page variant: only the autocomplete box. No result list, sort, facets or ?q= history; Enter without
   // a selected suggestion opens `action` (the search page) with the query, exactly like the no-JS form does.
@@ -284,7 +286,8 @@
       open = true;
       await tick();
       inputEl?.focus();
-      inputEl?.setSelectionRange(query.length, query.length);
+      const [s, e] = initialSelection ?? [query.length, query.length];
+      inputEl?.setSelectionRange(Math.min(s, query.length), Math.min(e, query.length));
     }
     try {
       const res = await fetch(indexUrl);

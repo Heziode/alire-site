@@ -88,6 +88,10 @@ for (const p of READING) {
       const first = expectedFor(Q)[0]!;
       await b.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/crates/${first}\\.html$`));
+      // Let the crate page finish loading: its badge <img>s must reach the guard route (base.ts) before the page closes.
+      // Ending on the URL change left them queued, unanswered, at teardown => reported "bypassed" (18/30 in Linux; 1/30
+      // with 'load', which lazy images can outlive). 'networkidle' waits until no request is in flight.
+      await page.waitForLoadState('networkidle');
       w.assertClean();
     });
 

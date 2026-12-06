@@ -61,7 +61,8 @@ export async function raiseDegraded(client, cfg, degraded) {
   return results;
 }
 
-/** Entries produced by other lots live in degraded.json; an absent file means nothing to report. */
+/** The generator's src/generated/degraded.json: {"degraded": [{feature, reason, since}]} (build-data writes it,
+ * build-docs appends to it, status.astro reads it). An absent file means nothing to report. */
 export function readDegraded(path) {
   let text;
   try { text = readFileSync(path, 'utf8'); } catch (e) {
@@ -69,8 +70,8 @@ export function readDegraded(path) {
     throw e;
   }
   const v = JSON.parse(text);
-  if (!Array.isArray(v)) throw new Error(`${path}: expected a JSON array`);
-  return v;
+  if (v === null || typeof v !== 'object' || !Array.isArray(v.degraded)) throw new Error(`${path}: expected {"degraded": [...]}`);
+  return v.degraded;
 }
 
 /** Alerts planned by plan.mjs: [{ kind, labels, extraLabels?, title, body }]. */

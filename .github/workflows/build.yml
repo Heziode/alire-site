@@ -166,7 +166,7 @@ jobs:
       - name: Degraded features written by the build (src/generated/degraded.json, absent = nothing to report)
         run: |
           mkdir -p degraded
-          if [ -f src/generated/degraded.json ]; then cp src/generated/degraded.json degraded/degraded.json; else echo '[]' > degraded/degraded.json; fi
+          if [ -f src/generated/degraded.json ]; then cp src/generated/degraded.json degraded/degraded.json; else echo '{"degraded":[]}' > degraded/degraded.json; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: degraded
@@ -224,7 +224,7 @@ jobs:
           git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
           case "$rc" in
             0) git fetch --quiet --depth 1 origin data && git switch --quiet -C data FETCH_HEAD ;;
-            2) git switch --quiet --orphan data && git rm -rfq . ;;
+            2) git switch --quiet --orphan data && git rm -rfq --ignore-unmatch . ;;
             *) echo "git ls-remote failed with $rc" >&2; exit "$rc" ;;
           esac
           cp snapshot/meta.json snapshot/state.json snapshot/crates.txt .

@@ -73,9 +73,12 @@ test('degraded entries: malformed entry throws (nothing swallowed); absent file 
   const dir = mkdtempSync(join(tmpdir(), 'deg-'));
   try {
     assert.deepEqual(readDegraded(join(dir, 'degraded.json')), []);
-    writeFileSync(join(dir, 'degraded.json'), '{"not":"array"}');
-    assert.throws(() => readDegraded(join(dir, 'degraded.json')), /expected a JSON array/);
+    writeFileSync(join(dir, 'degraded.json'), '{"not":"degraded"}');
+    assert.throws(() => readDegraded(join(dir, 'degraded.json')), /expected \{"degraded"/);
+    // A bare array is not the generator's shape (build-data writes {"degraded": [...]}).
     writeFileSync(join(dir, 'degraded.json'), '[{"feature":"pending","reason":"r","since":"2026-12-05T00:00:00Z"}]');
+    assert.throws(() => readDegraded(join(dir, 'degraded.json')), /expected \{"degraded"/);
+    writeFileSync(join(dir, 'degraded.json'), '{"degraded":[{"feature":"pending","reason":"r","since":"2026-12-05T00:00:00Z"}]}');
     assert.equal(readDegraded(join(dir, 'degraded.json')).length, 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

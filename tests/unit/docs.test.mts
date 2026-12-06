@@ -454,7 +454,8 @@ test('encoded forms (R4), property: 200 random atext local parts x {raw, %40-enc
   assert.equal(n, 600);
 });
 
-test('detector runs in linear time (N1): 200k chars without "@" and 200k chars of "@" noise each < 100 ms', () => {
+test('detector runs in linear time (N1): 200k chars without "@" and 200k chars of "@" noise each < 1000 ms', () => {
+  // 1000 ms, not 100: 100 ms failed at 117 ms on a 2-vCPU GitHub runner. A quadratic detector on 200k chars takes far longer.
   const cases = {
     'no @': 'a.b-c_d+e'.repeat(22223).slice(0, 200000),
     '@ noise': '@'.repeat(200000),
@@ -467,7 +468,7 @@ test('detector runs in linear time (N1): 200k chars without "@" and 200k chars o
       const t0 = performance.now();
       f(text);
       const ms = performance.now() - t0;
-      assert.ok(ms < 100, `${fn} on ${name}: ${ms.toFixed(1)} ms`);
+      assert.ok(ms < 1000, `${fn} on ${name}: ${ms.toFixed(1)} ms`);
     }
   }
 });

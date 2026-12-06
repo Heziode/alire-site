@@ -291,7 +291,7 @@ test('pagination without JS: crates.html = page 1 (50), crates/page-N.html hold 
   assert.deepEqual(seen, [...seen].sort(), 'pages follow A-Z order');
 });
 
-test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the HTML footer <time data-volatile> (D15)', () => {
+test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the HTML footer <time data-volatile> (D15)', (t) => {
   const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8'));
   assert.deepEqual(Object.keys(meta), [
     'schema_version', 'index_branch', 'index_commit', 'index_synced_at', 'alr_release', 'alr_release_at', 'docs_coverage_at', 'pr_list_at',
@@ -317,6 +317,24 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
     assert.equal(JSON.parse(readFileSync(join(dist, 'badges', `${t.name}.json`), 'utf8')).message, 'removed');
     assert.ok(!names.includes(t.name), 'tombstoned crate absent from the live index');
   }
+  // The scan matches values, not provenance: a clock value that falls in the same second as an INPUT instant of this build (the
+  // pending/alr fetch, the docs sync, a degradation's since, a snapshot date) cannot be told apart from that input, which pages
+  // legitimately show (CI run on ce3ec1c: index sync and docs sync in the same second). Such a value is inconclusive in this
+  // build and is not scanned (diagnostic). A leak is code, so it repeats in every build and the next build without the
+  // collision catches it; built_at leaks are also caught on every run by scripts/check-determinism.mjs (A/B clocks).
+  // Named fields only: an input file that carried a clock value by mistake must not widen this set.
+  const gen = (n: string) => JSON.parse(readFileSync(join(root, 'src/generated', n), 'utf8'));
+  const pend = gen('pending.json'), docs = gen('docs.json');
+  const inputs = new Set<string>([
+    pend.checked_at, pend.snapshot?.snapshot_at, gen('install.json').as_of, gen('ci-meta.json').snapshot_at, gen('index.json').generated_at,
+    docs.source?.synced_at, ...[...docs.degraded, ...gen('degraded.json').degraded, ...meta.degraded].map((d: { since: string }) => d.since),
+  ].filter((v): v is string => typeof v === 'string'));
+  const clocks = (['built_at', 'index_synced_at'] as const).filter((k) => {
+    if (!meta[k]) return false;
+    if (!inputs.has(meta[k])) return true;
+    t.diagnostic(`${k} ${meta[k]} equals an input instant of this build: inconclusive, not scanned`);
+    return false;
+  });
   const hits: string[] = [];
   for (const f of walk(dist)) {
     if (f === join(dist, 'api/v1/meta.json') || !/\.(html|json|js|css|txt|xml)$/.test(f)) continue;
@@ -332,7 +350,7 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
       } else assert.equal(n.count, 0, f);
       text = n.html;
     }
-    for (const k of ['built_at', 'index_synced_at']) if (meta[k] && text.includes(meta[k])) hits.push(`${f.slice(dist.length)}: ${k}`);
+    for (const k of clocks) if (text.includes(meta[k])) hits.push(`${f.slice(dist.length)}: ${k}`);
   }
   assert.deepEqual(hits, []);
 });

@@ -125,14 +125,25 @@ test.describe('no JavaScript', () => {
 
 test('header logo: folding and unfolding cause no layout shift', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // Only shifts AFTER the page has settled count: this test is about the fold, not page load. Load-time shifts (web font
+  // swap: text moves 1-4px on Linux Chromium, ~0.006-0.014 in total) were summed in before and failed it ~half the time
+  // in a Linux container. Filtering by entry startTime (not resetting a counter) also drops load entries delivered late.
   await page.addInitScript(() => {
-    (window as unknown as Win).__cls = 0;
+    const w = window as unknown as Win & { __since: number };
+    w.__cls = 0;
+    w.__since = Infinity;
     new PerformanceObserver((l) => {
-      for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) (window as unknown as Win).__cls += e.value;
+      for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean; startTime: number }[]) {
+        if (!e.hadRecentInput && e.startTime >= w.__since) w.__cls += e.value;
+      }
     }).observe({ type: 'layout-shift', buffered: true });
   });
   await page.goto(SUB);
   await tall(page);
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    (window as unknown as { __since: number }).__since = performance.now();
+    r();
+  })))));
   await scrollTo(page, 600);
   await folded(page);
   await scrollTo(page, 0);

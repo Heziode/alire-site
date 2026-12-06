@@ -1,9 +1,9 @@
 // Post-build: legacy URLs without a page get a meta-refresh stub (LEGACY_STUBS below, e.g. /network).
 // Extension-less legacy URLs: for every dist/crates/<name>.html write dist/crates/<name>/index.html,
-// a meta-refresh stub to ../<name>.html (relative, host-neutral) with a canonical link. Served at /crates/<name>/
-// (GitHub Pages and most static hosts redirect /crates/<name> -> /crates/<name>/ for a directory). A host that
-// serves .html files for extension-less paths (GitHub Pages does) needs no stub at all; a host with
-// html_handling "none" (Cloudflare Workers assets) needs a rule or relies on these stubs (see docs/data-model.md).
+// a meta-refresh stub to ../<name>.html (relative, host-neutral) with a canonical link, served at /crates/<name>/.
+// On GitHub Pages (the host) the extension-less /crates/<name> already serves crates/<name>.html (checked live: 200, the crate
+// page); the stub is what answers /crates/<name>/ (with the slash), whose directory exists anyway when the crate has release
+// pages (<version>.html) and would otherwise be a 404 (see docs/data-model.md).
 // A stub is NEVER written over an existing file: collisions are skipped and reported. dist/crates/<name>/ may already exist
 // as the directory of the per-release pages (<version>.html): the stub then only adds its index.html there, and an
 // existing index.html (or a non-directory) is a collision.

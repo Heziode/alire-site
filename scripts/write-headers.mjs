@@ -1,6 +1,8 @@
-// Post-build: write dist/_headers with a Content-Security-Policy whose script-src/style-src list the
-// sha256 of EVERY inline <script> and <style> found in dist/**/*.html (incl. THEME_INIT).
-// Also exports buildCsp() so the e2e static server can send the identical header.
+// Post-build: compute the Content-Security-Policy ONCE, whose script-src/style-src list the sha256 of EVERY inline <script>
+// and <style> found in dist/**/*.html (incl. THEME_INIT), and inject it as <meta http-equiv="Content-Security-Policy"> into
+// every page. This meta tag is the ONLY delivery of the policy: the host, GitHub Pages, cannot send custom response headers
+// (a `_headers` file is ignored there, so none is written), and the e2e server (tests/support/serve.mjs) sends no CSP header
+// either. The tests rebuild the expected policy from dist with computeCsp() and compare it with the tag in the pages.
 import { parse } from 'parse5';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
@@ -67,25 +69,23 @@ export function buildCsp({ scriptHashes, styleHashes }) {
     // innerHTML/DOM sinks without a policy, so enforcing it would break hydration.
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    // No frame-ancestors / report-uri / report-to / sandbox: a <meta> policy cannot carry them (META_FORBIDDEN_DIRECTIVES)
+    // and GitHub Pages sends no CSP header, so the page can be framed (accepted; RUNBOOK 7c).
   ].join('; ');
 }
 
 /**
- * The same policy for a <meta http-equiv="Content-Security-Policy"> (GitHub Pages cannot send _headers).
- * A meta policy cannot carry these directives (browsers ignore them there, with a console warning), so they are dropped:
- *   frame-ancestors  (clickjacking protection is lost on Pages), report-uri / report-to (reporting), sandbox.
- * Derived from buildCsp()'s own output, so the two cannot drift. On a host that also sends the header both policies are
- * enforced; being identical, the result is the same as the header alone.
+ * Directives that browsers ignore (with a console warning) in a <meta http-equiv="Content-Security-Policy">:
+ *   frame-ancestors (clickjacking), report-uri / report-to (reporting), sandbox. buildCsp() never emits them and
+ * injectMetaCsp() refuses a policy that holds one, so the delivered tag is exactly the policy that is enforced.
  */
 export const META_FORBIDDEN_DIRECTIVES = ['frame-ancestors', 'report-uri', 'report-to', 'sandbox'];
-export function buildMetaCsp(csp) {
-  return csp.split('; ').filter((d) => !META_FORBIDDEN_DIRECTIVES.includes(d.split(' ')[0])).join('; ');
-}
 
 /** Insert the meta tag as the first child of <head> (a meta policy only governs what follows it). Idempotent. */
 export function injectMetaCsp(html, csp) {
-  const content = buildMetaCsp(csp).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const bad = csp.split('; ').map((d) => d.split(' ')[0]).filter((n) => META_FORBIDDEN_DIRECTIVES.includes(n));
+  if (bad.length > 0) throw new Error(`CSP directive(s) ${bad.join(', ')} have no effect in a <meta> policy`);
+  const content = csp.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const tag = `<meta http-equiv="Content-Security-Policy" data-alire-csp content="${content}">`;
   // A tag we generated earlier (marker attribute) is replaced by the current policy, never kept stale.
   const old = /<meta http-equiv="Content-Security-Policy" data-alire-csp content="[^"]*">/;
@@ -93,11 +93,6 @@ export function injectMetaCsp(html, csp) {
   const re = /<head(\s[^>]*)?>/i;
   if (!re.test(html)) throw new Error('page has no <head>: cannot place the CSP meta tag');
   return html.replace(re, (m) => m + tag);
-}
-
-/** The _headers file: one rule, every path. (The e2e server, tests/support/serve.mjs, reads exactly this.) */
-export function buildHeadersFile(csp) {
-  return `/*\n  Content-Security-Policy: ${csp}\n`;
 }
 
 export async function computeCsp(dist) {
@@ -116,8 +111,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // output dir: argv, else dist
   const dist = resolve(root, process.argv[2] ?? 'dist');
   const { csp, scripts, styles } = await computeCsp(dist);
-  await writeFile(join(dist, '_headers'), buildHeadersFile(csp));
-  // Same policy as <meta> in every page (GitHub Pages ignores _headers). Inline hashes are unaffected: the tag is not a script/style.
+  // The policy as <meta> in every page. Inline hashes are unaffected: the tag is not a script/style.
   let pages = 0;
   for await (const f of walk(dist)) {
     await writeFile(f, injectMetaCsp(await readFile(f, 'utf8'), csp));

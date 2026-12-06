@@ -42,19 +42,15 @@ for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROO
   });
 }
 
-// GitHub Pages ignores _headers: the same policy rides in a <meta> tag. Strip the header so ONLY the meta policy is in force.
+// GitHub Pages sends no CSP header: the policy is the <meta> tag of each page, nothing else. The e2e server (tests/support/serve.mjs)
+// behaves the same, so every e2e test already runs under the meta policy alone; these two tests make that explicit.
 test('meta CSP alone (no CSP header): page loads and hydrates with no CSP violation', async ({ page }) => {
   const w = watch(page, SUB);
   const violations: string[] = [];
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text().slice(0, 300)); });
-  await page.route(onSite(SUB, /.*/), async (route) => {
-    const res = await route.fetch();
-    const headers = { ...res.headers() };
-    delete headers['content-security-policy'];
-    await route.fulfill({ response: res, headers });
-  });
   const res = await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
   expect(res?.headers()['content-security-policy']).toBeUndefined();
+  expect(res?.headers()['content-security-policy-report-only']).toBeUndefined();
   const meta = await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(meta).toContain("default-src 'self'");
   expect(meta).not.toMatch(/frame-ancestors|report-uri|report-to|sandbox/);
@@ -63,4 +59,31 @@ test('meta CSP alone (no CSP header): page loads and hydrates with no CSP violat
   await expect(page.getByRole('option', { name: /^hal\b/ }).first()).toBeVisible();
   expect(violations).toEqual([]);
   w.assertClean();
+});
+
+// The meta policy is really enforced (not only present): an inline script inserted after load is refused by it. Control: the same
+// page with its meta tag removed in flight runs that script, so the block comes from the tag and from nothing else (no header).
+test('meta CSP is enforced: an injected inline script is blocked; with the tag removed it runs', async ({ page }) => {
+  const probe = () => new Promise<string>((done) => {
+    document.addEventListener('securitypolicyviolation', (e) => done(`blocked:${e.violatedDirective}`), { once: true });
+    const s = document.createElement('script');
+    s.textContent = 'window.__cspProbe = 1; document.documentElement.dataset.cspProbe = "ran";';
+    document.head.append(s);
+    setTimeout(() => done(document.documentElement.dataset.cspProbe === 'ran' ? 'ran' : 'neither'), 1500);
+  });
+  const res = await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
+  expect(res?.headers()['content-security-policy']).toBeUndefined();
+  expect(await page.evaluate(probe)).toBe('blocked:script-src-elem');
+  expect(await page.evaluate(() => (window as unknown as { __cspProbe?: number }).__cspProbe)).toBeUndefined();
+
+  const tag = /<meta http-equiv="Content-Security-Policy" data-alire-csp content="[^"]*">/;
+  await page.route(onSite(SUB, /\/crates\.html$/), async (route) => {
+    const r = await route.fetch();
+    const body = await r.text();
+    expect(body).toMatch(tag);
+    await route.fulfill({ response: r, body: body.replace(tag, '') });
+  });
+  await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
+  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(0);
+  expect(await page.evaluate(probe)).toBe('ran');
 });

@@ -6,17 +6,18 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeVolatile } from '../support/volatile.mjs';
 import { emailHits } from '../support/emails.mts';
-import { injectMetaCsp } from '../../scripts/write-headers.mjs';
+import { computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
 const index = JSON.parse(readFileSync(join(dist, 'api/v1/index.json'), 'utf8')) as { crates: { name: string }[] };
 const names = index.crates.map((c) => c.name);
 // write-headers.mjs injects our own meta CSP into every page, stubs included; its img-src lists https:// hosts. Stub checks look at
-// the stub itself, so exactly ONE string is removed: the tag rebuilt here from the policy of dist/_headers (checked by its own tests)
-// through the same injectMetaCsp(). Any other tag (a different, weakened or extended policy) stays and fails the stub checks.
-const headerCsp = /Content-Security-Policy:\s*(.+)/.exec(readFileSync(join(dist, '_headers'), 'utf8'))?.[1] ?? '';
-const expectedMetaCsp = injectMetaCsp('<head>', headerCsp).slice('<head>'.length);
+// the stub itself, so exactly ONE string is removed: the tag rebuilt here from the built pages (computeCsp() rescans dist for the
+// inline script/style hashes, independently of what the build wrote) through the same injectMetaCsp(). Any other tag (a different,
+// weakened or extended policy) stays and fails the stub checks. The meta tag is the only CSP the host delivers (GitHub Pages).
+const builtCsp = (await computeCsp(dist)).csp;
+const expectedMetaCsp = injectMetaCsp('<head>', builtCsp).slice('<head>'.length);
 // The expected tag must be there exactly once and no other CSP meta may remain: a weakened policy (e.g. `default-src *`, no https://)
 // would otherwise pass the stub checks unnoticed.
 const withoutMetaCsp = (html: string, where: string) => {
@@ -126,9 +127,28 @@ test('user-supplied links: http(s) only, rel nofollow ugc noopener noreferrer, n
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
-test('CSP: object-src none, base-uri none, frame-ancestors none', () => {
-  const csp = /Content-Security-Policy:\s*(.+)/.exec(readFileSync(join(dist, '_headers'), 'utf8'))?.[1] ?? '';
-  for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(d), d);
+// GitHub Pages sends no custom header: the <meta> tag is the whole policy, so EVERY page must carry it (a page without it would
+// run with no CSP at all), exactly once, as the first child of <head> (a meta policy only governs what follows it).
+test('CSP: every HTML page carries the generated meta policy exactly once, first in <head>; object-src none, base-uri none; no _headers', () => {
+  for (const d of ["object-src 'none'", "base-uri 'none'", "default-src 'self'"]) assert.ok(builtCsp.split('; ').includes(d), d);
+  // frame-ancestors cannot be delivered by a meta policy (browsers ignore it there): not emitted, accepted on Pages (RUNBOOK 7c)
+  assert.ok(!builtCsp.includes('frame-ancestors'));
+  assert.equal(existsSync(join(dist, '_headers')), false, 'dist/_headers is not written (GitHub Pages ignores it)');
+  const bad: string[] = [];
+  let pages = 0;
+  for (const f of walk(dist)) {
+    if (!f.endsWith('.html')) continue;
+    pages++;
+    const html = readFileSync(f, 'utf8');
+    const head = /<head(\s[^>]*)?>/i.exec(html);
+    const where = f.slice(dist.length + 1);
+    if (!head) { bad.push(`${where}: no <head>`); continue; }
+    if (!html.startsWith(expectedMetaCsp, head.index + head[0].length)) bad.push(`${where}: the generated meta CSP is not the first child of <head>`);
+    if (html.split(expectedMetaCsp).length - 1 !== 1) bad.push(`${where}: the generated meta CSP is not there exactly once`);
+    if ((html.match(/http-equiv=["']?Content-Security-Policy/gi) ?? []).length !== 1) bad.push(`${where}: another CSP meta tag`);
+  }
+  assert.ok(pages > 1000, `${pages} pages`);
+  assert.deepEqual(bad.slice(0, 20), []);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -299,7 +319,7 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   }
   const hits: string[] = [];
   for (const f of walk(dist)) {
-    if (f === join(dist, 'api/v1/meta.json') || !/\.(html|json|js|css|txt|xml)$|_headers$/.test(f)) continue;
+    if (f === join(dist, 'api/v1/meta.json') || !/\.(html|json|js|css|txt|xml)$/.test(f)) continue;
     let text = readFileSync(f, 'utf8');
     if (f.endsWith('.html')) {
       const n = normalizeVolatile(text);

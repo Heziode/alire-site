@@ -38,7 +38,8 @@ test('badge images: exact src, alt, lazy/async/no-referrer, loaded and visible; 
     `[![${crate} latest version badge](${shields(`badges/${crate}.json`)})](${FIXTURE_SITE_URL}crates/${crate}.html)`,
     `[![${crate} state badge](${shields(`badges/${crate}/state.json`)})](${FIXTURE_SITE_URL}crates/${crate}.html)`,
   ]);
-  const csp = (await (await page.request.get(`${FIX}crates/${crate}.html`)).headers())['content-security-policy']!;
+  // the page's policy is its <meta> CSP (GitHub Pages, like the e2e server, sends no CSP header)
+  const csp = (await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content'))!;
   expect(csp).toContain('https://raw.githubusercontent.com https://img.shields.io;');
   w.assertClean();
 });

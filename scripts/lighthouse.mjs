@@ -4,7 +4,7 @@
 // An opt-in audit, not a test, and not part of test:gates: lighthouse is NOT a dependency. By default the script never
 // downloads anything (`npx --offline`) and stops with a clear message when lighthouse@12 is not in the npx cache.
 // Chromium is Playwright's (`npx playwright install chromium`).
-// The built site is served by tests/support/serve.mjs (same server as the e2e oracle, CSP included) on a private port;
+// The built site is served by tests/support/serve.mjs (same server as the e2e oracle: no CSP header, the pages' <meta> CSP applies, as on GitHub Pages) on a private port;
 // the tombstone page is a real one (gnat: removed from the index, 200 + noindex).
 // Dark theme: see the comment above the run loop (the site's own localStorage choice, asserted per theme).
 // Output: tests/artifacts/lighthouse/summary.json (+ one full report per page and theme). Exit 1 if any score < 90.
@@ -38,7 +38,7 @@ function chromeBinary() {
 }
 const chrome = chromeBinary();
 if (!existsSync(chrome)) { console.error(`lighthouse: Playwright chromium not installed (${chrome}); run \`npx playwright install chromium\``); process.exit(2); }
-if (!existsSync(join(root, 'dist/_headers'))) { console.error('lighthouse: dist/ must be built first (`npm run build`)'); process.exit(2); }
+if (!existsSync(join(root, 'dist/index.html'))) { console.error('lighthouse: dist/ must be built first (`npm run build`)'); process.exit(2); }
 
 const SITE = 4331;
 const PAGES = [

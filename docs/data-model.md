@@ -117,10 +117,9 @@ What the crate and release pages show for the README, and how it gets there. Cod
   https://codeberg.org https://sourceforge.net https://sourceforge.io` plus two additions the owner list cannot do without: `https://*.sourceforge.io`
   (a CSP host-source without a wildcard does not match `azip.sourceforge.io`) and `https://raw.githubusercontent.com` (`github.com/.../raw/...`
   answers 302 to it and a CSP applies to every redirect hop; an author's own absolute raw.githubusercontent.com image is still only a link).
-  `dist/_headers` holds the single rule `/*`. Visitors' browsers do contact the forge for these images (the accepted cost of D-J28).
-  GitHub Pages (the current host) does not read `_headers` (it has no per-path header configuration); it is ASSUMED to type by extension,
-  which is right because every file is `<ext>/<sha256>.<ext>` and only validated bytes are published; nosniff and the sandbox are then not
-  guaranteed there. `readme.spec.ts` asserts status, the per-format path, type, nosniff, inline and the sandbox CSP for each format.
+  The policy is delivered as a `<meta http-equiv="Content-Security-Policy">` in every page (`scripts/write-headers.mjs`), the only form GitHub
+  Pages (the host) allows: it sends no custom response header, so no `_headers` file is written. Visitors' browsers do contact the forge for
+  these images (the accepted cost of D-J28). No image bytes are published by this site (`lint:dist` refuses a `dist/readme-assets/`).
   Kill switch / override: `readme_render = false` or a crate in `readme_link_only` emit no image (no README is rendered).
 * **Status per crate** (`src/generated/readme-status.json`, no wall clock): `rendered`, `not_found`, `too_large`, `sanitizer_rejected` (parser
   error, timeout, NUL byte, output over 2 MB), `fetch_failed`, `pending` (not fetched yet: over the cap), `untrusted_host`, `no_git_origin`,
@@ -198,7 +197,7 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
   The sitemap's `/feeds/updates.atom` and the per-crate/per-tag feeds are not built.
 * **Release pages** `/crates/<crate>/<version>.html` (`src/pages/crates/[name]/[version].astro`, data `src/generated/releases.json` = one record per
   release). The URL is permanent (never reused); the page is NOT byte-immutable and gets the same cache policy as every other HTML page (no
-  per-path rule in `_headers`). It shows manifest facts, pinned source, dependencies, and, relative to the releases of the crate present in the index
+  per-path rule: GitHub Pages applies its own cache policy to every page). It shows manifest facts, pinned source, dependencies, and, relative to the releases of the crate present in the index
   AT BUILD TIME: the previous and next release links, a "Not the latest version" banner (`role="note"`, text, with the link to the latest) on every
   release but the newest, and the diff vs the previous version in version order (`scripts/lib/manifest-diff.mts`: added/removed/changed manifest
   keys, dependencies added/removed/changed keyed by (name, condition); non-string constraints are kept and shown as canonical JSON; `version` and
@@ -281,10 +280,10 @@ page. No JS; the scrollable matrix is a focusable `role="region"`.
   `location.replace('../crates.html' + location.search + location.hash)` (keeps `q`, legacy `s`, `sort`); `<noscript><meta http-equiv=refresh content="0; url=../crates.html"></noscript>`
   covers no-JS (the query cannot survive without JS); a visible link always exists. A plain meta refresh would race the script and drop the query,
   hence the noscript wrapper. `/tags/` is a similar stub to `../tags.html`.
-* **Extension-less `/crates/<name>`**: GitHub Pages already serves `crates/<name>.html` there (the live site links `/crates/<name>`). For hosts that do
-  not (e.g. Workers assets with `html_handling: "none"` need a rewrite rule or these stubs), `scripts/write-stubs.mjs` writes
-  `dist/crates/<name>/index.html`, a relative meta refresh to `../<name>.html` with a canonical link, served at `/crates/<name>/`. It never overwrites an
-  existing path: a collision is reported and fails the build.
+* **Extension-less `/crates/<name>`**: GitHub Pages (the host) already serves `crates/<name>.html` there (the live site links `/crates/<name>`).
+  For the form with a trailing slash, `/crates/<name>/`, `scripts/write-stubs.mjs` writes `dist/crates/<name>/index.html`, a relative meta refresh
+  to `../<name>.html` with a canonical link (without it that URL is a 404: the directory exists anyway for the release pages). It never overwrites
+  an existing path: a collision is reported and fails the build.
 * **Pagination**: 50 per page. Island: `/crates.html?page=N` (also with `q`/`sort`; page 1 has no `?page`; junk -> 1; too large -> last page). No JS:
   `crates.html` = page 1, pages 2..N are `crates/page-N.html`. The "-" is deliberate: crate names are `[a-z0-9_]+`, so no crate page or stub can ever
   collide with it (a `crates/page/N.html` layout would collide with a crate named `page`).

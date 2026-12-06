@@ -292,7 +292,7 @@ test('azip-like README: exactly 3 visible <img> on sourceforge.io, each inside a
   await expect(readme.locator('a[href]:has(img)')).toHaveCount(3);
   expect(await readme.locator('a:has(img)').evaluateAll((as) => as.map((a) => a.getAttribute('rel')))).toEqual(Array(3).fill('nofollow ugc noopener noreferrer'));
   // the CSP of the page is the owner's list plus the two justified additions, and the browser honoured it for sourceforge.io (loaded above)
-  const csp = (await (await page.request.get(url(c))).headers())['content-security-policy']!;
+  const csp = (await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content'))!; // the <meta> policy (no CSP header on Pages)
   expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io;");
   expect(offSite(outside.get(page)!).filter((u) => !u.startsWith('https://azip.sourceforge.io/'))).toEqual([]);
   expect(await page.content()).not.toContain('readme-assets');

@@ -1,8 +1,8 @@
-// CSP as <meta> for hosts that ignore _headers (GitHub Pages): derived from the same buildCsp(), minus what a meta policy cannot carry.
+// The CSP is delivered ONLY as <meta> (GitHub Pages sends no custom header): buildCsp() is that policy, written as is by injectMetaCsp().
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from 'parse5';
-import { META_FORBIDDEN_DIRECTIVES, buildCsp, buildMetaCsp, injectMetaCsp, scanInline } from '../../scripts/write-headers.mjs';
+import { META_FORBIDDEN_DIRECTIVES, buildCsp, injectMetaCsp, scanInline } from '../../scripts/write-headers.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,14 +10,22 @@ import { join } from 'node:path';
 const csp = buildCsp({ scriptHashes: ["'sha256-abc='"], styleHashes: ["'sha256-def='"] });
 const names = (c: string) => c.split('; ').map((d) => d.split(' ')[0]);
 
-test('meta CSP = header CSP minus frame-ancestors/report-uri/report-to/sandbox, same order, same values', () => {
-  const meta = buildMetaCsp(csp);
-  for (const bad of ['frame-ancestors', 'report-uri', 'report-to', 'sandbox']) assert.ok(!names(meta).includes(bad), bad);
+test('the policy holds every directive a meta policy can enforce, in order, and none that it ignores', () => {
   assert.deepEqual(META_FORBIDDEN_DIRECTIVES, ['frame-ancestors', 'report-uri', 'report-to', 'sandbox']);
-  assert.ok(names(csp).includes('frame-ancestors'), 'the header keeps it');
-  assert.deepEqual(meta.split('; '), csp.split('; ').filter((d) => !d.startsWith('frame-ancestors')));
-  for (const must of ['default-src', 'script-src', 'style-src', 'img-src', 'connect-src', 'object-src', 'base-uri', 'form-action']) assert.ok(names(meta).includes(must), must);
-  assert.ok(meta.includes("'sha256-abc='") && meta.includes("'sha256-def='"));
+  for (const bad of META_FORBIDDEN_DIRECTIVES) assert.ok(!names(csp).includes(bad), bad);
+  assert.deepEqual(names(csp), ['default-src', 'script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'object-src', 'base-uri', 'form-action']);
+  for (const must of ["default-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "font-src 'self' data:"]) {
+    assert.ok(csp.split('; ').includes(must), must);
+  }
+  assert.ok(!/unsafe-inline|unsafe-eval|\*(?!\.sourceforge\.io)/.test(csp), 'no unsafe-* and no wildcard but *.sourceforge.io');
+  assert.ok(csp.includes("script-src 'self' 'sha256-abc='") && csp.includes("style-src 'self' 'sha256-def='"));
+});
+
+test('injectMetaCsp refuses a directive a meta policy would silently ignore', () => {
+  const html = '<!doctype html><html><head></head><body></body></html>';
+  for (const d of ["frame-ancestors 'none'", 'report-uri /r', 'report-to g', 'sandbox']) {
+    assert.throws(() => injectMetaCsp(html, `${csp}; ${d}`), /no effect in a <meta> policy/, d);
+  }
 });
 
 test('injectMetaCsp: first child of <head>, one tag, idempotent, inline script hashes still match', async () => {
@@ -29,7 +37,7 @@ test('injectMetaCsp: first child of <head>, one tag, idempotent, inline script h
   const head = (parse(out) as any).childNodes.find((n: any) => n.nodeName === 'html').childNodes.find((n: any) => n.nodeName === 'head');
   const first = head.childNodes[0];
   assert.equal(first.nodeName, 'meta');
-  assert.equal(first.attrs.find((a: any) => a.name === 'content').value, buildMetaCsp(csp));
+  assert.equal(first.attrs.find((a: any) => a.name === 'content').value, csp);
   const dir = mkdtempSync(join(tmpdir(), 'metacsp-'));
   try {
     writeFileSync(join(dir, 'a.html'), html);

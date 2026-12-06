@@ -1,4 +1,6 @@
 // Fails when dist/ exceeds size_budget_mb of config/thresholds.toml (doc 11:244-245). Exit 1 over budget, 2 on error.
+// The budget keeps the published site under the 1 GB GitHub Pages limit with a margin (see the comment in thresholds.toml).
+// Sizes are in MiB (1024 * 1024 bytes), the sum of the file sizes.
 //   node scripts/ops/size-budget.mjs [dist]
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';

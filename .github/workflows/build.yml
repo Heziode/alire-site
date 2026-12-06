@@ -158,6 +158,7 @@ jobs:
       - run: npm run test:unit
       - name: Lints (dates, claims, third-party, sinks)
         run: npm run lint:dist
+      # GitHub Pages publishes at most 1 GB: size_budget_mb (config/thresholds.toml) fails the run below that, before any deployment.
       - name: Size budget
         run: node scripts/ops/size-budget.mjs dist
       - name: Snapshot files for the data branch
@@ -182,6 +183,8 @@ jobs:
         with:
           path: dist
 
+  # GitHub Pages, the only host. A Pages deployment times out after 10 minutes (deploy-pages' own default `timeout`, GitHub Pages
+  # limits): a timeout fails this job, so the L2 alert follows; re-run the failed jobs (RUNBOOK 7c).
   deploy:
     needs: build
     runs-on: ubuntu-latest

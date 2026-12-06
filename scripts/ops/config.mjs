@@ -24,8 +24,8 @@ export function loadConfig({ opsPath = join(root, 'config', 'ops.toml'), thresho
   for (const k of ['banner_amber_hours', 'banner_red_days', 'index_branch_count_tolerance']) need(typeof th[k] === 'number', `thresholds.toml ${k} missing`);
   const placeholders = [p.product_owner, p.build_owner, ...p.org_owners].filter((x) => x.startsWith('TODO-human'));
   // Repository variables (ALIRE_PRODUCT_OWNER, ALIRE_BUILD_OWNER, ALIRE_ORG_OWNERS = comma list) override the file when non-empty.
-  // A TODO-human placeholder is not a login: it becomes "nobody" (no assignee, no @mention, no operator for ACKs), so a preview
-  // repository never sends a made-up login to GitHub.
+  // A TODO-human placeholder is not a login: it becomes "nobody" (no assignee, no @mention, no operator for ACKs), so a repository
+  // whose operators are not configured never sends a made-up login to GitHub.
   const real = (x) => { const t = typeof x === 'string' ? x.trim() : ''; return t && !t.startsWith('TODO-human') ? t : ''; };
   const po = real(env.ALIRE_PRODUCT_OWNER) || real(p.product_owner);
   const bo = real(env.ALIRE_BUILD_OWNER) || real(p.build_owner);

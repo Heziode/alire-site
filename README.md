@@ -48,7 +48,7 @@ mkdir -p ../.cache
 scripts/sync-index.sh ../.cache/alire-index stable-1.4.0   # full-history clone of the index branch
 scripts/sync-docs.sh ../.cache/alire-docs                  # alire docs, branch DOC_BRANCH (default release/2.1)
 scripts/sync-crates-ci.sh ../.cache/alire-crates-ci        # optional: crate-CI results (shallow, sparse)
-npm run build                                              # data, astro build, stubs, headers -> dist/
+npm run build                                              # data, astro build, stubs, CSP <meta> -> dist/
 npm run preview                                            # serves dist/ (astro preview)
 ```
 
@@ -86,17 +86,19 @@ Specs must import `test` from `tests/e2e/base.ts`, not from `@playwright/test`.
 
 ## Deployment
 
-GitHub Actions in `.github/workflows/`:
+The site is hosted on GitHub Pages, and only there: the CSP is a `<meta>` tag in every page (Pages sends no custom headers)
+and `dist/` must stay under the 1 GB published-site limit (`size_budget_mb` in `config/thresholds.toml`). GitHub Actions in `.github/workflows/`:
 
 - `ci.yml`: on every push and pull request, builds against a pinned index (`stable-1.4.0`) and runs `npm run test:gates`.
 - `build.yml`: every 3 hours, on manual dispatch and on push to `main`. Jobs: `fetch` (sync the index, decide whether to deploy),
-  `build` (docs and crate-CI sync, `npm run build`, unit tests, `lint:dist`, size budget), `deploy` (GitHub Pages),
-  `snapshot` (commit `meta.json` and state to the `data` branch), `report` (degraded-feature issues) and `alert` (failure issue).
-- `watchdog.yml`: hourly check of the live site.
+  `build` (pinned `alr`, docs and crate-CI sync, `npm run build`, unit tests, `lint:dist`, size budget), `deploy` (GitHub Pages;
+  a deployment times out after 10 minutes), `snapshot` (commit `meta.json` and state to the `data` branch), `report`
+  (degraded-feature issues) and `alert` (failure issue).
+- `watchdog.yml`: hourly check of the live site (opt-in: repository variable `ALIRE_WATCHDOG=true`).
 - `deploy-incident.yml`: manual incident page.
 
 Operations are in [RUNBOOK.md](RUNBOOK.md): incident procedure (section 5), cut-over checklist (section 6) and the SITE_URL
-setting (7b). Publishing a preview on GitHub Pages is RUNBOOK section 7c, which lives on the `preview` branch of this repository.
+setting (7b). GitHub Pages hosting (repository setup, limits, security headers) is RUNBOOK section 7c.
 
 ## Repository layout
 

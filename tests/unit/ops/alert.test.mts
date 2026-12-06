@@ -158,7 +158,7 @@ test('config: real config/ops.toml loads, flags TODO-human placeholders; fewer t
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('preview: TODO-human placeholders resolve to nobody; the issue is created with no assignee and the watchdog text carries no @mention', async () => {
+test('operators: TODO-human placeholders resolve to nobody; the issue is created with no assignee and the watchdog text carries no @mention', async () => {
   const real = loadConfig({ env: {} });
   assert.deepEqual(real.people, { po: '', bo: '', owners: [], assignees: [] });
   const gh = mockGithub();
@@ -174,14 +174,14 @@ test('preview: TODO-human placeholders resolve to nobody; the issue is created w
   assert.ok(!/@/.test(wd.issues.at(-1)!.body));
 });
 
-test('preview: ALIRE_* repository variables override the file; empty ones do not; ALIRE_LIVE_META_URL overrides live_meta_url', () => {
+test('operators: ALIRE_* repository variables override the file; empty ones do not; ALIRE_LIVE_META_URL overrides live_meta_url', () => {
   const set = loadConfig({ env: { ALIRE_PRODUCT_OWNER: ' po ', ALIRE_BUILD_OWNER: '', ALIRE_ORG_OWNERS: 'a, b,,TODO-human-x', ALIRE_LIVE_META_URL: 'https://me.github.io/r/api/v1/meta.json' } });
   assert.deepEqual(set.people, { po: 'po', bo: '', owners: ['a', 'b'], assignees: ['po'] });
   assert.equal(set.upstream.live_meta_url, 'https://me.github.io/r/api/v1/meta.json');
   assert.equal(loadConfig({ env: { ALIRE_LIVE_META_URL: '' } }).upstream.live_meta_url, 'https://alire.ada.dev/api/v1/meta.json');
 });
 
-test('preview: placeholders with surrounding whitespace are still nobody (env and ops.toml, all three variables)', () => {
+test('operators: placeholders with surrounding whitespace are still nobody (env and ops.toml, all three variables)', () => {
   const env = loadConfig({ env: { ALIRE_PRODUCT_OWNER: ' TODO-human-po ', ALIRE_BUILD_OWNER: '\tTODO-human-bo', ALIRE_ORG_OWNERS: ' TODO-human-o1 , TODO-human-o2 ,  ' } });
   assert.deepEqual(env.people, { po: '', bo: '', owners: [], assignees: [] });
   const dir = mkdtempSync(join(tmpdir(), 'cfg-ws-'));

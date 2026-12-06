@@ -14,7 +14,7 @@ cut-over.
    an action, resolve the new tag the same way and keep every action pinned to a full commit SHA.
 3. The docs list is a build-time input of the generator (docs lot: `scripts/sync-docs.sh`, `../.cache/alire-docs`); doc 11
    names no HTTP endpoint for it, so `config/ops.toml` has no docs URL.
-4. The watchdog is opt-in: set the repository variable `ALIRE_WATCHDOG` to `true`. It watches `<SITE_URL>api/v1/meta.json` (`upstream.live_meta_url` in
+4. The watchdog is opt-in: set the repository variable `ALIRE_WATCHDOG` to `true` (section 7c). It watches `<SITE_URL>api/v1/meta.json` (`upstream.live_meta_url` in
    `config/ops.toml` is only the fallback for local runs); at the cut-over `SITE_URL` is `https://alire.ada.dev/` (step 6).
 5. Create the `data` branch protections described in `ops/ruleset.json` (reviewed PR only on `main`, only
    `github-actions[bot]` may push `data`, no force-push). The first `build` run creates `data`.
@@ -174,28 +174,43 @@ names `https://img.shields.io` for this (the visitor's IP reaches shields.io, ac
 The build job of `.github/workflows/build.yml` sets it to the repository variable `SITE_URL` when defined, else to `https://<owner>.github.io/<repo>/`.
 At cut-over (step 6) define the variable as `https://alire.ada.dev/`.
 
-## 7c. Community preview on GitHub Pages
+## 7c. Hosting: GitHub Pages
 
-A public preview needs no edit of `config/ops.toml`: placeholder logins resolve to "nobody", the watchdog is off, and the CSP rides in a `<meta>` tag.
+The site is built for one host, GitHub Pages, deployed by the `deploy` job of `build.yml` (`actions/deploy-pages`). No edit of
+`config/ops.toml` is needed: placeholder logins resolve to "nobody" and the repository variables below override them.
 
-1. Create an empty PUBLIC repository on GitHub (the workflows assume anonymous read of a public repo). Do not initialise it.
-2. Push the preview branch as `main` (the build runs on push to `main`): `git remote add origin <url>`, then `git push origin preview:main`.
-3. Settings, Pages, Source: **GitHub Actions**. (Without it `deploy-pages` fails.)
-4. Optional repository variables (Settings, Secrets and variables, Actions, Variables):
+Setting up a repository (one time):
+
+1. A PUBLIC repository on GitHub (the workflows assume anonymous read of a public repo) with this code on `main` (the build runs on push to `main`).
+2. Settings, Pages, Source: **GitHub Actions**. (Without it `deploy-pages` fails.)
+3. Optional repository variables (Settings, Secrets and variables, Actions, Variables):
    - `SITE_URL`: public URL with a trailing slash; default `https://<owner>.github.io/<repo>/` (right for a project site).
    - `ALIRE_PRODUCT_OWNER`, `ALIRE_BUILD_OWNER`: GitHub logins issues are assigned to. `ALIRE_ORG_OWNERS`: comma-separated logins mentioned when the live site is red.
      Unset or empty: no assignee, no `@mention`, and nobody can ACK an incident.
-   - `ALIRE_WATCHDOG=true`: enables the hourly `watchdog` (off by default). It then watches `<SITE_URL>api/v1/meta.json`, never alire.ada.dev, unless `SITE_URL` says so.
-5. Actions, `build`, "Run workflow" **twice**. The first run has no README or docs cache; READMEs are fetched at most 300 per build, so they fill in about two runs. The `data` branch is created by the first run.
-6. A failing scheduled run opens one `site-build-failing` issue (no assignee unless variables are set). Disable the `build` schedule if you do not want the 3-hourly run.
+   - `ALIRE_WATCHDOG=true`: enables the hourly `watchdog` (off by default: its weekly `ada.dev` expiry check and quarterly checklist open issues
+     meant for the operators named above). It watches `<SITE_URL>api/v1/meta.json`, never alire.ada.dev, unless `SITE_URL` says so.
+4. Actions, `build`, "Run workflow" **twice**. The first run has no README or docs cache; READMEs are fetched at most 300 per build, so they fill in
+   about two runs. The `data` branch is created by the first run.
+5. A failing scheduled run opens one `site-build-failing` issue (no assignee unless variables are set). Disable the `build` schedule if you do not want the 3-hourly run.
 
-Degraded on Pages: no `X-Content-Type-Options: nosniff` and no `sandbox`/`frame-ancestors` (Pages ignores `_headers` and a meta CSP cannot carry
-`frame-ancestors`, `report-uri`, `report-to`, `sandbox`, so the page can be framed); the CSP is the `<meta>` copy, which only governs content after it
-(it is the first child of `<head>`); READMEs appear progressively (step 5). The meta tag is written for every build (`scripts/write-headers.mjs`);
-on a host that also sends `_headers`, both policies are identical, so nothing changes there.
+GitHub Pages limits (docs.github.com, "GitHub Pages limits", read 2026-12-06) and how the site stays within them:
+
+- Published site: at most 1 GB. `size_budget_mb = 900` (MiB) in `config/thresholds.toml`: the "Size budget" step of the build job
+  (`scripts/ops/size-budget.mjs`) fails the run above it, before anything is deployed. No limit on the number of files is stated.
+- Source repository: 1 GB recommended. The generated site is never committed; the `data` branch only holds small JSON/text snapshots.
+- Deployment: times out after 10 minutes. A deploy that does not finish in time fails the `deploy` job (L2 issue); re-run the failed jobs.
+- Bandwidth: soft limit of 100 GB per month; GitHub may answer HTTP 429 under heavy traffic. The soft limit of 10 builds per hour does not apply
+  to a custom Actions workflow such as `build.yml`.
+
+Security headers: GitHub Pages sends no custom response header (a `_headers` file is ignored there, so the build writes none). The CSP is
+computed once per build and written as a `<meta>` tag, the first child of `<head>` of every page (`scripts/write-headers.mjs`); a meta policy only
+governs content after it and cannot carry `frame-ancestors`, `report-uri`, `report-to` or `sandbox`, so the pages can be framed and violations are
+not reported (accepted). There is no `X-Content-Type-Options: nosniff` either. The e2e server sends no CSP header, so the e2e tests prove the meta
+policy alone is enforced.
 
 ## 8. Reference
 
+- Hosting: GitHub Pages only (section 7c: limits, 10-minute deployment timeout, CSP as `<meta>`).
 - Workflows: `.github/workflows/build.yml` (every 3 h at minute 17, on dispatch, on push to `main`),
   `watchdog.yml` (hourly at minute 7), `deploy-incident.yml` (manual only). Top-level `permissions: {}`, per-job least
   privilege, no secrets, every action pinned to a commit SHA.

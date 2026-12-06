@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderReadmeMarkdown, README_TAGS } from '../../src/lib/markdown.ts';
 import { IMAGE_HOSTS, imgSrcHosts, isImageHostAllowed, rawImageBase } from '../../src/lib/readme-forges.ts';
-import { buildCsp, buildHeadersFile } from '../../scripts/write-headers.mjs';
+import { buildCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
 import { AZIP_MD, SCRIPT_MD } from '../fixtures/readme/docs.mts';
 
 const SHA = 'c'.repeat(40);
@@ -139,12 +139,14 @@ test('image host list: exact hosts, subdomains of sourceforge.io only', () => {
   for (const h of ['sourceforge.io.evil.example', 'xsourceforge.io', '.sourceforge.io', 'www.github.com', 'foo.sourceforge.net', 'raw.githubusercontent.com', 'github.com.evil.example', '']) assert.ok(!isImageHostAllowed(h), h);
 });
 
-test('CSP img-src: the owner list plus the justified additions (raw.githubusercontent.com for the 302, D-J37 img.shields.io for the crate badge), nothing else; _headers has one rule', () => {
+test('CSP img-src: the owner list plus the justified additions (raw.githubusercontent.com for the 302, D-J37 img.shields.io for the crate badge), nothing else; the meta tag carries it', () => {
   assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://a.fsdn.com', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com', 'https://img.shields.io']);
   const csp = buildCsp({ scriptHashes: ["'sha256-a'"], styleHashes: [] });
   assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io"), csp);
-  assert.equal(buildHeadersFile(csp), `/*\n  Content-Security-Policy: ${csp}\n`);
-  assert.ok(!buildHeadersFile(csp).includes('readme-assets'));
+  // the delivered form (GitHub Pages: <meta> only): the same policy, verbatim, and no readme-assets rule anywhere
+  const tag = injectMetaCsp('<head>', csp).slice('<head>'.length);
+  assert.equal(tag, `<meta http-equiv="Content-Security-Policy" data-alire-csp content="${csp}">`);
+  assert.ok(!tag.includes('readme-assets'));
 });
 
 test('R3 an image URL with credentials is never an <img> (the address detector then drops the link too)', () => {

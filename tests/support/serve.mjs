@@ -3,7 +3,7 @@
 // - maps <prefix><path> -> dist/<path>, tries <path>.html, 404 -> dist/404.html (status 404)
 // - ANY request outside the prefix gets a 404; only those carrying the per-run `x-oracle-run: $ORACLE_RUN`
 //   header (sent by the Playwright browser contexts) are recorded (GET /__escapes returns them as JSON)
-// - sends the same CSP the build wrote to dist/_headers, so CSP violations surface as console errors.
+// - sends no CSP header, like GitHub Pages: the <meta> CSP of each page is the only policy, so violations of it surface as console errors.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, dirname } from 'node:path';
@@ -22,33 +22,13 @@ const MIME = {
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
 };
 
-// dist/_headers (Netlify / Cloudflare Pages format): a path pattern line, then indented "Name: value" lines. The build writes ONE rule,
-// `/*` (every path); any other pattern or a malformed line is an error, so a test can never pass on syntax a real host ignores.
-const rules = [];
-let headersText = null;
-try { headersText = await readFile(join(dist, '_headers'), 'utf8'); } catch { /* no _headers yet: build not finished (reported below) */ }
-if (headersText !== null) {
-  let cur = null;
-  for (const line of headersText.split('\n')) {
-    if (line.trim() === '') continue;
-    if (!/^\s/.test(line)) {
-      const pattern = line.trimEnd();
-      if (pattern !== '/*') throw new Error(`${dist}/_headers: pattern ${JSON.stringify(pattern)} is not "/*", the only rule the build writes`);
-      cur = { pattern, headers: [] };
-      rules.push(cur);
-      continue;
-    }
-    const m = /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line);
-    if (!cur || !m) throw new Error(`${dist}/_headers: malformed line ${JSON.stringify(line)}`);
-    cur.headers.push([m[1].toLowerCase(), m[2].trim()]);
-  }
-}
-if (!rules.some((r) => r.headers.some(([n]) => n === 'content-security-policy'))) throw new Error(`${dist}/_headers has no CSP: run \`npm run build\` (and \`node scripts/build-fixture.mjs\` for the fixture site) first`);
-/** headers of the `/*` rule, sent with every response */
-function headersFor() {
-  const out = {};
-  for (const r of rules) for (const [n, v] of r.headers) (out[n] ??= []).push(v);
-  return out;
+// Like GitHub Pages, the production host, this server sends NO Content-Security-Policy (nor any other custom) header: the only
+// policy in force is the <meta> tag scripts/write-headers.mjs injects into every page, so the e2e tests prove that tag alone is
+// enforced. A dist without that tag is a build that did not finish: refuse to serve it.
+let home = '';
+try { home = await readFile(join(dist, 'index.html'), 'utf8'); } catch { /* reported below */ }
+if (!home.includes('<meta http-equiv="Content-Security-Policy" data-alire-csp content="')) {
+  throw new Error(`${dist}/index.html has no generated CSP <meta>: run \`npm run build\` (and \`node scripts/build-fixture.mjs\` for the fixture site) first`);
 }
 
 const run = process.env.ORACLE_RUN;
@@ -63,7 +43,7 @@ async function readIfFile(p) {
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const send = (status, type, body) => {
-    res.writeHead(status, { ...headersFor(), 'content-type': type, 'cache-control': 'no-store' });
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
     res.end(body);
   };
   if (url.pathname === '/__escapes') return send(200, MIME['.json'], JSON.stringify(escapes));

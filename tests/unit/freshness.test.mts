@@ -194,7 +194,7 @@ test('thresholds.toml has the contract keys; site.js constants mirror banner_amb
     'active_window_days', 'ci_fresh_days', 'ci_aging_days', 'banner_amber_hours', 'banner_red_days', 'ci_banner_days', 'pending_banner_hours',
     'size_budget_mb', 'index_branch_count_tolerance', 'chips_enabled', 'list_state7_chip', 'home_state7_share', 'readme_render', 'readme_link_only',
   ]);
-  assert.deepEqual([t.banner_amber_hours, t.banner_red_days, t.active_window_days, t.size_budget_mb], [36, 7, 365, 700]);
+  assert.deepEqual([t.banner_amber_hours, t.banner_red_days, t.active_window_days, t.size_budget_mb], [36, 7, 365, 900]);
   const js = readFileSync(join(root, 'public/assets/site.js'), 'utf8');
   assert.equal(Number(/var BANNER_AMBER_HOURS = (\d+);/.exec(js)?.[1]), t.banner_amber_hours);
   assert.equal(Number(/var BANNER_RED_DAYS = (\d+);/.exec(js)?.[1]), t.banner_red_days);

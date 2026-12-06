@@ -8,7 +8,11 @@ banner_amber_hours = 36
 banner_red_days = 7
 ci_banner_days = 14
 pending_banner_hours = 6
-size_budget_mb = 700
+# size_budget_mb: ceiling of dist/ in MiB (scripts/ops/size-budget.mjs in the build job of build.yml: above it the build fails
+# and nothing is deployed). The host is GitHub Pages: a published site may not exceed 1 GB (docs.github.com "GitHub Pages
+# limits"; no file-count limit is stated there). 900 MiB = 943.7 million bytes, so the build stops at least 56 MB (about 6 %)
+# below the limit even if "1 GB" means 10^9 bytes. Was 700.
+size_budget_mb = 900
 index_branch_count_tolerance = 0.10
 chips_enabled = true
 list_state7_chip = false

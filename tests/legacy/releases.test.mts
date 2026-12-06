@@ -1,4 +1,4 @@
-// Release pages, releases.json, Atom feed, state badges and cache headers in the BUILT site (dist/).
+// Release pages, releases.json, Atom feed, state badges and the per-page CSP / cache policy in the BUILT site (dist/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -112,13 +112,22 @@ test('state badges: <crate>/state.json for every crate; legacy <crate>.json unto
   assert.equal(JSON.parse(read('badges/hal.json')).message, JSON.parse(read('api/v1/crates/hal.json')).version);
 });
 
-test('_headers: no per-path rule: release pages get exactly the headers of /crates/<name>.html (CSP only, no immutable cache rule)', () => {
-  const h = read('_headers');
-  assert.match(h, /^\/\*\n {2}Content-Security-Policy: [^\n]+\n/, 'the first rule is /*');
-  // /* is the only rule (the README image copies of D-J23 and their rules are gone, D-J28)
-  const paths = h.split('\n').filter((l) => l !== '' && !/^\s/.test(l));
-  assert.deepEqual(paths, ['/*']);
-  assert.doesNotMatch(h, /Cache-Control/i);
+// GitHub Pages sends no custom header (no _headers, no per-path rule): what a page gets is its <meta> CSP, and the cache policy is
+// the host's own for every HTML page. Release pages therefore get exactly what /crates/<name>.html gets: the same CSP tag, no cache directive.
+test('release pages: the same meta CSP as /crates/<name>.html, no per-path rule, no immutable cache directive', () => {
+  assert.equal(existsSync(join(dist, '_headers')), false, 'no _headers (GitHub Pages ignores it)');
+  const cspTag = (html: string) => {
+    const tags = html.match(/<meta http-equiv="Content-Security-Policy"[^>]*>/g) ?? [];
+    assert.equal(tags.length, 1);
+    return tags[0];
+  };
+  const crate = cspTag(read('crates/hal.html'));
+  assert.match(crate, /content="default-src 'self'; /);
+  for (const p of ['crates/hal/0.4.0.html', `crates/hal/${(JSON.parse(read('api/v1/crates/hal.json')) as { version: string }).version}.html`]) {
+    const html = read(p);
+    assert.equal(cspTag(html), crate, p);
+    assert.doesNotMatch(html, /http-equiv="(Cache-Control|Expires|Pragma)"/i, p);
+  }
 });
 
 test('release pages: "Not the latest version" banner with the exact latest link; next link; none on the latest', () => {

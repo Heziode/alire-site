@@ -1,7 +1,8 @@
 // L6: live autocomplete in the HEADER search box of every page, loaded on the first interaction only.
 // Runs on the FIXTURE site (:4323, synthetic zzqa_* crates, D-J14: no live crate named or counted). The oracle is recomputed from the
 // fixture's published index with the island's own grammar code.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

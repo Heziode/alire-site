@@ -2,7 +2,8 @@
 // build): no literal count, no named crate, no assumed presence of a collection, tag or OS value (D-J14). Oracles are
 // recomputed from the published JSON (dist/api/v1/facets.json, meta.json) and from the generated home facts.
 import { compactCount } from '../../src/lib/format.ts';
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import { existsSync, readFileSync } from 'node:fs';
 import { SUB, hydrated, watch } from './helpers';
 import { createIndex } from '../../src/lib/search/grammar.ts';

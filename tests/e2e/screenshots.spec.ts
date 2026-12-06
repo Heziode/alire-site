@@ -1,5 +1,5 @@
 // Visual proof for reviewers. Writes tests/artifacts/*.png (gitignored); asserts only that pages rendered.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { SUB, hydrated } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 900 } });

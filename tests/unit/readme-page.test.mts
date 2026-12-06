@@ -66,6 +66,34 @@ test('chain 1b: no long description -> the rendered README; the frame names its 
   assert.ok(!/acme-widgets/.test(s));
 });
 
+test('F1 (D-J36): a long description that sanitizes to nothing still wins over the README; About shows the short line', async () => {
+  for (const long of ['<script>x</script>', '<style>p{}</style><iframe src="https://e.example"></iframe>']) {
+    const s = section(await page(crate({ long_description: long }), entry(BENIGN_MD)));
+    assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);
+    assert.ok(s.includes('data-long-empty') && s.includes('no displayable content'), s);
+    assert.ok(!s.includes('data-readme') && !s.includes('Fixture Project') && !s.includes('class="prose-md"'), s);
+    assert.ok(s.includes(LINK));
+  }
+  // blank (whitespace only) is NOT a long description: the README is shown
+  assert.match(section(await page(crate({ long_description: '  \n ' }), entry(BENIGN_MD))), /<h2 id="readme"[^>]*>README<\/h2>/);
+});
+
+// F3: the badge images follow SITE_URL at render time; unset (a local or subpath build) leaves the plain links only.
+test('badges: SITE_URL unset -> links only; set -> two images and the snippet', async () => {
+  const saved = process.env.SITE_URL;
+  try {
+    delete process.env.SITE_URL;
+    const off = plain(await page(crate(), null));
+    assert.ok(!off.includes('data-badges') && !off.includes('img.shields.io'));
+    assert.ok(off.includes('>badge</a>') && off.includes('>state badge</a>'));
+    process.env.SITE_URL = 'https://example.github.io/alire/';
+    const on = plain(await page(crate(), null));
+    assert.equal((on.match(/<img data-badge-img /g) ?? []).length, 2);
+    assert.ok(on.includes('data-badge-markdown') && on.includes('https://img.shields.io/endpoint?url=https%3A%2F%2Fexample.github.io%2Falire%2Fbadges%2F'));
+    assert.ok(on.includes('>badge</a>') && on.includes('>state badge</a>'));
+  } finally { if (saved === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved; }
+});
+
 test('chain 2: no README -> the long description under "About"; the link stays', async () => {
   const s = section(await page(crate({ long_description: LONG }), null));
   assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);

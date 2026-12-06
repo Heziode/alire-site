@@ -2,7 +2,8 @@
 // ("Index synced <ISO> (<sha>) · built <ISO>", each in <time datetime data-volatile>); that is what a no-JS reader sees.
 // assets/site.js rewrites both to relative text (absolute kept in title) and shows the staleness banner (36 h amber,
 // 7 d red) measured from the built time in the page (doc 11:347). No fetch is involved.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, watch } from './helpers';
 

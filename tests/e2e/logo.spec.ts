@@ -2,7 +2,8 @@
 // unfolds only at the real top (hysteresis) and always prints as "alire". Two discrete states switched by
 // public/assets/site.js (html.wm-folded) with a CSS transition. No live data is used:
 // the page is made scrollable by the test itself (D-J14).
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import { SUB } from './helpers';
 
 type Win = { __cls: number };

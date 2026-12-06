@@ -1,6 +1,7 @@
 // Static tag pages /tags/<tag>.html (D-J18). Nothing here pins the live index: the tag list, counts and the sample tag
 // come from the build's own api/v1/facets.json.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { refineHref, tagSlug } from '../../src/lib/tags';

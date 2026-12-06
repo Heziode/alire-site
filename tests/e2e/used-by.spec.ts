@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, watch } from './helpers';
 

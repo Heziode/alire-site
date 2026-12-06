@@ -66,10 +66,13 @@ const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
 const licenses = licenseList(c.licenses);
 const latest = c.versions?.[0] ?? null;
 const origin = latest?.origin ?? null;
-const longHtml = c.long_description ? renderMarkdown(c.long_description, pinnedBases(origin)) : null;
+// D-J36: the view is chosen from the SOURCE long-description (non-blank), never from what survives sanitizing: a long-description that sanitizes to nothing
+// still wins over the README (About shows a short line).
+const hasLong = typeof c.long_description === 'string' && c.long_description.trim() !== '';
+const longHtml = hasLong ? renderMarkdown(c.long_description, pinnedBases(origin)) : null;
 // README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
 const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(import.meta.glob('../../generated/readme/*.json', { import: 'default' }), '../../generated/readme/', crate.name, latest?.origin?.commit) : null;
-const aboutView = readmeView(readme, longHtml);
+const aboutView = readmeView(readme, hasLong ? c.long_description : null);
 // D-J37: shields.io badge images + a paste-ready Markdown snippet; null (nothing shown but the links) without SITE_URL
 const badges = crate ? badgeImages(process.env.SITE_URL, c.name) : null;
 const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, c.name, readme.commit) : null;
@@ -128,6 +131,8 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         <h2 id="readme" class="mb-2 text-lg font-bold">{aboutView === 'readme' ? 'README' : 'About'}</h2>
         {aboutView === 'readme' ? (
           <Readme entry={readme!} rawHref={rawHref} />
+        ) : aboutView === 'long' && longHtml!.trim() === '' ? (
+          <p class="text-muted-foreground" data-long-empty>The long description of this crate has no displayable content (markup that is not allowed is removed). The facts on this page are generated from its manifest.</p>
         ) : aboutView === 'long' ? (
           <div class="prose-md" data-user-content set:html={longHtml /* lint-sinks-allow: longHtml is rehype-sanitize output produced in this build (src/lib/markdown.ts) */} />
         ) : (

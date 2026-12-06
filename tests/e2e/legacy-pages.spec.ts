@@ -1,5 +1,5 @@
 // Legacy URL shapes in a browser: /search/ keeps the query, extension-less /crates/<name>, system/toolchain variants.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, hydrated, watch } from './helpers';
 

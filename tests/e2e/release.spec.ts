@@ -1,5 +1,5 @@
 // Release pages, releases.json, Atom feed and state badges, served under the /alire/preview/v2/ subpath.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, ROOT, watch } from './helpers';
 import { emailHits } from '../support/emails.mts';

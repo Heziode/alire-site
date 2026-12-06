@@ -121,8 +121,10 @@ export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string,
   long_html: () => ({}),
   // D-J36: both texts exist: the page shows the long description, the README is not rendered (served like 'benign')
   long_and_readme: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
+  // D-J36: the long description sanitizes to nothing (only a <script>): it still wins over the README
+  long_unrenderable: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
 };
-const LONG_DESCRIPTIONS: Record<string, string> = { long_html: LONG_HTML_MD, long_and_readme: LONG_BOTH };
+const LONG_DESCRIPTIONS: Record<string, string> = { long_html: LONG_HTML_MD, long_and_readme: LONG_BOTH, long_unrenderable: '<script>x</script>' };
 /** D-J37: the public URL the fixture build is told (SITE_URL); the badge e2e expects exactly the shields.io URLs built from it. */
 export const FIXTURE_SITE_URL = 'https://site.fixture.example/preview/';
 export const readmeCrateName = (label: string): string => `fixture_readme_${label}`;

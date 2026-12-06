@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { SUB, hydrated, watch } from './helpers';
 
 test('keyboard-only search walk: / -> type -> ArrowDown x2 -> Enter lands on a spark+embedded crate', async ({ page }) => {

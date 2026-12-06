@@ -1,5 +1,6 @@
 // 11:200-202: /crates.html?page=N, 50 per page, with and without JS (page 2 boundary items).
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, hydrated, watch } from './helpers';
 

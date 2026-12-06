@@ -1,5 +1,6 @@
 // Codex F5: Back/Forward restore query, sort and page from the URL; debounce is cancelled; no write-back loop.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import { SUB, hydrated, watch } from './helpers';
 
 const first = (page: Page) => page.locator('[data-testid="results"] > li a.text-lg').first().innerText();

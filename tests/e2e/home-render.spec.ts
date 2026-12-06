@@ -3,7 +3,8 @@
 // page.setContent for role queries and aria snapshots. The built home only shows whatever the live index holds (the recent
 // list or the collections may be empty on a given day), so the populated AND the empty states of every section are
 // rendered here independently of live data. Literal values are fine: they are fixtures (D-J14).
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
 import { astroRenderer, type AstroRenderer } from '../support/render-astro.mts';
 

@@ -2,15 +2,13 @@
 // The fixture build is told FIXTURE_SITE_URL; the main build (ROOT) is not, so its pages keep only the plain links. A synthetic crate
 // is used on the fixture site, an arbitrary crate (first of the generated data, none named) on the main one (D-J14). Nothing reaches
 // the real shields.io: tests/e2e/base.ts answers it.
-import { readFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './base';
-import { FIX, ROOT, watch } from './helpers';
+import { FIX, watch } from './helpers';
 import { FIXTURE_SITE_URL, readmeCrateName } from '../fixtures/external/routes.mts';
 
 const crate = readmeCrateName('not_found');
-const mainCrate = (JSON.parse(readFileSync('src/generated/crates.json', 'utf8')) as { name: string }[])[0]!.name;
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const shields = (json: string) => `https://img.shields.io/endpoint?url=${encodeURIComponent(`${FIXTURE_SITE_URL}${json}`)}`;
 
@@ -45,13 +43,7 @@ test('badge images: exact src, alt, lazy/async/no-referrer, loaded and visible; 
   w.assertClean();
 });
 
-test('without a public URL the page keeps the plain links and shows no badge image and no snippet', async ({ page }) => {
-  await page.goto(`${ROOT}crates/${mainCrate}.html`);
-  await expect(page.locator('[data-badges]')).toHaveCount(0);
-  await expect(page.locator('img[src*="img.shields.io"]')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'badge', exact: true })).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'state badge' })).toHaveCount(1);
-});
+// The no-SITE_URL case is a unit test (tests/unit/readme-page.test.mts): it must not depend on how the main build was configured.
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe, ${scheme}`, () => {

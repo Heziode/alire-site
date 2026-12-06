@@ -57,7 +57,7 @@ test('data step: each README scenario ends in exactly its status (rendered or on
   const expected: Record<string, string> = {
     benign: 'rendered', hostile: 'rendered', text_only: 'rendered', too_large: 'too_large', not_found: 'not_found', symlink: 'not_found',
     fetch_failed: 'fetch_failed', cross_host_redirect: 'fetch_failed', nested: 'sanitizer_rejected', link_only_override: 'link_only',
-    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered', long_html: 'not_found', long_and_readme: 'rendered',
+    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered', long_html: 'not_found', long_and_readme: 'rendered', long_unrenderable: 'rendered',
   };
   for (const [label, st] of Object.entries(expected)) expect(status.crates[byLabel(label)]!.status, label).toBe(st);
   expect(status.render).toBe(true);
@@ -356,6 +356,16 @@ test('long description AND README: the page shows the long description under Abo
   expect(await page.locator('a[href*="readme-md/"]').count()).toBe(0);
   await expect(page.getByRole('link', { name: /README at pinned commit/ })).toHaveCount(1);
   w.assertClean();
+});
+
+test('long description that sanitizes to nothing still wins over the README (D-J36): About with the short line, no README', async ({ page }) => {
+  const c = byLabel('long_unrenderable');
+  expect(status.crates[c]!.status).toBe('rendered');
+  await page.goto(url(c));
+  await expect(page.locator('section[aria-labelledby="readme"] h2')).toHaveText('About');
+  await expect(page.locator('[data-long-empty]')).toContainText('no displayable content');
+  await expect(page.locator('[data-readme], [data-readme-frame]')).toHaveCount(0);
+  expect(await page.content()).not.toContain('Fixture Project');
 });
 
 test('README only (no long description): the crate page shows the README in its frame', async ({ page }) => {

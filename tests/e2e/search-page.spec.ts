@@ -1,5 +1,6 @@
 // Dedicated search page (/search.html): facets, extended grammar, no-JS, header form, history, a11y, JS budget.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { gzipSync } from 'node:zlib';
 import { SUB, ROOT, hydrated, sparkEmbeddedCount, watch } from './helpers';

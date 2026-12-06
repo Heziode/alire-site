@@ -30,7 +30,12 @@ url=${ALR_DOWNLOAD_URL:-"https://github.com/alire-project/alire/releases/downloa
 zip="$dir/alr-${ALR_VERSION}.zip"
 dest="$dir/alr-${ALR_VERSION}"
 
-if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$zip" "$url"; then
+# Bounded: a server that accepts and stalls ends as a download failure (curl exit 28 -> 3), never a job-long hang.
+# Worst case about 15 min: 3 attempts of at most 300 s each (--retry-max-time stops new retries after 600 s).
+# Any curl error is a download failure, even after partial bytes: the partial file is deleted here and is never unzipped or
+# executed, so it carries no integrity risk; and whoever can make curl fail can already cause an outage, which degrades the docs.
+if ! curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 \
+    --connect-timeout 20 --max-time 300 --retry 2 --retry-connrefused --retry-max-time 600 -o "$zip" "$url"; then
   rm -f "$zip"
   echo "install-alr: download failed: $url (continuing without alr is the caller's choice)" >&2
   exit 3

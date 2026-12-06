@@ -12,12 +12,16 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** Fake bin dir: uname answers like a GitHub runner; curl either fails (download error) or writes bytes that are not the pinned zip. */
-function fakes(curl: 'fail' | 'garbage') {
+function fakes(curl: 'fail' | 'timeout' | 'garbage') {
   const bin = mkdtempSync(join(tmpdir(), 'install-alr-bin-'));
   writeFileSync(join(bin, 'uname'), '#!/bin/sh\necho "Linux x86_64"\n');
-  writeFileSync(join(bin, 'curl'), curl === 'fail'
-    ? '#!/bin/sh\necho "curl: (6) Could not resolve host" >&2\nexit 6\n'
-    : '#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out=$2; shift; fi; shift; done\nprintf "not the alr zip" > "$out"\n');
+  const out = 'out=""\nwhile [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out=$2; shift; fi; shift; done\n';
+  writeFileSync(join(bin, 'curl'), {
+    fail: '#!/bin/sh\necho "curl: (6) Could not resolve host" >&2\nexit 6\n',
+    // a stalled transfer: partial bytes written, then curl's timeout error (28)
+    timeout: `#!/bin/sh\n${out}printf "PK partial" > "$out"\necho "curl: (28) Operation timed out" >&2\nexit 28\n`,
+    garbage: `#!/bin/sh\n${out}printf "not the alr zip" > "$out"\n`,
+  }[curl]);
   for (const f of ['uname', 'curl']) chmodSync(join(bin, f), 0o755);
   return bin;
 }
@@ -28,7 +32,7 @@ function run(cmd: string[], bin: string, env: Record<string, string> = {}) {
 }
 
 test('install-alr.sh: download failure = exit 3, nothing printed, nothing left; checksum mismatch = exit 1 (fatal), nothing unpacked; usage = 2', () => {
-  for (const [kind, code, msg] of [['fail', 3, /download failed/], ['garbage', 1, /CHECKSUM MISMATCH/]] as const) {
+  for (const [kind, code, msg] of [['fail', 3, /download failed/], ['timeout', 3, /download failed/], ['garbage', 1, /CHECKSUM MISMATCH/]] as const) {
     const bin = fakes(kind);
     const dir = mkdtempSync(join(tmpdir(), 'install-alr-dir-'));
     try {
@@ -40,6 +44,15 @@ test('install-alr.sh: download failure = exit 3, nothing printed, nothing left; 
     } finally { rmSync(bin, { recursive: true, force: true }); rmSync(dir, { recursive: true, force: true }); }
   }
   assert.equal(run(['bash', 'scripts/install-alr.sh'], '/nonexistent').status, 2);
+});
+
+test('install-alr.sh: the real curl call is bounded (connect and total timeouts, bounded retries), fails on HTTP errors, https only', () => {
+  const src = readFileSync(join(root, 'scripts/install-alr.sh'), 'utf8');
+  const call = /^if ! curl ((?:.*\\\n)*.*)$/m.exec(src)?.[1]?.replace(/\\\n\s*/g, ' ') ?? '';
+  for (const flag of ['--fail', "--proto '=https'", "--proto-redir '=https'", '--connect-timeout 20', '--max-time 300', '--retry 2', '--retry-max-time 600']) {
+    assert.ok(call.includes(flag), `${flag} in: ${call}`);
+  }
+  assert.equal((src.match(/^\s*(if ! )?curl /gm) ?? []).length, 1, 'one curl call');
 });
 
 /** The exact `run: |` block of the "Install alr" step of build.yml. */

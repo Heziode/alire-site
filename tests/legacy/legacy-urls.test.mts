@@ -6,15 +6,18 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeVolatile } from '../support/volatile.mjs';
 import { emailHits } from '../support/emails.mts';
+import { injectMetaCsp } from '../../scripts/write-headers.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
 const index = JSON.parse(readFileSync(join(dist, 'api/v1/index.json'), 'utf8')) as { crates: { name: string }[] };
 const names = index.crates.map((c) => c.name);
-// write-headers.mjs injects our own meta CSP (marker data-alire-csp, covered by tests/unit/meta-csp.test.mts) into every
-// page, stubs included; its img-src lists https:// hosts. Stub checks look at the stub itself, so only that exact
-// generated tag is removed: any other absolute URL or script still fails.
-const withoutMetaCsp = (html: string) => html.replace(/<meta http-equiv="Content-Security-Policy" data-alire-csp content="[^"]*">/, '');
+// write-headers.mjs injects our own meta CSP into every page, stubs included; its img-src lists https:// hosts. Stub checks look at
+// the stub itself, so exactly ONE string is removed: the tag rebuilt here from the policy of dist/_headers (checked by its own tests)
+// through the same injectMetaCsp(). Any other tag (a different, weakened or extended policy) stays and fails the stub checks.
+const headerCsp = /Content-Security-Policy:\s*(.+)/.exec(readFileSync(join(dist, '_headers'), 'utf8'))?.[1] ?? '';
+const expectedMetaCsp = injectMetaCsp('<head>', headerCsp).slice('<head>'.length);
+const withoutMetaCsp = (html: string) => html.replace(expectedMetaCsp, () => '');
 
 function* walk(dir: string): Generator<string> {
   for (const e of readdirSync(dir)) {

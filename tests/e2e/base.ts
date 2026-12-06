@@ -28,6 +28,13 @@ const isNonLocal = (url: string): boolean => {
 const unstubbed: string[] = []; // non-local requests the guard refused (route abort, or the request API)
 const seen: Request[] = []; // every non-local request the browser issued
 const answered = new WeakSet<Request>(); // the ones the guard route handled (fulfilled with a stub, or aborted and recorded above)
+// Seen but not yet settled (no guard answer, not failed, not finished). A test that ends right after navigating to a page with
+// badge images used to close the page while those requests were still queued for routing: no answer, no response, no failure,
+// nothing left the machine, yet they counted as "bypassed" (header-search H1: 18/30 on Linux). `settle` below waits for them.
+const pending = new Set<Request>();
+let lastNonLocalAt = 0; // when the browser last issued a non-local request
+const SETTLE_MS = 5000; // upper bound of the wait
+const QUIET_MS = 300; // no new non-local request for this long, and none pending
 
 function guardRequestApi(api: APIRequestContext) {
   // get/post/fetch of APIRequestContext and Route.fetch all go through _innerFetch (playwright-core client); guard.spec.ts proves it still does.
@@ -41,10 +48,13 @@ function guardRequestApi(api: APIRequestContext) {
 }
 
 async function guard(ctx: BrowserContext) {
-  ctx.on('request', (req) => { if (isNonLocal(req.url())) seen.push(req); });
+  ctx.on('request', (req) => { if (isNonLocal(req.url())) { seen.push(req); pending.add(req); lastNonLocalAt = Date.now(); } });
+  ctx.on('requestfailed', (req) => pending.delete(req));
+  ctx.on('requestfinished', (req) => pending.delete(req));
   await ctx.route((u) => !isLocal(u), (route) => {
     const req = route.request();
     answered.add(req);
+    pending.delete(req);
     const url = req.url();
     const host = new URL(url).hostname;
     const forgeImage = req.resourceType() === 'image' && (isImageHostAllowed(host) || host === 'raw.githubusercontent.com');
@@ -55,7 +65,7 @@ async function guard(ctx: BrowserContext) {
   guardRequestApi(ctx.request);
 }
 
-export const test = base.extend<{ noRealNetwork: void }, { browser: Browser }>({
+export const test = base.extend<{ noRealNetwork: void; settle: void }, { browser: Browser }>({
   browser: [async ({ browser }, use) => {
     const original = browser.newContext.bind(browser);
     browser.newContext = (async (options?: Parameters<typeof original>[0]) => { const ctx = await original(options); await guard(ctx); return ctx; }) as typeof browser.newContext;
@@ -67,10 +77,25 @@ export const test = base.extend<{ noRealNetwork: void }, { browser: Browser }>({
   noRealNetwork: [async ({}, use) => {
     unstubbed.length = 0;
     seen.length = 0;
+    pending.clear();
     await use();
     const bypassed = seen.filter((r) => !answered.has(r)).map((r) => r.url());
     expect({ unstubbed, bypassed }, 'no-real-network guard: requests to a real host that no stub answers (unstubbed), or answered by a route that bypassed the guard (bypassed)')
       .toEqual({ unstubbed: [], bypassed: [] });
+  }, { auto: true }],
+  // Depends on `page`, so it is torn down BEFORE the page closes. A test that ends right after a navigation leaves a document that
+  // has not even parsed its <img> yet: its badge requests would be issued while the page closes and stay queued for routing forever.
+  // So: wait for every open page of the context to reach `networkidle`, then for QUIET_MS with no new non-local request and none pending
+  // (bounded by SETTLE_MS). It never marks anything as answered: a request a spec's own route let through still has no guard answer
+  // and noRealNetwork still reports it as "bypassed".
+  settle: [async ({ page }, use) => {
+    await use();
+    const deadline = Date.now() + SETTLE_MS;
+    for (const p of page.context().pages()) {
+      // 'networkidle', not 'load': lazy images may start after load (measured: 'load' alone still failed ~1/75 on Linux)
+      await p.waitForLoadState('networkidle', { timeout: Math.max(1, deadline - Date.now()) }).catch(() => {});
+    }
+    while (Date.now() < deadline && (pending.size > 0 || Date.now() - lastNonLocalAt < QUIET_MS)) await new Promise((r) => setTimeout(r, 20));
   }, { auto: true }],
 });
 export { expect };

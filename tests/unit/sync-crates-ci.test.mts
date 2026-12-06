@@ -33,7 +33,10 @@ const LIVE_ROW = 'Results branch of alire-crates-ci as of the sync of this build
 const NONE_ROW = 'Unavailable: this build has no successful sync of the results branch of alire-crates-ci and no earlier copy exists; pages show no CI data';
 const CHECKED = '2026-01-07T00:00:00Z';
 
-test('sync-crates-ci.sh: clone (sparse, no logs), marker = committer date, update; a failed sync is never a sync, whatever the tree holds', { skip: process.getuid?.() === 0 ? 'root ignores directory permissions (the N1 chmod 0555 step cannot fail; e.g. an `act` container); runs on GitHub runners' : false }, () => {
+test('sync-crates-ci.sh: clone (sparse, no logs), marker = committer date, update; a failed sync is never a sync, whatever the tree holds', (t) => {
+  // Root ignores directory permissions (e.g. an `act` container): only the N1 step, which needs chmod 0555 to make the sync fail, is
+  // skipped then; every other step runs. Without N1 the tree stays at the previous head, which is what the later steps expect anyway.
+  const asRoot = process.getuid?.() === 0;
   const root = mkdtempSync(join(tmpdir(), 'sync-ci-'));
   try {
     const remote = join(root, 'remote');
@@ -68,6 +71,8 @@ test('sync-crates-ci.sh: clone (sparse, no logs), marker = committer date, updat
     assert.equal(loadCrateCi({ dir, syncOutcome: outcome(b), cachePath }).snapshot!.records[0]!.status, 'failing');
     const goodMarker = readFileSync(join(dir, SNAPSHOT_MARKER), 'utf8');
 
+    if (asRoot) t.diagnostic('N1 skipped: running as root, chmod 0555 cannot make the sync fail');
+    else {
     // N1: the marker cannot be removed (checkout dir readable, not writable): the script fails at once, the OLD tree keeps its MATCHING
     // marker (treeMismatch finds nothing wrong), and still the build does not call it a sync: last good copy, exact reason and texts
     commit(remote, '2026-01-07T00:00:00+00:00', { [YAML]: result('unavailable') });
@@ -86,6 +91,7 @@ test('sync-crates-ci.sh: clone (sparse, no logs), marker = committer date, updat
     const c2 = loadCrateCi({ dir, syncOutcome: outcome(c), cachePath: null });
     assert.deepEqual([c2.source, c2.reason, c2.snapshot], ['none', FAILED, null]);
     assert.equal(crateCiRow({ source: c2.source, snapshot_at: null }, CHECKED).state, NONE_ROW);
+    } // end N1
     // the same tree, no sync step at all (a local `npm run build`): never a sync either
     const local = loadCrateCi({ dir, syncOutcome: undefined, cachePath });
     assert.deepEqual([local.source, local.reason], ['cache', 'no sync outcome for this build (CRATE_CI_SYNC is not set: no sync step ran before it)']);

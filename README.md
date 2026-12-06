@@ -1,0 +1,123 @@
+# Alire site
+
+Static site for [Alire](https://alire.ada.dev), the package manager for Ada and SPARK. It is a rewrite of the legacy
+alire.ada.dev site and keeps its public URLs stable.
+
+**Status: community preview. This is not the official Alire site.** Nothing here has replaced alire.ada.dev yet.
+
+Data comes from three upstream repositories, read at build time:
+
+- crate index: [alire-project/alire-index](https://github.com/alire-project/alire-index)
+- crate CI results: [alire-project/alire-crates-ci](https://github.com/alire-project/alire-crates-ci) (`results` branch)
+- user documentation: [alire-project/alire](https://github.com/alire-project/alire)
+
+## Features
+
+- Crate pages with the crate README, or the long description when there is no README. The HTML is sanitized, images are
+  only referenced from the forge (never copied), code is highlighted with shiki, licenses are parsed as SPDX expressions,
+  dates are shown relative, and shields.io badges are shown when `SITE_URL` is set.
+- Search with autocomplete (MiniSearch). It is a Svelte island loaded on demand, so crate pages ship no framework JS.
+- Tags, a status page (index and crate-CI freshness, degraded features), an install page, a pending-crates page
+  and the Alire documentation under `/docs/`.
+- Legacy URL compatibility: `/crates/<name>.html`, `/crates.html` and `/badges/<crate>.json` (byte-compatible with the old site).
+- JSON API under `/api/v1/` (`index.json`, `meta.json`, `tags.json`, `stats.json`, `crates/<name>.json`, ...).
+  The layout is described in [docs/data-model.md](docs/data-model.md).
+
+## Stack
+
+| Part | Version |
+| --- | --- |
+| Node.js | 24 or later (`engines`, CI uses 24) |
+| Astro (static output) | 7.4.14 |
+| Svelte | 5.60.2 |
+| Tailwind CSS | 4.3.5 |
+| MiniSearch | 7.2.0 |
+| shiki | 4.6.0 |
+| TypeScript | 6.0.3 |
+| Playwright (tests) | 1.65.2 |
+
+## Quick start
+
+Prerequisites: Node.js 24+, npm and git. The data scripts are bash scripts.
+
+The build reads its inputs from `../.cache` (the directory next to this checkout). Fill it first:
+
+```sh
+npm ci
+mkdir -p ../.cache
+scripts/sync-index.sh ../.cache/alire-index stable-1.4.0   # full-history clone of the index branch
+scripts/sync-docs.sh ../.cache/alire-docs                  # alire docs, branch DOC_BRANCH (default release/2.1)
+scripts/sync-crates-ci.sh ../.cache/alire-crates-ci        # optional: crate-CI results (shallow, sparse)
+npm run build                                              # data, astro build, stubs, headers -> dist/
+npm run preview                                            # serves dist/ (astro preview)
+```
+
+`npm run build` runs `npm run data` first (`scripts/build-data.mts`, then `scripts/build-docs.mts`).
+READMEs and other external inputs are fetched from the network during that step and cached in `../.cache/external`.
+
+Environment variables:
+
+| Variable | Effect |
+| --- | --- |
+| `SITE_URL` | Public URL of the site (https, with a trailing slash). Enables the badge images and snippets on crate pages. Unset: plain links only. An invalid value fails the build. See RUNBOOK 7b. |
+| `CRATE_CI_SYNC` | Outcome of the crate-CI sync (`success`, `failure`, ...). Only `success` makes the build read `../.cache/alire-crates-ci`; unset means last good cached copy, or no CI data. CI sets it from the sync step. |
+| `README_FETCH_MAX` | Maximum number of READMEs fetched per build (default 300). `README_FETCH_DELAY_MS` sets the delay between requests (default 1000). |
+| `GH_TOKEN` | Optional. Sent to api.github.com to raise the rate limit for the pending-PR snapshot. The build works without it. |
+| `ALIRE_INDEX_DIR`, `ALIRE_DOCS_DIR`, `ALIRE_CRATES_CI_DIR`, `ALIRE_CACHE_DIR` | Override the `../.cache/...` locations. |
+| `DOC_BRANCH`, `DOC_REPO_URL`, `ALR_BIN` | Read by `scripts/sync-docs.sh`. Without `alr` installed the settings built-ins are skipped and recorded. |
+
+## Tests and gates
+
+| Command | What it proves |
+| --- | --- |
+| `npm run test:unit` | Unit tests (`tests/unit`): parsers, renderers, sanitizer, ops scripts with mocked network. |
+| `npm run test:legacy` | The legacy URL contract: every URL in `tests/legacy-urls.txt` still resolves (needs a build). |
+| `npm run lint:dist` | Linters on `dist`, `public` and `src`: dates, wording claims, third-party requests, unsafe sinks. Run after a build. |
+| `npm run test:e2e` | Playwright end-to-end tests on the built site (first runs `scripts/build-fixture.mjs`). |
+| `npm run test:determinism` | Two builds of the same commit are byte-identical, except the build clock. Needs a clean working tree. |
+| `npm run audit:lighthouse` | Opt-in Lighthouse accessibility audit (score of 90 or more, light and dark). Not part of `test:gates`. |
+| `npm run test:gates` | `test:unit`, `test:legacy`, `lint:dist`, `test:determinism` and `test:e2e` in a row. This is what `ci.yml` runs. |
+
+Browser tests for first-time setup need `npx playwright install chromium`. Lighthouse needs `npm run audit:lighthouse:install` once.
+
+The e2e tests use synthetic fixture crates (`tests/fixtures`, `.fixture-build/`) and never the real network:
+`tests/e2e/base.ts` aborts and fails any non-local browser request, and `tests/e2e-guard` proves the guard cannot be bypassed.
+Specs must import `test` from `tests/e2e/base.ts`, not from `@playwright/test`.
+
+## Deployment
+
+GitHub Actions in `.github/workflows/`:
+
+- `ci.yml`: on every push and pull request, builds against a pinned index (`stable-1.4.0`) and runs `npm run test:gates`.
+- `build.yml`: every 3 hours, on manual dispatch and on push to `main`. Jobs: `fetch` (sync the index, decide whether to deploy),
+  `build` (docs and crate-CI sync, `npm run build`, unit tests, `lint:dist`, size budget), `deploy` (GitHub Pages),
+  `snapshot` (commit `meta.json` and state to the `data` branch), `report` (degraded-feature issues) and `alert` (failure issue).
+- `watchdog.yml`: hourly check of the live site.
+- `deploy-incident.yml`: manual incident page.
+
+Operations are in [RUNBOOK.md](RUNBOOK.md): incident procedure (section 5), cut-over checklist (section 6) and the SITE_URL
+setting (7b). Publishing a preview on GitHub Pages is RUNBOOK section 7c, which lives on the `preview` branch of this repository.
+
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+| `src/` | Astro pages, layouts, components, Svelte islands, `lib/` helpers, integrations |
+| `scripts/` | Data generation (`build-data.mts`, `build-docs.mts`), sync scripts, post-build steps, `ops/` workflow helpers |
+| `config/` | `ops.toml`, `thresholds.toml` (README switches, limits), `tombstones.toml` |
+| `data/` | `collections.toml`: curated home page collections, editable by pull request |
+| `public/` | Static assets; `api/`, `badges/`, `feeds/` and others are generated by the build |
+| `tools/` | Linters behind `npm run lint:dist` |
+| `tests/` | `unit`, `legacy`, `e2e`, `e2e-guard`, `fixtures`, `support` |
+| `docs/` | `data-model.md`: records and endpoints |
+| `incident/` | Sources of the static incident page |
+| `.github/workflows/` | Pipelines described above |
+
+## Contributing
+
+Questions, bug reports and suggestions are welcome as issues on this repository. Pull requests should keep
+`npm run test:gates` green.
+
+## License
+
+To be decided. No license file is present, so no license is granted yet.

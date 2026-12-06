@@ -43,6 +43,8 @@ export interface ReleaseRecord {
   diff: DiffView | null;
   description: string | null;
   licenses: string | null;
+  /** The manifest's own entries (a TOML list element each, a scalar one entry): page data only, not in the API JSON. */
+  licenses_list: string[];
   tags: string[];
   maintainers: Maintainer[];
   maintainers_logins: string[];
@@ -111,6 +113,7 @@ export function buildReleases(manifests: Manifest[], dates: Map<string, string>,
         diff: prev ? toView(diffManifests(redactPeople(prev.data, warn), redactPeople(d, warn)), PEOPLE_KEYS) : null,
         description: str(d.description),
         licenses: Array.isArray(lic) ? lic.join(', ') : lic ? String(lic) : null,
+        licenses_list: Array.isArray(lic) ? lic.map(String) : lic ? [String(lic)] : [],
         tags: strs(d.tags),
         maintainers: strs(d.maintainers).map((x) => parseMaintainer(x, warn)),
         maintainers_logins: strs(d['maintainers-logins']),

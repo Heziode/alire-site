@@ -38,5 +38,6 @@ test('WITH exception inside parentheses: license and exception linked, parenthes
     [['GPL-3.0-or-later', SPDX('GPL-3.0-or-later')], ['GCC-exception-3.1', SPDX('GCC-exception-3.1')], ['MIT', CAL('mit')]], ['WITH', 'OR']));
 test('LicenseRef-*: text, no link', async ({ page }) => check(page, 'ref', 'LicenseRef-Proprietary', [], []));
 test('legacy non-SPDX string: plain text, no link', async ({ page }) => check(page, 'legacy', 'GPL 3.0', [], []));
+test('scalar string with a comma: one invalid entry, plain text, not split', async ({ page }) => check(page, 'comma', 'MIT, Apache-2.0', [], []));
 test('list "MIT, GPL 3.0": the valid entry linked, the legacy one plain', async ({ page }) =>
   check(page, 'list', 'MIT, GPL 3.0', [['MIT', CAL('mit')]], []));

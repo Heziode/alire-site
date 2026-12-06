@@ -51,8 +51,22 @@
   // ---- Relative dates (D-J33): every <time data-relative> from components/Time.astro ----
   // The build emits the ABSOLUTE date (deterministic, D15) with its UTC instant in `title`; here the visible text becomes
   // "3 days ago" (English, Intl.RelativeTimeFormat) and the title is kept. No Intl or an unparsable datetime: untouched.
-  var DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-  var WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/; // the index's git dates (2024-10-24T16:48:08+02:00)
+  // A day (2026-12-05), a UTC instant (…T10:00:00Z) or an instant with an offset (2024-10-24T16:48:08+02:00, the index's git
+  // dates). Calendar fields are checked by a round trip (Date.UTC normalises 2026-02-30 to March 2, so the fields must come
+  // back unchanged), like src/lib/dates.ts isIsoSeconds/utcTitle; NaN (element left untouched) for anything else.
+  var INSTANT = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:Z|([+-])(\d{2}):(\d{2})))?$/;
+  function instant(v) {
+    var m = typeof v === 'string' ? INSTANT.exec(v) : null;
+    if (!m) return NaN;
+    var y = +m[1], mo = +m[2], d = +m[3], h = +(m[4] || 0), mi = +(m[5] || 0), se = +(m[6] || 0);
+    var local = Date.UTC(y, mo - 1, d, h, mi, se);
+    var c = new Date(local);
+    if (c.getUTCFullYear() !== y || c.getUTCMonth() !== mo - 1 || c.getUTCDate() !== d || c.getUTCHours() !== h || c.getUTCMinutes() !== mi || c.getUTCSeconds() !== se) return NaN;
+    if (m[7] === undefined) return local;
+    var oh = +m[8], om = +m[9];
+    if (oh > 23 || om > 59) return NaN;
+    return local - (m[7] === '-' ? -1 : 1) * (oh * 60 + om) * 60000;
+  }
   var MONTH = 30.4375 * DAY;
   var RTF = typeof Intl !== 'undefined' && Intl.RelativeTimeFormat ? new Intl.RelativeTimeFormat('en', { numeric: 'always' }) : null;
   function relPhrase(ms) {
@@ -71,8 +85,7 @@
     if (!RTF) return;
     var now = Date.now();
     document.querySelectorAll('time[data-relative]').forEach(function (t) {
-      var iso = t.getAttribute('datetime');
-      var ms = DATE_ONLY.test(iso || '') ? Date.parse(iso + 'T00:00:00Z') : WITH_OFFSET.test(iso || '') ? Date.parse(iso) : stamp(iso);
+      var ms = instant(t.getAttribute('datetime'));
       if (isNaN(ms)) return;
       t.textContent = relPhrase(now - ms);
     });

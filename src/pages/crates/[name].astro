@@ -12,6 +12,7 @@ import { chipHref, tagPageSet } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
 import Parts from '../../components/crate/Parts.astro';
 import License from '../../components/crate/License.astro';
+import { licenseList } from '../../lib/license';
 import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
 import SystemPackages from '../../components/crate/SystemPackages.astro';
 import Toolchain from '../../components/crate/Toolchain.astro';
@@ -60,7 +61,7 @@ if (crate) {
   usedBy = u;
 }
 const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
-const licenses = Array.isArray(c.licenses) ? c.licenses.join(', ') : c.licenses ? String(c.licenses) : null;
+const licenses = licenseList(c.licenses);
 const latest = c.versions?.[0] ?? null;
 const origin = latest?.origin ?? null;
 const longHtml = c.long_description ? renderMarkdown(c.long_description) : null;
@@ -96,7 +97,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           {c.name}
           {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
           <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-crate-type>{typeLabel}</span>
-          {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><License text={licenses} /></span>}
+          {licenses.length > 0 && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><License entries={licenses} /></span>}
           {c.uses_spark_declared && <a class="rounded border border-border px-2 py-0.5 text-sm font-medium hover:border-primary" data-spark href={`${r}search.html?q=is%3Aspark-declared`}>Uses SPARK (declared)</a>}
         </h1>
         {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
@@ -177,7 +178,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
 
     <aside aria-label="Crate facts" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License text={licenses} /></dd></div>}
+        {licenses.length > 0 && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
         <div>
           <dt class="text-muted-foreground">Last updated</dt>
           <dd class="freshness">{c.last_modified

@@ -164,6 +164,7 @@ export const LICENSE_CRATES: Record<string, string> = {
   ref: '"LicenseRef-Proprietary"',
   legacy: '"GPL 3.0"',
   list: '["MIT", "GPL 3.0"]',
+  comma: '"MIT, Apache-2.0"', // a scalar containing a comma is one (invalid) entry, never a list
 };
 export const licenseCrateName = (k: string): string => `${LICENSE_PREFIX}_${k}`;
 export function licenseManifests() {

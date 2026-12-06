@@ -54,12 +54,18 @@ test('date-only datetime is read as the UTC day', () => {
   assert.equal(run('2026-12-03').el.textContent, '3 days ago'); // 12-03T00:00Z to 12-06T12:00Z = 3.5 days
 });
 
+test('leap day is a real day', () => {
+  assert.equal(run('2024-02-29').el.textContent, '2 years ago');
+});
+
 test('offset instant (the git dates of the index) is read as that instant', () => {
   assert.equal(run('2026-12-03T13:00:00+01:00').el.textContent, '3 days ago'); // = 12-03T12:00Z
   assert.equal(run('2026-12-06T11:00:00-01:00').el.textContent, 'just now'); // = 12-06T12:00Z
 });
 
 test('invalid datetime: the absolute text is left untouched; unmarked <time> never changes', () => {
-  for (const bad of ['', 'soon', '2026-12-05T10:00:00.5Z', '2026-12-05T10:00:00+24:00', '2026-13-45']) assert.equal(run(bad).el.textContent, 'ABS', bad);
+  for (const bad of ['', 'soon', '2026-12-05T10:00:00.5Z', '2026-12-05T10:00:00+24:00', '2026-12-05T10:00:00+01:60', '2026-13-45',
+    // calendar-impossible: Date.parse/Date.UTC would normalise these to another instant (2026-02-30 -> March 2)
+    '2026-02-30', '2025-02-29', '2026-04-31', '2026-02-30T10:00:00Z', '2026-02-30T10:00:00+01:00', '2026-12-05T24:00:00Z', '2026-12-05T10:60:00Z', '2026-12-05T10:00:60Z', '2026-00-10']) assert.equal(run(bad).el.textContent, 'ABS', bad);
   assert.equal(run('2026-12-05T12:00:00Z').other.textContent, 'ABS');
 });

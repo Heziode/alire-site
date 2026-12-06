@@ -124,7 +124,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
 
     <aside aria-label="Release facts" class="min-w-0">
       <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {rel.licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License text={rel.licenses} /></dd></div>}
+        {rel.licenses_list.length > 0 && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License entries={rel.licenses_list} /></dd></div>}
         {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
         {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
         {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)

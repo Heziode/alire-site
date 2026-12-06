@@ -50,7 +50,11 @@ export function licenseTokens(expr: string | null | undefined): LicenseToken[] |
   return out;
 }
 
-/** A manifest `licenses` value is a list joined by ", " (scripts/lib/releases.mts, model.mts): one SPDX expression per entry. */
-export function licenseEntries(value: string | null | undefined): string[] {
-  return typeof value === 'string' ? value.split(/,\s*/).filter((s) => s !== '') : [];
+/**
+ * The entries of a manifest `licenses` value, boundaries as in the manifest: a TOML list gives one entry per element, a scalar
+ * string is ONE entry (so "MIT, Apache-2.0", invalid SPDX, stays one invalid entry and is shown as plain text, never split).
+ */
+export function licenseList(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
+  return raw.map((v) => String(v)).filter((s) => s.trim() !== '');
 }

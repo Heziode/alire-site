@@ -1,7 +1,7 @@
 // Build-time SPDX license tokens (src/lib/license.ts): exact results for each branch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { licenseEntries, licenseHref, licenseTokens } from '../../src/lib/license.ts';
+import { licenseList, licenseHref, licenseTokens } from '../../src/lib/license.ts';
 
 const CAL = (id: string) => `https://choosealicense.com/licenses/${id}`;
 
@@ -47,9 +47,11 @@ test('empty or missing give null', () => {
   for (const v of ['', '   ', null, undefined]) assert.equal(licenseTokens(v), null, String(v));
 });
 
-test('licenseEntries: the ", "-joined manifest list, one expression per entry', () => {
-  assert.deepEqual(licenseEntries('MIT, GPL 3.0'), ['MIT', 'GPL 3.0']);
-  assert.deepEqual(licenseEntries('MIT OR Apache-2.0'), ['MIT OR Apache-2.0']);
-  assert.deepEqual(licenseEntries(''), []);
-  assert.deepEqual(licenseEntries(null), []);
+test('licenseList: list boundaries kept, a scalar is one entry (even with a comma), empty/missing give none', () => {
+  assert.deepEqual(licenseList(['MIT', 'GPL 3.0']), ['MIT', 'GPL 3.0']);
+  assert.deepEqual(licenseList('MIT OR Apache-2.0'), ['MIT OR Apache-2.0']);
+  assert.deepEqual(licenseList('MIT, Apache-2.0'), ['MIT, Apache-2.0']);
+  assert.equal(licenseTokens('MIT, Apache-2.0'), null);
+  for (const v of ['', '  ', null, undefined, []]) assert.deepEqual(licenseList(v), [], String(v));
+  assert.deepEqual(licenseList(['MIT', '']), ['MIT']);
 });

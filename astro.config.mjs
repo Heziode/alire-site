@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import docsIndex from './src/integrations/docs-index.mjs';
 import relativeUrls from './src/integrations/relative-urls.mjs';
+import headerSearch from './src/integrations/header-search.mjs';
 
 // Static output; legacy URL contract: /crates/<name>.html (build.format 'file').
 export default defineConfig({
@@ -11,7 +12,7 @@ export default defineConfig({
   outDir: './dist',
   trailingSlash: 'never',
   build: { format: 'file' },
-  integrations: [svelte(), docsIndex(), relativeUrls()],
+  integrations: [svelte(), docsIndex(), headerSearch(), relativeUrls()],
   vite: {
     plugins: [tailwindcss()],
     resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },

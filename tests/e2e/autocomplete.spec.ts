@@ -21,7 +21,8 @@ const pages = [
   { name: 'search page', path: 'search.html', compact: false },
 ];
 
-const box = (page: Page) => page.getByRole('combobox', { name: 'Search crates' });
+// exact: once the header box has been used (it upgrades on first interaction) it is a second combobox named 'Search crates (header)'.
+const box = (page: Page) => page.getByRole('combobox', { name: 'Search crates', exact: true });
 const list = (page: Page) => page.getByRole('listbox', { name: 'Crate suggestions' });
 const options = (page: Page) => list(page).getByRole('option');
 const names = (page: Page) => options(page).locator('span.font-medium').allInnerTexts();

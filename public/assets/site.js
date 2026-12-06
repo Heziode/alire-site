@@ -71,12 +71,35 @@
     banner.hidden = false;
   })();
 
-  // ---- "/" focuses the header search (the /crates island handles its own shortcut) ----
+  // ---- Header search: "/" and Cmd+/ / Ctrl+/ focus it; the first interaction loads the live autocomplete ----
+  // The header is a plain GET form to search.html?q= (works with JS off). On the FIRST focus, pointerdown or keydown inside it
+  // (the shortcut focuses it, so it counts) we import() assets/header-search.js, which swaps the form for the CrateSearch island
+  // (header variant) and carries over the typed text and the focus. Until then no framework JS and no search index is
+  // downloaded. If the import fails the plain form keeps working and the form gets data-search-error.
+  // Shortcut owner: this file, on every page WITHOUT a page-level island (the home page, /search.html and /crates.html carry an
+  // <astro-island>: there the island's own handler owns "/" and Cmd/Ctrl+/ and this one stays out, so there is one handler).
+  var siteScript = document.querySelector('script[src$="assets/site.js"]');
+  var searchInput = document.querySelector('[data-site-search]');
+  var searchForm = searchInput && searchInput.form;
+  if (searchForm && siteScript && siteScript.src) {
+    var upgrading = false;
+    var upgrade = function () {
+      if (upgrading) return;
+      upgrading = true;
+      ['focusin', 'pointerdown', 'keydown'].forEach(function (t) { searchForm.removeEventListener(t, upgrade, true); });
+      import(new URL('header-search.js', siteScript.src).href)
+        .then(function (m) { m.upgrade(searchForm); })
+        .catch(function (e) { searchForm.setAttribute('data-search-error', String(e && e.message || e)); });
+    };
+    ['focusin', 'pointerdown', 'keydown'].forEach(function (t) { searchForm.addEventListener(t, upgrade, true); });
+  }
   document.addEventListener('keydown', function (ev) {
-    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (document.querySelector('[role="combobox"]')) return;
+    if (ev.key !== '/' || ev.altKey) return;
+    if (document.querySelector('astro-island')) return;
+    var chord = ev.ctrlKey || ev.metaKey;
     var t = ev.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    // Cmd/Ctrl+/ work from anywhere, even inside another field; a bare "/" never hijacks typing.
+    if (!chord && t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     var input = document.querySelector('[data-site-search]');
     if (!input) return;
     ev.preventDefault();

@@ -2,6 +2,15 @@
 export interface TocHeading { depth: number; id: string; text: string }
 export interface TocNode { id: string; text: string; children: TocNode[] }
 
+/**
+ * TOC of one documentation page. Most documents have one h1 (their title) wrapping everything: list its sections, not the title
+ * alone. Only an h1 is unwrapped: a page whose single root is a section (no h1, one h2) keeps that section.
+ */
+export function pageToc(tree: TocNode[], headings: TocHeading[]): TocNode[] {
+  const single = tree.length === 1 ? tree[0]! : null;
+  return single && headings.some((h) => h.id === single.id && h.depth === 1) ? single.children : tree;
+}
+
 export function buildToc(headings: TocHeading[]): TocNode[] {
   const roots: TocNode[] = [];
   const stack: { depth: number; node: TocNode }[] = [];

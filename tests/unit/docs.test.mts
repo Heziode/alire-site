@@ -8,7 +8,7 @@ import { EMAIL_PLACEHOLDER, INDEX_ORDER, aepTitle, hideEmailsInRaw, kramdownId, 
 import { decodeObf } from './helpers.mts';
 import { emailHits } from '../support/emails.mts';
 import { maskEmails, scanEmails } from '../../scripts/lib/emails.mts';
-import { buildToc } from '../../src/lib/toc.ts';
+import { buildToc, pageToc } from '../../src/lib/toc.ts';
 import { rootPrefix } from '../../src/lib/paths.ts';
 import { root } from './helpers.mts';
 
@@ -204,6 +204,19 @@ test('images: reference-style off-origin images are not loaded either (full, col
 test('aepTitle: from the indented header block; null without one', () => {
   assert.equal(aepTitle('    AEP: 3\n    Title: Command `alr install`\n'), 'AEP 3: Command `alr install`');
   assert.equal(aepTitle('# Just a doc'), null);
+});
+
+test('pageToc: a single h1 title is unwrapped; a single h2 section, several roots or no heading are kept as they are', () => {
+  const h = (depth: number, id: string) => ({ depth, id, text: id.toUpperCase() });
+  const titled = [h(1, 't'), h(2, 'a'), h(3, 'a1'), h(2, 'b')];
+  assert.deepEqual(pageToc(buildToc(titled), titled).map((n) => n.id), ['a', 'b']);
+  const sectionOnly = [h(2, 's')]; // no h1, one h2 without children: the TOC must keep it, not become empty
+  assert.deepEqual(pageToc(buildToc(sectionOnly), sectionOnly).map((n) => n.id), ['s']);
+  const sectionWithChild = [h(2, 's'), h(3, 's1')];
+  assert.deepEqual(pageToc(buildToc(sectionWithChild), sectionWithChild).map((n) => n.id), ['s']);
+  const twoRoots = [h(1, 'x'), h(1, 'y')];
+  assert.deepEqual(pageToc(buildToc(twoRoots), twoRoots).map((n) => n.id), ['x', 'y']);
+  assert.deepEqual(pageToc([], []), []);
 });
 
 test('buildToc nests by depth, also across level jumps', () => {

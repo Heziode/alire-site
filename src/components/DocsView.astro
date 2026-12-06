@@ -6,14 +6,13 @@ import Base from '../layouts/Base.astro';
 import DocsTocNav from './DocsTocNav.astro';
 import DocsNotice from './DocsNotice.astro';
 import docs from '../generated/docs.json';
-import { buildToc } from '../lib/toc';
+import { buildToc, pageToc } from '../lib/toc';
 
 interface Props { slug: string | null; r: string }
 const { slug, r } = Astro.props;
 const page = slug === null ? null : docs.pages.find((p) => p.slug === slug)!;
 const tree = page ? buildToc(page.headings.filter((h) => h.depth <= 3)) : buildToc(docs.index.headings);
-// Most documents have one top-level heading (their title) wrapping everything: list its sections, not the title alone.
-const toc = page && tree.length === 1 ? tree[0]!.children : tree;
+const toc = page ? pageToc(tree, page.headings) : tree; // a single h1 title is unwrapped (lib/toc.ts)
 const others = docs.pages.filter((p) => !p.in_index);
 const title = page ? page.title : 'Documentation';
 const tocLabel = page ? 'Contents of this page' : 'Documentation contents';

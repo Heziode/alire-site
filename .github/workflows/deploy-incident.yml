@@ -24,6 +24,12 @@ on:
 
 permissions: {}
 
+# Operators (ACK authority) come from repository variables; unset = nobody, so no incident can be acknowledged.
+env:
+  ALIRE_PRODUCT_OWNER: ${{ vars.ALIRE_PRODUCT_OWNER }}
+  ALIRE_BUILD_OWNER: ${{ vars.ALIRE_BUILD_OWNER }}
+  ALIRE_ORG_OWNERS: ${{ vars.ALIRE_ORG_OWNERS }}
+
 jobs:
   # Flag first: from here on no scheduled/push/dispatch build can deploy over the incident site. If a later job fails the
   # flag stays set on purpose (safe side); the restore path clears it.

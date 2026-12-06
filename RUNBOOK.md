@@ -9,13 +9,13 @@ cut-over.
 
 ## 0. Before first enabling the workflows (one time, human)
 
-1. Replace every `TODO-human` value in `config/ops.toml` (PO, BO, at least two org owners).
+1. Replace every `TODO-human` value in `config/ops.toml` (PO, BO, at least two org owners), or set the repository variables `ALIRE_PRODUCT_OWNER`, `ALIRE_BUILD_OWNER`, `ALIRE_ORG_OWNERS` (they win over the file; a `TODO-human` value counts as nobody).
 2. Action pins were resolved from the upstream tags with `git ls-remote` (see the header of `build.yml`). When bumping
    an action, resolve the new tag the same way and keep every action pinned to a full commit SHA.
 3. The docs list is a build-time input of the generator (docs lot: `scripts/sync-docs.sh`, `../.cache/alire-docs`); doc 11
    names no HTTP endpoint for it, so `config/ops.toml` has no docs URL.
-4. Until the cut-over, point `upstream.live_meta_url` at the preview URL; step 6 of the cut-over switches it to
-   `https://alire.ada.dev/api/v1/meta.json`.
+4. The watchdog is opt-in: set the repository variable `ALIRE_WATCHDOG` to `true`. It watches `<SITE_URL>api/v1/meta.json` (`upstream.live_meta_url` in
+   `config/ops.toml` is only the fallback for local runs); at the cut-over `SITE_URL` is `https://alire.ada.dev/` (step 6).
 5. Create the `data` branch protections described in `ops/ruleset.json` (reviewed PR only on `main`, only
    `github-actions[bot]` may push `data`, no force-push). The first `build` run creates `data`.
 
@@ -128,8 +128,8 @@ site keeps serving every legacy URL.
    and BO with hours; one real BO recovery.
 4. The D4(1) outcome is recorded in the decision log.
 5. The BO rehearsal (section 2) was completed without PO help.
-6. Switch the Pages source to GitHub Actions (or merge to `main`), and set `upstream.live_meta_url` in
-   `config/ops.toml` to `https://alire.ada.dev/api/v1/meta.json`.
+6. Switch the Pages source to GitHub Actions (or merge to `main`), and set the repository variable `SITE_URL` to `https://alire.ada.dev/`
+   (the watchdog then watches `https://alire.ada.dev/api/v1/meta.json`; `ALIRE_WATCHDOG=true` must be set).
 7. Confirm the `GH_PAGES_UPDATE` secret is deleted.
 
 ## 7. Retirement (takedown) stub
@@ -173,6 +173,26 @@ Unset: no image and no snippet, the plain "badge" / "state badge" links stay. A 
 names `https://img.shields.io` for this (the visitor's IP reaches shields.io, accepted by the owner); the JSON endpoints are unchanged.
 The build job of `.github/workflows/build.yml` sets it to the repository variable `SITE_URL` when defined, else to `https://<owner>.github.io/<repo>/`.
 At cut-over (step 6) define the variable as `https://alire.ada.dev/`.
+
+## 7c. Community preview on GitHub Pages
+
+A public preview needs no edit of `config/ops.toml`: placeholder logins resolve to "nobody", the watchdog is off, and the CSP rides in a `<meta>` tag.
+
+1. Create an empty PUBLIC repository on GitHub (the workflows assume anonymous read of a public repo). Do not initialise it.
+2. Push the preview branch as `main` (the build runs on push to `main`): `git remote add origin <url>`, then `git push origin preview:main`.
+3. Settings, Pages, Source: **GitHub Actions**. (Without it `deploy-pages` fails.)
+4. Optional repository variables (Settings, Secrets and variables, Actions, Variables):
+   - `SITE_URL`: public URL with a trailing slash; default `https://<owner>.github.io/<repo>/` (right for a project site).
+   - `ALIRE_PRODUCT_OWNER`, `ALIRE_BUILD_OWNER`: GitHub logins issues are assigned to. `ALIRE_ORG_OWNERS`: comma-separated logins mentioned when the live site is red.
+     Unset or empty: no assignee, no `@mention`, and nobody can ACK an incident.
+   - `ALIRE_WATCHDOG=true`: enables the hourly `watchdog` (off by default). It then watches `<SITE_URL>api/v1/meta.json`, never alire.ada.dev, unless `SITE_URL` says so.
+5. Actions, `build`, "Run workflow" **twice**. The first run has no README or docs cache; READMEs are fetched at most 300 per build, so they fill in about two runs. The `data` branch is created by the first run.
+6. A failing scheduled run opens one `site-build-failing` issue (no assignee unless variables are set). Disable the `build` schedule if you do not want the 3-hourly run.
+
+Degraded on Pages: no `X-Content-Type-Options: nosniff` and no `sandbox`/`frame-ancestors` (Pages ignores `_headers` and a meta CSP cannot carry
+`frame-ancestors`, `report-uri`, `report-to`, `sandbox`, so the page can be framed); the CSP is the `<meta>` copy, which only governs content after it
+(it is the first child of `<head>`); READMEs appear progressively (step 5). The meta tag is written for every build (`scripts/write-headers.mjs`);
+on a host that also sends `_headers`, both policies are identical, so nothing changes there.
 
 ## 8. Reference
 

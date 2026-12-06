@@ -1,5 +1,5 @@
 # Operations config read by scripts/ops/* (doc 11:238-272). Thresholds (36 h / 7 d / +-10 %) live in thresholds.toml.
-# Every value marked TODO-human must be replaced by a person before the workflows are enabled (RUNBOOK.md, cut-over).
+# TODO-human values may be left as is: they mean "nobody" (no assignee, no mention); the repository variables ALIRE_PRODUCT_OWNER, ALIRE_BUILD_OWNER, ALIRE_ORG_OWNERS override them (RUNBOOK 0.1, 7c).
 
 [people]
 # GitHub logins that issues are assigned to (PO = product owner, BO = build owner). TODO-human.
@@ -12,7 +12,7 @@ org_owners = ["TODO-human-org-owner-1", "TODO-human-org-owner-2"]
 index_url = "https://github.com/alire-project/alire-index.git"
 index_branch = "stable-1.4.0"
 alr_releases_url = "https://api.github.com/repos/alire-project/alire/releases/latest"
-# The LIVE site (preview URL until cut-over: set to the Pages preview URL, then to https://alire.ada.dev/ at step 6).
+# Fallback for local runs only: the workflows pass ALIRE_LIVE_META_URL (= <SITE_URL>api/v1/meta.json), which wins. See RUNBOOK 0.4.
 live_meta_url = "https://alire.ada.dev/api/v1/meta.json"
 rdap_url = "https://rdap.org/domain/ada.dev"
 

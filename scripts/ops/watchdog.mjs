@@ -20,7 +20,7 @@ export async function checkStaleness({ client, cfg, fetchJson, now }) {
   if (s.state === 'ok') return { ...s, action: 'none' };
   const red = s.state === 'red';
   const mention = cfg.people.owners.map((o) => `@${o}`).join(' ');
-  const body = `L3: the live site looks stale: ${s.reason}.${s.ageHours !== undefined ? ` Age: ${s.ageHours.toFixed(1)} h.` : ''}\nSee RUNBOOK.md, section "Site stale".${red ? `\n\nRED (> ${cfg.redDays} d): ${mention}` : ''}`;
+  const body = `L3: the live site looks stale: ${s.reason}.${s.ageHours !== undefined ? ` Age: ${s.ageHours.toFixed(1)} h.` : ''}\nSee RUNBOOK.md, section "Site stale".${red ? `\n\nRED (> ${cfg.redDays} d)${mention ? `: ${mention}` : ''}` : ''}`;
   const r = await upsertAlert(client, { labels: ['site-stale'], extraLabels: red ? ['alert', 'red'] : ['alert'], title: 'Live site is stale', body, assignees: cfg.people.assignees, commentOnExisting: false });
   if (red) {
     // Escalate an issue that was opened when the site was merely stale: label once, comment once.
@@ -78,7 +78,7 @@ export async function quarterlyChecklist({ client, cfg, now }) {
   if (!q) return { action: 'none' };
   const r = await upsertAlert(client, {
     labels: ['quarterly-checklist', `quarter-${q}`], title: `Quarterly operations checklist ${q}`,
-    body: `L6: ${q}. Both the product owner (@${cfg.people.po}) and the build owner (@${cfg.people.bo}) must comment with the measured hours spent on site operations this quarter, then confirm the RUNBOOK.md quarterly items (re-enable-workflows drill, token/ruleset review, index branch check). Close when both have commented.`,
+    body: `L6: ${q}. Both the product owner${cfg.people.po ? ` (@${cfg.people.po})` : ''} and the build owner${cfg.people.bo ? ` (@${cfg.people.bo})` : ''} must comment with the measured hours spent on site operations this quarter, then confirm the RUNBOOK.md quarterly items (re-enable-workflows drill, token/ruleset review, index branch check). Close when both have commented.`,
     assignees: cfg.people.assignees, commentOnExisting: false, state: 'all',
   });
   return { ...r, quarter: q };

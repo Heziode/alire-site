@@ -1,5 +1,7 @@
 # Hourly watchdog (doc 11:258-272): L3 live staleness, R21 deletion probe, R12 weekly domain expiry, L6 quarterly
 # checklist. No secrets; the workflow GITHUB_TOKEN only. Alert lookups are by label AND github-actions[bot] author.
+# OPT-IN: the job runs only when the repository variable ALIRE_WATCHDOG is `true` (a fresh preview repository has nothing to watch,
+# and the quarterly/RDAP checks would open issues about the real project). The live site it watches is `<SITE_URL>api/v1/meta.json`.
 # `actions: write` is what lets the GITHUB_TOKEN dispatch build.yml (workflow_dispatch) on a detected deletion.
 name: watchdog
 on:
@@ -15,6 +17,7 @@ concurrency:
 
 jobs:
   watch:
+    if: vars.ALIRE_WATCHDOG == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -33,3 +36,9 @@ jobs:
       - run: node scripts/ops/watchdog.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Issue assignees / mentions: unset = nobody.
+          ALIRE_PRODUCT_OWNER: ${{ vars.ALIRE_PRODUCT_OWNER }}
+          ALIRE_BUILD_OWNER: ${{ vars.ALIRE_BUILD_OWNER }}
+          ALIRE_ORG_OWNERS: ${{ vars.ALIRE_ORG_OWNERS }}
+          # The live site is the deployed one (same SITE_URL default as build.yml); config/ops.toml's alire.ada.dev is not used.
+          ALIRE_LIVE_META_URL: ${{ format('{0}api/v1/meta.json', vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name)) }}

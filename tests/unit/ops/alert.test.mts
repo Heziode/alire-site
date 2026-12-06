@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { raiseBuildFailing, raiseDegraded, readDegraded, upsertAlert } from '../../../scripts/ops/alert.mjs';
+import { checkStaleness, quarterlyChecklist } from '../../../scripts/ops/watchdog.mjs';
 import { createClient } from '../../../scripts/ops/github.mjs';
 import { OpsError, loadConfig } from '../../../scripts/ops/config.mjs';
 import { cfg, mockGithub } from './mock-github.mts';
@@ -152,4 +153,27 @@ test('config: real config/ops.toml loads, flags TODO-human placeholders; fewer t
     assert.throws(() => loadConfig({ opsPath: p }), (e) => e instanceof OpsError && /at least 2/.test((e as Error).message));
     assert.throws(() => loadConfig({ opsPath: join(dir, 'missing.toml') }), (e) => e instanceof OpsError && /cannot load config/.test((e as Error).message));
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('preview: TODO-human placeholders resolve to nobody; the issue is created with no assignee and the watchdog text carries no @mention', async () => {
+  const real = loadConfig({ env: {} });
+  assert.deepEqual(real.people, { po: '', bo: '', owners: [], assignees: [] });
+  const gh = mockGithub();
+  await raiseBuildFailing(gh.client, real, { runUrl: 'https://example.invalid/run/1' });
+  assert.equal(gh.issues.length, 1);
+  assert.deepEqual(gh.issues[0].assignees, []);
+  const wd = mockGithub();
+  await checkStaleness({ client: wd.client, cfg: real, fetchJson: async () => ({ ok: true as const, data: { built_at: '2020-01-01T00:00:00Z' } }), now: Date.parse('2026-12-05T12:00:00Z') });
+  assert.deepEqual(wd.issues[0].assignees, []);
+  assert.ok(!/@/.test(wd.issues[0].body), wd.issues[0].body);
+  const q = await quarterlyChecklist({ client: wd.client, cfg: real, now: Date.parse('2026-10-01T00:00:00Z') });
+  assert.ok(q.quarter);
+  assert.ok(!/@/.test(wd.issues.at(-1)!.body));
+});
+
+test('preview: ALIRE_* repository variables override the file; empty ones do not; ALIRE_LIVE_META_URL overrides live_meta_url', () => {
+  const set = loadConfig({ env: { ALIRE_PRODUCT_OWNER: ' po ', ALIRE_BUILD_OWNER: '', ALIRE_ORG_OWNERS: 'a, b,,TODO-human-x', ALIRE_LIVE_META_URL: 'https://me.github.io/r/api/v1/meta.json' } });
+  assert.deepEqual(set.people, { po: 'po', bo: '', owners: ['a', 'b'], assignees: ['po'] });
+  assert.equal(set.upstream.live_meta_url, 'https://me.github.io/r/api/v1/meta.json');
+  assert.equal(loadConfig({ env: { ALIRE_LIVE_META_URL: '' } }).upstream.live_meta_url, 'https://alire.ada.dev/api/v1/meta.json');
 });

@@ -12,6 +12,12 @@ on:
 
 permissions: {}
 
+# Issue assignees and @mentions come from repository variables (Settings > Variables); unset = nobody (no assignee, no mention).
+env:
+  ALIRE_PRODUCT_OWNER: ${{ vars.ALIRE_PRODUCT_OWNER }}
+  ALIRE_BUILD_OWNER: ${{ vars.ALIRE_BUILD_OWNER }}
+  ALIRE_ORG_OWNERS: ${{ vars.ALIRE_ORG_OWNERS }}
+
 concurrency:
   group: build
   cancel-in-progress: false

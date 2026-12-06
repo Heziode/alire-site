@@ -56,6 +56,21 @@ export function readIndexSync(cloneDir: string): { at: string | null; method: Sy
   return { at: null, method: 'unknown' };
 }
 
+/**
+ * INDEX_SYNCED_AT pins index_synced_at like BUILT_AT pins built_at, so scripts/check-determinism.mjs can give builds A and B
+ * distinct sync clocks (any leak of the value then makes A and B differ). Fixture builds only (ALIRE_FETCH_FIXTURE): a real
+ * build dates the sync by evidence (readIndexSync), so the variable outside fixture mode is an error, never silently ignored.
+ * Method "marker": the harness supplies the marker evidence (no extra SyncMethod value, no schema change). null = not set.
+ */
+export function indexSyncOverride(o: { fixture: boolean; env: string | undefined }): { at: string; method: SyncMethod } | null {
+  if (o.env === undefined) return null;
+  if (!o.fixture) throw new Error('INDEX_SYNCED_AT is only accepted with ALIRE_FETCH_FIXTURE (a real build dates the index sync by evidence)');
+  if (!RFC3339_UTC.test(o.env) || Number.isNaN(Date.parse(o.env))) {
+    throw new Error(`INDEX_SYNCED_AT must be RFC 3339 UTC with seconds (YYYY-MM-DDTHH:MM:SSZ), got ${JSON.stringify(o.env)}`);
+  }
+  return { at: o.env, method: 'marker' };
+}
+
 export interface Freshness {
   last_modified: string | null;
   freshness: 'in-window' | 'outside-window' | 'untracked';

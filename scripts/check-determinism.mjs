@@ -1,6 +1,7 @@
 // Determinism check (D15), `npm run test:determinism`: two full builds of the SAME commit with two different build
-// clocks must be byte-identical in all of dist/ except (a) api/v1/meta.json, where only the value of the single
-// "built_at":"<ISO>" member may differ (byte comparison after replacing that value with a placeholder, see
+// clocks (BUILT_AT) and two different index sync clocks (INDEX_SYNCED_AT, fixture mode only) must be byte-identical in
+// all of dist/ except (a) api/v1/meta.json, where only the values of the single "built_at":"<ISO>" and the single
+// "index_synced_at":"<ISO>" members may differ (byte comparison after replacing those values with placeholders, see
 // normalizeMeta), and (b) in HTML, the footer's <time data-volatile="synced|built"> elements, normalized strictly by
 // tests/support/volatile.mjs (which also rejects any malformed or misplaced volatile marker on every page).
 // Declared INPUT timestamps (INPUT_TIMESTAMPS; D15 exception in BUILD-NOTES): times the build READS from upstream
@@ -45,6 +46,7 @@ export const MARKER = '.alire-determinism-scratch';
 export const SCRATCH_NAME = 'alire-site-determinism';
 export const META = 'api/v1/meta.json';
 export const META_PLACEHOLDER = '"built_at":"<BUILT_AT>"';
+export const SYNC_PLACEHOLDER = '"index_synced_at":"<INDEX_SYNCED_AT>"';
 export const PENDING_JSON = 'api/v1/pending.json';
 export const PENDING_PAGE = 'publish/pending.html';
 /**
@@ -206,21 +208,35 @@ export function resolveScratch(root, tmpdir, name) {
 }
 
 /**
- * meta.json normalizer: requires exactly one `"built_at":"YYYY-MM-DDTHH:MM:SSZ"` (compact JSON, real UTC instant) and
- * no other "built_at" text; returns the file text with only that value replaced by a placeholder. Throws otherwise.
+ * Replaces the single `"<key>":"YYYY-MM-DDTHH:MM:SSZ"` member (real UTC instant) by `placeholder`; no other "<key>" text is
+ * allowed except the exact substring `also` (not counted).
  */
-export function normalizeMeta(text) {
-  const keyCount = text.split('"built_at"').length - 1;
-  const matches = [...text.matchAll(/"built_at":"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)"/g)];
+function pinMember(text, key, placeholder, also = null) {
+  const keyCount = (also ? text.split(also).join('') : text).split(`"${key}"`).length - 1;
+  const matches = [...text.matchAll(new RegExp(`"${key}":"(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)"`, 'g'))];
   if (keyCount !== 1 || matches.length !== 1) {
-    throw new Error(`expected exactly one "built_at":"<ISO>" member, found ${matches.length} (and ${keyCount} "built_at" key(s))`);
+    throw new Error(`expected exactly one "${key}":"<ISO>" member, found ${matches.length} (and ${keyCount} "${key}" key(s)${also ? ` besides ${also}` : ''})`);
   }
-  if (!isIsoUtc(matches[0][1])) throw new Error(`built_at ${matches[0][1]} is not a real UTC instant`);
-  return { text: text.replace(matches[0][0], () => META_PLACEHOLDER), builtAt: matches[0][1] };
+  if (!isIsoUtc(matches[0][1])) throw new Error(`${key} ${matches[0][1]} is not a real UTC instant`);
+  return { text: text.replace(matches[0][0], () => placeholder), at: matches[0][1] };
 }
 
 /**
- * Byte-level meta.json comparison modulo the built_at value; returns a list of problems (empty = OK). Buffers are
+ * meta.json normalizer: requires exactly one `"built_at":"YYYY-MM-DDTHH:MM:SSZ"` and exactly one
+ * `"index_synced_at":"YYYY-MM-DDTHH:MM:SSZ"` (compact JSON, real UTC instants; both builds pin the sync, so null is an
+ * error here) and no other text with those keys, except `"methods":{"index_synced_at":"marker"` (the pinned sync is
+ * always reported as "marker"; any other method is an error); returns the file text with only those two values replaced
+ * by placeholders. Throws otherwise.
+ */
+export const SYNC_METHOD = '"methods":{"index_synced_at":"marker"';
+export function normalizeMeta(text) {
+  const built = pinMember(text, 'built_at', META_PLACEHOLDER);
+  const synced = pinMember(built.text, 'index_synced_at', SYNC_PLACEHOLDER, SYNC_METHOD);
+  return { text: synced.text, builtAt: built.at, indexSyncedAt: synced.at };
+}
+
+/**
+ * Byte-level meta.json comparison modulo the built_at and index_synced_at values; returns a list of problems (empty = OK). Buffers are
  * decoded as latin1 (1 byte = 1 char, lossless), so distinct invalid-UTF-8 bytes never compare equal.
  */
 export function compareMeta(a, b) {
@@ -235,7 +251,8 @@ export function compareMeta(a, b) {
   }
   const problems = [];
   if (na.builtAt === nb.builtAt) problems.push(`${META}: built_at is the same in both builds (${na.builtAt}); the clocks did not reach the build`);
-  if (na.text !== nb.text) problems.push(`${META}: differs outside the built_at value; ${firstDifference(na.text, nb.text)}`);
+  if (na.indexSyncedAt === nb.indexSyncedAt) problems.push(`${META}: index_synced_at is the same in both builds (${na.indexSyncedAt}); the sync clocks did not reach the build`);
+  if (na.text !== nb.text) problems.push(`${META}: differs outside the built_at and index_synced_at values; ${firstDifference(na.text, nb.text)}`);
   return problems;
 }
 
@@ -281,12 +298,17 @@ function buildBoth(ctx) {
   const ciDir = resolve(root, process.env.ALIRE_CRATES_CI_DIR ?? '../.cache/alire-crates-ci');
   log('npm ci --prefer-offline');
   run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund']);
-  // two clocks that differ in every field (day, hour, minute, second)
+  // two clocks that differ in every field (day, hour, minute, second); each sync clock is 2 h 2 min 2 s before its build
+  // clock (the sync precedes the build), so the two sync clocks also differ in every field. Any page or JSON that carries
+  // index_synced_at outside meta.json and the footer then differs between A and B, as built_at does.
   const now = Date.now();
   const clocks = [isoPlus(now), isoPlus(now + ((25 * 60 + 1) * 60 + 1) * 1000)];
+  const syncs = clocks.map((c) => isoPlus(Date.parse(c) - ((2 * 60 + 2) * 60 + 2) * 1000));
+  const all = [...clocks, ...syncs, ...Object.values(INPUT_TIMESTAMPS)];
+  if (new Set(all).size !== all.length) fail(`clocks and input timestamps must all differ: ${all.join(' ')}`);
   for (const [i, clock] of clocks.entries()) {
-    log(`build ${'AB'[i]} with BUILT_AT=${clock}`);
-    run('npm', ['run', 'build'], { BUILT_AT: clock, ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_DOCS_DIR: docsDir, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success' });
+    log(`build ${'AB'[i]} with BUILT_AT=${clock} INDEX_SYNCED_AT=${syncs[i]}`);
+    run('npm', ['run', 'build'], { BUILT_AT: clock, INDEX_SYNCED_AT: syncs[i], ...INPUT_TIMESTAMPS, ALIRE_INDEX_DIR: indexDir, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_DOCS_DIR: docsDir, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success' });
     if (i === 0) renameSync(distB, distA);
   }
 }
@@ -378,13 +400,13 @@ export function main(argv = process.argv.slice(2)) {
     } else if (!exists) fail(`no scratch build at ${scratch}`);
     const problems = compare(ctx);
     if (problems.length) {
-      console.error(`\n[determinism] FAIL: ${problems.length} difference(s) outside ${META} built_at and the footer volatile <time> elements:`);
+      console.error(`\n[determinism] FAIL: ${problems.length} difference(s) outside ${META} built_at / index_synced_at and the footer volatile <time> elements:`);
       for (const p of problems.slice(0, 20)) console.error(`  - ${p}`);
       if (problems.length > 20) console.error(`  ... and ${problems.length - 20} more`);
       console.error(`  builds kept for inspection: A=${ctx.distA} B=${ctx.distB}`);
       return 1;
     }
-    log(`OK: identical except ${META} built_at and the footer volatile <time> elements; declared input timestamps in place (${Object.keys(INPUT_TIMESTAMPS).join(', ')})`);
+    log(`OK: identical except ${META} built_at / index_synced_at and the footer volatile <time> elements; declared input timestamps in place (${Object.keys(INPUT_TIMESTAMPS).join(', ')})`);
     return 0;
   } catch (e) {
     const kind = e instanceof OperationalError ? 'refused' : 'operational error';

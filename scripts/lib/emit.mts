@@ -36,7 +36,8 @@ export type { SyncMethod } from './git.mts';
 export interface MetaInput {
   /** Build time, RFC 3339 UTC seconds. */
   builtAt: string;
-  /** When the index clone was last synced with its remote (RFC 3339 UTC seconds); null without evidence. See SyncMethod. */
+  /** When the index clone was last synced with its remote (RFC 3339 UTC seconds); null without evidence. See SyncMethod.
+   * Env INDEX_SYNCED_AT pins it in fixture builds only, like BUILT_AT pins builtAt (git.mts indexSyncOverride). */
   indexSyncedAt: string | null;
   indexSyncedMethod: SyncMethod;
   /** HEAD of the generator (site) repository, null when not determinable. */

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readIndex } from './lib/manifest.mts';
 import { applyReleaseDates, buildCrates } from './lib/model.mts';
-import { crateFreshness, git as runGit, readIndexGit, readIndexSync } from './lib/git.mts';
+import { crateFreshness, git as runGit, indexSyncOverride, readIndexGit, readIndexSync } from './lib/git.mts';
 import { readHistory } from './lib/history.mts';
 import { buildReleases, releasesFeed, releasesJson } from './lib/releases.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
@@ -25,7 +25,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cloneDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
 
 // Build time. BUILT_AT (RFC 3339) pins it for reproducible runs and tests. Like every wall-clock value
-// (index_synced_at too) it is written to api/v1/meta.json and to src/generated/freshness.json, which only the HTML
+// (index_synced_at too, pinned by INDEX_SYNCED_AT in fixture builds only) it is written to api/v1/meta.json and to src/generated/freshness.json, which only the HTML
 // footer's <time data-volatile> elements read (D15). Other JSON, badges, CSS and JS never carry it.
 const builtAt = process.env.BUILT_AT ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(builtAt) || Number.isNaN(Date.parse(builtAt))) {
@@ -64,7 +64,8 @@ if (existsSync(collectionsFile)) {
 }
 const home = homeFacts(crates, git, collections);
 
-const sync = readIndexSync(cloneDir);
+// INDEX_SYNCED_AT pins it in fixture builds only (determinism A/B); see indexSyncOverride.
+const sync = indexSyncOverride({ fixture: fixtureMod !== null, env: process.env.INDEX_SYNCED_AT }) ?? readIndexSync(cloneDir);
 let generatorCommit: string | null = null;
 try { generatorCommit = runGit(root, ['rev-parse', 'HEAD']); } catch { /* not a git checkout: unknown, never invented */ }
 // External data (alr releases, pending PRs). Fetched BEFORE the output wipe below; the cache lives outside every output

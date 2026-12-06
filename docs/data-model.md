@@ -146,6 +146,7 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
   * `schema_version` "1.0"; `index_branch`; `index_commit` (index HEAD sha).
   * `index_synced_at`: when the index clone was last synced with its remote, NOT the index commit date. Evidence only (D15), see
     "Index sync time" below; `null` when there is none (`methods.index_synced_at` = `marker` | `fetch-head-mtime` | `unknown`).
+    Env `INDEX_SYNCED_AT` pins it (method `marker`) in fixture builds only (`ALIRE_FETCH_FIXTURE`); set without a fixture it fails the build.
   * `alr_release`, `alr_release_at`, `docs_coverage_at`, `pr_list_at`: always `null` in 1a (alr releases API, docs list and pending-PR list are not
     wired, D14). `null` = "source not wired", never an invented value.
   * `built_at`: build time (env `BUILT_AT` pins it for reproducible runs/tests). `generator_commit`: HEAD of this repository (`null` if not a git checkout).
@@ -159,8 +160,9 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     (D15). Two builds of the same index revision are byte-identical in all of `dist/` except `api/v1/meta.json` and those elements:
     `npm run test:determinism` (`scripts/check-determinism.mjs`) clones HEAD into the marked scratch directory
     `${TMPDIR:-/tmp}/alire-site-determinism/site` (same absolute path for both builds: Astro island uids hash it), builds twice with two
-    `BUILT_AT`s and compares every byte; only meta.json `built_at` and the footer's
-    `<time datetime="ISO" data-volatile="synced|built">ISO</time>` may differ. The working checkout is never written; a dirty tree is
+    `BUILT_AT`s and two `INDEX_SYNCED_AT`s (each distinct between A and B) and compares every byte; only meta.json `built_at` and
+    `index_synced_at` and the footer's `<time datetime="ISO" data-volatile="synced|built">ISO</time>` may differ, so a leak of either
+    clock fails the check (the legacy string scan is only a fast secondary check on real builds). The working checkout is never written; a dirty tree is
     refused unless `--allow-dirty` (replays tracked diffs and untracked non-ignored files). `tests/support/volatile.mjs` is strict: exactly
     one `built` and at most one `synced`, only inside the single `<footer>`, exact attributes, ISO-8601 UTC text equal to `datetime`;
     anything else fails. `tests/unit/freshness.test.mts` checks the data step, `tests/unit/volatile.test.mts` the normalizer.

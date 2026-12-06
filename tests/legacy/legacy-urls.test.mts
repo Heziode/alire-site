@@ -317,18 +317,16 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
     assert.equal(JSON.parse(readFileSync(join(dist, 'badges', `${t.name}.json`), 'utf8')).message, 'removed');
     assert.ok(!names.includes(t.name), 'tombstoned crate absent from the live index');
   }
-  // The scan matches values, not provenance: a clock value that falls in the same second as an INPUT instant of this build (the
-  // pending/alr fetch, the docs sync, a degradation's since, a snapshot date) cannot be told apart from that input, which pages
-  // legitimately show (CI run on ce3ec1c: index sync and docs sync in the same second). Such a value is inconclusive in this
-  // build and is not scanned (diagnostic). A leak is code, so it repeats in every build and the next build without the
-  // collision catches it; built_at leaks are also caught on every run by scripts/check-determinism.mjs (A/B clocks).
-  // Named fields only: an input file that carried a clock value by mistake must not widen this set.
-  const gen = (n: string) => JSON.parse(readFileSync(join(root, 'src/generated', n), 'utf8'));
-  const pend = gen('pending.json'), docs = gen('docs.json');
-  const inputs = new Set<string>([
-    pend.checked_at, pend.snapshot?.snapshot_at, gen('install.json').as_of, gen('ci-meta.json').snapshot_at, gen('index.json').generated_at,
-    docs.source?.synced_at, ...[...docs.degraded, ...gen('degraded.json').degraded, ...meta.degraded].map((d: { since: string }) => d.since),
-  ].filter((v): v is string => typeof v === 'string'));
+  // Authority for both clocks: scripts/check-determinism.mjs (A/B builds with distinct built_at AND index_synced_at and fixed
+  // inputs), where any copy of a clock outside meta.json and the footer makes A and B differ, so it cannot mask itself. This
+  // string scan is a fast secondary check on real builds. It matches values, not provenance: a clock value in the same second as
+  // an INPUT instant of this build (CI run on ce3ec1c: index sync and docs sync in the same second, the docs degradation since
+  // shown on the docs pages and /status.html) cannot be told apart from that input, so it is inconclusive in this build and not
+  // scanned (diagnostic). Inputs = every RFC 3339 seconds timestamp in src/generated/*.json except freshness.json (the clocks
+  // themselves): since, published_at, tested_at, snapshot dates and any future field.
+  const genDir = join(root, 'src/generated');
+  const inputs = new Set<string>(readdirSync(genDir).filter((n) => n.endsWith('.json') && n !== 'freshness.json')
+    .flatMap((n) => readFileSync(join(genDir, n), 'utf8').match(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g) ?? []));
   const clocks = (['built_at', 'index_synced_at'] as const).filter((k) => {
     if (!meta[k]) return false;
     if (!inputs.has(meta[k])) return true;

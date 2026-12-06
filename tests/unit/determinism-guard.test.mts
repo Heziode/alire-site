@@ -138,6 +138,9 @@ test('normalizeMeta: exactly one compact "index_synced_at":"<ISO>" is replaced t
   // the methods member is allowed only as "marker" (what the pinned sync reports), once
   assert.throws(() => normalizeMeta(meta(A).replace('"marker"', '"fetch-head-mtime"')), /exactly one "index_synced_at".*besides/);
   assert.throws(() => normalizeMeta(meta(A).replace('"x":"y"', '"x":{"index_synced_at":"marker"}')), /exactly one "index_synced_at"/);
+  // ... and it must be there exactly once: missing, or a second identical methods object, is an error too
+  assert.throws(() => normalizeMeta(`{"index_synced_at":"${SA}","built_at":"${A}"}`), /exactly one "methods":\{"index_synced_at":"marker", found 0/);
+  assert.throws(() => normalizeMeta(`${meta(A).slice(0, -1)},"y":{"methods":{"index_synced_at":"marker"}}}`), /exactly one "methods":\{"index_synced_at":"marker", found 2/);
 });
 
 test('compareMeta: the index_synced_at value may differ (and must), nothing else; a copy of it elsewhere makes A and B differ', () => {
@@ -218,8 +221,8 @@ test('P1: a not-yet-existing TMPDIR inside the checkout (also below a symlink in
 });
 
 test('P2: meta.json is compared byte for byte (distinct invalid UTF-8 bytes never compare equal)', () => {
-  const mk = (byte: number) => Buffer.concat([Buffer.from(`{"a":"`), Buffer.from([byte]), Buffer.from(`","index_synced_at":"${SB}","built_at":"${B}"}`)]);
-  const a = Buffer.concat([Buffer.from(`{"a":"`), Buffer.from([0xff]), Buffer.from(`","index_synced_at":"${SA}","built_at":"${A}"}`)]);
+  const mk = (byte: number) => Buffer.concat([Buffer.from(`{"a":"`), Buffer.from([byte]), Buffer.from(`","index_synced_at":"${SB}","built_at":"${B}","methods":{"index_synced_at":"marker"}}`)]);
+  const a = Buffer.concat([Buffer.from(`{"a":"`), Buffer.from([0xff]), Buffer.from(`","index_synced_at":"${SA}","built_at":"${A}","methods":{"index_synced_at":"marker"}}`)]);
   assert.deepEqual(compareMeta(a, mk(0xff)), [], 'same invalid byte, only built_at differs');
   const problems = compareMeta(a, mk(0xfe));
   assert.equal(problems.length, 1);

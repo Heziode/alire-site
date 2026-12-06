@@ -323,7 +323,9 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   // an INPUT instant of this build (CI run on ce3ec1c: index sync and docs sync in the same second, the docs degradation since
   // shown on the docs pages and /status.html) cannot be told apart from that input, so it is inconclusive in this build and not
   // scanned (diagnostic). Inputs = every RFC 3339 seconds timestamp in src/generated/*.json except freshness.json (the clocks
-  // themselves): since, published_at, tested_at, snapshot dates and any future field.
+  // themselves): since, published_at, tested_at, snapshot dates and any future field. Accepted residual risk (D-J43): a leak on
+  // a code path the A/B fixtures never take (production-only data) goes unseen in a build where that clock collides; the leak
+  // is code, so it repeats, and the next build without a collision flags it.
   const genDir = join(root, 'src/generated');
   const inputs = new Set<string>(readdirSync(genDir).filter((n) => n.endsWith('.json') && n !== 'freshness.json')
     .flatMap((n) => readFileSync(join(genDir, n), 'utf8').match(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g) ?? []));

@@ -209,7 +209,7 @@ export function resolveScratch(root, tmpdir, name) {
 
 /**
  * Replaces the single `"<key>":"YYYY-MM-DDTHH:MM:SSZ"` member (real UTC instant) by `placeholder`; no other "<key>" text is
- * allowed except the exact substring `also` (not counted).
+ * allowed except the exact substring `also`, which must then appear exactly once (not counted).
  */
 function pinMember(text, key, placeholder, also = null) {
   const keyCount = (also ? text.split(also).join('') : text).split(`"${key}"`).length - 1;
@@ -218,6 +218,8 @@ function pinMember(text, key, placeholder, also = null) {
     throw new Error(`expected exactly one "${key}":"<ISO>" member, found ${matches.length} (and ${keyCount} "${key}" key(s)${also ? ` besides ${also}` : ''})`);
   }
   if (!isIsoUtc(matches[0][1])) throw new Error(`${key} ${matches[0][1]} is not a real UTC instant`);
+  const alsoCount = also ? text.split(also).length - 1 : 1;
+  if (alsoCount !== 1) throw new Error(`expected exactly one ${also}, found ${alsoCount}`);
   return { text: text.replace(matches[0][0], () => placeholder), at: matches[0][1] };
 }
 

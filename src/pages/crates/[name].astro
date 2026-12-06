@@ -11,6 +11,7 @@ import { rootPrefix } from '../../lib/paths';
 import { chipHref, tagPageSet } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
 import Parts from '../../components/crate/Parts.astro';
+import License from '../../components/crate/License.astro';
 import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
 import SystemPackages from '../../components/crate/SystemPackages.astro';
 import Toolchain from '../../components/crate/Toolchain.astro';
@@ -95,7 +96,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           {c.name}
           {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
           <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-crate-type>{typeLabel}</span>
-          {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><Parts text={licenses} /></span>}
+          {licenses && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><License text={licenses} /></span>}
           {c.uses_spark_declared && <a class="rounded border border-border px-2 py-0.5 text-sm font-medium hover:border-primary" data-spark href={`${r}search.html?q=is%3Aspark-declared`}>Uses SPARK (declared)</a>}
         </h1>
         {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
@@ -143,7 +144,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
               : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs"><Parts text={origin.hashes[0]} /></code></>}</>
               : origin.kind === 'platform-specific' ? <>Per-platform origins (see the JSON)</>
               : <>Unpinned origin</>}
-            {latestDate && latestDate.kind !== 'unknown' && <> · immutable since <Time iso={latestDate.iso} text={latestDate.text} /></>}
+            {latestDate && latestDate.kind !== 'unknown' && <> · immutable since <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /></>}
           </p>
         </section>
       )}
@@ -176,7 +177,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
 
     <aside aria-label="Crate facts" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <dl class="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><Parts text={licenses} /></dd></div>}
+        {licenses && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License text={licenses} /></dd></div>}
         <div>
           <dt class="text-muted-foreground">Last updated</dt>
           <dd class="freshness">{c.last_modified
@@ -186,7 +187,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
         {indexedSince && c.versions.length > 0 && (
           <div>
             <dt class="text-muted-foreground">Indexed since</dt>
-            <dd class="freshness" data-indexed-since>{indexedSince.iso ? <Time iso={indexedSince.iso} text={indexedSince.text} /> : <span>{indexedSince.text}</span>}</dd>
+            <dd class="freshness" data-indexed-since>{indexedSince.iso ? <Time iso={indexedSince.iso} text={indexedSince.text} relative={indexedSince.kind === 'date'} /> : <span>{indexedSince.text}</span>}</dd>
           </div>
         )}
         {origin?.source_link && variant !== 'system' && (
@@ -250,7 +251,7 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
               <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
               {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
               {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
-              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <Time iso={d.iso} text={d.text} /> : d.text}</span>
+              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <Time iso={d.iso} text={d.text} relative={d.kind === 'date'} /> : d.text}</span>
               {v.origin?.source_href && <> · {linkable(v.origin.source_href)
                 ? <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a>
                 : <span class="break-all">source: <Parts text={v.origin.source_href} /></span>}</>}

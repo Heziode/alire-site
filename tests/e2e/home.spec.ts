@@ -140,7 +140,7 @@ test('home: structural aria snapshot of the facet chips and (when there are rele
     - list:
       - listitem:
         - link /.+ .+/
-        - time: /\\d{4}-\\d{2}-\\d{2}/
+        - time: /just now|\\d+ (minute|hour|day|month|year)s? ago/
   `);
 });
 

@@ -8,7 +8,8 @@ test('tombstone page: HTTP 200, noindex, removal date, incident link, INCIDENTS 
   const res = await page.goto(FIX + 'crates/fixture_removed_crate.html');
   expect(res!.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-  await expect(page.getByText('Removed by index maintainers on 2025-03-14')).toBeVisible();
+  await expect(page.getByText(/^Removed by index maintainers on .+\.$/)).toBeVisible(); // the date reads relative with JS (D-J33), see relative-dates.spec.ts
+  await expect(page.locator('main time')).toHaveAttribute('datetime', '2025-03-14');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('fixture_removed_crate');
   const incident = page.getByRole('link', { name: 'https://github.com/alire-project/alire-index/issues/1' });
   await expect(incident).toHaveAttribute('rel', 'nofollow ugc noopener noreferrer');
@@ -24,7 +25,8 @@ test('tombstone page: HTTP 200, noindex, removal date, incident link, INCIDENTS 
 test('tombstone without reason/incident link still renders the maintainers\' guidance', async ({ page }) => {
   const res = await page.goto(FIX + 'crates/fixture_removed_plain.html');
   expect(res!.status()).toBe(200);
-  await expect(page.getByText('Removed by index maintainers on 2024-01-02')).toBeVisible();
+  await expect(page.getByText(/^Removed by index maintainers on .+\.$/)).toBeVisible(); // relative with JS (D-J33)
+  await expect(page.locator('main time')).toHaveAttribute('datetime', '2024-01-02');
   await expect(page.getByRole('link', { name: 'INCIDENTS.md' })).toBeVisible();
   await expect(page.locator('main a[data-user-link]')).toHaveCount(0);
 });

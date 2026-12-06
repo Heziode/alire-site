@@ -1,0 +1,19 @@
+---
+// A manifest `licenses` value, crates.io style: each valid SPDX expression with linked ids, operators as small text and
+// parentheses kept; an entry that is not SPDX ("GPL 3.0", "custom-x") stays plain text through Parts. Build time only.
+import Parts from './Parts.astro';
+import { licenseEntries, licenseTokens } from '../../lib/license';
+interface Props { text: string | null | undefined }
+const { text } = Astro.props;
+const entries = licenseEntries(text).map((e) => ({ e, tokens: licenseTokens(e) }));
+const link = 'text-primary underline-offset-2 hover:underline';
+---
+{entries.map(({ e, tokens }, i) => (<>
+  {i > 0 && ', '}
+  {tokens === null ? <Parts text={e} /> : tokens.map((t, j) => (<>
+    {j > 0 && tokens[j - 1].text !== '(' && t.text !== ')' && ' '}
+    {t.kind === 'op' ? <small class="text-xs uppercase" data-spdx-op>{t.text}</small>
+      : (t.kind === 'license' || t.kind === 'exception') && t.href ? <a class={link} href={t.href} rel="nofollow ugc noopener noreferrer" data-spdx-id>{t.text}</a>
+      : <span>{t.text}</span>}
+  </>))}
+</>))}

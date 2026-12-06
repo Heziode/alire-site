@@ -48,6 +48,35 @@
   }
   var RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
   function stamp(v) { return typeof v === 'string' && RFC3339.test(v) && !isNaN(Date.parse(v)) ? Date.parse(v) : NaN; }
+  // ---- Relative dates (D-J33): every <time data-relative> from components/Time.astro ----
+  // The build emits the ABSOLUTE date (deterministic, D15) with its UTC instant in `title`; here the visible text becomes
+  // "3 days ago" (English, Intl.RelativeTimeFormat) and the title is kept. No Intl or an unparsable datetime: untouched.
+  var DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+  var WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/; // the index's git dates (2024-10-24T16:48:08+02:00)
+  var MONTH = 30.4375 * DAY;
+  var RTF = typeof Intl !== 'undefined' && Intl.RelativeTimeFormat ? new Intl.RelativeTimeFormat('en', { numeric: 'always' }) : null;
+  function relPhrase(ms) {
+    var abs = Math.abs(ms);
+    if (abs < 60000) return 'just now';
+    var sign = ms < 0 ? 1 : -1; // past = negative
+    var n, unit;
+    if (abs < HOUR) { n = Math.floor(abs / 60000); unit = 'minute'; }
+    else if (abs < DAY) { n = Math.floor(abs / HOUR); unit = 'hour'; }
+    else if (abs < 30 * DAY) { n = Math.floor(abs / DAY); unit = 'day'; }
+    else if (abs < 365 * DAY) { n = Math.max(1, Math.floor(abs / MONTH)); unit = 'month'; }
+    else { n = Math.floor(abs / (365 * DAY)); unit = 'year'; }
+    return RTF.format(sign * n, unit);
+  }
+  (function relativeDates() {
+    if (!RTF) return;
+    var now = Date.now();
+    document.querySelectorAll('time[data-relative]').forEach(function (t) {
+      var iso = t.getAttribute('datetime');
+      var ms = DATE_ONLY.test(iso || '') ? Date.parse(iso + 'T00:00:00Z') : WITH_OFFSET.test(iso || '') ? Date.parse(iso) : stamp(iso);
+      if (isNaN(ms)) return;
+      t.textContent = relPhrase(now - ms);
+    });
+  })();
   (function freshness() {
     var now = Date.now();
     var built = NaN;

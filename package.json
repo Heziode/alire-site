@@ -39,6 +39,7 @@
     "remark-rehype": "11.1.2",
     "shiki": "4.6.0",
     "smol-toml": "1.9.1",
+    "spdx-expression-parse": "4.0.0",
     "svelte": "5.60.2",
     "tailwind-merge": "3.7.3",
     "tailwindcss": "4.3.5",

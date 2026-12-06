@@ -30,14 +30,18 @@ export function releaseDate(addedOn: string | null): ReleaseDate {
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const WITH_OFFSET = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})([+-])(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 /**
  * Tooltip (`title`) text of a <time datetime=v>: the absolute UTC instant, e.g. "2026-12-05 10:00:00 UTC" (seconds
- * instants), or "2026-12-05 (UTC date)" for a bare day. Total: any other value gets no tooltip (null).
+ * instants), "2026-12-05 08:00:00 UTC" for the same instant written with an offset (2026-12-05T09:00:00+01:00, the form of the
+ * index's git dates), or "2026-12-05 (UTC date)" for a bare day. Total: any other value gets no tooltip (null).
  * The one source of every date tooltip (components/Time.astro); deterministic, no clock, no locale.
  */
 export function utcTitle(v: string | null | undefined): string | null {
   if (isIsoSeconds(v)) return `${v.slice(0, 10)} ${v.slice(11, 19)} UTC`;
+  const m = typeof v === 'string' ? WITH_OFFSET.exec(v) : null;
+  if (m && isIsoSeconds(`${m[1]}Z`)) return new Date(Date.parse(v)).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'; // local fields checked above: Date.parse alone would normalize 02-30
   if (typeof v === 'string' && DATE_ONLY.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v) return `${v} (UTC date)`;
   return null;
 }

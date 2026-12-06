@@ -26,11 +26,13 @@ test('install.html: allowlisted download links only, dates in <time>, checksums,
 
 test('pending.html: rows, states, escaped PR-derived data, snapshot fetch time, no hostile markup', async ({ page }) => {
   const w = watch(page, FIX);
+  await page.clock.setFixedTime(new Date(Date.parse(SNAPSHOT_AT) + 5 * 3600e3)); // D-J33: dates read relative; freeze "now"
   await page.goto(FIX + 'publish/pending.html');
   await expect(page.getByRole('heading', { level: 1, name: 'Pending submissions' })).toBeVisible();
   // snapshot_at = the fixture's pinned fetch instant (FETCHED_AT), shown as <time>; ages are relative to it
   await expect(page.locator('#pending-snapshot')).toHaveAttribute('datetime', SNAPSHOT_AT);
-  await expect(page.locator('#pending-snapshot')).toHaveText('2026-01-07 12:00 UTC');
+  await expect(page.locator('#pending-snapshot')).toHaveText('5 hours ago'); // D-J33 (was the absolute date)
+  await expect(page.locator('#pending-snapshot')).toHaveAttribute('title', '2026-01-07 12:00:00 UTC');
   const rows = page.locator('main tbody tr');
   await expect(rows).toHaveCount(4);
   for (let i = 0; i < 4; i++) await expect(rows.nth(i).locator('td').nth(1)).toHaveText('1–7 d');

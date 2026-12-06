@@ -13,7 +13,7 @@
         - /url: ./crates.html?q=%23spark%20%23embedded
   - paragraph:
     - text: As of
-    - time: /\d{4}-\d{2}-\d{2}/
+    - time: /just now|\d+ (minute|hour|day|month|year)s? ago/
     - text: (index commit
     - code: /[0-9a-f]{7}/
     - text: /\), computed when this site was built\. “Declare SPARK” means the crate's manifest carries the/

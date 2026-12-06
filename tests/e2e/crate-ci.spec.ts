@@ -16,6 +16,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test('release page with results: matrix GNAT x OS/distro, dated cells, recent / stale / untested told apart, skipped entries absent', async ({ page }) => {
   const w = watch(page, FIX);
+  await page.clock.setFixedTime(new Date(Date.parse(fx.snapshotAt) + 2.5 * 24 * 3600e3)); // D-J33: dates read relative; freeze "now"
   const res = await page.goto(rel(fx.recent));
   expect(res!.status()).toBe(200);
   expect(await page.locator('astro-island').count()).toBe(0);
@@ -28,7 +29,8 @@ test('release page with results: matrix GNAT x OS/distro, dated cells, recent / 
   await expect(mention).toContainText('unsigned, published by crate-CI');
   await expect(mention).toContainText('environment problem');
   await expect(mention.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
-  await expect(mention.locator('time')).toHaveText('2026-01-05 00:00 UTC');
+  await expect(mention.locator('time')).toHaveText('2 days ago'); // D-J33 (was the absolute date); the absolute stays in the title
+  await expect(mention.locator('time')).toHaveAttribute('title', '2026-01-05 00:00:00 UTC');
   const table = section.getByRole('table', { name: new RegExp(`Crate-CI results for ${fx.recent.name} ${fx.recent.version}`) });
   await expect(table).toBeVisible();
   await expect(table.locator('thead th')).toHaveText(['OS / distribution', 'GNAT 13.2.2', 'GNAT 14.2.1']);
@@ -48,13 +50,14 @@ test('release page with results: matrix GNAT x OS/distro, dated cells, recent / 
   const pass = row('ubuntu-24.04').locator('td').nth(1);
   await expect(pass).toContainText('Pass');
   await expect(pass.locator('time')).toHaveAttribute('datetime', '2026-01-04T10:00:00Z');
-  await expect(pass.locator('time')).toHaveText('2026-01-04');
+  await expect(pass.locator('time')).toHaveText('3 days ago'); // D-J33 (was 2026-01-04); frozen clock 2026-01-07T12:00Z
   await expect(row('ubuntu-24.04').locator('td').nth(0)).toContainText('Fail');
   await expect(row('windows').locator('td').nth(1)).toContainText('Missing dependencies');
   const stale = row('fedora-40').locator('td').nth(1);
   await expect(stale).toContainText('No recent data');
   await expect(stale).toContainText('last result: Pass');
   await expect(stale.locator('time')).toHaveAttribute('datetime', '2025-09-01T00:00:00Z');
+  await expect(stale.locator('time')).toHaveText('4 months ago'); // 2025-09-01 to 2026-01-07T12:00Z = 128.5 d
   await expect(row('debian-12').locator('td').nth(1)).toContainText('Not tested');
   // the entry with an impossible date was skipped (a build warning), never shown
   await expect(table.locator('tbody th', { hasText: 'arch' })).toHaveCount(0);
@@ -156,11 +159,13 @@ test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with s
 });
 
 test('status.html: a crate-CI row with the snapshot date and its age at the fetch instant', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(Date.parse(fx.snapshotAt) + 2.5 * 24 * 3600e3)); // D-J33: freeze "now"
   await page.goto(`${FIX}status.html`);
   const row = page.locator('main tbody tr').filter({ has: page.locator('th', { hasText: 'Crate CI results' }) });
   await expect(row.locator('td').nth(0)).toContainText('Results branch of alire-crates-ci as of the sync of this build (unsigned, published by crate-CI)');
   await expect(row.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
-  await expect(row.locator('td').nth(1)).toHaveText('2026-01-05 00:00 UTC');
+  await expect(row.locator('td').nth(1)).toHaveText('2 days ago'); // D-J33 (was the absolute date)
+  await expect(row.locator('time')).toHaveAttribute('title', '2026-01-05 00:00:00 UTC');
   await expect(row.locator('td').nth(2)).toHaveText('2 d'); // snapshot 2026-01-05T00:00Z, fixture fetch instant 2026-01-07T12:00Z
 });
 

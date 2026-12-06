@@ -24,7 +24,11 @@ test('compactCount: "+" exactly when a suffix is present and the value is not a 
 test('utcTitle: absolute UTC for instants and bare days, null for anything else', () => {
   assert.equal(utcTitle('2026-12-05T10:01:02Z'), '2026-12-05 10:01:02 UTC');
   assert.equal(utcTitle('2026-12-05'), '2026-12-05 (UTC date)');
-  for (const bad of ['2026-02-30', '2026-12-05T10:00:00+01:00', '2026-12-05T10:00:00.5Z', 'soon', '', null, undefined]) assert.equal(utcTitle(bad as any), null, String(bad));
+  // an offset instant (the index's git dates) gets its UTC equivalent, day boundary included; a calendar-impossible one gets none
+  assert.equal(utcTitle('2026-12-05T09:00:00+01:00'), '2026-12-05 08:00:00 UTC');
+  assert.equal(utcTitle('2026-12-05T00:30:00+02:00'), '2026-12-04 22:30:00 UTC');
+  assert.equal(utcTitle('2026-12-05T23:30:00-03:00'), '2026-12-06 02:30:00 UTC');
+  for (const bad of ['2026-02-30', '2026-02-30T10:00:00+01:00', '2026-12-05T10:00:00+24:00', '2026-12-05T10:00:00+01:60', '2026-12-05T10:00:00.5Z', 'soon', '', null, undefined]) assert.equal(utcTitle(bad as any), null, String(bad));
 });
 
 test('timeAttrs: datetime always kept, title only when derivable', () => {

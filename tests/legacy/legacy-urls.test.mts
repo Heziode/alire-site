@@ -321,7 +321,7 @@ test('system package page: SYSTEM PACKAGE text + distro names, never an alr with
 test('source page: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
   const hal = readFileSync(join(dist, 'crates/hal.html'), 'utf8');
   assert.ok(hal.includes('alr with hal') && !hal.includes('alr install hal'));
-  assert.ok(hal.includes('data-spdx>BSD-3-Clause<'));
+  assert.match(hal, /data-spdx><a class="[^"]*" href="https:\/\/choosealicense\.com\/licenses\/bsd-3-clause" rel="nofollow ugc noopener noreferrer" data-spdx-id>BSD-3-Clause<\/a><\/span>/); // SPDX unsplit, one linked id
   assert.match(hal, /<a [^>]*data-user-link rel="nofollow ugc noopener noreferrer" href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}">README at pinned commit ↗<\/a>/);
   assert.ok(hal.includes('Direct dependents of the latest release'));
   assert.match(hal, /data-maintainer-count>\d+</);

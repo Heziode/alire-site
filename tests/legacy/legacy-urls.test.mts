@@ -17,7 +17,14 @@ const names = index.crates.map((c) => c.name);
 // through the same injectMetaCsp(). Any other tag (a different, weakened or extended policy) stays and fails the stub checks.
 const headerCsp = /Content-Security-Policy:\s*(.+)/.exec(readFileSync(join(dist, '_headers'), 'utf8'))?.[1] ?? '';
 const expectedMetaCsp = injectMetaCsp('<head>', headerCsp).slice('<head>'.length);
-const withoutMetaCsp = (html: string) => html.replace(expectedMetaCsp, () => '');
+// The expected tag must be there exactly once and no other CSP meta may remain: a weakened policy (e.g. `default-src *`, no https://)
+// would otherwise pass the stub checks unnoticed.
+const withoutMetaCsp = (html: string, where: string) => {
+  assert.equal(html.split(expectedMetaCsp).length - 1, 1, `${where}: the generated meta CSP must appear exactly once`);
+  const rest = html.replace(expectedMetaCsp, () => '');
+  assert.ok(!/http-equiv=["']?Content-Security-Policy/i.test(rest), `${where}: another CSP meta tag is present`);
+  return rest;
+};
 
 function* walk(dir: string): Generator<string> {
   for (const e of readdirSync(dir)) {
@@ -195,7 +202,7 @@ test('documented stubs: /search/ keeps the query via an external script, noscrip
 
 test('/network (live "Network Graph", no page here): relative meta-refresh stub to the crate list, canonical, visible link', async () => {
   const { LEGACY_STUBS, legacyStubHtml } = await import('../../scripts/write-stubs.mjs');
-  const html = withoutMetaCsp(readFileSync(join(dist, 'network.html'), 'utf8'));
+  const html = withoutMetaCsp(readFileSync(join(dist, 'network.html'), 'utf8'), 'network.html');
   assert.equal(html, legacyStubHtml(LEGACY_STUBS.find((s: { file: string }) => s.file === 'network.html')));
   assert.match(html, /<meta http-equiv="refresh" content="0; url=\.\/crates\.html">/);
   assert.match(html, /<link rel="canonical" href="\.\/crates\.html">/);
@@ -228,7 +235,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   for (const n of named) {
     const f = join(dir, n, 'index.html');
     if (!existsSync(f)) { bad.push(`${n}: no stub`); continue; }
-    const h = withoutMetaCsp(readFileSync(f, 'utf8'));
+    const h = withoutMetaCsp(readFileSync(f, 'utf8'), `crates/${n}/index.html`);
     if (!h.includes(`<meta http-equiv="refresh" content="0; url=../${n}.html">`)) bad.push(`${n}: refresh`);
     if (!h.includes(`<link rel="canonical" href="../${n}.html">`)) bad.push(`${n}: canonical`);
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);

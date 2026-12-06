@@ -1,15 +1,9 @@
 /**
- * Long-description rendering (SPEC-DIGEST §6). Used by src/pages/crates/[name].astro.
- * - Plain Markdown (GFM) → HTML. Never MDX, never evaluated as a template/component.
- * - Literal-content invariant: raw HTML in the source (`<script>`, `<Foo/>`) is turned into TEXT,
- *   so it shows literally; `{{ x }}` / `{% %}` are plain text for this pipeline.
- * - Output passes rehype-sanitize (GitHub schema: drops javascript:/data: URLs, event handlers).
- * - User links get rel="nofollow ugc noopener noreferrer".
- * - E-mail addresses never reach the output in plaintext: obfuscateEmails (scripts/lib/docs.mts) runs after sanitize.
- * - No off-origin <img> is ever emitted (tools/check-third-party.mjs; no visitor tracking): an absolute or
- *   protocol-relative image becomes a plain link to it, its alt text (or "image") as the label. An image that is
- *   itself inside a link becomes plain text (links cannot nest). Images without a usable src are dropped to their alt
- *   text. Relative images stay (same-origin).
+ * Markdown rendering for BOTH the README and the manifest long-description (SPEC-DIGEST §6, D-J28, D-J30, L6). ONE processor factory
+ * (makeProcessor, below): the same parse, rehype-raw, allow-list sanitize, forge-image rewrite, highlight and e-mail steps. A
+ * long-description differs in two places only: it gets no generated heading ids (`ids: false`), and when the release has no forge git
+ * origin `base` is null: a relative link loses its href and a relative image becomes its label as plain text (no commit to point at).
+ * The rules themselves are described in the README section below.
  */
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -29,61 +23,6 @@ export function rawHtmlAsText() {
       node.type = 'text';
     });
   };
-}
-
-function userLinkRel() {
-  return (tree: any) => {
-    visit(tree, 'element', (node: any) => {
-      if (node.tagName === 'a' && node.properties?.href) {
-        node.properties.rel = ['nofollow', 'ugc', 'noopener', 'noreferrer'];
-      }
-      // Demote headings so the page keeps a single <h1> and a sane outline (h3+).
-      const m = /^h([1-6])$/.exec(node.tagName);
-      if (m) node.tagName = `h${Math.min(6, Number(m[1]) + 2)}`;
-    });
-  };
-}
-
-const OFF_ORIGIN = /^\s*(?:[a-z][a-z0-9+.-]*:)?\/\//i;
-const textOf = (img: any) => (typeof img.properties?.alt === 'string' && img.properties.alt.trim() !== '' ? img.properties.alt.trim() : 'image');
-
-/** Remote images become links; see the header comment. Runs after sanitize, so `src` is already scheme-checked. */
-function remoteImagesAsLinks() {
-  const walk = (node: any, inLink: boolean) => {
-    if (!node.children) return;
-    node.children = node.children.map((child: any) => {
-      if (child.type === 'element' && child.tagName === 'img') {
-        const src = child.properties?.src;
-        if (typeof src !== 'string' || src.trim() === '') return { type: 'text', value: textOf(child) === 'image' ? '' : textOf(child) };
-        if (OFF_ORIGIN.test(src)) {
-          const label = { type: 'text', value: textOf(child) };
-          if (inLink) return label;
-          return { type: 'element', tagName: 'a', properties: { href: src, rel: ['nofollow', 'ugc', 'noopener', 'noreferrer'] }, children: [label] };
-        }
-        return child;
-      }
-      walk(child, inLink || (child.type === 'element' && child.tagName === 'a'));
-      return child;
-    });
-  };
-  return (tree: any) => walk(tree, false);
-}
-
-const processor = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(rawHtmlAsText)
-  .use(remarkRehype)
-  .use(normalizeLanguageClass)
-  .use(rehypeSanitize)
-  .use(highlightCode)
-  .use(userLinkRel)
-  .use(remoteImagesAsLinks)
-  .use(obfuscateEmails)
-  .use(rehypeStringify);
-
-export function renderMarkdown(src: string): string {
-  return String(processor.processSync(src));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -188,12 +127,12 @@ export function pinnedUrl(href: string, base: string): string | null {
   }
 }
 
-function pinRelativeLinks(base: string) {
+function pinRelativeLinks(base: string | null) {
   return (tree: any) => {
     visit(tree, 'element', (node: any) => {
       const v = node.tagName === 'a' && node.properties?.href;
       if (typeof v !== 'string' || v.startsWith('#') || SCHEME.test(v)) return;
-      const to = pinnedUrl(v, base);
+      const to = base === null ? null : pinnedUrl(v, base);
       if (to) node.properties.href = to;
       else delete node.properties.href;
     });
@@ -243,7 +182,7 @@ const link = (href: string, label: string) => ({ type: 'element', tagName: 'a', 
  * accessible name: it gets the label "image". Runs after sanitize, so `src` is already scheme-checked; the attributes written here are
  * ours, never the author's.
  */
-function readmeImages(base: string, imageBase: string | null) {
+function readmeImages(base: string | null, imageBase: string | null) {
   const resolve = (img: any, inLink: boolean): any => {
     const p = img.properties ?? {};
     const alt = typeof p.alt === 'string' ? p.alt : '';
@@ -266,6 +205,7 @@ function readmeImages(base: string, imageBase: string | null) {
     }
     if (hidesTraversal(src)) return dropped();
     if (imageBase === null) {
+      if (base === null) return text(label); // no forge origin: a relative path points nowhere; the label stays
       const pinned = pinnedUrl(src, base);
       return pinned ? asLink(pinned) : dropped();
     }
@@ -293,14 +233,24 @@ function readmeRel() {
   };
 }
 
-function makeReadmeProcessor(base: string, imageBase: string | null, unknown?: Map<string, number>) {
+interface ProcessorOptions {
+  /** pinned-commit blob URL prefix, or null (no forge git origin: relative links lose their href, relative images become text) */
+  base: string | null;
+  imageBase: string | null;
+  unknown?: Map<string, number>;
+  /** generated heading ids (README only: a long-description has none, its output stays as it was) */
+  ids: boolean;
+}
+
+/** The ONE processor behind both renderers (README and long-description). */
+function makeProcessor({ base, imageBase, unknown, ids }: ProcessorOptions) {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype, { allowDangerousHtml: true, clobberPrefix: '' })
     .use(rehypeRaw)
     .use(checkboxesAsText)
-    .use(headingIds)
+    .use(ids ? headingIds : noop)
     .use(normalizeLanguageClass, { unknown })
     .use(rehypeSanitize, readmeSchema)
     .use(uniqueIds)
@@ -312,6 +262,9 @@ function makeReadmeProcessor(base: string, imageBase: string | null, unknown?: M
     .use(obfuscateEmails)
     .use(rehypeStringify);
 }
+function noop() {
+  return () => {};
+}
 
 /**
  * A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/").
@@ -320,7 +273,16 @@ function makeReadmeProcessor(base: string, imageBase: string | null, unknown?: M
  * `unknown`: receives the count of each code-fence language that has no grammar (src/lib/highlight.ts); those blocks stay plain.
  */
 export function renderReadmeMarkdown(src: string, base: string, imageBase: string | null = null, unknown?: Map<string, number>): string {
-  return String(makeReadmeProcessor(base, imageBase, unknown).processSync(src));
+  return String(makeProcessor({ base, imageBase, unknown, ids: true }).processSync(src));
+}
+
+/**
+ * A manifest long-description -> sanitized HTML, through the same processor as the README (D-J28 / D-J30 apply unchanged).
+ * `pinned`: the release's pinned-commit bases (pinnedBases, scripts/lib/readme.mts) when it has a forge git origin; without it relative
+ * links and images cannot point anywhere and are dropped to their label.
+ */
+export function renderMarkdown(src: string, pinned: { base: string; imageBase: string | null } | null = null): string {
+  return String(makeProcessor({ base: pinned?.base ?? null, imageBase: pinned?.imageBase ?? null, ids: false }).processSync(src));
 }
 
 const textProcessor = unified().use(obfuscateEmails).use(rehypeStringify);

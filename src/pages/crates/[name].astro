@@ -7,6 +7,7 @@ import Base from '../../layouts/Base.astro';
 import crates from '../../generated/crates.json';
 import tombstones from '../../generated/tombstones.json';
 import { renderMarkdown } from '../../lib/markdown';
+import { pinnedBases } from '../../../scripts/lib/readme.mts';
 import { rootPrefix } from '../../lib/paths';
 import { chipHref, tagPageSet } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
@@ -64,7 +65,7 @@ const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
 const licenses = licenseList(c.licenses);
 const latest = c.versions?.[0] ?? null;
 const origin = latest?.origin ?? null;
-const longHtml = c.long_description ? renderMarkdown(c.long_description) : null;
+const longHtml = c.long_description ? renderMarkdown(c.long_description, pinnedBases(origin)) : null;
 // README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
 const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(import.meta.glob('../../generated/readme/*.json', { import: 'default' }), '../../generated/readme/', crate.name, latest?.origin?.commit) : null;
 const aboutView = readmeView(readme, longHtml);

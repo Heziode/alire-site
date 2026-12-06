@@ -156,7 +156,9 @@ test('dette 007 (a): output without an address is exactly what it was before the
   // goldens taken from the pipeline as it was before obfuscateEmails was added (git show HEAD:src/lib/markdown.ts)
   assert.equal(renderMarkdown('# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'), '<h3>T</h3>\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>');
   assert.equal(renderMarkdown('[x](https://example.org/a) `c` **b**'), `<p><a href="https://example.org/a" ${REL}>x</a> <code>c</code> <strong>b</strong></p>`);
-  assert.equal(renderMarkdown('<script>x</script>'), '&#x3C;script>x&#x3C;/script>');
-  assert.equal(renderMarkdown('![i](docs/a.png)'), '<p><img src="docs/a.png" alt="i"></p>');
-  assert.equal(renderMarkdown('a[^1]\n\n[^1]: n'), '<p>a<sup><a href="#user-content-fn-1" id="user-content-user-content-fnref-1" data-footnote-ref aria-describedby="user-content-footnote-label" rel="nofollow ugc noopener noreferrer">1</a></sup></p>\n<section data-footnotes class="footnotes"><h4 class="sr-only" id="user-content-footnote-label">Footnotes</h4>\n<ol>\n<li id="user-content-user-content-fn-1">\n<p>n <a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref" rel="nofollow ugc noopener noreferrer">↩</a></p>\n</li>\n</ol>\n</section>');
+  assert.equal(renderMarkdown('<script>x</script>'), ''); // L6: raw HTML is sanitized like the README (was escaped to text)
+  assert.equal(renderMarkdown('![i](docs/a.png)'), '<p>i</p>'); // L6: no forge origin -> the label (was a same-origin <img>)
+  // L6: footnotes go through the README sanitizer (its allow-list has no <section> or data-footnote-*; ids carry ONE user-content- prefix, so
+  // the in-page links resolve, which the old double-prefixed ids did not)
+  assert.equal(renderMarkdown('a[^1]\n\n[^1]: n'), '<p>a<sup><a href="#user-content-fn-1" id="user-content-fnref-1" rel="nofollow ugc noopener noreferrer">1</a></sup></p>\n<h4 id="user-content-footnote-label">Footnotes</h4>\n<ol>\n<li id="user-content-fn-1">\n<p>n <a href="#user-content-fnref-1" rel="nofollow ugc noopener noreferrer">↩</a></p>\n</li>\n</ol>\n');
 });

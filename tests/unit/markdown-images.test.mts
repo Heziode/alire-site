@@ -1,5 +1,5 @@
-// Long-description images (Q2 decision): the rendered HTML never contains an off-origin <img>; remote images become
-// plain links (tools/check-third-party.mjs allows plain <a href>).
+// Long-description images (Q2 decision, amended by L6 / D-J28): an image of a forge host (src/lib/readme-forges.ts) is shown, any other
+// off-origin image becomes a plain link (tools/check-third-party.mjs allows plain <a href>). The forge cases are in long-description.test.mts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderMarkdown } from '../../src/lib/markdown.ts';
@@ -19,13 +19,13 @@ test('readthedocs badge becomes a link', () => {
 
 test('image with empty alt is labelled "image"; protocol-relative and http URLs are treated as off-origin', () => {
   assert.match(renderMarkdown('![](https://example.org/a.png)'), />image<\/a>/);
-  assert.match(renderMarkdown('![x](//cdn.example.org/a.png)'), /<a href="\/\/cdn\.example\.org\/a\.png"[^>]*>x<\/a>/);
+  assert.match(renderMarkdown('![x](//cdn.example.org/a.png)'), /<a href="https:\/\/cdn\.example\.org\/a\.png"[^>]*>x<\/a>/); // scheme-relative = https on this site (L6: was kept as written)
   assert.match(renderMarkdown('![x](http://example.org/a.png)'), /<a href="http:\/\/example\.org\/a\.png"/);
   assert.ok(!renderMarkdown('![x](//cdn.example.org/a.png)').includes('<img'));
 });
 
-test('relative image is kept (same origin)', () => {
-  assert.equal(renderMarkdown('![logo](docs/logo.png)'), '<p><img src="docs/logo.png" alt="logo"></p>');
+test('relative image without a forge origin is its label as text (L6: was kept as a same-origin <img>)', () => {
+  assert.equal(renderMarkdown('![logo](docs/logo.png)'), '<p>logo</p>');
 });
 
 test('image inside a link: label text only, no nested anchors; the outer link survives', () => {

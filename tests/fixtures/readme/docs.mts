@@ -110,3 +110,24 @@ export const RELATIVE_IMAGES_MD = `# Pictures
 
 ![Escape](../../outside.png)
 `;
+
+// ---- L6: a manifest long-description holding raw HTML (the shape of azip's / gwindows': three thumbnails, each inside a link to the
+// full-size picture). Served as `long-description` of the synthetic crate fixture_readme_long_html (no README: the About section shows it).
+// Numeric width/height here (the e2e answers every image with a 1x1 PNG, and a 1x1 link target fails WCAG target-size); the real `width="auto"` shape is in tests/unit/long-description.test.mts.
+// Must not contain three single quotes in a row (it sits in a TOML literal string).
+export const LONG_HTML_MD = `# Azip long description
+
+Archive manager.
+
+<a target="_blank" href="https://azip.sourceforge.io/azip_recomp.png" ><img src="https://azip.sourceforge.io/azip_recomp_mini.png" alt="azip screenshot 1" width="120" height="80"></a>
+<a target="_blank" href="https://azip.sourceforge.io/azip_tree.png" ><img src="https://azip.sourceforge.io/azip_tree_mini.png" alt="azip screenshot 2" width="120" height="80"></a>
+<a target="_blank" href="https://azip.sourceforge.io/azip_stats.png" ><img src="https://azip.sourceforge.io/azip_stats_mini.png" alt="azip screenshot 3" width="120" height="80"></a>
+
+Before <script>alert(1)</script> after. <a href="javascript:alert(2)" onclick="alert(3)">js link</a>
+
+<img src="docs/shot.png" alt="local shot">
+
+![tracker](https://tracker.example/pixel.gif)
+
+Contact: ${FIXTURE_ADDRESS}
+`;

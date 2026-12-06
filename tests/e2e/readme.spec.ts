@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, watch as baseWatch } from './helpers';
-import { FIXTURE_ADDRESS } from '../fixtures/readme/docs.mts';
+import { FIXTURE_ADDRESS, LONG_HTML_MD } from '../fixtures/readme/docs.mts';
 import { IMAGE_HOSTS, isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 
 // D-J28: README images are loaded from the forge. The browser must NOT reach the real internet in a test: every request outside the site
@@ -55,7 +55,7 @@ test('data step: each README scenario ends in exactly its status (rendered or on
   const expected: Record<string, string> = {
     benign: 'rendered', hostile: 'rendered', text_only: 'rendered', too_large: 'too_large', not_found: 'not_found', symlink: 'not_found',
     fetch_failed: 'fetch_failed', cross_host_redirect: 'fetch_failed', nested: 'sanitizer_rejected', link_only_override: 'link_only',
-    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered',
+    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered', long_html: 'not_found',
   };
   for (const [label, st] of Object.entries(expected)) expect(status.crates[byLabel(label)]!.status, label).toBe(st);
   expect(status.render).toBe(true);
@@ -209,6 +209,17 @@ for (const scheme of ['light', 'dark'] as const) {
         w.assertClean();
       });
     }
+    test('long-description About section: 0 WCAG violations', async ({ page }) => {
+      const w = watch(page, FIX);
+      await page.addInitScript((s) => localStorage.setItem('alire-theme', s), scheme);
+      await page.goto(url(byLabel('long_html')), { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      await expect(about(page).locator('img')).toHaveCount(4);
+      const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      const summary = res.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' ;; ')}`);
+      expect(summary, summary.join('\n')).toEqual([]);
+      w.assertClean();
+    });
     test('benign README release page: 0 WCAG violations', async ({ page }) => {
       await page.addInitScript((s) => localStorage.setItem('alire-theme', s), scheme);
       await page.goto(releaseUrl(byLabel('benign')), { waitUntil: 'networkidle' });
@@ -286,6 +297,47 @@ test('azip-like README: exactly 3 visible <img> on sourceforge.io, each inside a
   expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com;");
   expect(offSite(outside.get(page)!).filter((u) => !u.startsWith('https://azip.sourceforge.io/'))).toEqual([]);
   expect(await page.content()).not.toContain('readme-assets');
+  w.assertClean();
+});
+
+// L6: the About section (manifest long-description, no README) renders raw HTML through the README sanitizer and image rules.
+const about = (page: Page) => page.locator('section[aria-labelledby="readme"] .prose-md');
+test('azip-like long-description: the About section shows 3 visible <img> inside working links, no escaped markup, no script, relative image on the forge raw URL', async ({ page }) => {
+  const c = byLabel('long_html');
+  const commit = status.crates[c]!.commit!;
+  const dialogs: string[] = [];
+  page.on('dialog', async (d) => { dialogs.push(d.message()); await d.dismiss(); });
+  const w = watch(page, FIX);
+  await page.goto(url(c), { waitUntil: 'networkidle' });
+  await expect(page.locator('section[aria-labelledby="readme"] h2')).toHaveText('About');
+  await expect(page.locator('[data-readme]')).toHaveCount(0);
+  const box = about(page);
+  const thumbs = box.locator('a[href^="https://azip.sourceforge.io/"] > img');
+  await expect(thumbs).toHaveCount(3);
+  const facts = await thumbs.evaluateAll((els) => (els as HTMLImageElement[]).map((i) => ({
+    src: i.src, alt: i.alt, href: i.closest('a')!.href, rel: i.closest('a')!.getAttribute('rel'), loading: i.loading, decoding: i.decoding, policy: i.referrerPolicy,
+    visible: i.getBoundingClientRect().width > 0 && i.getBoundingClientRect().height > 0, loaded: i.complete && i.naturalWidth > 0,
+  })));
+  expect(facts.map((f) => [f.src, f.href, f.alt])).toEqual([
+    ['https://azip.sourceforge.io/azip_recomp_mini.png', 'https://azip.sourceforge.io/azip_recomp.png', 'azip screenshot 1'],
+    ['https://azip.sourceforge.io/azip_tree_mini.png', 'https://azip.sourceforge.io/azip_tree.png', 'azip screenshot 2'],
+    ['https://azip.sourceforge.io/azip_stats_mini.png', 'https://azip.sourceforge.io/azip_stats.png', 'azip screenshot 3'],
+  ]);
+  for (const f of facts) expect([f.rel, f.loading, f.decoding, f.policy, f.visible, f.loaded], f.src).toEqual(['nofollow ugc noopener noreferrer', 'lazy', 'async', 'no-referrer', true, true]);
+  await expect(box.getByRole('link', { name: 'azip screenshot 2' })).toHaveAttribute('href', 'https://azip.sourceforge.io/azip_tree.png');
+  // the relative image is the forge raw URL at the pinned commit; the tracker (not a forge host) is a link, not an image
+  await expect(box.locator(`img[src="https://github.com/fixture-owner/${c}/raw/${commit}/docs/shot.png"]`)).toHaveCount(1);
+  await expect(box.locator('img')).toHaveCount(4);
+  await expect(box.getByRole('link', { name: 'tracker' })).toHaveAttribute('href', 'https://tracker.example/pixel.gif');
+  // removed, not escaped
+  expect(dialogs).toEqual([]);
+  expect(await box.locator('script, style, iframe, [onerror], [onclick], [style], a[href^="javascript:"]').count()).toBe(0);
+  const html = await box.innerHTML();
+  expect(html).not.toMatch(/&lt;(a|img|script)|alert\(|acme-widgets/i);
+  expect(await box.innerText()).not.toMatch(/<a |<img|<script|alert\(/);
+  expect(await box.innerText()).not.toContain(FIXTURE_ADDRESS);
+  expect(LONG_HTML_MD).toContain(FIXTURE_ADDRESS); // the fixture really holds an address: it is the obfuscation that hides it
+  expect(offSite(outside.get(page)!).filter((u) => !u.startsWith('https://azip.sourceforge.io/') && !u.startsWith('https://github.com/'))).toEqual([]);
   w.assertClean();
 });
 

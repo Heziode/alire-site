@@ -64,6 +64,13 @@ export const blobBase = (repo: Repo, commit: string): string => TRUSTED_HOSTS[re
 /** The forge's raw-file prefix at the pinned commit (relative README images are rewritten under it, D-J28), or null. */
 export const imageBase = (repo: Repo, commit: string): string | null => rawImageBase(repo.host, repo.owner, repo.repo, commit);
 
+/** The pinned-commit bases of a release's git origin on a trusted forge (long-description links and images), or null (no such origin). */
+export function pinnedBases(origin: { kind?: string; repository?: string | null; commit?: string | null } | null | undefined): { base: string; imageBase: string | null } | null {
+  if (!origin || origin.kind !== 'git' || typeof origin.commit !== 'string' || !COMMIT.test(origin.commit)) return null;
+  const repo = parseRepository(origin.repository);
+  return repo ? { base: blobBase(repo, origin.commit), imageBase: imageBase(repo, origin.commit) } : null;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Fetch
 // ---------------------------------------------------------------------------------------------------------------------

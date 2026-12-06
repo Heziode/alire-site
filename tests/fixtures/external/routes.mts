@@ -93,7 +93,7 @@ export default routes();
 import { parseManifest } from '../../../scripts/lib/manifest.mts';
 import type { FixtureReadmeRoute } from '../../../scripts/lib/readme.mts';
 import type { Candidate } from '../../../scripts/lib/readme-build.mts';
-import { AZIP_MD, BENIGN_MD, HOSTILE_MD, NESTED_MD, RELATIVE_IMAGES_MD, SCRIPT_MD, SPLIT_ADDRESS_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
+import { AZIP_MD, BENIGN_MD, HOSTILE_MD, LONG_HTML_MD, NESTED_MD, RELATIVE_IMAGES_MD, SCRIPT_MD, SPLIT_ADDRESS_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
 
 /** scenario label -> what the fixture serves for the crate's README files (index 0 = README.md ... 4 = README) */
 export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string, FixtureReadmeRoute>> = {
@@ -116,17 +116,20 @@ export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string,
   relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),
   // L5: an address split by inline HTML survives the plain masker; no raw .md copy, no button
   split_address: (u) => ({ [u[0]!]: { body: SPLIT_ADDRESS_MD } }),
+  // L6: no README (not_found): the About section renders the manifest long-description, raw HTML included (LONG_HTML_MD)
+  long_html: () => ({}),
 };
+const LONG_DESCRIPTIONS: Record<string, string> = { long_html: LONG_HTML_MD };
 export const readmeCrateName = (label: string): string => `fixture_readme_${label}`;
 export const README_LINK_ONLY_CRATE = readmeCrateName('link_only_override');
 const commitOf = (i: number): string => (i + 1).toString(16).padStart(2, '0').repeat(20);
 
-/** The synthetic manifests (one release each; no long description, so the fallback shows the plain notice). */
+/** The synthetic manifests (one release each; no long description except the L6 scenario, so the fallback shows the plain notice). */
 export function readmeManifests() {
   return Object.keys(README_SCENARIOS).map((label, i) => {
     const name = readmeCrateName(label);
     return parseManifest(`${name}-1.0.0.toml`, name, '1.0.0',
-      `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic crate for the README scenario ${label}"\n[origin]\nurl = "git+https://github.com/fixture-owner/${name}"\ncommit = "${commitOf(i)}"\n`, 'fi');
+      `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic crate for the README scenario ${label}"${LONG_DESCRIPTIONS[label] ? `\nlong-description = '''${LONG_DESCRIPTIONS[label]}'''` : ""}\n[origin]\nurl = "git+https://github.com/fixture-owner/${name}"\ncommit = "${commitOf(i)}"\n`, 'fi');
   });
 }
 

@@ -170,6 +170,6 @@ export function licenseManifests() {
   return Object.entries(LICENSE_CRATES).map(([k, lic]) => {
     const name = licenseCrateName(k);
     return parseManifest(`${name}-1.0.0.toml`, name, '1.0.0',
-      `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic license fixture ${k}"\nlicenses = ${lic}\n[origin]\nurl = "https://fixture-owner.example/${name}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LICENSE_PREFIX.slice(0, 2)));
+      `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic license fixture ${k}"\nlicenses = ${lic}\n[origin]\nurl = "https://fixture-owner.example/${name}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LICENSE_PREFIX.slice(0, 2));
   });
 }

@@ -139,10 +139,10 @@ test('image host list: exact hosts, subdomains of sourceforge.io only', () => {
   for (const h of ['sourceforge.io.evil.example', 'xsourceforge.io', '.sourceforge.io', 'www.github.com', 'foo.sourceforge.net', 'raw.githubusercontent.com', 'github.com.evil.example', '']) assert.ok(!isImageHostAllowed(h), h);
 });
 
-test('CSP img-src: the owner list plus the two justified additions, nothing else; _headers has one rule', () => {
-  assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com']);
+test('CSP img-src: the owner list plus the justified additions (raw.githubusercontent.com for the 302, D-J37 img.shields.io for the crate badge), nothing else; _headers has one rule', () => {
+  assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com', 'https://img.shields.io']);
   const csp = buildCsp({ scriptHashes: ["'sha256-a'"], styleHashes: [] });
-  assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com"), csp);
+  assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io"), csp);
   assert.equal(buildHeadersFile(csp), `/*\n  Content-Security-Policy: ${csp}\n`);
   assert.ok(!buildHeadersFile(csp).includes('readme-assets'));
 });

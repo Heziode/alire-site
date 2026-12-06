@@ -379,9 +379,9 @@ test('R5 config: thresholds.toml keys are validated; the repository file parses'
   assert.ok(Array.isArray(real.linkOnly));
 });
 
-test('R6 fallback chain: rendered README > long description > nothing (the pinned-commit link is on the page in every case)', () => {
+test('R6 fallback chain (D-J36): long description > rendered README > nothing (the pinned-commit link is on the page in every case)', () => {
   const entry = { repository: 'https://github.com/o/r', commit: sha(1), file: 'README.md', kind: 'markdown', sha256: 'x', bytes: 1, html: '<p>x</p>' } as const;
-  assert.equal(readmeView(entry, 'long'), 'readme');
+  assert.equal(readmeView(entry, 'long'), 'long');
   assert.equal(readmeView(entry, null), 'readme');
   assert.equal(readmeView(null, 'long'), 'long');
   assert.equal(readmeView(null, null), 'none');

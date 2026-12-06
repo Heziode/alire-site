@@ -147,6 +147,20 @@ test('check-third-party (D-J28): a README <img> on a forge host passes; every ot
     assert.deepEqual(third([bad.dir]).map((v: any) => v.line), [4, 5, 6, 7, 8, 9, 10, 11, 12]);
   } finally { ok.done(); bad.done(); }
 });
+test('check-third-party (D-J37): the badge <img> (data-badge-img, exact shields.io endpoint src) passes; the same host anywhere else fails', () => {
+  const good = 'https://img.shields.io/endpoint?url=https%3A%2F%2Fx.example%2Fbadges%2Fa.json';
+  const ok = fixture({ 'a.html': page(`<img data-badge-img src="${good}" alt="a">`) });
+  const bad = fixture({ 'a.html': page([
+    `<img src="${good}">`, // no badge marker
+    `<div data-user-content><img data-badge-img src="https://img.shields.io/x.svg"></div>`, // marker, wrong shape
+    '<img data-badge-img src="https://evil.example/endpoint?url=a">', // marker, wrong host
+    `<script data-badge-img src="${good}"></script>`, // marker, not an image
+  ].join('\n')) });
+  try {
+    assert.deepEqual(third([ok.dir]), []);
+    assert.deepEqual(third([bad.dir]).map((v: any) => v.line), [4, 5, 6, 7]);
+  } finally { ok.done(); bad.done(); }
+});
 test('F6: <link> exemption only for rel canonical/alternate; canonical combined with a fetching rel, or no/unknown rel, is flagged', () => {
   const ok = fixture({ 'a.html': page('', '<link rel="canonical" href="https://x.example/a"><link rel="alternate" href="https://x.example/f.xml"><link rel="alternate canonical" href="https://x.example/b">') });
   const bad = fixture({ 'a.html': page('', ['canonical preload', 'canonical stylesheet', 'canonical modulepreload', 'canonical prefetch', 'canonical icon', 'alternate stylesheet', 'manifest', 'preconnect', 'bogus', ''].map((r) => `<link rel="${r}" href="https://x.example/r">`).join('\n')) });

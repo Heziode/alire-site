@@ -4,7 +4,8 @@
 // from .fixture-build/src/generated/readme-status.json (fixture_scenarios); no live crate is named here (D-J14), and no assertion
 // depends on what a live crate's README says.
 import { readFileSync } from 'node:fs';
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect, isBadgeRequest } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, watch as baseWatch } from './helpers';
 import { FIXTURE_ADDRESS, LONG_HTML_MD } from '../fixtures/readme/docs.mts';
@@ -22,6 +23,7 @@ test.beforeEach(async ({ page }) => {
   outside.set(page, log);
   await page.route((u) => u.origin !== new URL(FIX).origin, async (route) => {
     const u = new URL(route.request().url());
+    if (u.hostname === 'img.shields.io') return route.fallback(); // the crate badge: tests/e2e/base.ts
     log.push(route.request().url());
     if (u.hostname === 'raw.githubusercontent.com' || isImageHostAllowed(u.hostname)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 });
     return route.abort();
@@ -55,7 +57,7 @@ test('data step: each README scenario ends in exactly its status (rendered or on
   const expected: Record<string, string> = {
     benign: 'rendered', hostile: 'rendered', text_only: 'rendered', too_large: 'too_large', not_found: 'not_found', symlink: 'not_found',
     fetch_failed: 'fetch_failed', cross_host_redirect: 'fetch_failed', nested: 'sanitizer_rejected', link_only_override: 'link_only',
-    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered', long_html: 'not_found',
+    azip_html: 'rendered', script_html: 'rendered', relative_images: 'rendered', long_html: 'not_found', long_and_readme: 'rendered',
   };
   for (const [label, st] of Object.entries(expected)) expect(status.crates[byLabel(label)]!.status, label).toBe(st);
   expect(status.render).toBe(true);
@@ -294,7 +296,7 @@ test('azip-like README: exactly 3 visible <img> on sourceforge.io, each inside a
   expect(await readme.locator('a:has(img)').evaluateAll((as) => as.map((a) => a.getAttribute('rel')))).toEqual(Array(3).fill('nofollow ugc noopener noreferrer'));
   // the CSP of the page is the owner's list plus the two justified additions, and the browser honoured it for sourceforge.io (loaded above)
   const csp = (await (await page.request.get(url(c))).headers())['content-security-policy']!;
-  expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com;");
+  expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io;");
   expect(offSite(outside.get(page)!).filter((u) => !u.startsWith('https://azip.sourceforge.io/'))).toEqual([]);
   expect(await page.content()).not.toContain('readme-assets');
   w.assertClean();
@@ -341,6 +343,28 @@ test('azip-like long-description: the About section shows 3 visible <img> inside
   w.assertClean();
 });
 
+// D-J36: with both texts the long description is the page text; the README is fetched and rendered by the data step but not shown, and nothing links to its raw copy.
+test('long description AND README: the page shows the long description under About, not the README, no frame, no Copy as Markdown', async ({ page }) => {
+  const c = byLabel('long_and_readme');
+  expect(status.crates[c]!.status).toBe('rendered');
+  const w = watch(page, FIX);
+  await page.goto(url(c));
+  await expect(page.locator('section[aria-labelledby="readme"] h2')).toHaveText('About');
+  await expect(about(page)).toContainText('The manifest long description wins over the README (D-J36).');
+  await expect(page.locator('[data-readme], [data-readme-frame]')).toHaveCount(0);
+  expect(await page.content()).not.toContain('Fixture Project');
+  expect(await page.locator('a[href*="readme-md/"]').count()).toBe(0);
+  await expect(page.getByRole('link', { name: /README at pinned commit/ })).toHaveCount(1);
+  w.assertClean();
+});
+
+test('README only (no long description): the crate page shows the README in its frame', async ({ page }) => {
+  await page.goto(url(byLabel('benign')));
+  await expect(page.locator('section[aria-labelledby="readme"] h2')).toHaveText('README');
+  await expect(page.locator('[data-readme] [data-readme-frame]')).toContainText('not checked by Alire');
+  await expect(page.getByRole('link', { name: /README at pinned commit/ })).toHaveCount(1);
+});
+
 test('script README: no <script> element, no escaped script text, no handler, the safe image stays', async ({ page }) => {
   const c = byLabel('script_html');
   const dialogs: string[] = [];
@@ -373,7 +397,7 @@ test('relative-image README: every <img src> is the GitHub raw URL at the pinned
   await expect(readme.locator('img[width="64"]')).toHaveCount(1);
   await expect(readme).toContainText('Escape');
   expect(requests.filter((u) => u.includes('readme-assets'))).toEqual([]);
-  expect(offSite(requests).every((u) => IMAGE_HOSTS.includes(new URL(u).hostname) || new URL(u).hostname === 'raw.githubusercontent.com')).toBe(true);
+  expect(offSite(requests).filter((u) => !isBadgeRequest(u)).every((u) => IMAGE_HOSTS.includes(new URL(u).hostname) || new URL(u).hostname === 'raw.githubusercontent.com')).toBe(true);
   expect(await page.content()).not.toContain('readme-assets');
   w.assertClean();
 });

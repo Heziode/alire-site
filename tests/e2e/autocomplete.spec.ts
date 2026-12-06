@@ -1,7 +1,8 @@
 // L4B: live search autocomplete (the Svelte island) on the home page and the search page.
 // Runs on the FIXTURE site (:4323, built by scripts/build-fixture.mjs) which adds ten synthetic crates named zzqa_* (tests/fixtures/external/routes.mts):
 // no live crate is named or counted (D-J14). The oracle is recomputed from the fixture's published index with the island's own grammar code.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import { readFileSync } from 'node:fs';
 import { FIX as SUB, watch } from './helpers';
 import { SEARCH_CRATES, SEARCH_PREFIX } from '../fixtures/external/routes.mts';

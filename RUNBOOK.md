@@ -166,6 +166,13 @@ sanitizer advisory), in this order:
 A README that cannot be fetched or sanitized is never an incident: it is a status in `src/generated/readme-status.json` and a warning in the
 build log. A sanitizer bump re-renders every cached README at the next build, with no network.
 
+## 7b. Badge images on the crate page (D-J37)
+The crate page shows two shields.io badge images (latest version, state) and the Markdown to paste in a README, only when the build is given
+the site's public URL: `SITE_URL=https://alire.ada.dev/` (https, no query or fragment; a subpath such as `https://org.github.io/repo/` is fine).
+Unset: no image and no snippet, the plain "badge" / "state badge" links stay. A set but invalid value fails the build. The CSP `img-src`
+names `https://img.shields.io` for this (the visitor's IP reaches shields.io, accepted by the owner); the JSON endpoints are unchanged.
+The deploy workflow does not set SITE_URL yet: set it in the build job's environment at cut-over (step 6).
+
 ## 8. Reference
 
 - Workflows: `.github/workflows/build.yml` (every 3 h at minute 17, on dispatch, on push to `main`),

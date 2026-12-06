@@ -2,7 +2,8 @@
 // No literal count or live crate is named (D-J14): the crates come from the fixture's own generated data and README scenarios.
 // One test also reads the production build (dist/readme-md): it is tolerant of the live index publishing no raw copy.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, watch } from './helpers';
 import { FIXTURE_ADDRESS } from '../fixtures/readme/docs.mts';

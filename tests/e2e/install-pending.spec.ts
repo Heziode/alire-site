@@ -1,6 +1,6 @@
 // /install.html and /publish/pending.html on the FIXTURE site (port 4323, scripts/build-fixture.mjs): its external
 // data comes from tests/fixtures/external/routes.mts: hostile PR fields, look-alike download URLs, pinned clock.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, SUB, watch } from './helpers';
 

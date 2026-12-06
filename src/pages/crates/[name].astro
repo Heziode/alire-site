@@ -9,6 +9,7 @@ import tombstones from '../../generated/tombstones.json';
 import { renderMarkdown } from '../../lib/markdown';
 import { pinnedBases } from '../../../scripts/lib/readme.mts';
 import { rootPrefix } from '../../lib/paths';
+import { badgeImages } from '../../lib/badges';
 import { chipHref, tagPageSet } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
 import Parts from '../../components/crate/Parts.astro';
@@ -69,6 +70,8 @@ const longHtml = c.long_description ? renderMarkdown(c.long_description, pinnedB
 // README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
 const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(import.meta.glob('../../generated/readme/*.json', { import: 'default' }), '../../generated/readme/', crate.name, latest?.origin?.commit) : null;
 const aboutView = readmeView(readme, longHtml);
+// D-J37: shields.io badge images + a paste-ready Markdown snippet; null (nothing shown but the links) without SITE_URL
+const badges = crate ? badgeImages(process.env.SITE_URL, c.name) : null;
 const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, c.name, readme.commit) : null;
 const maintainers: Person[] = c.maintainers ?? [];
 const authors: Person[] = c.authors ?? [];
@@ -237,6 +240,14 @@ const description = tombstone ? `${tombstone.name} was removed from the Alire in
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a> ·
             <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a> ·
             <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
+        {badges && (
+          <div data-badges><dt class="text-muted-foreground">Badges</dt>
+            <dd>
+              <p class="flex flex-wrap items-center gap-2">{badges.map((b) => <img data-badge-img src={b.src} alt={b.alt} height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer" />)}</p>
+              <p class="mt-2 text-muted-foreground">Markdown for your README:</p>
+              <pre class="mt-1 overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label="Markdown for the badges" data-badge-markdown><code>{badges.map((b) => b.markdown).join('\n')}</code></pre>
+            </dd></div>
+        )}
       </dl>
     </aside>
 

@@ -1,7 +1,8 @@
 // /status.html (sitemap P12) on the subpath site (SUB) and on the fixture site (FIX: pinned fetch instant, canned upstreams),
 // plus the sitewide staleness banner's independence from /api/v1/meta.json (the banner reads the footer's built time,
 // doc 11:235; it never requests meta.json: an unreachable or lying meta.json cannot change it, and cannot make noise).
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, SUB, watch } from './helpers';
 

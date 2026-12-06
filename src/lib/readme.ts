@@ -1,9 +1,9 @@
 // Page-side access to the README data written by scripts/build-data.mts (src/generated/readme/<crate>.json: commit -> entry).
 export interface ReadmeEntry { repository: string; commit: string; file: string; kind: 'markdown' | 'text'; sha256: string; bytes: number; html: string }
 
-/** What a page shows for a README: 'readme' (rendered) > 'long' (the manifest long description) > 'none' (the link under it only). */
+/** What a crate page shows (D-J36): 'long' (the manifest long description) > 'readme' (rendered, only when there is no long description) > 'none' (the link under it only). */
 export function readmeView(readme: ReadmeEntry | null, longDescription: string | null): 'readme' | 'long' | 'none' {
-  return readme ? 'readme' : longDescription ? 'long' : 'none';
+  return longDescription ? 'long' : readme ? 'readme' : 'none';
 }
 
 /**

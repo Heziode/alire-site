@@ -17,6 +17,7 @@ export function watch(page: Page, base: string, expected404: string[] = []): Wat
   const expected = new Set(expected404.map((p) => new URL(p, base).href));
   page.on('request', (req) => {
     const u = new URL(req.url());
+    if (u.hostname === 'img.shields.io' && u.pathname === '/endpoint') return; // D-J37 crate badge: answered by tests/e2e/base.ts, asserted in badges.spec.ts
     if (u.origin !== baseUrl.origin || !u.pathname.startsWith(baseUrl.pathname)) problems.push(`escaped request: ${req.method()} ${req.url()}`);
   });
   page.on('response', (res) => {

@@ -94,6 +94,7 @@ import { parseManifest } from '../../../scripts/lib/manifest.mts';
 import type { FixtureReadmeRoute } from '../../../scripts/lib/readme.mts';
 import type { Candidate } from '../../../scripts/lib/readme-build.mts';
 import { AZIP_MD, BENIGN_MD, HOSTILE_MD, LONG_HTML_MD, NESTED_MD, RELATIVE_IMAGES_MD, SCRIPT_MD, SPLIT_ADDRESS_MD, TEXT_README, TOO_LARGE } from '../readme/docs.mts';
+const LONG_BOTH = 'The manifest long description wins over the README (D-J36).';
 
 /** scenario label -> what the fixture serves for the crate's README files (index 0 = README.md ... 4 = README) */
 export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string, FixtureReadmeRoute>> = {
@@ -118,8 +119,12 @@ export const README_SCENARIOS: Record<string, (urls: string[]) => Record<string,
   split_address: (u) => ({ [u[0]!]: { body: SPLIT_ADDRESS_MD } }),
   // L6: no README (not_found): the About section renders the manifest long-description, raw HTML included (LONG_HTML_MD)
   long_html: () => ({}),
+  // D-J36: both texts exist: the page shows the long description, the README is not rendered (served like 'benign')
+  long_and_readme: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),
 };
-const LONG_DESCRIPTIONS: Record<string, string> = { long_html: LONG_HTML_MD };
+const LONG_DESCRIPTIONS: Record<string, string> = { long_html: LONG_HTML_MD, long_and_readme: LONG_BOTH };
+/** D-J37: the public URL the fixture build is told (SITE_URL); the badge e2e expects exactly the shields.io URLs built from it. */
+export const FIXTURE_SITE_URL = 'https://site.fixture.example/preview/';
 export const readmeCrateName = (label: string): string => `fixture_readme_${label}`;
 export const README_LINK_ONLY_CRATE = readmeCrateName('link_only_override');
 const commitOf = (i: number): string => (i + 1).toString(16).padStart(2, '0').repeat(20);

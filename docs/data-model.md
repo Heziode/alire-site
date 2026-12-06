@@ -127,7 +127,7 @@ What the crate and release pages show for the README, and how it gets there. Cod
   `link_only` (override), `disabled` (kill switch). One README never fails the build: each problem is a status and a warning.
 * **Switches** (`config/thresholds.toml`): `readme_render` (global kill switch; false = link-only pages from the next build, no fetch, no render)
   and `readme_link_only` (crate names; takedown override). See RUNBOOK section 7a.
-* **Page**: fallback chain rendered README > long description ("About") > the "README at pinned commit" link, which is always shown. The README
+* **Page**: fallback chain (D-J36) long description ("About") > rendered README (only when the manifest has no long description) > the "README at pinned commit" link, which is always shown. The release page (`/crates/<name>/<version>.html`) has no long description and shows the README of its commit. The README
   sits in a frame: "README from <repository>@<12 hex>, written by the author, not checked by Alire."
 
 ## Tombstones

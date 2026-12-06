@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { SUB, FIX, hydrated } from './helpers';
 import { SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 

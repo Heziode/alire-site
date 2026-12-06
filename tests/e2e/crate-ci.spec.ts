@@ -4,7 +4,7 @@
 //    the synthetic fixture's own: snapshot 2026-01-05, fixture fetch instant 2026-01-07T12:00:00Z.
 //  - SUB (live build): invariants only, whatever the synced results tree holds (or not).
 import { readFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, SUB, watch } from './helpers';
 

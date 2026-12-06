@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, FIX, hydrated, watch } from './helpers';
 import { SEARCH_PREFIX } from '../fixtures/external/routes.mts';

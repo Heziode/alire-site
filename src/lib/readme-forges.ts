@@ -16,11 +16,21 @@ export const IMAGE_SUBDOMAIN_OF: readonly string[] = ['sourceforge.io'];
  */
 export const IMAGE_REDIRECT_HOSTS: readonly string[] = ['raw.githubusercontent.com'];
 
+/**
+ * D-J37: the one host that is NOT a README image host but may serve the crate page's own badge <img> (the shields.io endpoint badge of
+ * src/lib/badges.ts). It is in the CSP and in isBadgeImageSrc only: isImageHostAllowed refuses it, so a README / long-description image
+ * from img.shields.io stays a link (D-J28), and tools/check-third-party.mjs accepts it only on the badge element.
+ */
+export const BADGE_IMAGE_HOST = 'img.shields.io';
+/** The exact shape of the badge <img src>: https://img.shields.io/endpoint?url=<percent-encoded absolute badge URL>, nothing else. */
+export const isBadgeImageSrc = (src: string): boolean => /^https:\/\/img\.shields\.io\/endpoint\?url=[A-Za-z0-9%._~!*'()-]+$/.test(src);
+
 /** The img-src list of the CSP (everything after `'self' data:`), in a fixed order. */
 export const imgSrcHosts = (): string[] => [
   ...IMAGE_HOSTS.map((h) => `https://${h}`),
   ...IMAGE_SUBDOMAIN_OF.map((h) => `https://*.${h}`),
   ...IMAGE_REDIRECT_HOSTS.map((h) => `https://${h}`),
+  `https://${BADGE_IMAGE_HOST}`,
 ];
 
 /** A hostname (as URL#hostname gives it: lower case, no port) an absolute image may be loaded from. */

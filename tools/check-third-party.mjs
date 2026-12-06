@@ -7,9 +7,11 @@
 // sendBeacon/import() with a literal off-origin URL in JS (files and inline scripts).
 // One exemption (D-J28): an <img> inside a rendered README (an element with data-user-content) whose src is an https URL on a forge
 // host of src/lib/readme-forges.ts, the same list the CSP img-src is built from.
+// Second exemption (D-J37): the crate page's badge <img> (attribute data-badge-img) whose src is exactly
+// https://img.shields.io/endpoint?url=<encoded URL> (isBadgeImageSrc); the same src on any other <img> is a violation.
 //   usage: node tools/check-third-party.mjs [dist-dir]
 import { attr, hasAttr, htmlFiles, isMain, line, parseHtml, readText, rel, runCli, visitNodes, walk } from './lib/common.mjs';
-import { isImageHostAllowed } from '../src/lib/readme-forges.ts';
+import { isBadgeImageSrc, isImageHostAllowed } from '../src/lib/readme-forges.ts';
 
 const OFF = /^\s*(?:https?:|wss?:)?\/\//i;
 const SRC_TAGS = new Set(['script', 'img', 'iframe', 'embed', 'source', 'video', 'audio', 'track', 'input']);
@@ -48,7 +50,8 @@ export function lint([root]) {
       if (SRC_TAGS.has(t)) {
         const src = attr(n, 'src');
         const inReadme = t === 'img' && ancestors.some((a) => hasAttr(a, 'data-user-content'));
-        if (src && OFF.test(src) && !(inReadme && isForgeImage(src))) add(n, `<${t} src>`, src);
+        const isBadge = t === 'img' && hasAttr(n, 'data-badge-img') && !!src && isBadgeImageSrc(src);
+        if (src && OFF.test(src) && !(inReadme && isForgeImage(src)) && !isBadge) add(n, `<${t} src>`, src);
       }
       if (t === 'img' || t === 'source') {
         for (const cand of (attr(n, 'srcset') ?? '').split(',')) {

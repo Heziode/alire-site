@@ -1,5 +1,5 @@
 // Tombstone variant on the FIXTURE site (synthetic [[tombstone]] entries, see scripts/build-fixture.mjs).
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, watch } from './helpers';
 

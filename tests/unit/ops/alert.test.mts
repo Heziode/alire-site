@@ -177,3 +177,16 @@ test('preview: ALIRE_* repository variables override the file; empty ones do not
   assert.equal(set.upstream.live_meta_url, 'https://me.github.io/r/api/v1/meta.json');
   assert.equal(loadConfig({ env: { ALIRE_LIVE_META_URL: '' } }).upstream.live_meta_url, 'https://alire.ada.dev/api/v1/meta.json');
 });
+
+test('preview: placeholders with surrounding whitespace are still nobody (env and ops.toml, all three variables)', () => {
+  const env = loadConfig({ env: { ALIRE_PRODUCT_OWNER: ' TODO-human-po ', ALIRE_BUILD_OWNER: '\tTODO-human-bo', ALIRE_ORG_OWNERS: ' TODO-human-o1 , TODO-human-o2 ,  ' } });
+  assert.deepEqual(env.people, { po: '', bo: '', owners: [], assignees: [] });
+  const dir = mkdtempSync(join(tmpdir(), 'cfg-ws-'));
+  try {
+    const p = join(dir, 'ops.toml');
+    writeFileSync(p, '[people]\nproduct_owner=" TODO-human-po"\nbuild_owner="TODO-human-bo "\norg_owners=[" TODO-human-1","TODO-human-2 "]\n[upstream]\nindex_url="u"\nindex_branch="b"\nalr_releases_url="u"\nlive_meta_url="u"\nrdap_url="u"\n');
+    assert.deepEqual(loadConfig({ opsPath: p, env: {} }).people, { po: '', bo: '', owners: [], assignees: [] });
+    const mixed = loadConfig({ opsPath: p, env: { ALIRE_PRODUCT_OWNER: ' real ', ALIRE_ORG_OWNERS: ' x ' } });
+    assert.deepEqual(mixed.people, { po: 'real', bo: '', owners: ['x'], assignees: ['real'] });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

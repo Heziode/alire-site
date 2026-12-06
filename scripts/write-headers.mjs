@@ -85,9 +85,11 @@ export function buildMetaCsp(csp) {
 
 /** Insert the meta tag as the first child of <head> (a meta policy only governs what follows it). Idempotent. */
 export function injectMetaCsp(html, csp) {
-  if (/<meta\s+http-equiv="Content-Security-Policy"/i.test(html)) return html;
   const content = buildMetaCsp(csp).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const tag = `<meta http-equiv="Content-Security-Policy" content="${content}">`;
+  const tag = `<meta http-equiv="Content-Security-Policy" data-alire-csp content="${content}">`;
+  // A tag we generated earlier (marker attribute) is replaced by the current policy, never kept stale.
+  const old = /<meta http-equiv="Content-Security-Policy" data-alire-csp content="[^"]*">/;
+  if (old.test(html)) return html.replace(old, () => tag);
   const re = /<head(\s[^>]*)?>/i;
   if (!re.test(html)) throw new Error('page has no <head>: cannot place the CSP meta tag');
   return html.replace(re, (m) => m + tag);

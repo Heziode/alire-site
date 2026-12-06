@@ -23,7 +23,7 @@ test('meta CSP = header CSP minus frame-ancestors/report-uri/report-to/sandbox, 
 test('injectMetaCsp: first child of <head>, one tag, idempotent, inline script hashes still match', async () => {
   const html = '<!doctype html><html><head><meta charset="utf-8"><script>var a=1</script></head><body></body></html>';
   const out = injectMetaCsp(html, csp);
-  assert.ok(out.includes('<head><meta http-equiv="Content-Security-Policy" content="'));
+  assert.ok(out.includes('<head><meta http-equiv="Content-Security-Policy" data-alire-csp content="'));
   assert.equal(out.split('http-equiv="Content-Security-Policy"').length, 2);
   assert.equal(injectMetaCsp(out, csp), out);
   const head = (parse(out) as any).childNodes.find((n: any) => n.nodeName === 'html').childNodes.find((n: any) => n.nodeName === 'head');
@@ -38,4 +38,15 @@ test('injectMetaCsp: first child of <head>, one tag, idempotent, inline script h
     assert.deepEqual([...(await scanInline(dir)).scripts.keys()], before);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.throws(() => injectMetaCsp('<p>no head</p>', csp), /no <head>/);
+});
+
+test('injectMetaCsp: a second injection with a changed policy replaces the generated tag (no stale policy, still one tag)', () => {
+  const html = '<!doctype html><html><head><title>t</title></head><body></body></html>';
+  const first = injectMetaCsp(html, csp);
+  const csp2 = buildCsp({ scriptHashes: ["'sha256-NEW='"], styleHashes: [] });
+  const second = injectMetaCsp(first, csp2);
+  assert.notEqual(second, first);
+  assert.ok(second.includes("'sha256-NEW='") && !second.includes("'sha256-abc='"));
+  assert.equal(second.split('http-equiv="Content-Security-Policy"').length, 2);
+  assert.equal(second, injectMetaCsp(html, csp2), 'same as a fresh injection');
 });

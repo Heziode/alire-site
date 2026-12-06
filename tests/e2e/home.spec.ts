@@ -5,7 +5,7 @@ import { compactCount } from '../../src/lib/format.ts';
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { existsSync, readFileSync } from 'node:fs';
-import { SUB, hydrated, watch } from './helpers';
+import { SUB, hydrated, onSite, watch } from './helpers';
 import { createIndex } from '../../src/lib/search/grammar.ts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 
@@ -206,7 +206,7 @@ const SYNTH_BODY = JSON.stringify(createIndex([
 ])) + '\n';
 
 async function synthetic(page: Page, q = '') {
-  await page.route('**/api/v1/search-minisearch.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: SYNTH_BODY }));
+  await page.route(onSite(SUB, /\/api\/v1\/search-minisearch\.json$/), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: SYNTH_BODY }));
   await page.goto(`${SUB}search.html${q ? `?q=${q}` : ''}`);
   await hydrated(page);
 }

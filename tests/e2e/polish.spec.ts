@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
-import { FIX, watch } from './helpers';
+import { FIX, onSite, watch } from './helpers';
 import { FIXTURE_ADDRESS } from '../fixtures/readme/docs.mts';
 import { emailHits } from '../support/emails.mts';
 
@@ -200,7 +200,7 @@ test('P5 failure: a failed fetch is announced, nothing is copied', async ({ brow
   const page = await ctx.newPage();
   await page.goto(crateUrl(benign));
   await page.evaluate(() => navigator.clipboard.writeText('untouched'));
-  await page.route('**/readme-md/**', (r) => r.fulfill({ status: 404, body: 'gone' }));
+  await page.route(onSite(FIX, /\/readme-md\//), (r) => r.fulfill({ status: 404, body: 'gone' }));
   await page.getByRole('button', { name: 'Copy as Markdown' }).click();
   await expect(page.locator('[data-copy-md-status]')).toHaveText('Could not copy the README.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('untouched');

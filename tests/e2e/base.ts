@@ -1,41 +1,76 @@
 // D-J37: crate pages carry two shields.io badge images whenever the build is given SITE_URL (the fixture build always is; the main build is in CI).
 // The browser must never reach the real internet in a test. Every browser context of every spec is covered here: the `browser` fixture (worker
-// scope) wraps newContext, so the default context, `browser.newContext()` and `context.newPage()` all get the same route:
-//   - an <img> from img.shields.io/endpoint or from a README image host (forge images of READMEs and long-descriptions, D-J28/D-J39): answered
-//     with a 1x1 PNG (the CSP still applies first, so "loaded" proves the CSP names the host);
-//   - any other non-local host: aborted AND recorded; the test fails afterwards (a page-level route, like readme.spec.ts's, takes precedence
-//     and decides for itself, so a spec that expects third-party requests handles them explicitly).
+// scope) wraps newContext, so the default context, `browser.newContext()` and `context.newPage()` all get the same guard:
+//   - a context route answers an <img> from img.shields.io/endpoint or from a README image host (forge images of READMEs and long-descriptions,
+//     D-J28/D-J39) with a 1x1 PNG (the CSP still applies first, so "loaded" proves the CSP names the host), and aborts AND records any other
+//     non-local request;
+//   - an observer on the context's `request` event sees EVERY request the browser issues, whatever route answers it. Playwright runs page routes
+//     before context routes, so a spec's page.route that calls fulfill/abort/continue never reaches the context route above; such a non-local
+//     request is still seen by the observer and, since the guard route never answered it, it fails the test ("bypassed the guard"). The same holds
+//     for a spec that unroutes the guard. A spec's own page route must therefore match only the local servers, or end in route.fallback().
+//   - the Node-side request API of the context (page.request, context.request, route.fetch) and the `request` fixture refuse a non-local URL.
+// The failure modes are proven by tests/e2e/guard.spec.ts, which runs tests/e2e-guard/bypass.spec.ts and checks each attempt fails here.
 // Specs import `test` and `expect` from here instead of '@playwright/test'.
 import { isImageHostAllowed } from '../../src/lib/readme-forges.ts';
-import { test as base, expect, type Browser, type BrowserContext } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext, type Request } from '@playwright/test';
 
 export const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 export const isBadgeRequest = (url: string): boolean => { const u = new URL(url); return u.protocol === 'https:' && u.hostname === 'img.shields.io' && u.pathname === '/endpoint'; };
 const isLocal = (u: URL) => u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+/** A URL that would leave the machine: http(s)/ws(s) to anything but the local test servers (data:, blob:, about: never do). */
+const isNonLocal = (url: string): boolean => {
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  return ['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol) && !isLocal(u);
+};
 
-const unstubbed: string[] = []; // one test at a time per worker
-async function stub(ctx: BrowserContext) {
+// one test at a time per worker
+const unstubbed: string[] = []; // non-local requests the guard refused (route abort, or the request API)
+const seen: Request[] = []; // every non-local request the browser issued
+const answered = new WeakSet<Request>(); // the ones the guard route handled (fulfilled with a stub, or aborted and recorded above)
+
+function guardRequestApi(api: APIRequestContext) {
+  // get/post/fetch of APIRequestContext and Route.fetch all go through _innerFetch (playwright-core client); guard.spec.ts proves it still does.
+  const inner = (api as unknown as { _innerFetch: (o: { url?: string; request?: Request }) => Promise<unknown> });
+  const original = inner._innerFetch.bind(api);
+  inner._innerFetch = async (o) => {
+    const url = o.url ?? o.request?.url() ?? '';
+    if (isNonLocal(url)) { unstubbed.push(url); throw new Error(`no-real-network guard: refused a Node-side request to ${url}`); }
+    return original(o);
+  };
+}
+
+async function guard(ctx: BrowserContext) {
+  ctx.on('request', (req) => { if (isNonLocal(req.url())) seen.push(req); });
   await ctx.route((u) => !isLocal(u), (route) => {
-    const url = route.request().url();
+    const req = route.request();
+    answered.add(req);
+    const url = req.url();
     const host = new URL(url).hostname;
-    const forgeImage = route.request().resourceType() === 'image' && (isImageHostAllowed(host) || host === 'raw.githubusercontent.com');
+    const forgeImage = req.resourceType() === 'image' && (isImageHostAllowed(host) || host === 'raw.githubusercontent.com');
     if (isBadgeRequest(url) || forgeImage) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 });
     unstubbed.push(url);
     return route.abort();
   });
+  guardRequestApi(ctx.request);
 }
 
 export const test = base.extend<{ noRealNetwork: void }, { browser: Browser }>({
   browser: [async ({ browser }, use) => {
     const original = browser.newContext.bind(browser);
-    browser.newContext = (async (options?: Parameters<typeof original>[0]) => { const ctx = await original(options); await stub(ctx); return ctx; }) as typeof browser.newContext;
+    browser.newContext = (async (options?: Parameters<typeof original>[0]) => { const ctx = await original(options); await guard(ctx); return ctx; }) as typeof browser.newContext;
     await use(browser);
     browser.newContext = original;
   }, { scope: 'worker' }],
+  request: async ({ request }, use) => { guardRequestApi(request); await use(request); },
+  // auto and test-scoped: set up before, torn down after the test's page and contexts, so every request event has arrived
   noRealNetwork: [async ({}, use) => {
     unstubbed.length = 0;
+    seen.length = 0;
     await use();
-    expect(unstubbed, 'requests to a real host that no stub answers').toEqual([]);
+    const bypassed = seen.filter((r) => !answered.has(r)).map((r) => r.url());
+    expect({ unstubbed, bypassed }, 'no-real-network guard: requests to a real host that no stub answers (unstubbed), or answered by a route that bypassed the guard (bypassed)')
+      .toEqual({ unstubbed: [], bypassed: [] });
   }, { auto: true }],
 });
 export { expect };

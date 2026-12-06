@@ -4,7 +4,7 @@
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
-import { FIX, SUB, watch } from './helpers';
+import { FIX, SUB, onSite, watch } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const FETCHED_AT = '2026-01-07T12:00:00Z'; // tests/fixtures/external/routes.mts FETCHED_AT
@@ -104,7 +104,7 @@ for (const [label, age, level] of [['amber', 40 * H, 'amber'], ['red', 8 * D, 'r
   test(`banner (${label}): meta.json unreachable (aborted) or claiming "fresh": same banner, no request, no console error`, async ({ page }) => {
     const w = watch(page, SUB);
     const hits: string[] = [];
-    await page.route('**/api/v1/meta.json', (route) => { hits.push(route.request().url()); return route.abort('failed'); });
+    await page.route(onSite(SUB, /\/api\/v1\/meta\.json$/), (route) => { hits.push(route.request().url()); return route.abort('failed'); });
     await page.clock.setFixedTime(new Date(Date.parse(await builtAt(page)) + age));
     await page.goto(SUB + 'status.html');
     await expect(page.locator('#freshness-banner')).toBeVisible();
@@ -118,7 +118,7 @@ for (const [label, age, level] of [['amber', 40 * H, 'amber'], ['red', 8 * D, 'r
 test('banner: a mocked fresh meta.json (built now) does not hide the banner of an old page', async ({ page }) => {
   const built = await builtAt(page);
   const now = new Date(Date.parse(built) + 8 * D);
-  await page.route('**/api/v1/meta.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ built_at: now.toISOString().replace(/\.\d{3}Z$/, 'Z') }) }));
+  await page.route(onSite(SUB, /\/api\/v1\/meta\.json$/), (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ built_at: now.toISOString().replace(/\.\d{3}Z$/, 'Z') }) }));
   await page.clock.setFixedTime(now);
   await page.goto(SUB + 'status.html');
   await expect(page.locator('#freshness-banner')).toHaveAttribute('data-level', 'red');

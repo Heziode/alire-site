@@ -6,9 +6,11 @@ import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIX, SUB, watch } from './helpers';
+import { FIX, SUB, onSite, watch } from './helpers';
 import { SEARCH_CRATES, SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 import { allDocs, loadIndex, search } from '../../src/lib/search/grammar.ts';
+
+const HEADER_MODULE = /\/_astro\/header-search\.[^/]+\.js$/; // routed on the fixture site only (onSite)
 
 const ms = loadIndex(readFileSync('.fixture-build/dist/api/v1/search-minisearch.json', 'utf8'));
 const docs = allDocs(ms);
@@ -167,7 +169,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
   });
 
   test('text typed BEFORE the upgrade finishes (module import delayed) is carried over with the caret at the end', async ({ page }) => {
-    await page.route('**/_astro/header-search.*.js', async (route) => {
+    await page.route(onSite(FIX, HEADER_MODULE), async (route) => {
       await new Promise((r) => setTimeout(r, 400));
       await route.continue();
     });
@@ -185,7 +187,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
   });
 
   test('when the header module cannot load the plain GET form keeps working and says so', async ({ page }) => {
-    await page.route('**/_astro/header-search.*.js', (route) => route.abort());
+    await page.route(onSite(FIX, HEADER_MODULE), (route) => route.abort());
     await page.goto(FIX + path);
     const input = page.locator('[data-site-search]');
     await input.focus();
@@ -340,7 +342,7 @@ test.describe('F1: the module URL is content-hashed, written into the page, and 
 
 test('F2: an IME composition in progress is not discarded: the swap waits for compositionend and keeps the committed value', async ({ page }) => {
   let moduleServed = false;
-  await page.route('**/_astro/header-search.*.js', async (route) => {
+  await page.route(onSite(FIX, HEADER_MODULE), async (route) => {
     await new Promise((r) => setTimeout(r, 400));
     await route.continue();
     moduleServed = true;

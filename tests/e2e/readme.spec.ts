@@ -12,21 +12,18 @@ import { FIXTURE_ADDRESS, LONG_HTML_MD } from '../fixtures/readme/docs.mts';
 import { IMAGE_HOSTS, isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 
 // D-J28: README images are loaded from the forge. The browser must NOT reach the real internet in a test: every request outside the site
-// is answered here (a 1x1 PNG for an allowed host, an abort for the rest) and logged. The CSP is still enforced by the browser BEFORE
-// routing: an image the CSP forbids never reaches this handler, so "the image loaded" proves the CSP allows that host. The 302 that
-// github.com/<o>/<r>/raw/... answers with (to raw.githubusercontent.com) cannot be replayed here (Playwright does not follow a fulfilled
-// redirect): it was checked against the real host (curl -I) and the CSP text is asserted below.
-const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+// is logged here and handed on (route.fallback) to the no-real-network guard of tests/e2e/base.ts, which answers an allowed forge image with
+// a 1x1 PNG and aborts and records the rest (the test then fails). This route never answers a request itself, so it cannot hide one from the
+// guard. The CSP is still enforced by the browser BEFORE routing: an image the CSP forbids never reaches this handler, so "the image loaded"
+// proves the CSP allows that host. The 302 that github.com/<o>/<r>/raw/... answers with (to raw.githubusercontent.com) cannot be replayed
+// here (Playwright does not follow a fulfilled redirect): it was checked against the real host (curl -I) and the CSP text is asserted below.
 const outside = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
   const log: string[] = [];
   outside.set(page, log);
-  await page.route((u) => u.origin !== new URL(FIX).origin, async (route) => {
-    const u = new URL(route.request().url());
-    if (u.hostname === 'img.shields.io') return route.fallback(); // the crate badge: tests/e2e/base.ts
-    log.push(route.request().url());
-    if (u.hostname === 'raw.githubusercontent.com' || isImageHostAllowed(u.hostname)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 });
-    return route.abort();
+  await page.route((u) => u.origin !== new URL(FIX).origin, (route) => {
+    if (!isBadgeRequest(route.request().url())) log.push(route.request().url()); // the crate badge (D-J37) is asserted in badges.spec.ts
+    return route.fallback();
   });
 });
 /** The site watcher, minus the requests this file answers itself (forge images): anything else outside the site is still a problem. */
@@ -361,11 +358,14 @@ test('long description AND README: the page shows the long description under Abo
 test('long description that sanitizes to nothing still wins over the README (D-J36): About with the short line, no README', async ({ page }) => {
   const c = byLabel('long_unrenderable');
   expect(status.crates[c]!.status).toBe('rendered');
-  await page.goto(url(c));
+  const w = watch(page, FIX);
+  await page.goto(url(c), { waitUntil: 'networkidle' });
   await expect(page.locator('section[aria-labelledby="readme"] h2')).toHaveText('About');
   await expect(page.locator('[data-long-empty]')).toContainText('no displayable content');
   await expect(page.locator('[data-readme], [data-readme-frame]')).toHaveCount(0);
   expect(await page.content()).not.toContain('Fixture Project');
+  expect(outside.get(page)!, 'nothing outside the site is requested').toEqual([]);
+  w.assertClean();
 });
 
 test('README only (no long description): the crate page shows the README in its frame', async ({ page }) => {

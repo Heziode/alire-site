@@ -4,6 +4,10 @@ export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
 export const ROOT = 'http://127.0.0.1:4322/';
 export const FIX = 'http://127.0.0.1:4323/';
 
+/** A page.route matcher for the paths matching `path` on the origin of `base` only. A glob like '**\/x.js' matches any host, so a route
+ *  that answers it (continue/fulfill/abort) could take a real-host request away from the no-real-network guard (tests/e2e/base.ts). */
+export const onSite = (base: string, path: RegExp) => { const origin = new URL(base).origin; return (u: URL) => u.origin === origin && path.test(u.pathname); };
+
 export interface Watch {
   problems: string[];
   assertClean(): void;

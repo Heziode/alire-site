@@ -184,3 +184,13 @@ export function licenseManifests() {
       `name = "${name}"\nversion = "1.0.0"\ndescription = "Synthetic license fixture ${k}"\nlicenses = ${lic}\n[origin]\nurl = "https://fixture-owner.example/${name}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LICENSE_PREFIX.slice(0, 2));
   });
 }
+
+// ---- Layout fixture (horizontal overflow regression, tests/e2e/overflow.spec.ts). One SYNTHETIC crate with a 64-character name
+// (no break opportunity) and a long project-file path, so the crate page, its facts card, its install block and its docs.ada.dev
+// link are exercised at a phone width without depending on the live index (D-J14).
+export const LAYOUT_CRATE = 'zzlayout_an_exceptionally_long_crate_name_for_overflow_checks_xy';
+export const LAYOUT_PROJECT_FILE = 'a_deeply/nested/directory_hierarchy/with_long_segment_names/zzlayout_project_file_with_a_long_name.gpr';
+export function layoutManifests() {
+  return [parseManifest(`${LAYOUT_CRATE}-1.0.0.toml`, LAYOUT_CRATE, '1.0.0',
+    `name = "${LAYOUT_CRATE}"\nversion = "1.0.0"\ndescription = "Synthetic layout fixture with a very long name"\nexecutables = ["${LAYOUT_CRATE}"]\nproject-files = ["${LAYOUT_PROJECT_FILE}"]\n[origin]\nurl = "https://fixture-owner.example/${LAYOUT_CRATE}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LAYOUT_CRATE.slice(0, 2))];
+}

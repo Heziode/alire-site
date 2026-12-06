@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
 export const ROOT = 'http://127.0.0.1:4322/';
 export const FIX = 'http://127.0.0.1:4323/';
+export const FIX_PAGES = 'http://127.0.0.1:4324/preview/'; // fixture site under its SITE_URL path (playwright.config.ts)
 
 /** A page.route matcher for the paths matching `path` on the origin of `base` only. A glob like '**\/x.js' matches any host, so a route
  *  that answers it (continue/fulfill/abort) could take a real-host request away from the no-real-network guard (tests/e2e/base.ts). */

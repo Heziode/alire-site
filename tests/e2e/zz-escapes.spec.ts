@@ -2,11 +2,11 @@
 // has been seen. The servers count only requests tagged with this run's x-oracle-run marker.
 // Serial: the positive control (last) deliberately sends a marked out-of-prefix request, so the emptiness checks run first.
 import { test, expect } from '@playwright/test';
-import { SUB, ROOT, FIX, escapesRecordedByServer } from './helpers';
+import { SUB, ROOT, FIX, FIX_PAGES, escapesRecordedByServer } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROOT], ['fixture site /', FIX]] as const) {
+for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROOT], ['fixture site /', FIX], ['fixture site under its SITE_URL path /preview/', FIX_PAGES]] as const) {
   test(`${label}: server recorded no marked request outside the prefix`, async () => {
     expect(await escapesRecordedByServer(base)).toEqual([]);
   });

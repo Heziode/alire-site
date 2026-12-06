@@ -33,7 +33,7 @@ const LIVE_ROW = 'Results branch of alire-crates-ci as of the sync of this build
 const NONE_ROW = 'Unavailable: this build has no successful sync of the results branch of alire-crates-ci and no earlier copy exists; pages show no CI data';
 const CHECKED = '2026-01-07T00:00:00Z';
 
-test('sync-crates-ci.sh: clone (sparse, no logs), marker = committer date, update; a failed sync is never a sync, whatever the tree holds', () => {
+test('sync-crates-ci.sh: clone (sparse, no logs), marker = committer date, update; a failed sync is never a sync, whatever the tree holds', { skip: process.getuid?.() === 0 ? 'root ignores directory permissions (the N1 chmod 0555 step cannot fail; e.g. an `act` container); runs on GitHub runners' : false }, () => {
   const root = mkdtempSync(join(tmpdir(), 'sync-ci-'));
   try {
     const remote = join(root, 'remote');

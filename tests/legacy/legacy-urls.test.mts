@@ -11,6 +11,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
 const index = JSON.parse(readFileSync(join(dist, 'api/v1/index.json'), 'utf8')) as { crates: { name: string }[] };
 const names = index.crates.map((c) => c.name);
+// write-headers.mjs injects our own meta CSP (marker data-alire-csp, covered by tests/unit/meta-csp.test.mts) into every
+// page, stubs included; its img-src lists https:// hosts. Stub checks look at the stub itself, so only that exact
+// generated tag is removed: any other absolute URL or script still fails.
+const withoutMetaCsp = (html: string) => html.replace(/<meta http-equiv="Content-Security-Policy" data-alire-csp content="[^"]*">/, '');
 
 function* walk(dir: string): Generator<string> {
   for (const e of readdirSync(dir)) {
@@ -188,7 +192,7 @@ test('documented stubs: /search/ keeps the query via an external script, noscrip
 
 test('/network (live "Network Graph", no page here): relative meta-refresh stub to the crate list, canonical, visible link', async () => {
   const { LEGACY_STUBS, legacyStubHtml } = await import('../../scripts/write-stubs.mjs');
-  const html = readFileSync(join(dist, 'network.html'), 'utf8');
+  const html = withoutMetaCsp(readFileSync(join(dist, 'network.html'), 'utf8'));
   assert.equal(html, legacyStubHtml(LEGACY_STUBS.find((s: { file: string }) => s.file === 'network.html')));
   assert.match(html, /<meta http-equiv="refresh" content="0; url=\.\/crates\.html">/);
   assert.match(html, /<link rel="canonical" href="\.\/crates\.html">/);
@@ -221,7 +225,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   for (const n of named) {
     const f = join(dir, n, 'index.html');
     if (!existsSync(f)) { bad.push(`${n}: no stub`); continue; }
-    const h = readFileSync(f, 'utf8');
+    const h = withoutMetaCsp(readFileSync(f, 'utf8'));
     if (!h.includes(`<meta http-equiv="refresh" content="0; url=../${n}.html">`)) bad.push(`${n}: refresh`);
     if (!h.includes(`<link rel="canonical" href="../${n}.html">`)) bad.push(`${n}: canonical`);
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);

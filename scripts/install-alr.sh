@@ -2,8 +2,13 @@
 # Install the pinned alr release, checksum-verified, for scripts/sync-docs.sh (`alr settings --builtins-doc` appends the
 # built-in settings to the settings reference; without alr they are skipped and the build records a `docs` degradation).
 #   usage: scripts/install-alr.sh <dir>     prints the absolute path of the alr binary (for ALR_BIN) on stdout
-# Linux x86_64 only (the GitHub-hosted runners of build.yml and ci.yml). Exit 1 on a download failure or a checksum
-# mismatch (nothing is unpacked then), 2 on usage or platform errors.
+# Linux x86_64 only (the GitHub-hosted runners of build.yml). Exit codes (build.yml acts on them):
+#   0  installed; the path is on stdout
+#   3  DOWNLOAD failed (network / HTTP error): nothing printed, nothing unpacked. An upstream outage, not tampering: the
+#      build continues without alr and sync-docs.sh records `skipped-alr-not-found` (a `docs` degradation, S6).
+#   1  CHECKSUM MISMATCH, or the verified zip does not hold an executable bin/alr: possible tampering, FATAL.
+#   2  usage or platform error.
+# ALR_DOWNLOAD_URL overrides the release URL (tests, mirrors); the sha256 below is checked whatever the source.
 # `alr settings --builtins-doc` needs no network and no index; sync-docs.sh runs it in its scratch dir with
 # ALIRE_SETTINGS_DIR in that scratch dir, so nothing is written to $HOME.
 #
@@ -21,20 +26,24 @@ if [ $# -ne 1 ]; then echo "usage: $0 <dir>" >&2; exit 2; fi
 if [ "$(uname -sm)" != "Linux x86_64" ]; then echo "install-alr: only for Linux x86_64 (got $(uname -sm))" >&2; exit 2; fi
 mkdir -p "$1"
 dir=$(cd "$1" && pwd)
-url="https://github.com/alire-project/alire/releases/download/v${ALR_VERSION}/alr-${ALR_VERSION}-bin-x86_64-linux.zip"
+url=${ALR_DOWNLOAD_URL:-"https://github.com/alire-project/alire/releases/download/v${ALR_VERSION}/alr-${ALR_VERSION}-bin-x86_64-linux.zip"}
 zip="$dir/alr-${ALR_VERSION}.zip"
 dest="$dir/alr-${ALR_VERSION}"
 
-curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$zip" "$url" || { echo "install-alr: download failed: $url" >&2; exit 1; }
+if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$zip" "$url"; then
+  rm -f "$zip"
+  echo "install-alr: download failed: $url (continuing without alr is the caller's choice)" >&2
+  exit 3
+fi
 if ! echo "${ALR_SHA256}  ${zip}" | sha256sum --check --status -; then
   echo "install-alr: CHECKSUM MISMATCH for $url: expected ${ALR_SHA256}, got $(sha256sum "$zip" | cut -d' ' -f1)" >&2
   rm -f "$zip"
   exit 1
 fi
 rm -rf "$dest"
-unzip -q "$zip" -d "$dest"
+unzip -q "$zip" -d "$dest" || { echo "install-alr: the verified zip cannot be unpacked" >&2; rm -f "$zip"; exit 1; }
 rm -f "$zip"
 bin="$dest/bin/alr"
 [ -x "$bin" ] || { echo "install-alr: $bin missing or not executable after unzip" >&2; exit 1; }
-"$bin" --no-tty --version >&2
+"$bin" --no-tty --version >&2 || { echo "install-alr: $bin does not run" >&2; exit 1; }
 echo "$bin"

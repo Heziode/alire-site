@@ -125,13 +125,21 @@ jobs:
           key: external-${{ github.run_id }}
           restore-keys: |
             external-
-      # alr for `alr settings --builtins-doc` (the built-in settings of the settings reference). Pinned release, sha256-verified:
-      # a download failure or a checksum mismatch fails this step (L2 alert, the previous deployment stays live). The version and
-      # its sha256 live in scripts/install-alr.sh, whose header says how to bump them (keep DOC_BRANCH on the same release line).
+      # alr for `alr settings --builtins-doc` (the built-in settings of the settings reference). Pinned release, sha256-verified.
+      # Download failure (exit 3): an upstream outage, so degrade, don't fail (S6): no ALR_BIN, sync-docs.sh records
+      # `skipped-alr-not-found` and the `docs` degraded issue is the alert. Checksum mismatch or a bad zip (exit 1, possible
+      # tampering) or any other error: this step FAILS (L2 alert, the previous deployment stays live). The version and its sha256
+      # live in scripts/install-alr.sh, whose header says how to bump them (keep DOC_BRANCH on the same release line).
       - name: Install alr (pinned, checksum-verified)
         run: |
-          bin=$(scripts/install-alr.sh "$RUNNER_TEMP/alr")
-          echo "ALR_BIN=$bin" >> "$GITHUB_ENV"
+          rc=0
+          bin=$(scripts/install-alr.sh "$RUNNER_TEMP/alr") || rc=$?
+          case $rc in
+            0) echo "ALR_BIN=$bin" >> "$GITHUB_ENV" ;;
+            3) echo "::warning::alr download failed: the settings built-ins are skipped (docs degradation recorded by sync-docs)"
+               echo "ALR_BIN=$RUNNER_TEMP/alr/not-installed" >> "$GITHUB_ENV" ;;
+            *) exit "$rc" ;;
+          esac
       # Refresh the docs cache (clone + `alr settings --builtins-doc` with ALR_BIN above); on failure it keeps the last good copy
       # and records a dated degraded.json, which build-docs turns into a `docs` degradation (meta.json + src/generated/degraded.json).
       - run: scripts/sync-docs.sh ../.cache/alire-docs

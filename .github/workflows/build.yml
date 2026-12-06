@@ -117,11 +117,19 @@ jobs:
       # Last-good caches of the generator's external inputs (docs, install, pending lots), kept across runs so a failing
       # upstream degrades to the last good dated value instead of failing the build (S6). The cache key is unique per run so
       # every successful build saves a fresh copy; restore-keys picks the newest one.
+      # actions/cache rejects any path containing '.' or '..' segments ("Relative pathing '.' and '..' is not allowed": the
+      # cache was then never saved, so every build re-fetched up to 300 READMEs at 1 s each and the last-good copies were
+      # lost). The generator reads ../.cache, so the step below resolves that same directory to an absolute path without '..'.
+      - name: Resolve the absolute cache directory (../.cache)
+        run: |
+          dir=$(cd .. && pwd -P)/.cache
+          case "$dir" in *'/./'*|*'/../'*) echo "unexpected cache dir $dir" >&2; exit 1 ;; esac
+          echo "ALIRE_CACHE_ROOT=$dir" >> "$GITHUB_ENV"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            ${{ github.workspace }}/../.cache/external
-            ${{ github.workspace }}/../.cache/alire-docs
+            ${{ env.ALIRE_CACHE_ROOT }}/external
+            ${{ env.ALIRE_CACHE_ROOT }}/alire-docs
           key: external-${{ github.run_id }}
           restore-keys: |
             external-

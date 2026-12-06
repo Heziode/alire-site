@@ -125,8 +125,15 @@ jobs:
           key: external-${{ github.run_id }}
           restore-keys: |
             external-
-      # Refresh the docs cache (clone + `alr settings --builtins-doc`); on failure it keeps the last good copy and records
-      # a dated degraded.json, which build-docs turns into a `docs` degradation (meta.json + src/generated/degraded.json).
+      # alr for `alr settings --builtins-doc` (the built-in settings of the settings reference). Pinned release, sha256-verified:
+      # a download failure or a checksum mismatch fails this step (L2 alert, the previous deployment stays live). The version and
+      # its sha256 live in scripts/install-alr.sh, whose header says how to bump them (keep DOC_BRANCH on the same release line).
+      - name: Install alr (pinned, checksum-verified)
+        run: |
+          bin=$(scripts/install-alr.sh "$RUNNER_TEMP/alr")
+          echo "ALR_BIN=$bin" >> "$GITHUB_ENV"
+      # Refresh the docs cache (clone + `alr settings --builtins-doc` with ALR_BIN above); on failure it keeps the last good copy
+      # and records a dated degraded.json, which build-docs turns into a `docs` degradation (meta.json + src/generated/degraded.json).
       - run: scripts/sync-docs.sh ../.cache/alire-docs
       # Crate-CI results: shallow + sparse read-only clone of the `results` branch of alire-project/alire-crates-ci (public, no token).
       # NOT fatal (continue-on-error). Its OUTCOME is passed to the build as CRATE_CI_SYNC (success | failure | cancelled | skipped): only

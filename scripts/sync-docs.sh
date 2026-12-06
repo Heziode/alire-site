@@ -4,6 +4,7 @@
 #   `alr --no-tty settings --builtins-doc` appended to doc/settings.md.
 #   usage: scripts/sync-docs.sh <dir>        (build default: ../.cache/alire-docs)
 # Env: DOC_BRANCH (default release/2.1), DOC_REPO_URL (default the public alire repo), ALR_BIN (default alr).
+# The workflows set ALR_BIN to the pinned alr of scripts/install-alr.sh (keep DOC_BRANCH on the release line of that pin).
 # Result layout in <dir>:
 #   doc/            the documentation (builtins already appended), replaced atomically only on full success
 #   status.json     facts about the last SUCCESSFUL sync: branch, commit, synced_at, builtins
@@ -44,8 +45,9 @@ commit=$(git -C "$work/alire" rev-parse HEAD)
 [ -d "$work/alire/doc" ] || fail "branch $branch has no doc/ directory"
 
 if command -v "$alr" > /dev/null 2>&1; then
-  # run from the scratch dir so alr cannot touch a workspace
-  (cd "$work" && "$alr" --no-tty settings --builtins-doc >> "$work/alire/doc/settings.md") 2> "$work/err" \
+  # run from the scratch dir so alr cannot touch a workspace, with its settings dir there too (it would create
+  # ~/.config/alire otherwise). No network and no index are needed for --builtins-doc.
+  (cd "$work" && ALIRE_SETTINGS_DIR="$work/alr-settings" "$alr" --no-tty settings --builtins-doc >> "$work/alire/doc/settings.md") 2> "$work/err" \
     || fail "alr settings --builtins-doc failed: $(tr '\n' ' ' < "$work/err")"
   builtins=appended
 else

@@ -19,6 +19,9 @@ jobs:
       # .alire-synced-at marker after a successful clone (meta.json index_synced_at, D15).
       - name: Sync alire-index (stable-1.4.0, full history)
         run: scripts/sync-index.sh ../.cache/alire-index stable-1.4.0
+      # alr is deliberately NOT installed here (build.yml installs the pinned one, scripts/install-alr.sh, and also runs on every
+      # push to main): no gate depends on the built-in settings (tests use synthetic fixtures, D-J14), both builds of
+      # test:determinism read the same synced copy, and the gates stay runnable under `act` on non-x86_64 hosts.
       - name: 'Sync alire docs (DOC_BRANCH, default release/2.1; alr is not installed here: settings builtins are skipped and recorded)'
         run: scripts/sync-docs.sh ../.cache/alire-docs
       - run: npm ci

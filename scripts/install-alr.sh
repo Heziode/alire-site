@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Install the pinned alr release, checksum-verified, for scripts/sync-docs.sh (`alr settings --builtins-doc` appends the
+# built-in settings to the settings reference; without alr they are skipped and the build records a `docs` degradation).
+#   usage: scripts/install-alr.sh <dir>     prints the absolute path of the alr binary (for ALR_BIN) on stdout
+# Linux x86_64 only (the GitHub-hosted runners of build.yml and ci.yml). Exit 1 on a download failure or a checksum
+# mismatch (nothing is unpacked then), 2 on usage or platform errors.
+# `alr settings --builtins-doc` needs no network and no index; sync-docs.sh runs it in its scratch dir with
+# ALIRE_SETTINGS_DIR in that scratch dir, so nothing is written to $HOME.
+#
+# Bumping alr: set ALR_VERSION and ALR_SHA256 together. The sha256 is the `digest` GitHub publishes for the asset
+#   gh api repos/alire-project/alire/releases/tags/v<version> \
+#     --jq '.assets[] | select(.name == "alr-<version>-bin-x86_64-linux.zip") | .digest'
+# cross-checked with `sha256sum` of the downloaded zip. Keep DOC_BRANCH of scripts/sync-docs.sh (release/<major>.<minor>)
+# on the same release line, so the built-in settings match the documentation they are appended to.
+set -euo pipefail
+
+ALR_VERSION=2.1.1
+ALR_SHA256=09c66bcd8c35dd4b97b72c3d9b76e44caa6964a2db35aba069f396f00f1f64c7
+
+if [ $# -ne 1 ]; then echo "usage: $0 <dir>" >&2; exit 2; fi
+if [ "$(uname -sm)" != "Linux x86_64" ]; then echo "install-alr: only for Linux x86_64 (got $(uname -sm))" >&2; exit 2; fi
+mkdir -p "$1"
+dir=$(cd "$1" && pwd)
+url="https://github.com/alire-project/alire/releases/download/v${ALR_VERSION}/alr-${ALR_VERSION}-bin-x86_64-linux.zip"
+zip="$dir/alr-${ALR_VERSION}.zip"
+dest="$dir/alr-${ALR_VERSION}"
+
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$zip" "$url" || { echo "install-alr: download failed: $url" >&2; exit 1; }
+if ! echo "${ALR_SHA256}  ${zip}" | sha256sum --check --status -; then
+  echo "install-alr: CHECKSUM MISMATCH for $url: expected ${ALR_SHA256}, got $(sha256sum "$zip" | cut -d' ' -f1)" >&2
+  rm -f "$zip"
+  exit 1
+fi
+rm -rf "$dest"
+unzip -q "$zip" -d "$dest"
+rm -f "$zip"
+bin="$dest/bin/alr"
+[ -x "$bin" ] || { echo "install-alr: $bin missing or not executable after unzip" >&2; exit 1; }
+"$bin" --no-tty --version >&2
+echo "$bin"

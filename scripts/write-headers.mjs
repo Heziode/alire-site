@@ -71,6 +71,28 @@ export function buildCsp({ scriptHashes, styleHashes }) {
   ].join('; ');
 }
 
+/**
+ * The same policy for a <meta http-equiv="Content-Security-Policy"> (GitHub Pages cannot send _headers).
+ * A meta policy cannot carry these directives (browsers ignore them there, with a console warning), so they are dropped:
+ *   frame-ancestors  (clickjacking protection is lost on Pages), report-uri / report-to (reporting), sandbox.
+ * Derived from buildCsp()'s own output, so the two cannot drift. On a host that also sends the header both policies are
+ * enforced; being identical, the result is the same as the header alone.
+ */
+export const META_FORBIDDEN_DIRECTIVES = ['frame-ancestors', 'report-uri', 'report-to', 'sandbox'];
+export function buildMetaCsp(csp) {
+  return csp.split('; ').filter((d) => !META_FORBIDDEN_DIRECTIVES.includes(d.split(' ')[0])).join('; ');
+}
+
+/** Insert the meta tag as the first child of <head> (a meta policy only governs what follows it). Idempotent. */
+export function injectMetaCsp(html, csp) {
+  if (/<meta\s+http-equiv="Content-Security-Policy"/i.test(html)) return html;
+  const content = buildMetaCsp(csp).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const tag = `<meta http-equiv="Content-Security-Policy" content="${content}">`;
+  const re = /<head(\s[^>]*)?>/i;
+  if (!re.test(html)) throw new Error('page has no <head>: cannot place the CSP meta tag');
+  return html.replace(re, (m) => m + tag);
+}
+
 /** The _headers file: one rule, every path. (The e2e server, tests/support/serve.mjs, reads exactly this.) */
 export function buildHeadersFile(csp) {
   return `/*\n  Content-Security-Policy: ${csp}\n`;
@@ -93,6 +115,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const dist = resolve(root, process.argv[2] ?? 'dist');
   const { csp, scripts, styles } = await computeCsp(dist);
   await writeFile(join(dist, '_headers'), buildHeadersFile(csp));
+  // Same policy as <meta> in every page (GitHub Pages ignores _headers). Inline hashes are unaffected: the tag is not a script/style.
+  let pages = 0;
+  for await (const f of walk(dist)) {
+    await writeFile(f, injectMetaCsp(await readFile(f, 'utf8'), csp));
+    pages++;
+  }
+  console.log(`[write-headers] CSP <meta> written into ${pages} page(s)`);
   console.log(`[write-headers] ${scripts.size} inline script hash(es), ${styles.size} inline style hash(es):`);
   for (const [h, e] of scripts) console.log(`  script ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);
   for (const [h, e] of styles) console.log(`  style  ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);

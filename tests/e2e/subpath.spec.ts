@@ -1,5 +1,5 @@
 import { test, expect } from './base';
-import { SUB, ROOT, watch, hydrated, sparkEmbeddedCount } from './helpers';
+import { SUB, ROOT, watch, hydrated, sparkEmbeddedCount, onSite } from './helpers';
 
 for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROOT]] as const) {
   test.describe(label, () => {
@@ -41,3 +41,26 @@ for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROO
     });
   });
 }
+
+// GitHub Pages ignores _headers: the same policy rides in a <meta> tag. Strip the header so ONLY the meta policy is in force.
+test('meta CSP alone (no CSP header): page loads and hydrates with no CSP violation', async ({ page }) => {
+  const w = watch(page, SUB);
+  const violations: string[] = [];
+  page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text().slice(0, 300)); });
+  await page.route(onSite(SUB, /.*/), async (route) => {
+    const res = await route.fetch();
+    const headers = { ...res.headers() };
+    delete headers['content-security-policy'];
+    await route.fulfill({ response: res, headers });
+  });
+  const res = await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
+  expect(res?.headers()['content-security-policy']).toBeUndefined();
+  const meta = await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(meta).toContain("default-src 'self'");
+  expect(meta).not.toMatch(/frame-ancestors|report-uri|report-to|sandbox/);
+  const box = await hydrated(page);
+  await box.fill('hal');
+  await expect(page.getByRole('option', { name: /^hal\b/ }).first()).toBeVisible();
+  expect(violations).toEqual([]);
+  w.assertClean();
+});

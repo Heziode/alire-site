@@ -57,6 +57,8 @@ READMEs and other external inputs are fetched from the network during that step 
 `astro build` is incremental (D-J44): a crate, release, tag, list or docs page whose inputs did not change is restored from the
 Astro cache (`node_modules/.astro`, or `ALIRE_ASTRO_CACHE_DIR`) instead of rendered; the log marks it `(restored)`. For a full render,
 delete that directory before `npm run build` (or run `npx astro build --force`, then the post-build steps of the `build` script).
+The cache is checked against a sha256 manifest before every build (`scripts/astro-cache.mjs`); a cache that does not match it is
+deleted (full render, `[astro-cache] WARNING` in the log).
 
 Environment variables:
 
@@ -79,7 +81,7 @@ Environment variables:
 | `npm run lint:dist` | Linters on `dist`, `public` and `src`: dates, wording claims, third-party requests, unsafe sinks. Run after a build. |
 | `npm run test:e2e` | Playwright end-to-end tests on the built site (first runs `scripts/build-fixture.mjs`). |
 | `npm run test:determinism` | Two builds of the same commit are byte-identical, except the build and index sync clocks (`BUILT_AT`, `INDEX_SYNCED_AT`). Needs a clean working tree. |
-| `npm run test:incremental` | An incremental build (pages restored from the Astro cache) equals a clean build: no change, one crate changed, crates added and removed, a template changed. Fixture mode, about 8 builds. Needs a clean working tree. |
+| `npm run test:incremental` | An incremental build (pages restored from the Astro cache) equals a clean build: no change, per-run inputs only, one crate changed, crates added and removed, per-crate CI / README / tombstone / docs degradation, a template changed, SITE_URL, a corrupted cache entry. Fixture mode, 15 builds. Needs a clean working tree. |
 | `npm run audit:lighthouse` | Opt-in Lighthouse accessibility audit (score of 90 or more, light and dark). Not part of `test:gates`. |
 | `npm run test:gates` | `test:unit`, `test:legacy`, `lint:dist`, `test:determinism`, `test:incremental` and `test:e2e` in a row. This is what `ci.yml` runs. |
 

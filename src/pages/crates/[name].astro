@@ -25,6 +25,7 @@ import ciData from '../../generated/ci.json';
 import CiSummary from '../../components/crate/CiSummary.astro';
 import Readme from '../../components/crate/Readme.astro';
 import { pinnedReadme, readmeView, type ReadmeEntry } from '../../lib/readme';
+import { README_DIR, readmeFiles } from '../../lib/readme-files';
 import { rawReadmeHref } from '../../lib/readme-raw';
 import readmeMd from '../../generated/readme-md.json';
 import { pageKey } from '../../lib/page-key';
@@ -36,10 +37,9 @@ export async function getStaticPaths() {
   const removed = new Set(tombstones.tombstones.map((t) => t.name));
   const pages = tagPageSet(crates as any[]);
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-  const files = import.meta.glob('../../generated/readme/*.json', { import: 'default' });
   const live = await Promise.all((crates as any[]).map(async (c) => {
     const latest = c.versions?.[0] ?? null;
-    const readme = await pinnedReadme(files, '../../generated/readme/', c.name, latest?.origin?.commit);
+    const readme = await pinnedReadme(readmeFiles, README_DIR, c.name, latest?.origin?.commit);
     const cacheKey = pageKey({
       crate: c,
       deps: c.dependencies.map((d: any) => [d.name, known.has(d.name), removed.has(d.name)]),
@@ -92,7 +92,7 @@ const origin = latest?.origin ?? null;
 const hasLong = typeof c.long_description === 'string' && c.long_description.trim() !== '';
 const longHtml = hasLong ? renderMarkdown(c.long_description, pinnedBases(origin)) : null;
 // README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
-const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(import.meta.glob('../../generated/readme/*.json', { import: 'default' }), '../../generated/readme/', crate.name, latest?.origin?.commit) : null;
+const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(readmeFiles, README_DIR, crate.name, latest?.origin?.commit) : null;
 const aboutView = readmeView(readme, hasLong ? c.long_description : null);
 // D-J37: shields.io badge images + a paste-ready Markdown snippet; null (nothing shown but the links) without SITE_URL
 const badges = crate ? badgeImages(process.env.SITE_URL, c.name) : null;

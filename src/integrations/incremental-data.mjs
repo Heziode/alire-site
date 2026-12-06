@@ -7,8 +7,10 @@
 // Consequence, and the rule for every getStaticPaths route: its cacheKey (src/lib/page-key.ts) must cover everything that page
 // reads from src/generated (and the environment), or the route must return no cacheKey (always rendered). Code, templates, CSS
 // and dependencies stay in the dependency hash. scripts/check-incremental.mjs proves incremental == clean on fixture changes.
+// src/lib/readme-files.ts (only the lazy glob of src/generated/readme/*.json, whose code is the list of README files) is marked
+// too: an excluded module is pruned with its imports.
 // If a later astro drops this marker, data modules are hashed again: every keyed page re-renders (slower, never stale).
-const GENERATED = /\/src\/generated\/.+\.json$/;
+const GENERATED = /\/src\/(?:generated\/.+\.json|lib\/readme-files\.ts)$/;
 export const CONTENT_DATA_META = { astroIncremental: { kind: 'content-data' } };
 
 export default function incrementalData() {

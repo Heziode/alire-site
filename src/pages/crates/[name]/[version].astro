@@ -20,6 +20,7 @@ import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
 import Readme from '../../../components/crate/Readme.astro';
 import { pinnedReadme } from '../../../lib/readme';
+import { README_DIR, readmeFiles } from '../../../lib/readme-files';
 import { pageKey } from '../../../lib/page-key';
 
 // cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
@@ -28,9 +29,8 @@ export async function getStaticPaths() {
   const known = new Set((crates as any[]).map((c) => c.name));
   const pages = tagPageSet(crates as any[]);
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-  const files = import.meta.glob('../../../generated/readme/*.json', { import: 'default' });
   return Promise.all((releases as any[]).map(async (r) => {
-    const readme = await pinnedReadme(files, '../../../generated/readme/', r.crate, r.origin?.commit);
+    const readme = await pinnedReadme(readmeFiles, README_DIR, r.crate, r.origin?.commit);
     const cacheKey = pageKey({
       release: r,
       deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
@@ -59,7 +59,7 @@ const date = releaseDate(rel.date);
 const origin = rel.origin;
 const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
 // README of THIS release's pinned commit, when the data step holds one (otherwise nothing is added to the page).
-const readme = await pinnedReadme(import.meta.glob('../../../generated/readme/*.json', { import: 'default' }), '../../../generated/readme/', rel.crate, origin?.commit);
+const readme = await pinnedReadme(readmeFiles, README_DIR, rel.crate, origin?.commit);
 const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, rel.crate, readme.commit) : null;
 const title = `${rel.crate} ${rel.version} — Alire`;
 const isLatest = rel.version === rel.latest;

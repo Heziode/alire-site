@@ -7,7 +7,7 @@ export function readmeView(readme: ReadmeEntry | null, longDescription: string |
 }
 
 /**
- * The entry of `commit` for `crate`, or null. `files` is an `import.meta.glob(<dir>/*.json, { import: 'default' })` of the page
+ * The entry of `commit` for `crate`, or null. `files` is an `import.meta.glob(<dir>/*.json, { import: 'default' })` (src/lib/readme-files.ts)
  * (it is empty when README rendering is off), `dir` the same directory as written in the glob. A crate or commit without an
  * entry is the normal case, never an error.
  */

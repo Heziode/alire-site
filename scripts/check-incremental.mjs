@@ -12,17 +12,26 @@
 //       few other keyed pages do
 //   (d) global data change: one crate removed, one added that depends on another crate (counts, lists, Used by)   incremental == clean
 //   (e) template change (a component of the crate page)            incremental == clean
+//   (g) per-crate external inputs, in one build pair: one crate's CI result, one crate's README text, another crate's README gone
+//       (rendered -> not found), a new tombstone, the docs degradation notice on        incremental == clean; the affected pages re-render
+//   (h) SITE_URL set (crate page badges)                           incremental == clean; the crate pages re-render, others are restored
+//   (i) one cached page corrupted after (b): the cache guard (scripts/astro-cache.mjs) discards the whole cache (warning in the log,
+//       nothing restored) and the output equals the clean build (a)
+// Crate-CI results and the docs come from copies in the scratch directory (synthetic CI tree of tests/fixtures/crates-ci/make.mjs for
+// zzqa_* crates; the docs cache copied), so (g) can change them; the shared caches are only read.
 // Prints the restored / rendered page counts of every build. Exit 0 = all equal, 1 = a difference or a broken expectation,
 // 2 = operational error.
 //   node scripts/check-incremental.mjs [--allow-dirty]       (clean working tree required otherwise)
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OperationalError, cloneCheckout, files, firstDifference, fixtureEnv, isoPlus, normalizeMeta, resolveScratch, META } from './check-determinism.mjs';
 import { normalizeVolatile } from '../tests/support/volatile.mjs';
 import { FRESHNESS_PLACEHOLDER } from './write-freshness.mjs';
+import { writeCiFixture, writeResult } from '../tests/fixtures/crates-ci/make.mjs';
+import { FIXTURE_SITE_URL } from '../tests/fixtures/external/routes.mts';
 
 const log = (m) => console.log(`[incremental] ${m}`);
 const fail = (m) => { throw new OperationalError(m); };
@@ -116,7 +125,14 @@ export const EDITS = {
   depends: [FIXTURE, 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n`, SEARCH_PREFIX.slice(0, 2))', 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n${name.endsWith(\'lambda\') ? \'[[depends-on]]\\nzzqa_alpha = "*"\\n\' : \'\'}`, SEARCH_PREFIX.slice(0, 2))'],
   // (e) a component of the crate page route only
   template: ['src/components/crate/UsedBy.astro', 'data-used-by>', 'data-used-by data-fixture-edit>'],
+  // (g) README text of fixture_readme_benign; README of fixture_readme_relative_images no longer served (rendered -> not found)
+  readme: [FIXTURE, 'benign: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),', 'benign: (u) => ({ [u[0]!]: { body: `${BENIGN_MD}\\n\\nRevised by the incremental gate.\\n` } }),'],
+  readmeGone: [FIXTURE, 'relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),', 'relative_images: () => ({}),'],
 };
+/** (g) crate-CI picks (zzqa_* releases) and the result that changes: zzqa_gamma's only result, stale and failing -> recent success. */
+const CI_PICKS = { recent: { name: 'zzqa_beta', version: '1.1.0' }, staleOnly: { name: 'zzqa_gamma', version: '1.2.0' }, none: { name: 'zzqa_epsilon', version: '1.4.0' }, untestedOnly: { name: 'zzqa_zeta', version: '1.5.0' } };
+const CI_CHANGE = { crate: 'zzqa_gamma', version: '1.2.0', platform: 'linux', distro: 'ubuntu-24.04', gnat: '14.2.1', status: 'success', lastAttempt: '2026-01-04 10:00:00.123456+00:00' };
+const TOMBSTONE = '\n[[tombstone]]\nname = "zzqa_withdrawn"\nremoved_on = 2025-06-01\nreason = "Withdrawn for the incremental gate"\n';
 
 export function main(argv = process.argv.slice(2)) {
   try {
@@ -127,7 +143,11 @@ export function main(argv = process.argv.slice(2)) {
     const { root, scratch, exists } = resolveScratch(here, process.env.TMPDIR || '/tmp', name);
     const clone = join(scratch, 'site');
     cloneCheckout({ root, scratch, exists, clone, args });
-    const env = fixtureEnv(root);
+    const ciDir = join(scratch, 'crates-ci');
+    const docsDir = join(scratch, 'docs');
+    writeCiFixture(ciDir, CI_PICKS);
+    const env = { ...fixtureEnv(root), ALIRE_CRATES_CI_DIR: ciDir, ALIRE_DOCS_DIR: docsDir };
+    cpSync(fixtureEnv(root).ALIRE_DOCS_DIR, docsDir, { recursive: true });
     log('npm ci --prefer-offline');
     execFileSync('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], { cwd: clone, stdio: ['ignore', 'ignore', 'inherit'] });
 
@@ -148,11 +168,14 @@ export function main(argv = process.argv.slice(2)) {
       const keyed = pl.rendered.filter((p) => KEYED.test(p));
       table.push({ build: label, restored: pl.restored.length, rendered: pl.rendered.length, 'rendered keyed': keyed.length });
       log(`  ${pl.restored.length} restored, ${pl.rendered.length} rendered (${keyed.length} of them keyed: ${keyed.slice(0, 8).join(' ')}${keyed.length > 8 ? ' ...' : ''})`);
+      const warning = /\[astro-cache\] WARNING: cache discarded[^\n]*/.exec(out)?.[0];
+      if (warning) log(`  ${warning}`);
+      if (!label.startsWith('i') && warning) problems.push(`${label}: the cache guard discarded the cache`);
       if (clean && pl.restored.length > 0) problems.push(`${label}: a clean build restored ${pl.restored.length} page(s)`);
       if (pl.rendered.length + pl.restored.length === 0) fail(`${label}: no page line in the astro log (log format changed?)`);
       const dist = join(scratch, `dist-${label}`);
       renameSync(join(clone, 'dist'), dist); // out of the clone: Tailwind must not scan a built tree in the next build
-      return { dist, at, synced, ...pl, keyed };
+      return { dist, at, synced, ...pl, keyed, discarded: Boolean(warning) };
     };
     const expect = (cond, msg) => { if (!cond) problems.push(msg); };
     const same = (label, a, b, opts) => { const d = compareDist(a, b, opts); for (const p of d.slice(0, 15)) problems.push(`${label}: ${p}`); if (d.length > 15) problems.push(`${label}: ... and ${d.length - 15} more`); return d.length === 0; };
@@ -166,6 +189,15 @@ export function main(argv = process.argv.slice(2)) {
     const hook = preHookCache(cache);
     problems.push(...hook.problems.slice(0, 5));
     log(`  cache: ${hook.count} cached page(s), all pre-hook: ${hook.problems.length === 0}`);
+
+    // (i) a corrupted cache entry is never published: truncate one cached page, rebuild the same input with the cache
+    const victim = join(cache, 'dist/crates/zzqa_alpha.html');
+    if (!existsSync(victim)) fail(`(i) no cached copy ${victim}`);
+    writeFileSync(victim, readFileSync(victim, 'utf8').slice(0, 200));
+    const i = build('i-corrupted', { clean: false, clock: 6 });
+    expect(i.discarded, '(i) the log does not show the cache was discarded');
+    expect(i.restored.length === 0, `(i) ${i.restored.length} page(s) restored from a corrupted cache`);
+    same('(i) vs (a)', a.dist, i.dist, { volatile: true });
 
     // (f) per-run inputs only: a scheduled run on unchanged data
     const fetched = '2026-02-16T03:04:05Z';
@@ -198,12 +230,38 @@ export function main(argv = process.argv.slice(2)) {
     expect(!existsSync(join(d.dist, 'crates/zzqa_kappa.html')) && existsSync(join(d.dist, 'crates/zzqa_lambda.html')), '(d) zzqa_kappa not removed or zzqa_lambda not added');
     expect(d.rendered.includes('/crates/zzqa_alpha.html'), '(d) zzqa_alpha (new dependent) was not re-rendered');
 
+    // (g)
+    const docsPages = a.rendered.filter((p) => /^\/docs\/.+\.html$/.test(p));
+    if (docsPages.length === 0) fail('(g) no docs page in build (a)');
+    writeResult(ciDir, CI_CHANGE);
+    editClone(clone, ...EDITS.readme);
+    editClone(clone, ...EDITS.readmeGone);
+    appendFileSync(join(clone, 'config/tombstones.toml'), TOMBSTONE);
+    writeFileSync(join(docsDir, 'degraded.json'), JSON.stringify({ at: '2026-01-03T00:00:00Z', reason: 'refresh failed in the incremental gate' }));
+    const g = build('g-incremental', { clean: false, clock: 7 });
+    const gc = build('g-clean', { clean: true, clock: 7 });
+    same('(g) incremental vs clean', g.dist, gc.dist);
+    for (const p of ['/crates/zzqa_gamma.html', '/crates/zzqa_gamma/1.2.0.html', '/crates/fixture_readme_benign.html', '/crates/fixture_readme_relative_images.html', '/crates/zzqa_withdrawn.html', ...docsPages]) expect(g.rendered.includes(p), `(g) ${p} was not re-rendered`);
+    const gtext = (rel) => readFileSync(join(g.dist, rel), 'utf8');
+    expect(gtext('crates/fixture_readme_benign.html').includes('Revised by the incremental gate.'), '(g) the README change did not reach fixture_readme_benign');
+    const gone = 'crates/fixture_readme_relative_images.html';
+    expect(normalizeVolatile(gtext(gone)).html !== normalizeVolatile(readFileSync(join(a.dist, gone), 'utf8')).html, `(g) ${gone} did not change (its README was not rendered before?)`);
+    expect(gtext(docsPages[0].slice(1)).includes('refresh failed in the incremental gate'), `(g) the docs degradation notice is not on ${docsPages[0]}`);
+    expect(g.keyed.length <= docsPages.length + 25, `(g) ${g.keyed.length} keyed pages re-rendered for a few crates and the docs`);
+
     // (e)
     editClone(clone, ...EDITS.template);
     const e = build('e-incremental', { clean: false, clock: 4 });
     const ec = build('e-clean', { clean: true, clock: 4 });
     same('(e) incremental vs clean', e.dist, ec.dist);
     expect(e.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(e.dist, 'crates/zzqa_alpha.html'), 'utf8').includes('data-fixture-edit'), '(e) the template change did not reach the crate pages');
+
+    // (h) the public URL (crate page badges; 404.html is never cached)
+    const h = build('h-incremental', { clean: false, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });
+    const hc = build('h-clean', { clean: true, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });
+    same('(h) incremental vs clean', h.dist, hc.dist);
+    expect(h.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(h.dist, 'crates/zzqa_alpha.html'), 'utf8').includes(encodeURIComponent(FIXTURE_SITE_URL)), '(h) the badges of SITE_URL did not reach zzqa_alpha');
+    expect(h.restored.length > 0, '(h) nothing restored: SITE_URL invalidated the whole cache');
 
     console.table(table);
     if (problems.length) {

@@ -218,6 +218,19 @@ footer clocks and index commit are filled after the build in every page. If a pa
 `npx astro build --force`. A wrong page in a restored build is a bug of a `cacheKey` (`src/lib/page-key.ts`): add the missing input
 and a scenario to `scripts/check-incremental.mjs`.
 
+Integrity: Astro copies a cached page without checking it, so `npm run build` seals the cache after every successful `astro build`
+(`scripts/astro-cache.mjs seal`: sha256 of `incremental-build.json` and of every cached page, in `alire-cache-manifest.json` inside
+the cache) and checks it before the next one (`verify`). A missing or unreadable manifest, or a missing, extra or altered file,
+deletes the whole cache: the build log shows `[astro-cache] WARNING: cache discarded, every page is rendered: <reason>` and that
+run renders everything (slower, never wrong). Once is harmless (an interrupted build, for example); on every run, look for whatever
+writes into the cache between builds.
+
+Cache size (measured): the Astro cache is about 124 MB raw, about 10 MB compressed in `actions/cache`; the external inputs cache is
+about 18 MB raw. At 8 runs a day this stays far below the 10 GB repository quota for weeks, and GitHub evicts the least recently
+accessed entries first (and drops entries unused for 7 days). Every run restores the newest entry of each prefix (`astro-`,
+`external-`), so eviction only ever drops stale entries. To purge: Actions, Caches (delete the entries), or
+`gh cache list --key astro-` then `gh cache delete <key>` (`gh cache delete --all` drops every cache of the repository).
+
 ## 8. Reference
 
 - Hosting: GitHub Pages only (section 7c: limits, 10-minute deployment timeout, CSP as `<meta>`).

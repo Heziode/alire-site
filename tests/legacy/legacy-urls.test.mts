@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeVolatile } from '../support/volatile.mjs';
+import { STATUS_PAGE, UNKNOWN_SYNC, normalizeVolatile } from '../support/volatile.mjs';
 import { emailHits } from '../support/emails.mts';
 import { computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
 
@@ -291,7 +291,7 @@ test('pagination without JS: crates.html = page 1 (50), crates/page-N.html hold 
   assert.deepEqual(seen, [...seen].sort(), 'pages follow A-Z order');
 });
 
-test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the HTML footer <time data-volatile> (D15)', (t) => {
+test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the <time data-volatile> of status.html (D15, D-J45)', (t) => {
   const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8'));
   assert.deepEqual(Object.keys(meta), [
     'schema_version', 'index_branch', 'index_commit', 'index_synced_at', 'alr_release', 'alr_release_at', 'docs_coverage_at', 'pr_list_at',
@@ -318,7 +318,7 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
     assert.ok(!names.includes(t.name), 'tombstoned crate absent from the live index');
   }
   // Authority for both clocks: scripts/check-determinism.mjs (A/B builds with distinct built_at AND index_synced_at and fixed
-  // inputs), where any copy of a clock outside meta.json and the footer makes A and B differ, so it cannot mask itself. This
+  // inputs), where any copy of a clock outside meta.json and status.html makes A and B differ, so it cannot mask itself. This
   // string scan is a fast secondary check on real builds. It matches values, not provenance: a clock value in the same second as
   // an INPUT instant of this build (CI run on ce3ec1c: index sync and docs sync in the same second, the docs degradation since
   // shown on the docs pages and /status.html) cannot be told apart from that input, so it is inconclusive in this build and not
@@ -336,23 +336,33 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
     return false;
   });
   const hits: string[] = [];
+  let statusSeen = false;
   for (const f of walk(dist)) {
     if (f === join(dist, 'api/v1/meta.json') || !/\.(html|json|js|css|txt|xml)$/.test(f)) continue;
     let text = readFileSync(f, 'utf8');
     if (f.endsWith('.html')) {
-      const n = normalizeVolatile(text);
-      // every page with the site footer carries the built time (+ the sync time when known); stubs carry none
-      if (text.includes('data-freshness')) {
+      // status.html carries the built time (+ the sync time when known); every other page, footer included, carries none
+      // (normalizeVolatile throws on a volatile element anywhere else), and no page but status.html has the staleness banner
+      const status = f === join(dist, STATUS_PAGE);
+      const n = normalizeVolatile(text, { status });
+      if (status) {
+        statusSeen = true;
         assert.equal(n.count, meta.index_synced_at ? 2 : 1, f);
         assert.ok(text.includes(`<time datetime="${meta.built_at}" data-volatile="built">${meta.built_at}</time>`), `${f}: absolute built time`);
         if (meta.index_synced_at) assert.ok(text.includes(`<time datetime="${meta.index_synced_at}" data-volatile="synced">${meta.index_synced_at}</time>`), `${f}: absolute sync time`);
-        else assert.ok(text.includes('Index sync time unknown'), f);
-      } else assert.equal(n.count, 0, f);
+        else assert.ok(text.includes(UNKNOWN_SYNC), f);
+        assert.ok(text.includes('id="freshness-banner"'), `${f}: staleness banner element`);
+      } else {
+        assert.equal(n.count, 0, f);
+        assert.ok(!text.includes('freshness-banner'), `${f}: staleness banner outside ${STATUS_PAGE}`);
+        if (text.includes('<footer')) assert.ok(text.includes('Data freshness and build information: <a '), `${f}: footer link to the status page`);
+      }
       text = n.html;
     }
     for (const k of clocks) if (text.includes(meta[k])) hits.push(`${f.slice(dist.length)}: ${k}`);
   }
   assert.deepEqual(hits, []);
+  assert.ok(statusSeen, `no ${STATUS_PAGE}`);
 });
 
 test('system package page: SYSTEM PACKAGE text + distro names, never an alr with/get block; toolchain offers alr toolchain', () => {

@@ -21,7 +21,7 @@ cut-over.
 
 ## 1. Re-enable workflows first
 
-GitHub disables scheduled workflows after 60 days without repository activity. If the site banner is amber or red and
+GitHub disables scheduled workflows after 60 days without repository activity. If the staleness banner of `/status.html` is amber or red and
 nobody knows why, do this before anything else:
 
 1. Repository, Actions tab: if a banner says scheduled workflows are disabled, press "Enable".
@@ -212,8 +212,8 @@ policy alone is enforced.
 
 Incremental build: the `build` job restores the Astro cache (`../.cache/astro`, its own `actions/cache` entry `astro-v1-<run id>`, `v1` being the cache format version), so
 crate, release, tag, list and docs pages whose inputs did not change are copied from the previous build instead of rendered (the
-`npm run build` log marks them `(restored)`). Templates, CSS, the Astro config and `package-lock.json` invalidate it on their own; the
-footer clocks and index commit are filled after the build in every page. If a page looks stale anyway: delete the `astro-*` entries
+`npm run build` log marks them `(restored)`). Templates, CSS, the Astro config and `package-lock.json` invalidate it on their own; no
+page but `/status.html` (never cached) carries the build or index sync time (D-J45: the footer only links to it). If a page looks stale anyway: delete the `astro-*` entries
 (Actions, Caches) and "Run workflow" for a full render; locally, delete `node_modules/.astro` (or `ALIRE_ASTRO_CACHE_DIR`) or run
 `npx astro build --force`. A wrong page in a restored build is a bug of a `cacheKey` (`src/lib/page-key.ts`): add the missing input
 and a scenario to `scripts/check-incremental.mjs`.

@@ -1,10 +1,11 @@
 ---
-// /status.html — site freshness (sitemap P12), read-only. Zero JavaScript of its own (the sitewide assets/site.js drives the
-// footer times and the staleness banner). Every figure is a BUILD-TIME INPUT: the index head, a snapshot's own time, the
-// instant the build attempted the fetch. The build clock (built_at) and the index sync time are NOT repeated in this page:
-// they are the footer's <time data-volatile> elements, the only wall-clock values a page may carry (D15, determinism
-// check); the same values are in /api/v1/meta.json. Ages are "age of the data when the build fetched it" (a difference
-// of two inputs), never "age now": a static page cannot know "now".
+// /status.html — site freshness (sitemap P12), read-only. Zero JavaScript of its own (the sitewide assets/site.js rewrites the
+// two build times below to relative text and shows the staleness banner from the built time). The build clock (built_at) and the
+// index sync time are in the "This build" section only: its two <time data-volatile> elements are the only wall-clock values of
+// the whole site (D15, D-J45: every other page is byte-identical across builds with the same inputs; the footer links here);
+// the same values are in /api/v1/meta.json. This page has no cacheKey (D-J44): it is rendered on every build. Every other figure
+// is a BUILD-TIME INPUT: the index head, a snapshot's own time, the instant the build attempted the fetch. Ages are "age of the
+// data when the build fetched it" (a difference of two inputs), never "age now": a static page cannot know "now".
 import Time from '../components/Time.astro';
 import Base from '../layouts/Base.astro';
 import index from '../generated/index.json';
@@ -12,6 +13,7 @@ import install from '../generated/install.json';
 import pending from '../generated/pending.json';
 import degradedFile from '../generated/degraded.json';
 import ciMeta from '../generated/ci-meta.json';
+import freshness from '../generated/freshness.json';
 import { rootPrefix } from '../lib/paths';
 import { humanUtc } from '../lib/pending';
 import { crateCiRow, indexRow, installRow, pendingRow, type CrateCiInput, type InstallInput, type PendingInput } from '../lib/status';
@@ -25,11 +27,26 @@ const rows = [
   installRow(install as unknown as InstallInput, p.checked_at),
   crateCiRow(ciMeta as CrateCiInput, p.checked_at),
 ];
+// absolute times (the no-JS text, doc 11:235), exact markup checked by tests/support/volatile.mjs
+const builtAt: string = freshness.built_at;
+const syncedAt: string | null = freshness.index_synced_at;
 const degraded = (degradedFile as { degraded: { feature: string; reason: string; since: string }[] }).degraded;
 ---
 <Base title="Status — Alire" description="How fresh the data on this site is: index, pending submissions, alr releases and crate-CI results." wide>
+  <!-- Freshness banner: shown by assets/site.js (from the built time below) only when the build is >= 36 h (amber) / 7 d (red) old. No JS: hidden. -->
+  <div id="freshness-banner" class="freshness-banner mb-6" role="status" hidden></div>
   <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Site status</h1>
-  <p class="mb-6">How current the data on this site is. When this site was built and when the index was last synced are in the footer of every page and in <a class={link} href={`${r}api/v1/meta.json`}>meta.json</a>.</p>
+  <p class="mb-6">How current the data on this site is. When this site was built and when the index was last synced are below and in <a class={link} href={`${r}api/v1/meta.json`}>meta.json</a>.</p>
+
+  <section data-freshness aria-labelledby="st-build" class="mb-8">
+    <h2 id="st-build" class="mb-2 text-xl font-bold">This build</h2>
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+      <dt class="font-semibold">Built</dt>
+      <dd><time datetime={builtAt} data-volatile="built">{builtAt}</time></dd>
+      <dt class="font-semibold">Index synced</dt>
+      <dd>{syncedAt ? <time datetime={syncedAt} data-volatile="synced">{syncedAt}</time> : <span data-sync-unknown>unknown</span>}</dd>
+    </dl>
+  </section>
 
   <section aria-labelledby="st-index" class="mb-8">
     <h2 id="st-index" class="mb-2 text-xl font-bold">Index</h2>

@@ -63,7 +63,7 @@ test('pending.html: the staleness banner measures from the snapshot fetch time, 
   await expect(page.locator('#pending-stale')).toBeVisible();
   await expect(page.locator('#pending-stale')).toContainText('more than 6 hours old');
   // R2: one minute after the (much later) build, the old snapshot is still reported stale
-  const built = Date.parse((await page.locator('footer time[data-volatile="built"]').getAttribute('datetime'))!);
+  const built = Date.parse((await (await page.request.get(FIX + 'api/v1/meta.json')).json()).built_at);
   expect(built - snap).toBeGreaterThan(6 * 3600e3);
   await page.clock.setFixedTime(new Date(built + 60e3));
   await page.reload();

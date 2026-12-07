@@ -79,11 +79,11 @@ test('presentation helpers: state texts, unknown state, staleAt edges', () => {
   assert.throws(() => staleAt('nope', F), RangeError);
 });
 
-test('pending-freshness.js: vanilla; age from the page\'s own <time id="pending-snapshot">, not the footer; only reveals', () => {
+test('pending-freshness.js: vanilla; age from the page\'s own <time id="pending-snapshot">, not the build time; only reveals', () => {
   const src = readFileSync(new URL('../../public/assets/pending-freshness.js', import.meta.url), 'utf8');
   const code = src.replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!/\b(innerHTML|outerHTML|insertAdjacentHTML|eval|document\.write|Function|fetch|XMLHttpRequest)\b/.test(code));
-  assert.ok(!/data-volatile|querySelector/.test(code), 'the footer build time is never read');
+  assert.ok(!/data-volatile|querySelector/.test(code), 'the build time (status.html) is never read');
   const run = (snapshotIso: string | null, nowMs: number, serverHidden = true) => {
     const banner = { hidden: serverHidden };
     const time = snapshotIso === null ? null : { getAttribute: (n: string) => (n === 'datetime' ? snapshotIso : null) };

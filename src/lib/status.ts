@@ -75,7 +75,7 @@ function dated(name: string, state: string, dataAt: string | null, fetchedAt: st
 
 /** Alire index: the head commit's date and how old it was when this build fetched (the instant of the external fetches). */
 export function indexRow(branch: string, headCommitAt: string, fetchedAt: string): SourceRow {
-  return dated('Alire index', `Branch ${branch}; the sync time is in the footer of this page`, headCommitAt, fetchedAt);
+  return dated('Alire index', `Branch ${branch}; the sync time is under "This build" above`, headCommitAt, fetchedAt);
 }
 
 /** Pending snapshot: its own time, and how old it already was when this build attempted the fetch. */

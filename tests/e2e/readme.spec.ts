@@ -254,7 +254,7 @@ test('hostile README in a real browser: nothing runs, nothing but the forge imag
   expect(facts.unprefixed).toEqual([]);
   expect(facts.noRel).toBe(0);
   expect(facts.dupes).toEqual([]);
-  expect(facts.banners).toBe(1);
+  expect(facts.banners).toBe(0); // no staleness banner on a crate page (status.html only, D-J45), and the README cannot add one
   expect(facts.readmeIds).toBe(1);
   for (const h of facts.hrefs) expect(h, h).toMatch(/^(https:\/\/|#user-content-)/);
   // the raw HTML of the README is removed, not shown: no script text, no escaped markup

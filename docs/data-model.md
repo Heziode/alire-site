@@ -156,16 +156,17 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     evidence). `expires_at` = `last_matching_check_at` + 48 h (11:231), hence `null` when there is no check: it is NEVER derived from `built_at`.
     `eligibility` (11:232): `unverified` when there is no matching check, else `current` while `built_at` < `expires_at`, else `expired`
     (`snapshotEligibility` in `scripts/lib/emit.mts`). 1a always emits `null, null, "unverified"`.
-  * Wall-clock values (`built_at`, `index_synced_at`) live in meta.json and, in HTML, only in the footer's `<time data-volatile>` elements
-    (D15). Two builds of the same index revision are byte-identical in all of `dist/` except `api/v1/meta.json` and those elements:
+  * Wall-clock values (`built_at`, `index_synced_at`) live in meta.json and, in HTML, only in the `<time data-volatile>` elements of
+    `/status.html` (D15, D-J45: every other page is byte-identical across builds of the same inputs; the footer only links to the status
+    page). Two builds of the same index revision are byte-identical in all of `dist/` except `api/v1/meta.json` and those elements:
     `npm run test:determinism` (`scripts/check-determinism.mjs`) clones HEAD into the marked scratch directory
     `${TMPDIR:-/tmp}/alire-site-determinism/site` (same absolute path for both builds: Astro island uids hash it), builds twice with two
     `BUILT_AT`s and two `INDEX_SYNCED_AT`s (each distinct between A and B) and compares every byte; only meta.json `built_at` and
-    `index_synced_at` and the footer's `<time datetime="ISO" data-volatile="synced|built">ISO</time>` may differ, so a leak of either
+    `index_synced_at` and status.html's `<time datetime="ISO" data-volatile="synced|built">ISO</time>` may differ, so a leak of either
     clock fails the check (the legacy string scan is only a fast secondary check on real builds). The working checkout is never written; a dirty tree is
     refused unless `--allow-dirty` (replays tracked diffs and untracked non-ignored files). `tests/support/volatile.mjs` is strict: exactly
-    one `built` and at most one `synced`, only inside the single `<footer>`, exact attributes, ISO-8601 UTC text equal to `datetime`;
-    anything else fails. `tests/unit/freshness.test.mts` checks the data step, `tests/unit/volatile.test.mts` the normalizer.
+    one `built` and one `synced` (or a `data-sync-unknown` element), only inside the single `<section data-freshness>` of status.html,
+    exact attributes, ISO-8601 UTC text equal to `datetime`; a marker on any other page, or anything else, fails. `tests/unit/freshness.test.mts` checks the data step, `tests/unit/volatile.test.mts` the normalizer.
   * Incremental build (D-J44): `experimental.incrementalBuild`; every `getStaticPaths` route returns a `cacheKey` (`src/lib/page-key.ts`) that
     covers all the generated data the page reads, since `src/integrations/incremental-data.mjs` keeps `src/generated/*.json` out of Astro's
     route dependency hash (code, templates and CSS stay in it). The cache keeps the pages as rendered, before the `astro:build:done` hooks and
@@ -180,7 +181,7 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
      successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.
      A malformed marker fails the build. CI (`.github/workflows/ci.yml`) syncs the index with this script.
   2. mtime of the clone's `FETCH_HEAD` (any `git fetch`/`pull`, even an empty one) -> `fetch-head-mtime`.
-  3. otherwise `null` -> `unknown`; the footer then reads "Index sync time unknown". The reflog and the build clock are NOT used: neither
+  3. otherwise `null` -> `unknown`; `/status.html` then shows "unknown". The reflog and the build clock are NOT used: neither
      proves a sync happened.
 * `/api/v1/index.json`: `schema_version, generated_at` (index HEAD commit date, not wall clock), `index_commit`, `index_branch`,
   `crate_count`, `crates[] {name, version, description, tags, logins}` sorted by name.
@@ -280,11 +281,11 @@ page. No JS; the scrollable matrix is a focusable `role="region"`.
 * Dependency `condition` representation and `extra` raw preservation.
 
 ## Freshness, legacy URLs, pagination, history (site behaviour)
-* **Footer/banner** (doc 11:235, D15): the HTML footer reads "Index synced <ISO> (<short sha>) · built <ISO>" with ABSOLUTE times in
-  `<time datetime data-volatile="synced|built">`; without sync evidence,
-  "Index sync time unknown (<short sha>) · built <ISO>". Pages render a placeholder there; `scripts/write-freshness.mjs` fills it in every page
-  after `astro build` from `api/v1/meta.json` (D-J44: a page restored by the incremental build gets this build's values). That is the no-JS text. `public/assets/site.js` rewrites each valid time to relative
-  text (absolute kept in `title`) and shows `#freshness-banner` (amber >= 36 h, red >= 7 d) measured from the page's built time (doc 11:347,
+* **Footer/banner** (doc 11:235, D15, D-J45): every footer reads "Data freshness and build information: Site status", a relative link to
+  `/status.html`, and carries no clock. `/status.html` (unkeyed, rendered on every build from `src/generated/freshness.json`) shows, under
+  "This build", ABSOLUTE times in `<time datetime data-volatile="built|synced">`; without sync evidence, "unknown". That is the no-JS
+  text. `public/assets/site.js` rewrites each valid time to relative text (absolute kept in `title`) and shows the status page's
+  `#freshness-banner` (amber >= 36 h, red >= 7 d; no other page has one) measured from that page's built time (doc 11:347,
   criterion 5: "Setting built_at back 40 h ... shows the amber banner"); no fetch. `config/thresholds.toml` holds the contract keys; the two
   banner constants in site.js are mirrored from it and a unit test fails if they diverge. A built time that is not RFC 3339 UTC seconds: text
   left as is, no banner, no console error (`tests/e2e/freshness.spec.ts`).

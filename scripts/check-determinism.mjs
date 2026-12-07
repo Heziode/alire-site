@@ -2,8 +2,9 @@
 // clocks (BUILT_AT) and two different index sync clocks (INDEX_SYNCED_AT, fixture mode only) must be byte-identical in
 // all of dist/ except (a) api/v1/meta.json, where only the values of the single "built_at":"<ISO>" and the single
 // "index_synced_at":"<ISO>" members may differ (byte comparison after replacing those values with placeholders, see
-// normalizeMeta), and (b) in HTML, the footer's <time data-volatile="synced|built"> elements, normalized strictly by
-// tests/support/volatile.mjs (which also rejects any malformed or misplaced volatile marker on every page).
+// normalizeMeta), and (b) the two <time data-volatile="synced|built"> elements of status.html, normalized strictly by
+// tests/support/volatile.mjs (which also rejects any malformed or misplaced volatile marker, and any marker on another page).
+// Every other HTML page must be byte-identical (D15 as of D-J45: no clock in the footer, freshness only on /status.html).
 // Declared INPUT timestamps (INPUT_TIMESTAMPS; D15 exception in BUILD-NOTES): times the build READS from upstream
 // rather than produces, e.g. the pending snapshot's fetch time. Each is injected into BOTH builds through the
 // environment, like BUILT_AT but with the SAME value in A and B, and must appear verbatim, exactly once, where it is
@@ -43,7 +44,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isIsoUtc, normalizeVolatile } from '../tests/support/volatile.mjs';
+import { STATUS_PAGE, isIsoUtc, normalizeVolatile } from '../tests/support/volatile.mjs';
 import { prospectiveRealPath } from './lib/real-path.mjs';
 
 export const MARKER = '.alire-determinism-scratch';
@@ -293,7 +294,7 @@ function buildBoth(ctx) {
   run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund']);
   // two clocks that differ in every field (day, hour, minute, second); each sync clock is 2 h 2 min 2 s before its build
   // clock (the sync precedes the build), so the two sync clocks also differ in every field. Any page or JSON that carries
-  // index_synced_at outside meta.json and the footer then differs between A and B, as built_at does.
+  // index_synced_at outside meta.json and status.html then differs between A and B, as built_at does.
   const now = Date.now();
   const clocks = [isoPlus(now), isoPlus(now + ((25 * 60 + 1) * 60 + 1) * 1000)];
   const syncs = clocks.map((c) => isoPlus(Date.parse(c) - ((2 * 60 + 2) * 60 + 2) * 1000));
@@ -342,8 +343,7 @@ function compare({ distA, distB }) {
   }
 
   let html = 0;
-  let footers = 0;
-  let volatileDiffs = 0;
+  let status = null; // null = no status.html, else whether it differs between A and B
   for (const f of fa.filter((x) => setB.has(x))) {
     const x = readFileSync(join(distA, f));
     const y = readFileSync(join(distB, f));
@@ -353,28 +353,28 @@ function compare({ distA, distB }) {
     }
     if (f.endsWith('.html')) {
       html++;
+      const opts = { status: f === STATUS_PAGE };
+      if (opts.status) status = !x.equals(y);
       let na;
       let nb;
       try {
-        na = normalizeVolatile(x.toString('utf8'));
-        nb = normalizeVolatile(y.toString('utf8'));
+        na = normalizeVolatile(x.toString('utf8'), opts);
+        nb = normalizeVolatile(y.toString('utf8'), opts);
       } catch (e) {
         problems.push(`${f}: ${e.message}`);
         continue;
       }
-      if (na.footer) footers++;
-      if (!x.equals(y)) volatileDiffs++;
-      if (na.html !== nb.html) problems.push(`${f}: differs outside the footer volatile <time> elements; ${firstDifference(na.html, nb.html)}`);
+      if (na.html !== nb.html) problems.push(`${f}: ${opts.status ? 'differs outside its volatile <time> elements' : 'differs (every page but status.html must be byte-identical)'}; ${firstDifference(na.html, nb.html)}`);
       continue;
     }
     if (!x.equals(y)) {
       problems.push(`${f}: bytes differ (${x.length} vs ${y.length} bytes); ${firstDifference(x.toString('latin1'), y.toString('latin1'))}`);
     }
   }
-  if (footers === 0) problems.push('no HTML page with a footer: the check proves nothing');
-  else if (volatileDiffs === 0) problems.push('no HTML page differs at all between the two clocks: the footer times do not carry the build clock, the check proves nothing');
+  if (status === null) problems.push(`no ${STATUS_PAGE}: the check proves nothing about the build clock`);
+  else if (!status) problems.push(`${STATUS_PAGE} does not differ between the two clocks: its times do not carry the build clock, the check proves nothing`);
 
-  log(`${fa.length} files in A, ${fb.length} in B; ${html} HTML pages (${footers} with a footer, ${volatileDiffs} differing only in their volatile footer times)`);
+  log(`${fa.length} files in A, ${fb.length} in B; ${html} HTML pages (${STATUS_PAGE} ${status ? 'differing between the two clocks' : 'NOT differing'}, every other page compared byte for byte)`);
   return problems;
 }
 
@@ -393,13 +393,13 @@ export function main(argv = process.argv.slice(2)) {
     } else if (!exists) fail(`no scratch build at ${scratch}`);
     const problems = compare(ctx);
     if (problems.length) {
-      console.error(`\n[determinism] FAIL: ${problems.length} difference(s) outside ${META} built_at / index_synced_at and the footer volatile <time> elements:`);
+      console.error(`\n[determinism] FAIL: ${problems.length} difference(s) outside ${META} built_at / index_synced_at and the volatile <time> elements of ${STATUS_PAGE}:`);
       for (const p of problems.slice(0, 20)) console.error(`  - ${p}`);
       if (problems.length > 20) console.error(`  ... and ${problems.length - 20} more`);
       console.error(`  builds kept for inspection: A=${ctx.distA} B=${ctx.distB}`);
       return 1;
     }
-    log(`OK: identical except ${META} built_at / index_synced_at and the footer volatile <time> elements; declared input timestamps in place (${Object.keys(INPUT_TIMESTAMPS).join(', ')})`);
+    log(`OK: identical except ${META} built_at / index_synced_at and the volatile <time> elements of ${STATUS_PAGE}; declared input timestamps in place (${Object.keys(INPUT_TIMESTAMPS).join(', ')})`);
     return 0;
   } catch (e) {
     const kind = e instanceof OperationalError ? 'refused' : 'operational error';

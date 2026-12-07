@@ -1,6 +1,6 @@
 // The sitewide staleness banner (public/assets/site.js, "Freshness" block) run in a vm sandbox with an INJECTED clock:
 // no real "now", no browser, no live data. Exact boundaries: 35 h 59 min 59 s -> none, 36 h -> amber, 6 d 23 h 59 min
-// 59 s -> amber, 7 d -> red. The banner reference is the footer's built <time> (doc 11:347), see the file comment in site.js.
+// 59 s -> amber, 7 d -> red. The banner reference is the built <time> of /status.html (doc 11:347, D-J45), see the file comment in site.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ const fake = (attrs: Record<string, string> = {}, text = '', hidden = false): Fa
   return f;
 };
 
-/** Runs site.js at the instant `now` against a page whose footer has the given <time data-volatile> elements. */
+/** Runs site.js at the instant `now` against a status page whose "This build" section has the given <time data-volatile> elements. */
 function run(now: number, times: { kind: 'built' | 'synced'; iso: string }[]) {
   const banner = fake({}, '', true);
   const els = times.map((t) => fake({ datetime: t.iso, 'data-volatile': t.kind }, t.iso));

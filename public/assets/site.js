@@ -28,10 +28,11 @@
     });
   });
 
-  // ---- Freshness: footer "Index synced <rel> (<sha>) · built <rel>" + staleness banner ----
-  // The footer HTML carries the ABSOLUTE times (no-JS text, doc 11:235) in <time data-volatile="synced|built">;
-  // this rewrites each to relative text (absolute kept in title) and measures the banner from the built time in
-  // the page itself: no fetch. Thresholds mirror config/thresholds.toml (banner_amber_hours, banner_red_days);
+  // ---- Freshness (/status.html only, D-J45): "Built <rel>", "Index synced <rel>" + staleness banner ----
+  // The "This build" section of the status page carries the ABSOLUTE times (no-JS text, doc 11:235) in
+  // <time data-volatile="synced|built">; this rewrites each to relative text (absolute kept in title) and measures the
+  // banner from the built time in the page itself: no fetch. Other pages have neither the times nor the banner element,
+  // so this does nothing there (the pending page's own banner is server-rendered from its input age). Thresholds mirror config/thresholds.toml (banner_amber_hours, banner_red_days);
   // tests/unit/freshness.test.mts fails when they diverge. The banner reference is built_at (doc 11:347,
   // criterion 5: "Setting built_at back 40 h ... shows the amber banner"), not the sync or index commit date.
   // A <time> whose datetime is not RFC 3339 UTC seconds is left untouched; no valid built time: no banner.

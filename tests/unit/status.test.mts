@@ -62,7 +62,7 @@ test('pendingRow: invalid or future snapshot time degrades the row (no throw)', 
 });
 
 test('indexRow: age of the head commit at the fetch instant; invalid or future date = explicit unavailable', () => {
-  const state = 'Branch b; the sync time is in the footer of this page';
+  const state = 'Branch b; the sync time is under "This build" above';
   assert.deepEqual(indexRow('b', T, plus(3 * H)), { name: 'Alire index', state, dataAt: T, age: '3 h' });
   assert.deepEqual(indexRow('b', T, T), { name: 'Alire index', state, dataAt: T, age: 'less than 1 min' });
   assert.deepEqual(indexRow('b', plus(S), T), { name: 'Alire index', state, dataAt: plus(S), age: AGE_UNAVAILABLE });
@@ -83,7 +83,7 @@ test('N1 ageBetween: an impossible calendar date is invalid (throws), a real lea
 });
 
 test('N1 indexRow: impossible calendar dates degrade the row; a real leap day gets its exact age', () => {
-  const state = 'Branch b; the sync time is in the footer of this page';
+  const state = 'Branch b; the sync time is under "This build" above';
   assert.deepEqual(indexRow('b', FEB30, T), { name: 'Alire index', state, dataAt: null, age: AGE_UNAVAILABLE });
   assert.deepEqual(indexRow('b', LEAP_BAD, T), { name: 'Alire index', state, dataAt: null, age: AGE_UNAVAILABLE });
   assert.deepEqual(indexRow('b', LEAP_OK, '2024-03-01T00:00:00Z'), { name: 'Alire index', state, dataAt: LEAP_OK, age: '24 h' });

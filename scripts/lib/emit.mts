@@ -31,8 +31,9 @@ export interface Outputs {
 /** How index_synced_at was obtained (scripts/lib/git.mts readIndexSync; docs/data-model.md "Other endpoints"). */
 export type { SyncMethod } from './git.mts';
 
-/** Wall-clock / provenance inputs of meta.json. Besides meta.json, built_at and index_synced_at appear only in the
- * HTML footer's `<time data-volatile>` elements (D15: no-JS absolute times), never in other JSON, badges, CSS or JS. */
+/** Wall-clock / provenance inputs of meta.json. Besides meta.json, built_at and index_synced_at appear only in the two
+ * `<time data-volatile>` elements of /status.html (D15, D-J45: no-JS absolute times), never in another page, other JSON,
+ * badges, CSS or JS. */
 export interface MetaInput {
   /** Build time, RFC 3339 UTC seconds. */
   builtAt: string;

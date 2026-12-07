@@ -3,7 +3,6 @@ import '../styles/global.css';
 import Wordmark from '../components/Wordmark.astro';
 import { rootPrefix } from '../lib/paths';
 import { THEME_INIT } from '../lib/theme-init.mjs';
-import { FRESHNESS_PLACEHOLDER } from '../../scripts/write-freshness.mjs';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 
 interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
@@ -13,11 +12,9 @@ const { root, wide = false, showHeaderSearch = true, noindex = false } = Astro.p
 const title = maskAttr(Astro.props.title);
 const description = maskAttr(Astro.props.description ?? '');
 const r = root ?? rootPrefix(Astro.url.pathname);
-// Footer freshness (doc 11:235, D15): ABSOLUTE sync and build times in the HTML (the no-JS text); assets/site.js
-// rewrites them to relative text and drives the banner from the built time. These two <time data-volatile> elements
-// are the only wall-clock values in any page (scripts/check-determinism.mjs normalizes exactly them). Pages render a
-// fixed placeholder instead (D-J44: a page restored by the incremental build must not carry an older build's clocks or
-// index commit); scripts/write-freshness.mjs fills it after astro build from dist/api/v1/meta.json, in every page.
+// Footer (D-J45): no wall-clock value, a static link to the status page, which alone shows the build and index sync times
+// and the staleness banner. Every page but /status.html is therefore byte-identical across builds with the same inputs (D15,
+// scripts/check-determinism.mjs), and a page restored by the incremental build (D-J44) is exactly what a full build renders.
 const nav = [
   { href: `${r}crates.html`, label: 'Crates', key: '/crates' },
   { href: `${r}tags.html`, label: 'Tags', key: '/tags' },
@@ -41,8 +38,6 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
   </head>
   <body class="bg-background text-foreground antialiased">
     <a class="skip-link" href="#main">Skip to content</a>
-    <!-- Freshness banner: shown by assets/site.js (from the footer's built time) only when the build is >= 36 h (amber) / 7 d (red) old. No JS: hidden. -->
-    <div id="freshness-banner" class="freshness-banner" role="status" hidden></div>
     <header class="sticky top-0 z-40 border-b border-border bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
@@ -80,9 +75,8 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     </main>
     <footer class="border-t border-border text-sm text-muted-foreground">
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
-        <p data-freshness>{FRESHNESS_PLACEHOLDER}</p>
+        <p>Data freshness and build information: <a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}status.html`}>Site status</a></p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
-        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}status.html`}>Status</a></p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</a></p>
       </div>

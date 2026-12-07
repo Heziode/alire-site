@@ -1,6 +1,6 @@
 // Pending page: reveal the staleness banner when the SNAPSHOT is older than 6 h in the READER's clock (P4). The age is
 // measured from the snapshot's own fetch time, read from the page's <time id="pending-snapshot"> (no fetch), never
-// from the footer's build time: a cached fallback snapshot re-published by a fresh build is still old. The server
+// from the build time: a cached fallback snapshot re-published by a fresh build is still old. The server
 // already renders the banner visible when the snapshot was stale at fetch time; this script only ever reveals it.
 // Vanilla, same-origin, no HTML-injection sink (only the `hidden` property is written).
 (function () {

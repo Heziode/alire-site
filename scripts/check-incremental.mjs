@@ -3,9 +3,10 @@
 // (whose scratch guard, clone, fixture environment and helpers it reuses). One Astro cache directory (<scratch>/astro-cache) is kept
 // across the incremental builds; every clean build gets a new empty one (no manifest = every page rendered, as `astro build --force`).
 //   (a) clean build, empty cache                                   -> dist0
-//   (b) incremental build, no input change, other clocks            == dist0 except the footer clocks and meta.json built_at /
-//       index_synced_at; pages must be restored (the cache is used) and every footer must carry (b)'s clocks;
-//       the cached copies must be the pre-hook output (placeholders, no CSP tag): hooks and post-build steps run once per build
+//   (b) incremental build, no input change, other clocks            == dist0 except status.html's two volatile times and meta.json
+//       built_at / index_synced_at (D15, D-J45); byte for byte, ONLY those two files may differ (listed); pages must be restored (the
+//       cache is used) and status.html must carry (b)'s clocks; the cached copies must be the pre-hook output (no CSP tag): hooks and
+//       post-build steps run once per build
 //   (f) same inputs except the per-run ones (the pending fetch instant PENDING_FETCHED_AT and the clocks): incremental == clean, and the
 //       pending page, status page, pending.json and meta.json show the new values (they are never restored from the cache)
 //   (c) one crate's data changes (a fixture manifest)               incremental == clean, byte for byte; that crate's pages re-render,
@@ -28,8 +29,7 @@ import { appendFileSync, cpSync, existsSync, readFileSync, realpathSync, renameS
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OperationalError, cloneCheckout, files, firstDifference, fixtureEnv, isoPlus, normalizeMeta, resolveScratch, META } from './check-determinism.mjs';
-import { normalizeVolatile } from '../tests/support/volatile.mjs';
-import { FRESHNESS_PLACEHOLDER } from './write-freshness.mjs';
+import { STATUS_PAGE, normalizeVolatile } from '../tests/support/volatile.mjs';
 import { writeCiFixture, writeResult } from '../tests/fixtures/crates-ci/make.mjs';
 import { FIXTURE_SITE_URL } from '../tests/fixtures/external/routes.mts';
 
@@ -51,7 +51,15 @@ export function pageLog(stdout) {
   return { rendered, restored };
 }
 
-/** Differences between two dist trees; `volatile` = compare HTML modulo the footer clocks and meta.json modulo its two clocks. */
+/** The files that differ byte for byte between two dist trees with the same file list. */
+export function changedFiles(a, b) {
+  return files(a).filter((f) => existsSync(join(b, f)) && !readFileSync(join(a, f)).equals(readFileSync(join(b, f))));
+}
+/** Per-run outputs of a build with unchanged inputs (D15, D-J45): everything else must be byte-identical. */
+export const PER_RUN = [META, STATUS_PAGE];
+
+/** Differences between two dist trees; `volatile` = compare status.html modulo its two clocks and meta.json modulo its two clocks
+ * (every other page byte for byte; normalizeVolatile also rejects a volatile element on any other page). */
 export function compareDist(a, b, { volatile = false } = {}) {
   const problems = [];
   const fa = files(a);
@@ -70,8 +78,9 @@ export function compareDist(a, b, { volatile = false } = {}) {
       continue;
     }
     if (volatile && f.endsWith('.html')) {
-      const [na, nb] = [normalizeVolatile(x.toString('utf8')).html, normalizeVolatile(y.toString('utf8')).html];
-      if (na !== nb) problems.push(`${f}: differs outside the footer clocks; ${firstDifference(na, nb)}`);
+      const opts = { status: f === STATUS_PAGE };
+      const [na, nb] = [normalizeVolatile(x.toString('utf8'), opts).html, normalizeVolatile(y.toString('utf8'), opts).html];
+      if (na !== nb) problems.push(`${f}: differs ${opts.status ? 'outside its two volatile times' : 'byte for byte'}; ${firstDifference(na, nb)}`);
       continue;
     }
     problems.push(`${f}: bytes differ; ${firstDifference(x.toString('latin1'), y.toString('latin1'))}`);
@@ -79,17 +88,11 @@ export function compareDist(a, b, { volatile = false } = {}) {
   return problems;
 }
 
-/** Every footer page of `dist` carries exactly these clocks (a restored page with an older build's values would not). */
-function footerClocks(dist, built, synced) {
-  const problems = [];
-  for (const f of files(dist).filter((x) => x.endsWith('.html'))) {
-    const html = readFileSync(join(dist, f), 'utf8');
-    if (!html.includes('<footer')) continue;
-    if (!html.includes(`<time datetime="${built}" data-volatile="built">${built}</time>`) || !html.includes(`<time datetime="${synced}" data-volatile="synced">${synced}</time>`)) {
-      problems.push(`${f}: footer does not carry this build's clocks ${built} / ${synced}`);
-    }
-  }
-  return problems;
+/** status.html carries exactly these clocks (it is never restored: a cached copy would have an older build's values). */
+function statusClocks(dist, built, synced) {
+  const html = readFileSync(join(dist, STATUS_PAGE), 'utf8');
+  if (html.includes(`<time datetime="${built}" data-volatile="built">${built}</time>`) && html.includes(`<time datetime="${synced}" data-volatile="synced">${synced}</time>`)) return [];
+  return [`${STATUS_PAGE} does not carry this build's clocks ${built} / ${synced}`];
 }
 
 /** The cached copies are what the page rendered, before any astro:build:done hook or post-build step. */
@@ -100,7 +103,7 @@ function preHookCache(cacheDir) {
   const problems = [];
   for (const f of html) {
     const t = readFileSync(join(dir, f), 'utf8');
-    if (!t.includes(FRESHNESS_PLACEHOLDER) || t.includes('data-alire-csp')) problems.push(`cache ${f}: not the pre-hook output (freshness placeholder ${t.includes(FRESHNESS_PLACEHOLDER) ? 'present' : 'missing'}, CSP tag ${t.includes('data-alire-csp') ? 'present' : 'absent'})`);
+    if (t.includes('data-alire-csp')) problems.push(`cache ${f}: not the pre-hook output (CSP tag present)`);
   }
   if (html.length === 0) problems.push(`no cached page under ${dir}`);
   return { count: html.length, problems };
@@ -185,7 +188,11 @@ export function main(argv = process.argv.slice(2)) {
     const b = build('b', { clean: false, clock: 1 });
     expect(b.restored.length > 0 && b.keyed.length === 0, `(b) no change: expected every keyed page restored, got ${b.restored.length} restored and ${b.keyed.length} keyed rendered`);
     same('(b) vs (a)', a.dist, b.dist, { volatile: true });
-    problems.push(...footerClocks(b.dist, b.at, b.synced).slice(0, 5).map((p) => `(b) ${p}`));
+    const changed = changedFiles(a.dist, b.dist);
+    log(`  files that differ from (a): ${changed.join(' ') || 'none'}`);
+    for (const f of changed) expect(PER_RUN.includes(f), `(b) ${f} differs from (a) although no input changed (only ${PER_RUN.join(', ')} may)`);
+    for (const f of PER_RUN) expect(changed.includes(f), `(b) ${f} does not differ from (a): it does not carry the build clock`);
+    problems.push(...statusClocks(b.dist, b.at, b.synced).map((p) => `(b) ${p}`));
     const hook = preHookCache(cache);
     problems.push(...hook.problems.slice(0, 5));
     log(`  cache: ${hook.count} cached page(s), all pre-hook: ${hook.problems.length === 0}`);
@@ -211,7 +218,7 @@ export function main(argv = process.argv.slice(2)) {
     expect(JSON.parse(text('api/v1/pending.json')).snapshot_at === fetched, '(f) api/v1/pending.json snapshot_at is not the new fetch instant');
     expect(JSON.parse(text('api/v1/meta.json')).built_at === f.at, '(f) api/v1/meta.json built_at is not this build\'s');
     for (const p of ['/publish/pending.html', '/status.html', '/index.html', '/install.html']) expect(f.rendered.includes(p), `(f) ${p} was not re-rendered`);
-    problems.push(...footerClocks(f.dist, f.at, f.synced).slice(0, 5).map((p) => `(f) ${p}`));
+    problems.push(...statusClocks(f.dist, f.at, f.synced).map((p) => `(f) ${p}`));
 
     // (c)
     editClone(clone, ...EDITS.crate);
@@ -245,7 +252,7 @@ export function main(argv = process.argv.slice(2)) {
     const gtext = (rel) => readFileSync(join(g.dist, rel), 'utf8');
     expect(gtext('crates/fixture_readme_benign.html').includes('Revised by the incremental gate.'), '(g) the README change did not reach fixture_readme_benign');
     const gone = 'crates/fixture_readme_relative_images.html';
-    expect(normalizeVolatile(gtext(gone)).html !== normalizeVolatile(readFileSync(join(a.dist, gone), 'utf8')).html, `(g) ${gone} did not change (its README was not rendered before?)`);
+    expect(gtext(gone) !== readFileSync(join(a.dist, gone), 'utf8'), `(g) ${gone} did not change (its README was not rendered before?)`);
     expect(gtext(docsPages[0].slice(1)).includes('refresh failed in the incremental gate'), `(g) the docs degradation notice is not on ${docsPages[0]}`);
     expect(g.keyed.length <= docsPages.length + 25, `(g) ${g.keyed.length} keyed pages re-rendered for a few crates and the docs`);
 

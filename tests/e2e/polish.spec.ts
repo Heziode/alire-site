@@ -64,7 +64,8 @@ test('P1 removed-crate page: same breadcrumb shape', async ({ page }) => {
 const TITLE = /^(\d{4}-\d{2}-\d{2}) (?:\d{2}:\d{2}:\d{2} UTC|\(UTC date\))$/;
 async function assertTimes(page: Page, url: string): Promise<number> {
   await page.goto(url);
-  const rows = await page.locator('main time').evaluateAll((ts) => ts.map((t) => ({ dt: t.getAttribute('datetime'), title: t.getAttribute('title'), text: t.textContent })));
+  // status.html's build times (data-volatile, D-J45) keep the ISO instant as title: checked by the build-time test below
+  const rows = await page.locator('main time:not([data-volatile])').evaluateAll((ts) => ts.map((t) => ({ dt: t.getAttribute('datetime'), title: t.getAttribute('title'), text: t.textContent })));
   for (const r of rows) {
     expect(r.title, `title of <time datetime=${r.dt}>${r.text}`).toMatch(TITLE);
     expect(r.title!.slice(0, 10), `title agrees with datetime ${r.dt}`).toBe(r.dt!.slice(0, 10));
@@ -81,9 +82,9 @@ for (const [label, path] of [
   });
 }
 
-test('P2 footer: the relative text keeps the absolute instant as its title (site.js)', async ({ page }) => {
-  await page.goto(crateUrl(benign));
-  const t = page.locator('footer time[data-volatile="built"]');
+test('P2 build time (status.html since D-J45): the relative text keeps the absolute instant as its title (site.js)', async ({ page }) => {
+  await page.goto(`${FIX}status.html`);
+  const t = page.locator('section[data-freshness] time[data-volatile="built"]');
   await expect(t).toHaveAttribute('title', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   expect(await t.getAttribute('title')).toBe(await t.getAttribute('datetime'));
 });

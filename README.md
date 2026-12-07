@@ -48,7 +48,7 @@ mkdir -p ../.cache
 scripts/sync-index.sh ../.cache/alire-index stable-1.4.0   # full-history clone of the index branch
 scripts/sync-docs.sh ../.cache/alire-docs                  # alire docs, branch DOC_BRANCH (default release/2.1)
 scripts/sync-crates-ci.sh ../.cache/alire-crates-ci        # optional: crate-CI results (shallow, sparse)
-npm run build                                              # data, astro build, footer freshness, stubs, CSP <meta> -> dist/
+npm run build                                              # data, astro build (cache checked and sealed), stubs, CSP <meta> -> dist/
 npm run preview                                            # serves dist/ (astro preview)
 ```
 
@@ -80,7 +80,7 @@ Environment variables:
 | `npm run test:legacy` | The legacy URL contract: every URL in `tests/legacy-urls.txt` still resolves (needs a build). |
 | `npm run lint:dist` | Linters on `dist`, `public` and `src`: dates, wording claims, third-party requests, unsafe sinks. Run after a build. |
 | `npm run test:e2e` | Playwright end-to-end tests on the built site (first runs `scripts/build-fixture.mjs`). |
-| `npm run test:determinism` | Two builds of the same commit are byte-identical, except the build and index sync clocks (`BUILT_AT`, `INDEX_SYNCED_AT`). Needs a clean working tree. |
+| `npm run test:determinism` | Two builds of the same commit are byte-identical, except the build and index sync clocks (`BUILT_AT`, `INDEX_SYNCED_AT`) in `api/v1/meta.json` and `status.html`, the only page that shows them (D-J45). Needs a clean working tree. |
 | `npm run test:incremental` | An incremental build (pages restored from the Astro cache) equals a clean build: no change, per-run inputs only, one crate changed, crates added and removed, per-crate CI / README / tombstone / docs degradation, a template changed, SITE_URL, a corrupted cache entry. Fixture mode, 15 builds. Needs a clean working tree. |
 | `npm run audit:lighthouse` | Opt-in Lighthouse accessibility audit (score of 90 or more, light and dark). Not part of `test:gates`. |
 | `npm run test:gates` | `test:unit`, `test:legacy`, `lint:dist`, `test:determinism`, `test:incremental` and `test:e2e` in a row. This is what `ci.yml` runs. |

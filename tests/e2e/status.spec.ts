@@ -1,6 +1,6 @@
 // /status.html (sitemap P12) on the subpath site (SUB) and on the fixture site (FIX: pinned fetch instant, canned upstreams),
-// plus the sitewide staleness banner's independence from /api/v1/meta.json (the banner reads the footer's built time,
-// doc 11:235; it never requests meta.json: an unreachable or lying meta.json cannot change it, and cannot make noise).
+// plus the staleness banner's independence from /api/v1/meta.json (the banner, on this page only since D-J45, reads the page's own
+// built time, doc 11:235; it never requests meta.json: an unreachable or lying meta.json cannot change it, and cannot make noise).
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
@@ -14,12 +14,16 @@ const D = 24 * H;
 test('status.html: reachable from the footer on the subpath, structure, no console noise', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB);
-  await page.locator('footer').getByRole('link', { name: 'Status' }).click();
+  await page.locator('footer').getByRole('link', { name: 'Site status', exact: true }).click();
   await expect(page).toHaveURL(SUB + 'status.html');
   await expect(page.getByRole('heading', { level: 1, name: 'Site status' })).toBeVisible();
   await expect(page.locator('main')).toMatchAriaSnapshot(`
     - heading "Site status" [level=1]
     - paragraph
+    - region "This build":
+      - heading "This build" [level=2]
+      - term: Built
+      - term: Index synced
     - region "Index":
       - heading "Index" [level=2]
       - term: Branch

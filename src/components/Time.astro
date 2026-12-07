@@ -3,7 +3,7 @@
 // The build-time text is deterministic (a day or a fixed phrase), never "3 days ago": a build must not depend on the clock
 // (D15). `data-relative` asks assets/site.js to replace the visible text by a relative phrase ("3 days ago", D-J33) and keep
 // the title; without JS the absolute text stays. `relative={false}` is for a text that carries meaning a relative phrase
-// would lose ("before Sep 2020 (index migration)"). The footer freshness <time data-volatile> is its own wall-clock case.
+// would lose ("before Sep 2020 (index migration)"). The build times of /status.html (<time data-volatile>, D-J45) are their own wall-clock case.
 import { timeAttrs } from '../lib/dates';
 interface Props { iso: string; text?: string; class?: string; relative?: boolean; [attr: string]: unknown }
 const { iso, text, class: cls, relative = true, ...rest } = Astro.props;

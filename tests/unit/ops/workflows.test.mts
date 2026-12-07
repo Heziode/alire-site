@@ -119,9 +119,10 @@ test('build.yml: triggers, per-job permissions (doc 11:238-257), alert is `if: f
 
 test('build.yml D-J44 incremental build: the Astro cache dir lives under ALIRE_CACHE_ROOT, is restored before the build; ci.yml builds clean', () => {
   const j = jobs(read('build.yml'));
-  assert.match(j.build, /path: \$\{\{ env\.ALIRE_CACHE_ROOT \}\}\/astro\n          key: astro-\$\{\{ github\.run_id \}\}\n          restore-keys: \|\n            astro-\n/);
+  // the key and the restore prefix carry the cache format version (v1: marker + manifest), so an older format is never restored
+  assert.match(j.build, /path: \$\{\{ env\.ALIRE_CACHE_ROOT \}\}\/astro\n          key: astro-v1-\$\{\{ github\.run_id \}\}\n          restore-keys: \|\n            astro-v1-\n/);
   assert.match(j.build, /- run: npm run build\n        env:\n(?:          .+\n)*          ALIRE_ASTRO_CACHE_DIR: \$\{\{ env\.ALIRE_CACHE_ROOT \}\}\/astro\n/);
-  assert.ok(j.build.indexOf('key: astro-') < j.build.indexOf('- run: npm run build'), 'cache restored before the build');
+  assert.ok(j.build.indexOf('key: astro-v1-') < j.build.indexOf('- run: npm run build'), 'cache restored before the build');
   // actions/cache rejects '.' and '..' path segments (e33d981): every cached path is under the absolute ALIRE_CACHE_ROOT
   for (const m of j.build.matchAll(/^\s+(?:path: )?(\$\{\{ env\.ALIRE_CACHE_ROOT \}\}\S*)$/gm)) assert.ok(!/(^|\/)\.\.?(\/|$)/.test(m[1].replace('${{ env.ALIRE_CACHE_ROOT }}', '')), m[1]);
   assert.ok(!/ALIRE_ASTRO_CACHE_DIR|actions\/cache@/.test(read('ci.yml')), 'ci.yml: no restored Astro cache, a clean full build');

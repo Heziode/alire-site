@@ -745,7 +745,9 @@ sparrow_http
 sparrow_io
 sparrow_json
 sparrow_jwt
+sparrow_open_telemetry
 sparrow_postgres
+sparrow_s3
 sparrow_sqlite
 sparrow_templates
 sparrow_valkey

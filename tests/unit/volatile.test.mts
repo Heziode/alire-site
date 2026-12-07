@@ -3,7 +3,7 @@
 // <time datetime="ISO" data-volatile="synced|built">ISO</time>; every other page holds no volatile element at all.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATUS_PAGE, UNKNOWN_SYNC, equalModuloVolatile, isIsoUtc, normalizeVolatile } from '../support/volatile.mjs';
+import { STATUS_PAGE, UNKNOWN_SYNC, UNKNOWN_SYNC_ELEMENT, equalModuloVolatile, isIsoUtc, normalizeVolatile } from '../support/volatile.mjs';
 
 const A = '2026-12-05T10:00:00Z';
 const B = '2027-01-02T03:04:05Z';
@@ -64,6 +64,14 @@ test('negative: counts — two "built", no "built", two "synced", no synced and 
   assert.throws(() => normalizeVolatile(page(section(`${synced(A, A)} ${t('synced', A)}`)), S), /at most one data-volatile="synced".*found 2/);
   assert.throws(() => normalizeVolatile(page(section(t('built', A))), S), /no data-volatile="synced" and no data-sync-unknown/);
   assert.throws(() => normalizeVolatile(page(section(`${synced(A, A)}<span ${UNKNOWN_SYNC}>unknown</span>`)), S), /both a data-volatile="synced" and a data-sync-unknown/);
+  // the unknown marker counts only as the exact visible element, once: a comment, an empty or reworded span, or two of them fail
+  const built = t('built', A);
+  assert.throws(() => normalizeVolatile(page(section(`${built}<!-- ${UNKNOWN_SYNC} -->`)), S), /exactly one <span data-sync-unknown>unknown<\/span>.*found 0 element/);
+  assert.throws(() => normalizeVolatile(page(section(`${built}<span ${UNKNOWN_SYNC}></span>`)), S), /exactly one <span data-sync-unknown>unknown<\/span>/);
+  assert.throws(() => normalizeVolatile(page(section(`${built}<span ${UNKNOWN_SYNC}>never</span>`)), S), /exactly one <span data-sync-unknown>unknown<\/span>/);
+  assert.throws(() => normalizeVolatile(page(section(`${built}${UNKNOWN_SYNC_ELEMENT}${UNKNOWN_SYNC_ELEMENT}`)), S), /found 2 element\(s\) and 2 marker\(s\)/);
+  assert.throws(() => normalizeVolatile(page(section(`${built}${UNKNOWN_SYNC_ELEMENT}<!-- ${UNKNOWN_SYNC} -->`)), S), /found 1 element\(s\) and 2 marker\(s\)/);
+  assert.equal(normalizeVolatile(page(section(`${built}${UNKNOWN_SYNC_ELEMENT}`)), S).synced, 0, 'the exact element, once, is accepted');
 });
 
 test('negative: malformed ISO, text != datetime, unknown kind', () => {

@@ -15,6 +15,8 @@ const KINDS = new Set(['synced', 'built']);
 export const STATUS_PAGE = 'status.html';
 /** Attribute of the element the status page shows instead of the sync time when it is unknown (index_synced_at null). */
 export const UNKNOWN_SYNC = 'data-sync-unknown';
+/** The exact element status.astro renders when the index sync time is unknown. */
+export const UNKNOWN_SYNC_ELEMENT = `<span ${UNKNOWN_SYNC}>unknown</span>`;
 const SECTION = '<section data-freshness';
 export const placeholder = (kind) => `<time data-volatile="${kind}"></time>`;
 
@@ -64,8 +66,14 @@ export function normalizeVolatile(html, { status = false } = {}) {
   if (stray >= 0) throw new Error(`malformed data-volatile element in ${SECTION}>: ${snippet(rest, stray)}`);
   if (counts.built !== 1) throw new Error(`expected exactly one data-volatile="built" in ${SECTION}>, found ${counts.built}`);
   if (counts.synced > 1) throw new Error(`expected at most one data-volatile="synced" in ${SECTION}>, found ${counts.synced}`);
-  if (counts.synced === 0 && !section.includes(UNKNOWN_SYNC)) throw new Error(`no data-volatile="synced" and no ${UNKNOWN_SYNC} element in ${SECTION}>`);
-  if (counts.synced === 1 && section.includes(UNKNOWN_SYNC)) throw new Error(`both a data-volatile="synced" and a ${UNKNOWN_SYNC} element in ${SECTION}>`);
+  // the unknown-sync marker counts only as the exact visible element, exactly once (a comment or an empty span is not "unknown")
+  const markers = section.split(UNKNOWN_SYNC).length - 1;
+  const elements = section.split(UNKNOWN_SYNC_ELEMENT).length - 1;
+  if (counts.synced === 0 && markers === 0) throw new Error(`no data-volatile="synced" and no ${UNKNOWN_SYNC} element in ${SECTION}>`);
+  if (counts.synced === 1 && markers > 0) throw new Error(`both a data-volatile="synced" and a ${UNKNOWN_SYNC} element in ${SECTION}>`);
+  if (counts.synced === 0 && (markers !== 1 || elements !== 1)) {
+    throw new Error(`expected exactly one ${UNKNOWN_SYNC_ELEMENT} and no other ${UNKNOWN_SYNC} in ${SECTION}>, found ${elements} element(s) and ${markers} marker(s)`);
+  }
   return { html: before + section + after, count: counts.built + counts.synced, built: counts.built, synced: counts.synced };
 }
 

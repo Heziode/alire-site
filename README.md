@@ -69,7 +69,7 @@ Environment variables:
 | `README_FETCH_MAX` | Maximum number of READMEs fetched per build (default 300). `README_FETCH_DELAY_MS` sets the delay between requests (default 1000). |
 | `GH_TOKEN` | Optional. Sent to api.github.com to raise the rate limit for the pending-PR snapshot. The build works without it. |
 | `ALIRE_INDEX_DIR`, `ALIRE_DOCS_DIR`, `ALIRE_CRATES_CI_DIR`, `ALIRE_CACHE_DIR` | Override the `../.cache/...` locations. |
-| `ALIRE_ASTRO_CACHE_DIR` | Astro incremental build cache (default `node_modules/.astro`). `build.yml` keeps it across runs under `../.cache/astro`. |
+| `ALIRE_ASTRO_CACHE_DIR` | Astro incremental build cache (default `node_modules/.astro`). `build.yml` keeps it across runs under `../.cache/astro`. Must be a new or empty directory (or one this build already marked with `.alire-astro-cache`). |
 | `DOC_BRANCH`, `DOC_REPO_URL`, `ALR_BIN` | Read by `scripts/sync-docs.sh`. Without `alr` installed the settings built-ins are skipped and recorded (a `docs` degradation). `build.yml` installs a pinned, checksum-verified `alr` with `scripts/install-alr.sh` (Linux x86_64) and passes it as `ALR_BIN`. |
 
 ## Tests and gates

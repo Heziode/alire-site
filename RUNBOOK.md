@@ -224,9 +224,11 @@ the cache) and checks it before the next one (`verify`). A missing or unreadable
 discards the cache: the build log shows `[astro-cache] WARNING: cache discarded, every page is rendered: <reason>` and that
 run renders everything (slower, never wrong). Once is harmless (an interrupted build, for example); on every run, look for whatever
 writes into the cache between builds. Discarding removes only `dist/`, `incremental-build.json` and the manifest inside the cache
-directory (a symlink is unlinked, never followed). `[astro-cache] refusing to use ...` fails the build and deletes nothing: the cache
-directory is a symlink, `/`, the home directory, or holds the project, its `dist/` or `public/` (or lies inside them); fix
-`ALIRE_ASTRO_CACHE_DIR`.
+directory (a symlink is unlinked, never followed). The script only writes or deletes in a directory marked as a dedicated cache
+(`.alire-astro-cache`, written into a new or empty directory, or into this project's `node_modules/.astro`; it travels with the
+`actions/cache` entry). `[astro-cache] refusing to use ...` fails the build and deletes nothing: the cache directory is (or would
+be, once created) a symlink, `/`, the home directory, holds the project, its `dist/` or `public/`, lies inside them, or is another
+non-empty directory without that marker; point `ALIRE_ASTRO_CACHE_DIR` at an empty or new directory.
 
 Limits: the manifest detects accidental corruption, not a forged cache: whoever can write the Actions cache of the default branch
 can rewrite the cache and its manifest together. The raw README copy ("Copy as Markdown") needs no scenario of its own: its link

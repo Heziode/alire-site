@@ -6,18 +6,25 @@
 // renders every page). Discarding removes ONLY Astro's entries (dist/, incremental-build.json) and the manifest, never the
 // directory itself. A failed or interrupted build leaves the previous manifest behind, so its partial cache is discarded next time.
 // Accidental corruption only: whoever can write the cache can write its manifest too (RUNBOOK 7d).
-// Refused (exit 1, nothing deleted): a cache directory that is a symlink, the filesystem root, the home directory, or that equals
-// or contains the project root, dist/ or public/, or lies inside dist/ or public/. A cache directory that does not exist is fine.
+// Ownership (like the scratch marker of scripts/check-determinism.mjs): this script writes or deletes only in a directory holding
+// the CACHE_MARKER file (regular file, exact content). A new or empty directory is created / adopted by writing the marker first;
+// so is <project>/node_modules/.astro, Astro's own default. Any other existing directory without a valid marker is refused.
+// Refused (exit 1, nothing written or deleted), checked first, on the real path the directory has or would have once created: a
+// symlink, the filesystem root, the home directory, a directory that equals or contains the project root, dist/ or public/, or one
+// inside dist/ or public/.
 //   node scripts/astro-cache.mjs verify|seal      (cache directory: ALIRE_ASTRO_CACHE_DIR, default node_modules/.astro)
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prospectiveRealPath } from './lib/real-path.mjs';
 
 export const MANIFEST = 'alire-cache-manifest.json';
+export const CACHE_MARKER = '.alire-astro-cache';
+export const CACHE_MARKER_CONTENT = 'dedicated Astro incremental build cache of the Alire site (scripts/astro-cache.mjs); safe to delete\n';
 const STATE = 'incremental-build.json';
-/** The entries of the cache directory this script reads and may remove, with the type each must have. */
+/** The entries of the cache directory this script reads and may remove, with the type each must have (not the marker). */
 const ENTRIES = [['dist', 'dir'], [STATE, 'file'], [MANIFEST, 'file']];
 
 /** 'dir' | 'file' | 'link' | 'other', or null when absent; never follows a symlink. */
@@ -27,23 +34,37 @@ function kind(p) {
   return s.isSymbolicLink() ? 'link' : s.isDirectory() ? 'dir' : s.isFile() ? 'file' : 'other';
 }
 
-const real = (p) => (existsSync(p) ? realpathSync(p) : resolve(p));
 const within = (parent, child) => { const r = relative(parent, child); return r === '' || (r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r)); };
 
-/** Why `dir` must not be used as the cache directory of the project at `root`, or null. Reads nothing but paths and lstat. */
+/** Why `dir` (existing or not) must not be the cache directory of the project at `root`, or null. Reads only paths and lstat. */
 export function cacheDirProblem(dir, root, home = homedir()) {
   if (kind(dir) === 'link') return `${dir} is a symlink`;
-  const d = real(dir);
+  let d;
+  try { d = prospectiveRealPath(dir); } catch (e) { return `${dir} cannot be resolved (${e.code ?? e.message})`; }
   if (d === parse(d).root) return `${d} is the filesystem root`;
-  if (d === real(home)) return `${d} is the home directory`;
-  for (const p of [root, join(root, 'dist'), join(root, 'public')]) if (within(d, real(p))) return `${d} contains ${real(p)}`;
-  for (const p of [join(root, 'dist'), join(root, 'public')]) if (within(real(p), d)) return `${d} is inside ${real(p)}`;
+  if (d === prospectiveRealPath(home)) return `${d} is the home directory`;
+  const inProject = [root, join(root, 'dist'), join(root, 'public')].map(prospectiveRealPath);
+  for (const p of inProject) if (within(d, p)) return `${d} contains ${p}`;
+  for (const p of inProject.slice(1)) if (within(p, d)) return `${d} is inside ${p}`;
   return null;
 }
 
-function guard(dir, root) {
+/** Path rules (cacheDirProblem), then ownership: returns once `dir` exists and holds a valid marker, else throws (nothing deleted). */
+function claim(dir, root) {
   const problem = cacheDirProblem(dir, root);
   if (problem) throw new Error(`refusing to use ${dir} as the Astro cache directory: ${problem}`);
+  const marker = join(dir, CACHE_MARKER);
+  const k = kind(dir);
+  if (k === null) mkdirSync(dir, { recursive: true });
+  else if (k !== 'dir') throw new Error(`refusing to use ${dir} as the Astro cache directory: not a directory`);
+  const m = kind(marker);
+  if (m === 'file' && readFileSync(marker, 'utf8') === CACHE_MARKER_CONTENT) return;
+  if (m !== null) throw new Error(`refusing to use ${dir} as the Astro cache directory: ${marker} is not a regular file with the expected content`);
+  const ownDefault = prospectiveRealPath(dir) === prospectiveRealPath(join(root, 'node_modules/.astro'));
+  if (readdirSync(dir).length > 0 && !ownDefault) {
+    throw new Error(`refusing to use ${dir} as the Astro cache directory: it is not empty and has no ${CACHE_MARKER} marker (not a cache of this build); point ALIRE_ASTRO_CACHE_DIR at an empty or new directory`);
+  }
+  writeFileSync(marker, CACHE_MARKER_CONTENT);
 }
 
 /** relative path -> sha256 of the cache files Astro restores from (STATE and dist/**); a symlink or non-regular file maps to null. */
@@ -65,7 +86,7 @@ export function hashCache(dir) {
   return out;
 }
 
-/** Removes Astro's cache entries and the manifest from `dir` (a symlink is unlinked, never followed); nothing else. */
+/** Removes Astro's cache entries and the manifest from `dir` (a symlink is unlinked, never followed); the marker and the rest stay. */
 function discard(dir) {
   for (const [name] of ENTRIES) {
     const p = join(dir, name);
@@ -77,7 +98,7 @@ function discard(dir) {
 
 /** Writes the manifest of `dir` (a non-regular entry is recorded as null: verify rejects it); returns the number of files recorded. */
 export function sealCache(dir, root) {
-  guard(dir, root);
+  claim(dir, root);
   const files = hashCache(dir);
   if (kind(join(dir, MANIFEST)) === 'link') unlinkSync(join(dir, MANIFEST));
   writeFileSync(join(dir, MANIFEST), JSON.stringify({ version: 1, files }) + '\n');
@@ -86,8 +107,7 @@ export function sealCache(dir, root) {
 
 /** null when the cache may be used (verified, or nothing to restore from), else the reason it was discarded. Throws when refused. */
 export function verifyCache(dir, root) {
-  if (kind(dir) === null) return null;
-  guard(dir, root);
+  claim(dir, root);
   const odd = ENTRIES.find(([name, want]) => { const k = kind(join(dir, name)); return k !== null && k !== want; });
   let reason = odd ? `${odd[0]} is a ${kind(join(dir, odd[0]))}, not a ${odd[1]}` : null;
   if (!reason) {

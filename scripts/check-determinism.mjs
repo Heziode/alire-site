@@ -41,9 +41,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isIsoUtc, normalizeVolatile } from '../tests/support/volatile.mjs';
+import { prospectiveRealPath } from './lib/real-path.mjs';
 
 export const MARKER = '.alire-determinism-scratch';
 export const SCRATCH_NAME = 'alire-site-determinism';
@@ -109,25 +110,6 @@ export const markerContent = (realRoot) => `scratch directory of ${join(realRoot
 
 /** Scratch directory name for a checkout: fixed per checkout, distinct between checkouts (sha256 of the real path). */
 export const scratchName = (realRoot) => `${SCRATCH_NAME}-${createHash('sha256').update(realRoot).digest('hex').slice(0, 12)}`;
-
-/** Real path `p` would have once created: realpath of its nearest existing ancestor + the missing components. Creates nothing. */
-function prospectiveRealPath(p) {
-  const rest = [];
-  let cur = resolve(p);
-  for (;;) {
-    try {
-      lstatSync(cur);
-      break;
-    } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
-      const up = dirname(cur);
-      if (up === cur) throw e;
-      rest.unshift(basename(cur));
-      cur = up;
-    }
-  }
-  return join(realpathSync(cur), ...rest);
-}
 
 /** Refuses unless `dir` is a plain directory holding the marker as a regular file with the exact expected content. */
 export function assertMarker(dir, realRoot) {

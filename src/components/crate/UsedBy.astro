@@ -14,7 +14,7 @@ const lists = [
 ];
 ---
 <section aria-labelledby="rdeps" class="mb-8" data-used-by>
-  <h2 id="rdeps" class="mb-1 text-lg font-bold">Used by <span class="font-normal text-muted-foreground">(<span data-count="direct">{direct.length}</span> direct, <span data-count="transitive">{transitive.length}</span> in total)</span></h2>
+  <h2 id="rdeps" class="mb-1 text-xl font-bold">Used by <span class="font-normal text-muted-foreground">(<span data-count="direct">{direct.length}</span> direct, <span data-count="transitive">{transitive.length}</span> in total)</span></h2>
   <p class="mb-3 text-sm text-muted-foreground" data-method="dependents">{method}</p>
   {transitive.length === 0 ? (
     <p class="text-muted-foreground" data-empty>No crate in the index depends on {name}, directly or indirectly.</p>

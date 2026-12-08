@@ -14,6 +14,7 @@ import { root } from './helpers.mts';
 import { parseManifest } from '../../scripts/lib/manifest.mts';
 import { buildCrates } from '../../scripts/lib/model.mts';
 import { buildReleases } from '../../scripts/lib/releases.mts';
+import { createContainer } from '../support/container.mts';
 
 const crate = (name: string, tags: string[], description: string | null = `${name} crate`) => ({ name, description, tags });
 
@@ -77,7 +78,7 @@ let container: Awaited<ReturnType<typeof AstroContainer.create>>;
 before(async () => {
   const cfg = await getViteConfig({ root }, { root, logLevel: 'error' })({ mode: 'development', command: 'serve' });
   server = await createServer({ ...cfg, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
-  container = await AstroContainer.create();
+  container = await createContainer(server);
 });
 after(async () => {
   await (server as unknown as Record<symbol, Promise<void> | undefined>)[Symbol.for('astro.devServerAppReady')];
@@ -116,7 +117,7 @@ const pageOf = async (p: string) => (await server.ssrLoadModule(p)).default;
  *  dropped, so the markup compares with the built page). */
 const chipsOf = (html: string) => {
   const h = html.replace(/ data-astro-source-(?:file|loc)="[^"]*"/g, '');
-  const ul = /<dt class="text-muted-foreground">Tags<\/dt>\s*<dd><ul[^>]*>(.*?)<\/ul><\/dd>/s.exec(h)?.[1] ?? '';
+  const ul = /<dt class="[^"]*">Tags<\/dt>\s*<dd><ul[^>]*>(.*?)<\/ul><\/dd>/s.exec(h)?.[1] ?? '';
   return [...ul.matchAll(/<li>(.*?)<\/li>/gs)].map((m) => m[1]!.trim());
 };
 
@@ -155,7 +156,11 @@ test('crate page: chips link to existing tag pages only; an address-bearing tag 
   assert.ok(!/href="[^"]*%40/.test(html), 'no link holds the encoded address');
   assert.deepEqual(emailHits(html), [], 'no plaintext address');
   assert.match(html, /README at pinned commit: <span class="break-all"[^>]*>https:<button[^>]*data-email-obf=/);
-  assert.match(html, /source: https:<button[^>]*data-email-obf=/);
+  // the release list (with each source URL) is on the Versions tab (D-UX1): same masking there
+  const versions = await container.renderToString(await pageOf('/src/pages/crates/[name]/versions.astro'), { props: { crate: synthetic }, request: new Request(`http://localhost/crates/${name}/versions.html`) });
+  assert.match(versions, /<span class="break-all"[^>]*>https:<button[^>]*data-email-obf=/);
+  assert.ok(!/href="[^"]*acme-mail/.test(versions) && !/href="[^"]*%40/.test(versions), 'no link on the Versions tab holds the address');
+  assert.deepEqual(emailHits(versions), [], 'no plaintext address on the Versions tab');
   // Without injection the page uses this build's own set: whatever the live index holds, each chip follows chipHref on it.
   const dflt = chipsOf(await container.renderToString(page, { props: { crate: synthetic, tombstone: null }, request: request() }));
   assert.equal(dflt.length, 5);

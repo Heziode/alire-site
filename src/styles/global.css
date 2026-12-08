@@ -48,6 +48,13 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-ring: var(--ring);
   --color-code: var(--code-bg);
+  /* Names the vendored shadcn-svelte components use (src/lib/components/ui), mapped onto the site palette: no new colour. */
+  --color-card-foreground: var(--foreground);
+  --color-muted: var(--code-bg);
+  --color-secondary: var(--code-bg);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--code-bg);
+  --color-input: var(--border);
   --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -108,6 +115,15 @@
 .prose-md h5, .prose-md h6 { font-weight: 700; margin: 1.2em 0 .4em; }
 .prose-md pre { tab-size: 4; }
 .prose-md pre.readme-text { white-space: pre-wrap; }
+/* Author content of the crate README tab (ReadmeCard.astro). The markup is demoted (author h1 -> h3 ... h6), and its scale sits
+   BELOW the page headings (h1 1.875rem, h2 1.25rem): author h1 1.125rem with a rule under it, h2 1rem, smaller ones .9375rem
+   (UX audit C1/C3). Running text is capped at a readable measure; code, tables and images may use the card's full width. */
+.prose-author h3 { font-size: 1.125rem; font-weight: 800; padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+.prose-author h4 { font-size: 1rem; font-weight: 700; }
+.prose-author h5, .prose-author h6 { font-size: .9375rem; font-weight: 600; }
+.prose-author > :first-child { margin-top: 0; }
+.prose-author > :last-child { margin-bottom: 0; }
+.prose-author p, .prose-author ul, .prose-author ol, .prose-author blockquote { max-width: 75ch; }
 @media (min-width: 60em) {
   .docs-layout { display: flex; gap: 1.5rem; align-items: flex-start; }
   .docs-toc-disclosure { display: none; }

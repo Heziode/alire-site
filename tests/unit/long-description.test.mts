@@ -38,7 +38,7 @@ test('same input, same output as the README processor (one pipeline), apart from
   const src = `${AZIP_LONG}\n\n<script>x</script> **b** ![i](docs/a.png) [l](docs/b.md)\n`;
   assert.equal(renderMarkdown(src, PINNED), renderReadmeMarkdown(src, PINNED.base, PINNED.imageBase));
   assert.match(renderReadmeMarkdown('# T', PINNED.base), /<h3 id="user-content-t">/);
-  assert.equal(renderMarkdown('# T', PINNED), '<h3>T</h3>');
+  assert.equal(renderMarkdown('# T', PINNED), '<h3 id="user-content-t">T</h3>');
 });
 
 test('<script>, on* handlers, javascript: and style are removed, not escaped', () => {

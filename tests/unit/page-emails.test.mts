@@ -15,6 +15,7 @@ import { buildReleases } from '../../scripts/lib/releases.mts';
 import { decodeEmail, parseMaintainer } from '../../scripts/lib/obfuscate.mts';
 import { hasEmail, maskAttr } from '../../scripts/lib/diff-view.mts';
 import { emailHits } from '../support/emails.mts';
+import { createContainer } from '../support/container.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const MAIL = 'jo@acme-mail.io'; // not an RFC 2606 reserved domain: the shared detector must catch it
@@ -32,7 +33,7 @@ const render = async (page: string, url: string, props: Record<string, unknown>)
 before(async () => {
   const cfg = await getViteConfig({ root }, { root, logLevel: 'error' })({ mode: 'development', command: 'serve' });
   server = await createServer({ ...cfg, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
-  container = await AstroContainer.create();
+  container = await createContainer(server);
 });
 after(async () => {
   // Astro compiles its dev app in the background (astro/dist/core/constants.js devServerAppReadySymbol): closing before it

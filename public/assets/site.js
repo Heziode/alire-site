@@ -183,6 +183,31 @@
     });
   });
 
+  // ---- Copy buttons of the install commands (crate pages, InstallCard.astro): hidden without JS or without the Clipboard API ----
+  // The command is in data-copy (the same text as the <code> next to it). Feedback: the button reads "Copied" for 2 s and the card's
+  // role=status region announces the result (success and failure).
+  document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+    // the visible "Copy" text node (server-rendered markup may hold comment nodes around it); the sr-only span with the command stays
+    var label = Array.prototype.filter.call(btn.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim() !== ''; })[0];
+    var card = btn.closest('[data-install]');
+    var status = card && card.querySelector('[data-copy-status]');
+    var timer = null;
+    function done(text, msg) {
+      if (label && label.nodeType === 3) label.nodeValue = text;
+      if (status) status.textContent = msg;
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (label && label.nodeType === 3) label.nodeValue = 'Copy'; }, 2000);
+    }
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      var cmd = btn.getAttribute('data-copy') || '';
+      navigator.clipboard.writeText(cmd).then(
+        function () { done('Copied', 'Copied: ' + cmd); },
+        function () { done('Copy', 'Could not copy the command.'); });
+    });
+  });
+
   // ---- Email reveal (anti-harvesting friction, not security) ----
   // Encoded at build time as rot18(base64(utf8(reverse(address)))). Decoded only on click.
   function rot18(s) {

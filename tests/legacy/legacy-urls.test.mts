@@ -259,9 +259,11 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
     if (!h.includes(`<meta http-equiv="refresh" content="0; url=../${n}.html">`)) bad.push(`${n}: refresh`);
     if (!h.includes(`<link rel="canonical" href="../${n}.html">`)) bad.push(`${n}: canonical`);
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);
-    // the directory holds the stub plus exactly the release pages of this crate (releases.json), nothing else
-    const want = ['index.html', ...(releasesOf.get(n) ?? []).map((v) => `${v}.html`)].sort().join();
-    if (readdirSync(join(dir, n)).sort().join() !== want) bad.push(`${n}: stub directory is not exactly index.html + this crate's release pages (collision)`);
+    // the directory holds the stub, the release pages of this crate (releases.json) and, for a live crate, its three tab pages
+    // (D-UX1: versions, dependencies, dependents; a version is never one of those words), nothing else
+    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html'] : [];
+    const want = ['index.html', ...tabs, ...(releasesOf.get(n) ?? []).map((v) => `${v}.html`)].sort().join();
+    if (readdirSync(join(dir, n)).sort().join() !== want) bad.push(`${n}: stub directory is not exactly index.html + this crate's tab and release pages (collision)`);
   }
   assert.deepEqual(bad.slice(0, 20), []);
   // no stub directory without a page behind it
@@ -385,9 +387,11 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   assert.ok(hal.includes('alr with hal') && !hal.includes('alr install hal'));
   assert.match(hal, /data-spdx><a class="[^"]*" href="https:\/\/choosealicense\.com\/licenses\/bsd-3-clause" rel="nofollow ugc noopener noreferrer" data-spdx-id>BSD-3-Clause<\/a><\/span>/); // SPDX unsplit, one linked id
   assert.match(hal, /<a [^>]*data-user-link rel="nofollow ugc noopener noreferrer" href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}">README at pinned commit ↗<\/a>/);
-  assert.ok(hal.includes('Direct dependents of the latest release'));
+  // Used-by and the dated release list are tabs of their own (D-UX1)
+  assert.ok(readFileSync(join(dist, 'crates/hal/dependents.html'), 'utf8').includes('Direct dependents of the latest release'));
   assert.match(hal, /data-maintainer-count>\d+</);
-  assert.ok(hal.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(hal));
+  const halVersions = readFileSync(join(dist, 'crates/hal/versions.html'), 'utf8');
+  assert.ok(halVersions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(halVersions));
   // a crate with executables: alr install + alr get, no alr with
   const exe = JSON.parse(readFileSync(join(dist, 'api/v1/crates/gnatprove.json'), 'utf8'));
   const withExe = readdirSync(join(dist, 'api/v1/crates')).map((f) => JSON.parse(readFileSync(join(dist, 'api/v1/crates', f), 'utf8'))).find((c) => c.variant === 'source' && c.executables.length > 0);

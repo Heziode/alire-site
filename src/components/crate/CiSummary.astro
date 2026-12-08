@@ -1,5 +1,7 @@
 ---
-// Crate page: summary of the LATEST release's crate-CI results and the link to the release page that holds the matrix. No JS.
+// Crate pages (aside card, every tab): summary of the LATEST release's crate-CI results and the link to the release page that holds
+// the matrix. No JS.
+import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
 import Time from '../Time.astro';
 import { CI_CAVEAT, CI_MENTION, isFresh, noRecentDetail, summarize, summaryText, type CiCell } from '../../lib/ci';
 import { humanUtc } from '../../lib/pending';
@@ -10,12 +12,16 @@ const recent = usable ? cells.filter((c) => isFresh(c, snapshotAt)).length : 0;
 const summary = usable ? summarize(cells, snapshotAt) : null;
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 ---
-<section aria-labelledby="ci" class="mb-8" data-ci data-ci-state={recent > 0 ? 'recent' : 'none'}>
-  <h2 id="ci" class="mb-2 text-lg font-bold">Crate-CI results</h2>
+<section aria-labelledby="ci" data-ci data-ci-state={recent > 0 ? 'recent' : 'none'}>
+  <Card class="gap-3">
+  <CardHeader><CardTitle><h2 id="ci" class="text-sm font-semibold uppercase tracking-wider">Crate-CI results</h2></CardTitle></CardHeader>
+  <CardContent>
   {summary && recent > 0 ? (
-    <p class="mb-2" data-ci-summary>Latest release {version}: {summaryText(summary)}. <a class={LINK} href={href} data-ci-link>Matrix for {crate} {version}<span class="sr-only"> (release page)</span></a></p>
+    <p class="mb-2 text-sm" data-ci-summary>Latest release {version}: {summaryText(summary)}. <a class={LINK} href={href} data-ci-link>Matrix for {crate} {version}<span class="sr-only"> (release page)</span></a></p>
   ) : (
-    <p class="mb-2" data-ci-empty>No recent CI data for {crate} {version}.{noRecentDetail(summary, 'link') || ''} <a class={LINK} href={href} data-ci-link>Release page</a></p>
+    <p class="mb-2 text-sm" data-ci-empty>No recent CI data for {crate} {version}.{noRecentDetail(summary, 'link') || ''} <a class={LINK} href={href} data-ci-link>Release page</a></p>
   )}
-  <p class="text-sm text-muted-foreground" data-ci-mention>{CI_MENTION} {usable ? <>Snapshot of <Time iso={snapshotAt} text={humanUtc(snapshotAt)} />. </> : ''}{CI_CAVEAT}</p>
+  <p class="text-xs text-muted-foreground" data-ci-mention>{CI_MENTION} {usable ? <>Snapshot of <Time iso={snapshotAt} text={humanUtc(snapshotAt)} />. </> : ''}{CI_CAVEAT}</p>
+  </CardContent>
+  </Card>
 </section>

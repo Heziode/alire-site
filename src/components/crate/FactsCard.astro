@@ -1,0 +1,122 @@
+---
+// Registry facts of a crate (generated from the manifests, Alire's voice): one <dl> in a card of the aside, on every crate tab.
+// Every link built from manifest data: marker attr + rel (SPEC-DIGEST §6); hrefs come from safeUrl() only. Manifest strings go
+// through <Parts> (shared e-mail detector); a URL holding an address is not linked. The license is the first monospace value
+// (tests/e2e/license.spec.ts reads `aside dd.font-mono`).
+import Time from '../Time.astro';
+import Parts from './Parts.astro';
+import License from './License.astro';
+import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
+import { badgeImages } from '../../lib/badges';
+import { chipHref } from '../../lib/tags';
+import { releaseDate } from '../../lib/dates';
+import { licenseList } from '../../lib/license';
+import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
+interface Props { crate: any; r: string; tagPages: Set<string> }
+const { crate: c, r, tagPages } = Astro.props;
+type Person = { name: string | null; email_obf: string | null };
+const USER_REL = 'nofollow ugc noopener noreferrer';
+const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
+const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+const variant = c.variant ?? 'source';
+const licenses = licenseList(c.licenses);
+const latest = c.versions?.[0] ?? null;
+const origin = latest?.origin ?? null;
+const latestDate = latest ? releaseDate(latest.added_on) : null;
+const indexedSince = releaseDate(c.indexed_since ?? null);
+const logins: string[] = c.maintainers_logins ?? [];
+const maintainers: Person[] = c.maintainers ?? [];
+const authors: Person[] = c.authors ?? [];
+const projectFiles: string[] = Array.isArray(latest?.extra?.['project-files']) ? latest.extra['project-files'] : [];
+const repoText: string | null = origin?.repository ?? origin?.url ?? null;
+// The website is shown only when it is not the repository again (UX audit: the same URL twice).
+const showWebsite = !!c.website && !(repoText && bare(c.website) === bare(repoText));
+const badges = badgeImages(process.env.SITE_URL, c.name);
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+---
+<section aria-labelledby="facts" data-facts>
+  <Card class="gap-3">
+    <CardHeader><CardTitle><h2 id="facts" class="text-sm font-semibold uppercase tracking-wider">About this crate</h2></CardTitle></CardHeader>
+    <CardContent>
+      <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
+        {licenses.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
+        {latest && (
+          <div data-latest><dt class={DT}>Latest release</dt>
+            <dd><span class="font-mono font-semibold">{latest.version}</span>{latestDate && latestDate.kind !== 'unknown' && <> · {latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</>}</dd></div>
+        )}
+        <div>
+          <dt class={DT}>Last updated</dt>
+          <dd class="freshness">{c.last_modified ? <Time iso={c.last_modified} /> : <span>before the indexed history window</span>}</dd>
+        </div>
+        {indexedSince && c.versions.length > 0 && (
+          <div>
+            <dt class={DT}>Indexed since</dt>
+            <dd class="freshness" data-indexed-since>{indexedSince.iso ? <Time iso={indexedSince.iso} text={indexedSince.text} relative={indexedSince.kind === 'date'} /> : <span>{indexedSince.text}</span>}</dd>
+          </div>
+        )}
+        {origin?.source_link && variant !== 'system' && (
+          <div id="source" data-source><dt class={DT}>Repository</dt>
+            <dd>{linkable(origin.source_href) && !hasEmail(repoText ?? '')
+              ? <a class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link rel={USER_REL} href={origin.source_href}>{bare(repoText ?? origin.source_href)}</a>
+              : <span class="[overflow-wrap:anywhere]"><Parts text={repoText} /></span>}
+              {origin.commit && <span class="block font-mono text-xs text-muted-foreground">pinned at <Parts text={origin.commit.slice(0, 12)} /></span>}</dd></div>
+        )}
+        {variant !== 'system' && origin && !origin.source_link && (
+          <div id="source" data-source><dt class={DT}>Source</dt>
+            <dd>{origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> <code class="block font-mono text-xs [overflow-wrap:anywhere]"><Parts text={origin.hashes[0]} /></code></>}</>
+              : origin.kind === 'platform-specific' ? <>Per-platform origins (see the JSON)</>
+              : origin.kind === 'git' && origin.commit ? <>Git commit <code class="font-mono"><Parts text={origin.commit.slice(0, 12)} /></code></>
+              : <>Unpinned origin</>}</dd></div>
+        )}
+        {showWebsite && <div><dt class={DT}>Website</dt><dd>{linkable(c.website_href) && !hasEmail(c.website)
+          ? <a class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link rel={USER_REL} href={c.website_href}>{bare(c.website)}</a>
+          : <span class="[overflow-wrap:anywhere]"><Parts text={c.website} /></span>}</dd></div>}
+        <div><dt class={DT}>Documentation</dt><dd><a class={`[overflow-wrap:anywhere] ${LINK}`} href={c.docs_url}>docs.ada.dev/{c.name}</a></dd></div>
+        <div><dt class={DT}>Maintainers (<span data-maintainer-count>{c.maintainer_count}</span>)</dt>
+          {logins.length > 0 ? (
+            <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (
+              <li>{hasEmail(l) ? <span class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs"><Parts text={`@${l}`} /></span>
+                : <a class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a>}</li>
+            ))}</ul></dd>
+          ) : <dd class="text-muted-foreground">No GitHub login listed</dd>}
+        </div>
+        {maintainers.length > 0 && (
+          <div><dt class={DT}>Contact</dt>
+            <dd><ul class="grid gap-1">{maintainers.map((m) => (
+              <li>
+                {m.name && <span><Parts text={m.name} /> </span>}
+                {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
+                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+              </li>
+            ))}</ul></dd></div>
+        )}
+        {authors.length > 0 && (
+          <div><dt class={DT}>Authors</dt>
+            <dd><ul class="grid gap-1">{authors.map((a) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
+        )}
+        {c.tags.length > 0 && (
+          <div><dt class={DT}>Tags</dt>
+            <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
+              <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
+                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
+            ))}</ul></dd></div>
+        )}
+        {projectFiles.length > 0 && <div><dt class={DT}>Project files</dt><dd class="font-mono [overflow-wrap:anywhere]"><Parts text={projectFiles.join(', ')} /></dd></div>}
+        <div><dt class={DT}>Data</dt>
+          <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a> ·
+            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a> ·
+            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
+        {badges && (
+          <div data-badges><dt class={DT}>Badges</dt>
+            <dd>
+              <p class="flex flex-wrap items-center gap-2">{badges.map((b) => <img data-badge-img src={b.src} alt={b.alt} height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer" />)}</p>
+              <p class="mt-2 text-muted-foreground">Markdown for your README:</p>
+              <pre class="mt-1 max-w-full overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label="Markdown for the badges" data-badge-markdown><code>{badges.map((b) => b.markdown).join('\n')}</code></pre>
+            </dd></div>
+        )}
+      </dl>
+    </CardContent>
+  </Card>
+</section>

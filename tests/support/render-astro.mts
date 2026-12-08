@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer, type ViteDevServer } from 'vite';
 import { getViteConfig } from 'astro/config';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { createContainer } from './container.mts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -23,7 +24,7 @@ export async function astroRenderer(): Promise<AstroRenderer> {
     server: { middlewareMode: true, hmr: false, ws: false },
   }, { root, logLevel: 'silent' })({ mode: 'test', command: 'serve' });
   const vite: ViteDevServer = await createServer({ ...config, configFile: false });
-  const container = await AstroContainer.create();
+  const container = await createContainer(vite);
   return {
     async render(file, props, url) {
       const mod = (await vite.ssrLoadModule(file)) as { default: Parameters<typeof container.renderToString>[0] };

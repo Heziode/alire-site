@@ -6,6 +6,7 @@ import docsIndex from './src/integrations/docs-index.mjs';
 import relativeUrls from './src/integrations/relative-urls.mjs';
 import headerSearch from './src/integrations/header-search.mjs';
 import incrementalData from './src/integrations/incremental-data.mjs';
+import palettePreview, { PALETTE_PREVIEW } from './src/integrations/palette-preview.mjs';
 
 // Static output; legacy URL contract: /crates/<name>.html (build.format 'file').
 // Incremental build (D-J44, src/integrations/incremental-data.mjs): keyed pages whose inputs did not change are restored from the
@@ -18,7 +19,7 @@ export default defineConfig({
   build: { format: 'file' },
   ...(process.env.ALIRE_ASTRO_CACHE_DIR ? { cacheDir: process.env.ALIRE_ASTRO_CACHE_DIR } : {}),
   experimental: { incrementalBuild: true },
-  integrations: [svelte(), incrementalData(), docsIndex(), headerSearch(), relativeUrls()],
+  integrations: [svelte(), incrementalData(), docsIndex(), headerSearch(), relativeUrls(), ...(PALETTE_PREVIEW ? [palettePreview()] : [])],
   vite: {
     plugins: [tailwindcss()],
     resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },

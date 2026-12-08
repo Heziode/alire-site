@@ -19,6 +19,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prospectiveRealPath } from './lib/real-path.mjs';
+import { astroCacheDir } from './lib/astro-cache-dir.mjs';
 
 export const MANIFEST = 'alire-cache-manifest.json';
 export const CACHE_MARKER = '.alire-astro-cache';
@@ -134,7 +135,7 @@ export function verifyCache(dir, root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const dir = resolve(root, process.env.ALIRE_ASTRO_CACHE_DIR || 'node_modules/.astro');
+  const dir = astroCacheDir(root); // a PUBLIC_PALETTE_PREVIEW=1 build has its own sibling directory (scripts/lib/astro-cache-dir.mjs)
   try {
     if (process.argv[2] === 'verify') {
       const reason = verifyCache(dir, root);

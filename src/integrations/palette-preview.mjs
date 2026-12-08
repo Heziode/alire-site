@@ -4,8 +4,9 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { previewEnabled } from '../../scripts/lib/astro-cache-dir.mjs';
 
-export const PALETTE_PREVIEW = process.env.PUBLIC_PALETTE_PREVIEW === '1';
+export const PALETTE_PREVIEW = previewEnabled();
 
 export default function palettePreview() {
   return {

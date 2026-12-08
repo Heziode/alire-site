@@ -7,6 +7,7 @@ import relativeUrls from './src/integrations/relative-urls.mjs';
 import headerSearch from './src/integrations/header-search.mjs';
 import incrementalData from './src/integrations/incremental-data.mjs';
 import palettePreview, { PALETTE_PREVIEW } from './src/integrations/palette-preview.mjs';
+import { astroCacheDir } from './scripts/lib/astro-cache-dir.mjs';
 
 // Static output; legacy URL contract: /crates/<name>.html (build.format 'file').
 // Incremental build (D-J44, src/integrations/incremental-data.mjs): keyed pages whose inputs did not change are restored from the
@@ -17,7 +18,9 @@ export default defineConfig({
   outDir: './dist',
   trailingSlash: 'never',
   build: { format: 'file' },
-  ...(process.env.ALIRE_ASTRO_CACHE_DIR ? { cacheDir: process.env.ALIRE_ASTRO_CACHE_DIR } : {}),
+  // astroCacheDir: the same directory scripts/astro-cache.mjs verifies and seals; a palette-preview build gets its own sibling directory
+  // (its HTML differs from the same page keys), so a preview build and a production build never share cached pages.
+  ...(process.env.ALIRE_ASTRO_CACHE_DIR || PALETTE_PREVIEW ? { cacheDir: astroCacheDir(fileURLToPath(new URL('.', import.meta.url))) } : {}),
   experimental: { incrementalBuild: true },
   integrations: [svelte(), incrementalData(), docsIndex(), headerSearch(), relativeUrls(), ...(PALETTE_PREVIEW ? [palettePreview()] : [])],
   vite: {

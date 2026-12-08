@@ -18,6 +18,9 @@
 //   (h) SITE_URL set (crate page badges)                           incremental == clean; the crate pages re-render, others are restored
 //   (i) one cached page corrupted after (b): the cache guard (scripts/astro-cache.mjs) discards the whole cache (warning in the log,
 //       nothing restored) and the output equals the clean build (a)
+//   (j) the palette-preview flag is part of the cache identity: unflagged, flagged, unflagged builds sharing ONE cache directory;
+//       no preview markup or asset in either unflagged dist, none of its pages restored by the flagged build, the production cache
+//       still used afterwards (`--only-palette` runs this scenario alone)
 // Crate-CI results and the docs come from copies in the scratch directory (synthetic CI tree of tests/fixtures/crates-ci/make.mjs for
 // zzqa_* crates; the docs cache copied), so (g) can change them; the shared caches are only read.
 // Prints the restored / rendered page counts of every build. Exit 0 = all equal, 1 = a difference or a broken expectation,
@@ -140,7 +143,8 @@ const TOMBSTONE = '\n[[tombstone]]\nname = "zzqa_withdrawn"\nremoved_on = 2025-0
 export function main(argv = process.argv.slice(2)) {
   try {
     const args = new Set(argv);
-    for (const a of args) if (a !== '--allow-dirty') fail(`unknown argument ${a}`);
+    for (const a of args) if (a !== '--allow-dirty' && a !== '--only-palette') fail(`unknown argument ${a}`);
+    const onlyPalette = args.has('--only-palette'); // scenario (j) alone (the palette-preview cache identity); the full gate runs everything
     const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
     const name = `alire-site-incremental-${createHash('sha256').update(realpathSync(here)).digest('hex').slice(0, 12)}`;
     const { root, scratch, exists } = resolveScratch(here, process.env.TMPDIR || '/tmp', name);
@@ -160,13 +164,13 @@ export function main(argv = process.argv.slice(2)) {
     const table = [];
     const problems = [];
     // clean = a new empty cache directory; (a) is clean too but fills the shared cache that the incremental builds then use
-    const build = (label, { clean, clock, extraEnv = {}, seed = false }) => {
+    const build = (label, { clean, clock, extraEnv = {}, seed = false, cacheOf = null }) => {
       const at = isoPlus(base + clock * ((25 * 60 + 1) * 60 + 1) * 1000);
       const synced = isoPlus(Date.parse(at) - ((2 * 60 + 2) * 60 + 2) * 1000);
       if (seed && existsSync(cache)) fail(`${cache} exists before the first build`);
-      const cacheDir = clean && !seed ? join(scratch, `astro-cache-clean-${++cleanCaches}`) : cache;
+      const cacheDir = cacheOf ?? (clean && !seed ? join(scratch, `astro-cache-clean-${++cleanCaches}`) : cache);
       log(`build ${label}: ${clean ? 'clean (empty cache)' : 'incremental'}, BUILT_AT=${at}`);
-      const out = execFileSync('npm', ['run', 'build'], { cwd: clone, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...env, ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced, ALIRE_ASTRO_CACHE_DIR: cacheDir }, stdio: ['ignore', 'pipe', 'inherit'] });
+      const out = execFileSync('npm', ['run', 'build'], { cwd: clone, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, PUBLIC_PALETTE_PREVIEW: undefined, ...env, ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced, ALIRE_ASTRO_CACHE_DIR: cacheDir }, stdio: ['ignore', 'pipe', 'inherit'] });
       const pl = pageLog(out);
       const keyed = pl.rendered.filter((p) => KEYED.test(p));
       table.push({ build: label, restored: pl.restored.length, rendered: pl.rendered.length, 'rendered keyed': keyed.length });
@@ -182,6 +186,43 @@ export function main(argv = process.argv.slice(2)) {
     };
     const expect = (cond, msg) => { if (!cond) problems.push(msg); };
     const same = (label, a, b, opts) => { const d = compareDist(a, b, opts); for (const p of d.slice(0, 15)) problems.push(`${label}: ${p}`); if (d.length > 15) problems.push(`${label}: ... and ${d.length - 15} more`); return d.length === 0; };
+
+    // (j) the palette-preview flag (PUBLIC_PALETTE_PREVIEW=1) is part of the cache identity: an unflagged build, a flagged build and an
+    // unflagged build again, all sharing ONE ALIRE_ASTRO_CACHE_DIR, must never leak preview markup into a production build, and the
+    // production cache must stay usable (scripts/lib/astro-cache-dir.mjs: a preview build has its own sibling cache directory).
+    const scenarioJ = () => {
+      const pcache = join(scratch, 'astro-cache-palette');
+      const MARK = /data-palette-select|assets\/palettes\.css|assets\/palette-preview\.js/;
+      const withMark = (dist) => files(dist).filter((f) => f.endsWith('.html') && MARK.test(readFileSync(join(dist, f), 'utf8')));
+      const preview = { PUBLIC_PALETTE_PREVIEW: '1' };
+      // the order of the review finding: flagged first (fills the cache), then unflagged, same cache directory
+      const jp = build('j-preview', { clean: true, clock: 9, cacheOf: pcache, extraEnv: preview });
+      const j1 = build('j-prod', { clean: false, clock: 10, cacheOf: pcache });
+      const j2 = build('j-prod-again', { clean: false, clock: 11, cacheOf: pcache });
+      const jq = build('j-preview-again', { clean: false, clock: 12, cacheOf: pcache, extraEnv: preview });
+      expect(withMark(jp.dist).length > 0 && existsSync(join(jp.dist, 'assets/palettes.css')), '(j) the flagged build carries no preview markup (the scenario proves nothing)');
+      for (const [label, d] of [['unflagged build after a flagged one', j1], ['second unflagged build', j2]]) {
+        const bad = withMark(d.dist);
+        expect(bad.length === 0, `(j) ${label} (same cache dir): preview markup in ${bad.length} page(s), e.g. ${bad.slice(0, 3).join(' ')}`);
+        expect(!existsSync(join(d.dist, 'assets/palettes.css')) && !existsSync(join(d.dist, 'assets/palette-preview.js')), `(j) ${label} ships preview assets`);
+      }
+      expect(j1.restored.length === 0, `(j) the unflagged build restored ${j1.restored.length} page(s) cached by the flagged build`);
+      expect(j2.restored.length > 0 && j2.keyed.length === 0, `(j) the production cache is not used by the next unflagged build: ${j2.restored.length} restored, ${j2.keyed.length} keyed rendered`);
+      same('(j) unflagged, twice', j1.dist, j2.dist, { volatile: true });
+      expect(jq.restored.length > 0 && withMark(jq.dist).length > 0, `(j) the preview cache is not used by the next flagged build, or its pages lost the markup: ${jq.restored.length} restored, ${withMark(jq.dist).length} with markup`);
+    };
+    const finish = () => {
+      console.table(table);
+      if (problems.length) {
+        console.error(`\n[incremental] FAIL: ${problems.length} problem(s):`);
+        for (const p of problems) console.error(`  - ${p}`);
+        console.error(`  builds kept for inspection under ${scratch}`);
+        return 1;
+      }
+      log('OK: every incremental build equals the clean build of the same input');
+      return 0;
+    };
+    if (onlyPalette) { scenarioJ(); return finish(); } // fast red/green for (j) alone: --only-palette
 
     // (a), (b)
     const a = build('a', { clean: true, clock: 0, seed: true });
@@ -270,15 +311,8 @@ export function main(argv = process.argv.slice(2)) {
     expect(h.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(h.dist, 'crates/zzqa_alpha.html'), 'utf8').includes(encodeURIComponent(FIXTURE_SITE_URL)), '(h) the badges of SITE_URL did not reach zzqa_alpha');
     expect(h.restored.length > 0, '(h) nothing restored: SITE_URL invalidated the whole cache');
 
-    console.table(table);
-    if (problems.length) {
-      console.error(`\n[incremental] FAIL: ${problems.length} problem(s):`);
-      for (const p of problems) console.error(`  - ${p}`);
-      console.error(`  builds kept for inspection under ${scratch}`);
-      return 1;
-    }
-    log('OK: every incremental build equals the clean build of the same input');
-    return 0;
+    scenarioJ();
+    return finish();
   } catch (e) {
     const kind = e instanceof OperationalError ? 'refused' : 'operational error';
     console.error(`check-incremental: ${kind} (exit 2): ${e?.stack ?? e}`);

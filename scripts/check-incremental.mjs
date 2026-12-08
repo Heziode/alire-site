@@ -127,7 +127,7 @@ export const EDITS = {
   removeAdd: [FIXTURE, "'iota', 'kappa']", "'iota', 'lambda']"],
   depends: [FIXTURE, 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n`, SEARCH_PREFIX.slice(0, 2))', 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n${name.endsWith(\'lambda\') ? \'[[depends-on]]\\nzzqa_alpha = "*"\\n\' : \'\'}`, SEARCH_PREFIX.slice(0, 2))'],
   // (e) a component of the crate page route only
-  template: ['src/components/crate/UsedBy.astro', 'data-used-by>', 'data-used-by data-fixture-edit>'],
+  template: ['src/components/crate/FactsCard.astro', 'data-facts>', 'data-facts data-fixture-edit>'], // on every crate tab
   // (g) README text of fixture_readme_benign; README of fixture_readme_relative_images no longer served (rendered -> not found)
   readme: [FIXTURE, 'benign: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),', 'benign: (u) => ({ [u[0]!]: { body: `${BENIGN_MD}\\n\\nRevised by the incremental gate.\\n` } }),'],
   readmeGone: [FIXTURE, 'relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),', 'relative_images: () => ({}),'],
@@ -269,7 +269,7 @@ export function main(argv = process.argv.slice(2)) {
     const e = build('e-incremental', { clean: false, clock: 4 });
     const ec = build('e-clean', { clean: true, clock: 4 });
     same('(e) incremental vs clean', e.dist, ec.dist);
-    expect(e.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(e.dist, 'crates/zzqa_alpha.html'), 'utf8').includes('data-fixture-edit'), '(e) the template change did not reach the crate pages');
+    for (const f of ['crates/zzqa_alpha.html', 'crates/zzqa_alpha/dependents.html']) expect(e.rendered.includes(`/${f}`) && readFileSync(join(e.dist, f), 'utf8').includes('data-fixture-edit'), `(e) the template change did not reach ${f}`);
 
     // (h) the public URL (crate page badges; 404.html is never cached)
     const h = build('h-incremental', { clean: false, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });

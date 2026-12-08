@@ -110,8 +110,9 @@ test('source page: README link is link-only (no request to the host), SPARK decl
   await expect(link).toHaveAttribute('href', /^https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/[0-9a-f]{40}$/);
   await page.waitForLoadState('networkidle');
   expect(external).toEqual([]);
-  await expect(page.locator('[data-method="dependents"]')).toContainText('Direct dependents of the latest release');
   await expect(page.locator('[data-maintainer-count]')).toHaveText(/^\d+$/);
+  await page.goto(SUB + 'crates/sparknacl/dependents.html'); // Used by is a tab of its own (D-UX1)
+  await expect(page.locator('[data-method="dependents"]')).toContainText('Direct dependents of the latest release');
 });
 
 for (const scheme of ['light', 'dark'] as const) {

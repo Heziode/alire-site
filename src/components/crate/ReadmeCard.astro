@@ -19,7 +19,7 @@ interface Props {
 const { view, entry = null, longHtml = null, rawHref = null, readmeHref = null, readmeLinkable = false, sections } = Astro.props;
 const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
-const name = view === 'readme' ? 'README' : 'Description';
+const name = view === 'readme' ? 'README' : 'About';
 const INDENT = { 3: '', 4: 'pl-4', 5: 'pl-8' } as const;
 const empty = view === 'long' && (longHtml ?? '').trim() === '';
 ---
@@ -36,7 +36,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
     {sections.length > 1 && (
       <details class="mb-3 rounded-lg border border-border bg-card text-sm" data-sections>
         <summary class="cursor-pointer px-3 py-2 font-medium">Sections <span class="text-muted-foreground">({sections.length})</span></summary>
-        <nav aria-label={`Sections of the ${name.toLowerCase()}`} class="max-h-80 overflow-y-auto border-t border-border px-3 py-2">
+        <nav aria-label={view === 'readme' ? 'Sections of the README' : 'Sections of the description'} class="max-h-80 overflow-y-auto border-t border-border px-3 py-2">
           <ol class="grid gap-0.5" data-user-content>
             {sections.map((s) => <li class={INDENT[s.level] || undefined}><a class="block rounded px-1 py-0.5 hover:bg-code hover:underline" href={`#${s.id}`}>{s.text}</a></li>)}
           </ol>
@@ -47,7 +47,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border bg-background px-4 py-3 sm:px-6" data-provenance>
         <h2 id="readme" class="text-xl font-bold">{name}</h2>
         {view === 'readme' && entry ? (
-          <p class="text-sm text-muted-foreground" data-readme-frame>From <span class="[overflow-wrap:anywhere]"><Parts text={entry.repository} /></span>@<code class="font-mono">{entry.commit.slice(0, 12)}</code>, written by the author, not checked by Alire.</p>
+          <p class="text-sm text-muted-foreground" data-readme-frame>README from <span class="[overflow-wrap:anywhere]"><Parts text={entry.repository} /></span>@<code class="font-mono">{entry.commit.slice(0, 12)}</code>, written by the author, not checked by Alire.</p>
         ) : (
           <p class="text-sm text-muted-foreground" data-long-frame>From the crate manifest (long-description), written by the author, not checked by Alire.</p>
         )}

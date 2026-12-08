@@ -70,8 +70,11 @@ for (const viewport of VIEWPORTS) {
       const vw = viewport.width;
       const h1 = await page.getByRole('heading', { level: 1 }).boundingBox();
       expect(h1!.x + h1!.width).toBeLessThanOrEqual(vw);
-      const install = await page.locator('section[aria-labelledby="install"] pre').boundingBox();
-      expect(install!.x + install!.width).toBeLessThanOrEqual(vw);
+      for (const cmd of await page.locator('section[aria-labelledby="install"] [data-install-command]').all()) {
+        const install = await cmd.boundingBox();
+        expect(install!.x + install!.width).toBeLessThanOrEqual(vw);
+      }
+      expect(await page.locator('section[aria-labelledby="install"] [data-install-command]').count()).toBeGreaterThan(0);
       await noSidewaysScroll(page);
     });
 

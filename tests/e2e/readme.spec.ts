@@ -241,7 +241,8 @@ test('hostile README in a real browser: nothing runs, nothing but the forge imag
     return {
       active: r.querySelectorAll('script, svg, iframe, object, embed, form, input, style, [onclick], [onerror], [onload], [style], [name]').length,
       imgSrcs: [...r.querySelectorAll('img')].map((i) => i.getAttribute('src')!),
-      unprefixed: [...r.querySelectorAll('[id]')].map((e) => e.id).filter((id) => !id.startsWith('user-content-')),
+      // the card's own heading (#readme, the page's h2) is the only id that is not the README's
+      unprefixed: [...r.querySelectorAll('[id]')].map((e) => e.id).filter((id) => !id.startsWith('user-content-') && id !== 'readme'),
       hrefs: [...r.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!),
       noRel: [...r.querySelectorAll('a[href]')].filter((a) => a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
       dupes: ids.filter((id, i) => ids.indexOf(id) !== i),

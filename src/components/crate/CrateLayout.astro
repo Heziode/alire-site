@@ -50,7 +50,7 @@ const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, h
       </p>
     </header>
 
-    <aside aria-label="Install and facts" class="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+    <aside aria-label="Crate facts" class="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
       <InstallCard name={c.name} variant={variant} executables={executables} />
       <FactsCard crate={c} r={r} tagPages={tagPages ?? ctx.tagPages} />
       {latest && variant !== 'system' && <CiSummary crate={c.name} version={latest.version} cells={latestCi} snapshotAt={ctx.ci.snapshot_at} href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html#ci`} />}

@@ -225,7 +225,11 @@ export function main(argv = process.argv.slice(2)) {
     const c = build('c-incremental', { clean: false, clock: 2 });
     const cc = build('c-clean', { clean: true, clock: 2 });
     same('(c) incremental vs clean', c.dist, cc.dist);
-    for (const p of ['/crates/zzqa_delta.html', '/crates/zzqa_delta/1.3.0.html']) expect(c.rendered.includes(p), `(c) ${p} was not re-rendered`);
+    for (const p of ['/crates/zzqa_delta.html', '/crates/zzqa_delta/1.3.0.html', ...['versions', 'dependencies', 'dependents'].map((t) => `/crates/zzqa_delta/${t}.html`)]) expect(c.rendered.includes(p), `(c) ${p} was not re-rendered`);
+    // the other crates' tab pages are restored, except a Dependencies tab that prints zzqa_delta's description (src/lib/crate-view.ts)
+    const otherTabs = c.keyed.filter((p) => /^\/crates\/[^/]+\/(versions|dependents)\.html$/.test(p) && !p.startsWith('/crates/zzqa_delta/'));
+    expect(otherTabs.length === 0, `(c) tab pages of other crates re-rendered: ${otherTabs.join(' ')}`);
+    log(`  (c) keyed pages re-rendered: ${c.keyed.join(' ')}`);
     expect(c.keyed.length <= 25, `(c) one crate changed but ${c.keyed.length} keyed pages re-rendered (generated data in the route hash again?)`);
 
     // (d)
@@ -236,6 +240,10 @@ export function main(argv = process.argv.slice(2)) {
     same('(d) incremental vs clean', d.dist, dc.dist);
     expect(!existsSync(join(d.dist, 'crates/zzqa_kappa.html')) && existsSync(join(d.dist, 'crates/zzqa_lambda.html')), '(d) zzqa_kappa not removed or zzqa_lambda not added');
     expect(d.rendered.includes('/crates/zzqa_alpha.html'), '(d) zzqa_alpha (new dependent) was not re-rendered');
+    // a change in ANOTHER crate (zzqa_lambda now depends on zzqa_alpha) reaches zzqa_alpha's Dependents tab and every tab's count
+    for (const t of ['dependents', 'versions', 'dependencies']) expect(d.rendered.includes(`/crates/zzqa_alpha/${t}.html`), `(d) /crates/zzqa_alpha/${t}.html (new dependent) was not re-rendered`);
+    expect(readFileSync(join(d.dist, 'crates/zzqa_alpha/dependents.html'), 'utf8').includes('zzqa_lambda.html'), '(d) zzqa_lambda is not listed on zzqa_alpha\'s Dependents tab');
+    log(`  (d) keyed pages re-rendered: ${d.keyed.length}`);
 
     // (g)
     const docsPages = a.rendered.filter((p) => /^\/docs\/.+\.html$/.test(p));

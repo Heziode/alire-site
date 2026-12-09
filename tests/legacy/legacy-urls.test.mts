@@ -272,7 +272,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   assert.deepEqual(named.filter((n) => n.includes('-')), [], 'crate names never contain "-": page-N.html cannot collide');
 });
 
-test('crate list without JS: crates.html holds EVERY crate once, A-Z, no pagination; old crates/page-N.html are redirect stubs', () => {
+test('crate list without JS: crates.html holds EVERY crate once, A-Z, no pagination; old crates/page-N.html are redirect stubs', async () => {
   const total = Math.ceil(names.length / 50);
   const items = (html: string) => [...html.matchAll(/<li class="py-2">\s*<a [^>]*href="(?:\.\/|\.\.\/)crates\/([a-z0-9_]+)\.html"/g)].map((m) => m[1]!);
   const list = readFileSync(join(dist, 'crates.html'), 'utf8');
@@ -286,7 +286,10 @@ test('crate list without JS: crates.html holds EVERY crate once, A-Z, no paginat
     assert.match(html, /<link rel="canonical" href="\.\.\/crates\.html">/);
     assert.deepEqual(items(html), [], `page ${n} is a stub, not a list`);
   }
-  assert.equal(existsSync(join(dist, `crates/page-${total + 1}.html`)), false, 'pages beyond the old last one never existed');
+  const { OLD_PAGE_STUBS_MAX } = await import('../../scripts/write-stubs.mjs');
+  assert.ok(OLD_PAGE_STUBS_MAX >= total, 'the fixed stub range covers every page ever published');
+  for (let n = total + 1; n <= OLD_PAGE_STUBS_MAX; n++) assert.ok(existsSync(join(dist, `crates/page-${n}.html`)), `page-${n}.html: a page published when the registry was larger still resolves`);
+  assert.equal(existsSync(join(dist, `crates/page-${OLD_PAGE_STUBS_MAX + 1}.html`)), false, 'beyond the fixed bound nothing was ever published');
 });
 
 test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the <time data-volatile> of status.html (D15, D-J45)', (t) => {

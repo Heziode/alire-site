@@ -117,7 +117,9 @@ test.describe('crate list page', () => {
     expect(await sortedNames(page)).toEqual(all);
     const pages = Math.ceil(all.length / 50);
     for (const n of [2, pages]) expect((await page.request.get(SUB + `crates/page-${n}.html`)).status(), `page-${n}`).toBe(200);
-    expect((await page.request.get(SUB + `crates/page-${pages + 1}.html`)).status(), 'beyond the old last page').toBe(404);
+    // the stub range is fixed (write-stubs.mjs), not tied to today's crate count
+    expect((await page.request.get(SUB + `crates/page-${pages + 1}.html`)).status(), 'a page from a larger registry still resolves').toBe(200);
+    expect((await page.request.get(SUB + 'crates/page-41.html')).status(), 'beyond the fixed bound').toBe(404);
   });
 
   test.describe('no JavaScript', () => {

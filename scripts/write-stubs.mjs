@@ -8,7 +8,7 @@
 // as the directory of the per-release pages (<version>.html): the stub then only adds its index.html there, and an
 // existing index.html (or a non-directory) is a collision.
 import { existsSync, statSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,10 +51,12 @@ export function legacyStubHtml(s) {
 
 /**
  * The crate list used to be paginated (crates.html = page 1, crates/page-N.html = the rest, 50 per page); it is now ONE page.
- * Old page-N URLs (bookmarks, search engines) get a meta-refresh stub to the full list instead of a 404. The page count comes from the
- * crate count of the build (api/v1/index.json); pages beyond it never existed.
+ * Old page-N URLs (bookmarks, search engines) get a meta-refresh stub to the full list instead of a 404. The range is a FIXED bound,
+ * not derived from the current crate count: the registry can shrink across a page boundary and a page that was ever published must
+ * not become a 404. 18 pages existed at 870 crates; 40 pages (2000 crates at the old 50 per page) is generous headroom.
  */
-export const OLD_PAGE_SIZE = 50;
+export const OLD_PAGE_STUBS_MAX = 40;
+export const oldPageNumbers = () => Array.from({ length: OLD_PAGE_STUBS_MAX - 1 }, (_, i) => i + 2);
 export const oldPageStubHtml = () => redirectHtml('../crates.html', 'The crate list moved - Alire', 'the full crate list');
 
 /** Crate names are [a-z0-9_]+ (RC:159); anything else is never turned into a path. */
@@ -70,9 +72,7 @@ export async function writeStubs(dist) {
     await writeFile(target, legacyStubHtml(s));
     written.push(s.file);
   }
-  const indexFile = join(dist, 'api/v1/index.json');
-  const crateCount = existsSync(indexFile) ? (JSON.parse(await readFile(indexFile, 'utf8')).crates?.length ?? 0) : 0;
-  for (let n = 2; n <= Math.ceil(crateCount / OLD_PAGE_SIZE); n++) {
+  for (const n of oldPageNumbers()) {
     const file = `page-${n}.html`;
     if (existsSync(join(dir, file))) { collisions.push(`crates/${file}`); continue; }
     await writeFile(join(dir, file), oldPageStubHtml());

@@ -69,8 +69,8 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
   AND externals (gprbuild, ncursesada) keeps both; the page labels the external part "System package (external)".
 * **Install flavour**: `executables` = `executables` of the latest release; non-empty -> `alr install` + `alr get`, empty -> `alr with` + `alr get`;
   system and toolchain pages never show `alr with/get` (toolchains: `alr toolchain --select <name>`).
-* **SPARK**: manifests have NO declarative SPARK field. SPARK is just the `spark` tag (case-folded) of the latest release: there is no separate flag, field or chip; everything links to and filters on `#spark`,
-  shown as "Uses SPARK (declared)": a maintainer declaration, never proof.
+* **SPARK**: manifests have NO declarative SPARK field. SPARK is just the `spark` tag (case-folded) of the latest release: there is no separate flag, field or chip; everything links to and filters on `#spark`
+  (the crate page shows it as its ordinary `#spark` tag chip; the legacy `is:spark` / `is:spark-declared` query terms are read as `#spark`): a maintainer declaration, never proof.
 * `maintainer_count` = max(#maintainers, #maintainers-logins) of the latest release. Emails are never printed.
 * `origin.readme_href` = `<repository>/tree/<commit>` for git origins on github.com / gitlab.com, via `safeUrl()`; the page links it ("README at pinned
   commit"). Kept on every page, whatever follows: the README rendering below is an addition, never a replacement of this link.
@@ -297,9 +297,13 @@ page. No JS; the scrollable matrix is a focusable `role="region"`.
   For the form with a trailing slash, `/crates/<name>/`, `scripts/write-stubs.mjs` writes `dist/crates/<name>/index.html`, a relative meta refresh
   to `../<name>.html` with a canonical link (without it that URL is a 404: the directory exists anyway for the release pages). It never overwrites
   an existing path: a collision is reported and fails the build.
-* **Pagination**: 50 per page. Island: `/crates.html?page=N` (also with `q`/`sort`; page 1 has no `?page`; junk -> 1; too large -> last page). No JS:
-  `crates.html` = page 1, pages 2..N are `crates/page-N.html`. The "-" is deliberate: crate names are `[a-z0-9_]+`, so no crate page or stub can ever
-  collide with it (a `crates/page/N.html` layout would collide with a crate named `page`).
+* **Crate list (no pagination)**: `/crates.html` lists EVERY crate on one page. The full A-Z list is in the HTML (no-JS fallback, `StaticList.astro`); the island
+  (`CrateSearch.svelte`, `listAll`) hides it and filters in the page: one page of results, no suggestion dropdown (the box is a plain `searchbox`; the
+  results are already below), `?q=`/`?sort=` as before, an old `?page=N` shows the whole list. The header and `search.html` boxes keep their dropdown;
+  `search.html` keeps its numbered pagination (50 per page, `?page=N`) and a no-JS list of the first 50 with a link to the full list. The former static pages
+  `crates/page-N.html` are meta-refresh stubs to `../crates.html` (`write-stubs.mjs`), written for N = 2..`OLD_PAGE_STUBS_MAX` (40), a fixed bound
+  independent of the current crate count (the registry can shrink across a page boundary; a previously published page must never 404). The "-" is deliberate:
+  crate names are `[a-z0-9_]+`, so no crate page or stub can ever collide with it.
 * **History** (`CrateSearch.svelte`): committed changes (Enter, leaving the input, sort, page) use `pushState`; keystroke debounce (250 ms) uses
   `replaceState` while the current entry was created by typing, and the first change after a committed state is a `pushState` (otherwise Back could
   never reach the committed query). `popstate` re-reads `q`/`sort`/`page` from the URL, cancels the pending debounce and writes nothing back.

@@ -76,5 +76,5 @@
         - /url: ../crates/hal/1.0.0.html#ci
     - paragraph:
       - text: Results are unsigned, published by crate-CI (github.com/alire-project/alire-crates-ci); this site copies them as they are and does not verify them. Snapshot of
-      - time: 3 days ago
+      - time: /\d+ (hour|day|month)s? ago/
       - text: ". A failing cell can be an environment problem (runner, network, distribution package) and not a defect of the crate: read it as a hint, not a verdict."

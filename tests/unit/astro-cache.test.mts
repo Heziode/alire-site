@@ -195,3 +195,25 @@ test('refused: the filesystem root and the home directory', (t) => {
   symlinkSync(join(root, 'src2'), home);
   assert.match(cacheDirProblem(join(root, 'src2'), root, home) ?? '', /home directory/);
 });
+
+test('verify: the manifest records the palette-preview flag; a cache sealed with the other flag value is discarded', (t) => {
+  for (const preview of [false, true]) {
+    const { root, dir } = setup(t);
+    sealCache(dir, root, preview);
+    assert.equal(JSON.parse(readFileSync(join(dir, MANIFEST), 'utf8')).preview, preview);
+    assert.equal(verifyCache(dir, root, preview), null);
+    assert.ok(existsSync(join(dir, 'dist/crates/a.html')));
+    assert.match(verifyCache(dir, root, !preview) ?? '', /PUBLIC_PALETTE_PREVIEW/);
+    discarded(dir);
+  }
+});
+
+test('verify: a manifest without the flag (format version 1, before the flag was in the cache identity) is discarded', (t) => {
+  for (const preview of [false, true]) {
+    const { root, dir } = setup(t);
+    const { files } = JSON.parse(readFileSync(join(dir, MANIFEST), 'utf8'));
+    writeFileSync(join(dir, MANIFEST), JSON.stringify({ version: 1, files }) + '\n'); // intact files, old format
+    assert.match(verifyCache(dir, root, preview) ?? '', /no palette-preview flag/);
+    discarded(dir);
+  }
+});

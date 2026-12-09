@@ -7,8 +7,12 @@
 @import "@fontsource/jetbrains-mono/600.css";
 @import "./shiki.css"; /* build-time syntax highlighting (src/lib/highlight.ts): token colours */
 
-/* Dark variant is driven by [data-theme="dark"] on <html> (set by the no-flash script). */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Dark variant is driven by [data-theme="dark"] on <html> (set by the no-flash script assets/theme-init.js). Without JS <html> has no
+   data-theme: the choice is System, so the same rules apply under prefers-color-scheme: dark (":root:not([data-theme])"). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme]), :root:not([data-theme]) *) { @slot; } }
+}
 
 /* Brand tokens — BRAND-TOKENS.md (owner-sealed). Terminal Light is the DEFAULT. */
 :root {
@@ -36,6 +40,22 @@
   --primary-foreground: #0D0F0E;
   --ring: #FFB224;
   --code-bg: #161A18;
+}
+
+/* No JS = System: the same dark tokens when the OS prefers dark and no theme was resolved (assets/theme-init.js sets data-theme). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #0D0F0E;
+    --card: #161A18;
+    --foreground: #E6E3D8;
+    --muted-foreground: #9A9C94;
+    --border: #2A2F2C;
+    --primary: #FFB224;
+    --primary-foreground: #0D0F0E;
+    --ring: #FFB224;
+    --code-bg: #161A18;
+  }
 }
 
 @theme inline {
@@ -67,6 +87,31 @@
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
   code, kbd, pre, samp { font-family: var(--font-mono); }
+  /* Tailwind's preflight resets button { cursor: default }: every interactive control gets the hand again (UX audit G1). */
+  a[href], button:not(:disabled), [role="button"], [role="option"], [role="tab"], summary, select, label[for],
+  input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+  :disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  /* Elements whose only extra content is a hover tooltip say so: dotted underline + help cursor (UX audit G2). Inside a link the link wins. */
+  abbr[title], time[title], span[title], dfn[title], code[title] {
+    text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); cursor: help;
+  }
+  a time[title], a span[title], a code[title] { text-decoration: none; cursor: inherit; }
+}
+
+/* One hover language for links and pills (UX audit G4/G5/H4). `link`: underlined, the underline turns amber and thicker on hover.
+   `pill`: a rounded tag, at least 24px tall; `pill-link` is the bordered, linked variant: the border turns amber on hover. */
+@utility link {
+  text-decoration: underline; text-underline-offset: 2px;
+  &:hover { text-decoration-color: var(--primary); text-decoration-thickness: 2px; }
+}
+@utility pill {
+  display: inline-flex; align-items: center; min-height: 1.5rem; border-radius: 9999px; padding: .125rem .5rem;
+  font-family: var(--font-mono); font-size: .75rem; line-height: 1rem;
+}
+@utility pill-link {
+  border: 1px solid var(--border);
+  &:hover { border-color: var(--primary); }
 }
 
 /* The `$` prompt motif — accent signature for install commands and code blocks. */
@@ -77,6 +122,7 @@
 
 /* Light --primary (#9A5E00) is 5.06:1 on --background, 5.28:1 on white/primary-foreground, 4.67:1 on --code-bg (BRAND-TOKENS.md); prose links keep ink in light, amber only in dark. */
 [data-theme="dark"] .prose-md a { color: var(--primary); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .prose-md a { color: var(--primary); } }
 
 /* Long-description (sanitized markdown). */
 .prose-md { line-height: 1.65; overflow-wrap: anywhere; }
@@ -102,6 +148,7 @@
 .freshness-banner { background: var(--card); color: var(--foreground); border-bottom: 1px solid var(--border); border-left: 8px solid var(--primary); padding: .6rem 1rem; font-size: .875rem; }
 .freshness-banner[data-level="red"] { border-left-color: #B42318; border-bottom-color: #B42318; font-weight: 600; }
 [data-theme="dark"] .freshness-banner[data-level="red"] { border-left-color: #FF8A80; border-bottom-color: #FF8A80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .freshness-banner[data-level="red"] { border-left-color: #FF8A80; border-bottom-color: #FF8A80; } }
 .freshness-banner[hidden] { display: none; }
 
 /* /docs/: TOC column + content (legacy layout: sticky TOC on wide screens). Below 60em the TOC is a closed <details> above the content
@@ -112,7 +159,7 @@
 .docs-toc > .toc-list, .docs-toc > ul:first-child { padding-left: 0; list-style: none; }
 .docs-toc a { display: block; padding-block: .25rem; text-decoration: underline; text-underline-offset: 2px; } /* WCAG 2.2 target size >= 24px */
 .docs-toc-disclosure { margin-bottom: 1rem; font-size: .875rem; }
-.docs-toc-disclosure > summary { cursor: pointer; font-weight: 600; padding-block: .25rem; }
+.docs-toc-disclosure > summary { font-weight: 600; padding-block: .25rem; }
 .docs-toc-disclosure > .docs-toc { padding-top: .25rem; }
 .docs-toc-column { display: none; }
 .docs-content { min-width: 0; }

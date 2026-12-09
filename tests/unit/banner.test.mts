@@ -57,19 +57,19 @@ test('banner: exactly 36 h is amber, with the age in the text', () => {
   const b = at(36 * H);
   assert.equal(b.hidden, false);
   assert.equal(b.getAttribute('data-level'), 'amber');
-  assert.equal(b.textContent, 'This site was last rebuilt 36 h ago. Recent index changes may not be shown yet.');
+  assert.equal(b.textContent, 'This site was last rebuilt 36 hours ago. Recent index changes may not be shown yet.');
 });
 
 test('banner: amber up to 6 d 23 h 59 min 59 s (the age text rounds to whole days from 48 h)', () => {
   const b = at(7 * D - S);
   assert.equal(b.hidden, false);
   assert.equal(b.getAttribute('data-level'), 'amber');
-  assert.equal(b.textContent, 'This site was last rebuilt 7 d ago. Recent index changes may not be shown yet.');
+  assert.equal(b.textContent, 'This site was last rebuilt 7 days ago. Recent index changes may not be shown yet.');
   assert.equal(at(3 * D).getAttribute('data-level'), 'amber');
 });
 
 test('banner: exactly 7 d and later is red', () => {
-  for (const [age, text] of [[7 * D, '7 d'], [8 * D, '8 d'], [400 * D, '400 d']] as const) {
+  for (const [age, text] of [[7 * D, '7 days'], [8 * D, '8 days'], [400 * D, '400 days']] as const) {
     const b = at(age);
     assert.equal(b.hidden, false, text);
     assert.equal(b.getAttribute('data-level'), 'red', text);
@@ -96,7 +96,7 @@ test('banner: malformed built datetime (date only, offset, fraction, impossible 
 test('banner: no built element at all (only a synced one) -> no banner; the sync time never drives the banner', () => {
   const r = run(BUILT_MS + 30 * D, [{ kind: 'synced', iso: BUILT }]);
   assert.equal(r.banner.hidden, true);
-  assert.equal(r.els[0]!.textContent, '30 d ago', 'the synced time is still rewritten to relative text');
+  assert.equal(r.els[0]!.textContent, '30 days ago', 'the synced time is still rewritten to relative text');
   const both = run(BUILT_MS + 2 * H, [{ kind: 'synced', iso: '2026-01-01T00:00:00Z' }, { kind: 'built', iso: BUILT }]);
   assert.equal(both.banner.hidden, true, 'an old sync with a fresh build: no banner');
 });
@@ -107,7 +107,7 @@ test('banner: the page has no banner element -> nothing thrown', () => {
   const document = { documentElement, querySelectorAll: (s: string) => (s === '[data-freshness] time[data-volatile]' ? els : []), getElementById: () => null, querySelector: () => null, addEventListener: () => {} };
   class FixedDate extends Date { static override now() { return BUILT_MS + 9 * D; } }
   vm.runInContext(SOURCE, vm.createContext({ document, window: { scrollY: 0, addEventListener: () => {} }, Date: FixedDate, localStorage: { getItem: () => null, setItem: () => {} }, atob, TextDecoder, Uint8Array, Array }));
-  assert.equal(els[0]!.textContent, '9 d ago');
+  assert.equal(els[0]!.textContent, '9 days ago');
 });
 
 // Header wordmark fold (same script): two discrete states with hysteresis — fold above 8 px, unfold only at the real

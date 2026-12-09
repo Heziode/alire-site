@@ -32,3 +32,22 @@
 [data-theme="dark"] .shiki .sd-underline{text-decoration:underline}
 .prose-md pre.shiki{background:#fff}
 [data-theme="dark"] .prose-md pre.shiki{background:var(--code-bg)}
+@media (prefers-color-scheme: dark){
+:root:not([data-theme]) .shiki .sd-24292e{color:#24292e}
+:root:not([data-theme]) .shiki .sd-2f363d{color:#2f363d}
+:root:not([data-theme]) .shiki .sd-6a737d{color:#8b949e}
+:root:not([data-theme]) .shiki .sd-79b8ff{color:#79b8ff}
+:root:not([data-theme]) .shiki .sd-85e89d{color:#85e89d}
+:root:not([data-theme]) .shiki .sd-9ecbff{color:#9ecbff}
+:root:not([data-theme]) .shiki .sd-b392f0{color:#b392f0}
+:root:not([data-theme]) .shiki .sd-d1d5da{color:#d1d5da}
+:root:not([data-theme]) .shiki .sd-dbedff{color:#dbedff}
+:root:not([data-theme]) .shiki .sd-e1e4e8{color:#e1e4e8}
+:root:not([data-theme]) .shiki .sd-f97583{color:#f97583}
+:root:not([data-theme]) .shiki .sd-fdaeb7{color:#fdaeb7}
+:root:not([data-theme]) .shiki .sd-ffab70{color:#ffab70}
+:root:not([data-theme]) .shiki .sd-italic{font-style:italic}
+:root:not([data-theme]) .shiki .sd-bold{font-weight:bold}
+:root:not([data-theme]) .shiki .sd-underline{text-decoration:underline}
+:root:not([data-theme]) .prose-md pre.shiki{background:var(--code-bg)}
+}

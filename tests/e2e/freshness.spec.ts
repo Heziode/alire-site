@@ -72,15 +72,15 @@ test.describe('no JavaScript', () => {
   });
 });
 
-test('JS: the build times become relative ("2 h ago"), absolute kept in title; no meta.json request', async ({ page }) => {
+test('JS: the build times become relative ("2 hours ago"), absolute kept in title; no meta.json request', async ({ page }) => {
   const w = watch(page, SUB);
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
   const m = await openAged(page, 2 * H);
-  await expect(builtTime(page)).toHaveText('2 h ago');
+  await expect(builtTime(page)).toHaveText('2 hours ago');
   await expect(builtTime(page)).toHaveAttribute('title', m.built_at);
   if (m.index_synced_at) {
-    await expect(syncedTime(page)).toHaveText(/^(\d+ (min|h|d) ago|just now)$/);
+    await expect(syncedTime(page)).toHaveText(/^(\d+ (minutes?|hours?|days?) ago|just now)$/);
     await expect(syncedTime(page)).toHaveAttribute('title', m.index_synced_at);
   }
   await expect(banner(page)).toBeHidden();
@@ -93,7 +93,7 @@ test('JS: exact relative texts from fixed sync/build times; banner reference is 
   await patchStatus(page, (h) => setTime(setTime(h, 'built', built), 'synced', '2026-11-01T00:00:00Z'));
   await page.clock.setFixedTime(new Date(Date.parse(built) + H));
   await page.goto(SUB + STATUS);
-  await expect(build(page)).toContainText(/Built\s*1 h ago\s*Index synced\s*35 d ago/);
+  await expect(build(page)).toContainText(/Built\s*1 hour ago\s*Index synced\s*35 days ago/);
   await expect(banner(page)).toBeHidden(); // 35-day-old sync, 1-hour-old build: no banner
 });
 
@@ -102,7 +102,7 @@ test('JS: sync time unknown -> "unknown" kept, built time still relative', async
   await patchStatus(page, (h) => setTime(h, 'built', built).replace(/<time [^>]*data-volatile="synced">[^<]*<\/time>/, '<span data-sync-unknown>unknown</span>'));
   await page.clock.setFixedTime(new Date(Date.parse(built) + 3 * H));
   await page.goto(SUB + STATUS);
-  await expect(build(page)).toContainText(/Built\s*3 h ago\s*Index synced\s*unknown/);
+  await expect(build(page)).toContainText(/Built\s*3 hours ago\s*Index synced\s*unknown/);
 });
 
 for (const [label, age, level] of [
@@ -116,12 +116,12 @@ for (const [label, age, level] of [
   test(`banner at ${label}`, async ({ page }) => {
     const w = watch(page, SUB);
     await openAged(page, age);
-    await expect(builtTime(page)).toHaveText(/^\d+ (h|d) ago$/);
+    await expect(builtTime(page)).toHaveText(/^\d+ (hours?|days?) ago$/);
     if (level === null) await expect(banner(page)).toBeHidden();
     else {
       await expect(banner(page)).toBeVisible();
       await expect(banner(page)).toHaveAttribute('data-level', level);
-      await expect(banner(page)).toContainText(level === 'amber' ? /last rebuilt \d+ (h|d) ago\. Recent index changes/ : /last rebuilt \d+ d ago\. Its data is stale/);
+      await expect(banner(page)).toContainText(level === 'amber' ? /last rebuilt \d+ (hours?|days?) ago\. Recent index changes/ : /last rebuilt \d+ days? ago\. Its data is stale/);
     }
     w.assertClean();
   });

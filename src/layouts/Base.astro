@@ -3,7 +3,6 @@ import '../styles/global.css';
 import Wordmark from '../components/Wordmark.astro';
 import ExternalLink from '../components/ExternalLink.astro';
 import { rootPrefix } from '../lib/paths';
-import { THEME_INIT } from '../lib/theme-init.mjs';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 
 interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
@@ -31,7 +30,7 @@ const PREVIEW = import.meta.env.PUBLIC_PALETTE_PREVIEW === '1';
 const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p2', 'P2 Mono + Ultramarine'], ['p3', 'P3 Warm Editorial'], ['p0a', 'P0 + a11y fixes']];
 ---
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -39,7 +38,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="color-scheme" content="light dark" />
-    <script is:inline set:html={THEME_INIT /* lint-sinks-allow: build-time constant from src/lib/theme-init.mjs, no user data */}></script>
+    <script is:inline src={`${r}assets/theme-init.js`}></script>
     <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />
@@ -62,7 +61,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
             ))}
           </ul>
         </nav>
-        <div class="flex w-full items-center gap-3 sm:ml-auto sm:w-auto">
+        <div class:list={['flex items-center gap-3', showHeaderSearch ? 'w-full sm:ml-auto sm:w-auto' : 'ml-auto']}>
           {showHeaderSearch && (
             <form role="search" method="get" action={`${r}search.html`} class="flex min-w-0 flex-1 sm:flex-none"
                   data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__">
@@ -72,10 +71,14 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
                      class="h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-64" />
             </form>
           )}
-          <button type="button" data-theme-toggle aria-pressed="false"
-                  class="rounded-md border border-border px-2.5 py-1.5 text-sm hover:border-primary">
-            Dark theme
-          </button>
+          <!-- Theme: Light / Dark / System (default). Hidden until assets/site.js runs (without JS the site follows the OS by CSS);
+               the script sets the accessible name ("Theme: System (dark in use)") and aria-pressed. -->
+          <div role="group" aria-label="Theme: System" data-theme-group hidden class="inline-flex shrink-0 rounded-md border border-border text-sm">
+            {[['light', 'Light'], ['dark', 'Dark'], ['system', 'System']].map(([v, l]) => (
+              <button type="button" data-theme-choice={v} aria-pressed={v === 'system' ? 'true' : 'false'}
+                      class="min-h-7 px-2.5 py-1 first:rounded-l-md last:rounded-r-md hover:bg-code aria-pressed:bg-code aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-[inset_0_-2px_0_var(--primary)]">{l}</button>
+            ))}
+          </div>
         </div>
       </div>
     </header>
@@ -84,10 +87,10 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     </main>
     <footer class="border-t border-border text-sm text-muted-foreground">
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
-        <p>Data freshness and build information: <a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}status.html`}>Site status</a></p>
-        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}api/v1/index.json`}>JSON API</a></p>
-        <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>
-        <p><ExternalLink class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</ExternalLink></p>
+        <p>Data freshness and build information: <a class="inline-block py-0.5 link" href={`${r}status.html`}>Site status</a></p>
+        <p><a class="inline-block py-0.5 link" href={`${r}api/v1/index.json`}>JSON API</a></p>
+        <p><a class="inline-block py-0.5 link" href={`${r}docs/`}>Docs</a></p>
+        <p><ExternalLink class="inline-block py-0.5 link" href="https://github.com/alire-project/alire">Alire on GitHub</ExternalLink></p>
       </div>
     </footer>{PREVIEW && (
       <div class="palette-preview">

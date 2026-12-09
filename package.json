@@ -20,6 +20,7 @@
     "audit:lighthouse": "node scripts/lighthouse.mjs",
     "audit:lighthouse:install": "node scripts/lighthouse.mjs --install",
     "gen:shiki-css": "node scripts/gen-shiki-css.mts",
+    "gen:palette-css": "node scripts/gen-palette-css.mjs",
     "lint:dist": "node tools/lint-dist.mjs dist public src",
     "test:gates": "npm run test:unit && npm run test:legacy && npm run lint:dist && npm run test:determinism && npm run test:incremental && npm run test:e2e"
   },

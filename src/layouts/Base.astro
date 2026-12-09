@@ -20,6 +20,9 @@ const nav = [
   { href: `${r}tags.html`, label: 'Tags', key: '/tags' },
 ];
 const path = Astro.url.pathname.replace(/\.html$/, '');
+// PREVIEW ONLY (build env PUBLIC_PALETTE_PREVIEW=1, src/integrations/palette-preview.mjs): palette switcher. Off: nothing is emitted.
+const PREVIEW = import.meta.env.PUBLIC_PALETTE_PREVIEW === '1';
+const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p2', 'P2 Mono + Ultramarine'], ['p3', 'P3 Warm Editorial'], ['p0a', 'P0 + a11y fixes']];
 ---
 <!doctype html>
 <html lang="en" data-theme="light">
@@ -34,7 +37,7 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
     <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />
-    <script is:inline src={`${r}assets/site.js`} defer></script>
+    <script is:inline src={`${r}assets/site.js`} defer></script>{PREVIEW && <link rel="stylesheet" href={`${r}assets/palettes.css`} />}{PREVIEW && <script is:inline src={`${r}assets/palette-preview.js`}></script>}
   </head>
   <body class="bg-background text-foreground antialiased">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -80,6 +83,13 @@ const path = Astro.url.pathname.replace(/\.html$/, '');
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}docs/`}>Docs</a></p>
         <p><a class="inline-block py-0.5 underline hover:underline hover:decoration-primary hover:decoration-2" href="https://github.com/alire-project/alire">Alire on GitHub</a></p>
       </div>
-    </footer>
+    </footer>{PREVIEW && (
+      <div class="palette-preview">
+        <label for="palette-select">Palette (preview)</label>
+        <select id="palette-select" data-palette-select>
+          {PALETTES.map(([v, l]) => <option value={v}>{l}</option>)}
+        </select>
+      </div>
+    )}
   </body>
 </html>

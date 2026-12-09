@@ -137,15 +137,16 @@ jobs:
       # Same unique-per-run key scheme. A missing or evicted cache only means a full render; the cache drops itself when the Astro
       # config or package-lock.json changes, and templates are in each route's hash. To force a full render: "Run workflow" with
       # the cache deleted (Actions, Caches, the astro-* entries) or see RUNBOOK 7d.
-      # The key carries the cache format version (v1 = with the .alire-astro-cache marker and the sha256 manifest of
-      # scripts/astro-cache.mjs). Bump it with any change to that format, so an older entry is never restored (astro-cache.mjs
-      # would refuse an unmarked one and fail the build).
+      # The key carries the cache format version (v2 = with the .alire-astro-cache marker and the sha256 manifest of
+      # scripts/astro-cache.mjs recording the palette-preview flag; v1 had no flag, so a v1 entry may hold preview pages in the
+      # unflagged directory). Bump it with any change to that format, so an older entry is never restored (astro-cache.mjs
+      # would refuse an unmarked one and fail the build, and discards a manifest without the flag).
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.ALIRE_CACHE_ROOT }}/astro
-          key: astro-v1-${{ github.run_id }}
+          key: astro-v2-${{ github.run_id }}
           restore-keys: |
-            astro-v1-
+            astro-v2-
       # alr for `alr settings --builtins-doc` (the built-in settings of the settings reference). Pinned release, sha256-verified.
       # Download failure (exit 3): an upstream outage, so degrade, don't fail (S6): no ALR_BIN, sync-docs.sh records
       # `skipped-alr-not-found` and the `docs` degraded issue is the alert. Checksum mismatch or a bad zip (exit 1, possible

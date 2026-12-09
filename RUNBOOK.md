@@ -210,7 +210,7 @@ policy alone is enforced.
 
 ## 7d. Incremental build (D-J44)
 
-Incremental build: the `build` job restores the Astro cache (`../.cache/astro`, its own `actions/cache` entry `astro-v1-<run id>`, `v1` being the cache format version), so
+Incremental build: the `build` job restores the Astro cache (`../.cache/astro`, its own `actions/cache` entry `astro-v2-<run id>`, `v2` being the cache format version: its manifest records the palette-preview flag), so
 crate, release, tag, list and docs pages whose inputs did not change are copied from the previous build instead of rendered (the
 `npm run build` log marks them `(restored)`). Templates, CSS, the Astro config and `package-lock.json` invalidate it on their own; no
 page but `/status.html` (never cached) carries the build or index sync time (D-J45: the footer only links to it). If a page looks stale anyway: delete the `astro-*` entries
@@ -237,9 +237,9 @@ is excluded from the route hash like the generated data: it must stay a bare glo
 
 Cache size (measured): the Astro cache is about 124 MB raw, about 10 MB compressed in `actions/cache`; the external inputs cache is
 about 18 MB raw. At 8 runs a day this stays far below the 10 GB repository quota for weeks, and GitHub evicts the least recently
-accessed entries first (and drops entries unused for 7 days). Every run restores the newest entry of each prefix (`astro-v1-`,
+accessed entries first (and drops entries unused for 7 days). Every run restores the newest entry of each prefix (`astro-v2-`,
 `external-`), so eviction only ever drops stale entries. To purge: Actions, Caches (delete the entries), or
-`gh cache list --key astro-v1-` then `gh cache delete <key>` (`gh cache delete --all` drops every cache of the repository).
+`gh cache list --key astro-v2-` then `gh cache delete <key>` (`gh cache delete --all` drops every cache of the repository).
 
 ## 8. Reference
 

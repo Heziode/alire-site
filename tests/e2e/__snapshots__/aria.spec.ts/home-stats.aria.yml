@@ -22,4 +22,4 @@
     - code: /[0-9a-f]{7}/
     - text: /\), computed when this site was built\. The SPARK figures count crates whose manifest carries the/
     - code: spark
-    - text: /tag: a declaration by its maintainers, not a proof\./
+    - text: "/tag: a declaration by its maintainers, not a proof\\./"

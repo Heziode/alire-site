@@ -29,7 +29,7 @@ test('release page with results: matrix GNAT x OS/distro, dated cells, recent / 
   await expect(mention).toContainText('unsigned, published by crate-CI');
   await expect(mention).toContainText('environment problem');
   await expect(mention.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
-  await expect(mention.locator('time')).toHaveText(/^2 days ago \(\d{4}-\d{2}-\d{2}\)$/); // D-J33 (was the absolute date); the exact day follows (owner decision 1); the absolute stays in the title
+  await expect(mention.locator('time')).toHaveText('2 days ago'); // D-J33 (was the absolute date); the exact day is a sibling of <time> (owner decision 1); the absolute stays in the title
   await expect(mention.locator('time')).toHaveAttribute('title', '2026-01-05 00:00:00 UTC');
   const table = section.getByRole('table', { name: new RegExp(`Crate-CI results for ${fx.recent.name} ${fx.recent.version}`) });
   await expect(table).toBeVisible();

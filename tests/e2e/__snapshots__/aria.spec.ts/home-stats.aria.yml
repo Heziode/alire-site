@@ -3,7 +3,7 @@
     - listitem: /\d[\d,.]*[KMBT]?\+? crates/
     - listitem: /\d[\d,.]*[KMBT]?\+? releases/
     - listitem:
-      - link /\d+(\.\d)?% of crates tagged #spark \(\d[\d,]*\)/:
+      - link /\d+(\.\d)?% of crates tagged [#]spark \(\d[\d,]*\)/:
         - /url: ./search.html?q=%23spark
     - listitem:
       - link /\d[\d,.]*[KMBT]?\+? Embedded crates/:

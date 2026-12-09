@@ -6,6 +6,7 @@ import CrateSearch from '../components/search/CrateSearch.svelte';
 import StaticList from '../components/crates/StaticList.astro';
 import index from '../generated/index.json';
 import { rootPrefix } from '../lib/paths';
+import { PAGE_SIZE } from '../lib/pagination';
 
 const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 const r = rootPrefix(Astro.url.pathname);
@@ -29,7 +30,7 @@ const code = 'font-mono';
   </details>
   <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./search.html" facets />
   <noscript>
-    <p class="border-border bg-card mb-4 rounded-md border p-4">Searching and filtering need JavaScript. Without it, browse <a class="underline" href={`${r}crates.html`}>the full crate list</a> (the first page is below) or the <a class="underline" href={`${r}tags.html`}>tag pages</a>, one static list of crates per tag.</p>
+    <p class="border-border bg-card mb-4 rounded-md border p-4">Searching and filtering need JavaScript. Without it, browse <a class="underline" href={`${r}crates.html`}>the full crate list</a> (the first 50 are below) or the <a class="underline" href={`${r}tags.html`}>tag pages</a>, one static list of crates per tag.</p>
   </noscript>
-  <StaticList id="crates-static" crates={crates} page={1} rel="./" />
+  <StaticList id="crates-static" crates={crates} rel="./" limit={PAGE_SIZE} />
 </Base>

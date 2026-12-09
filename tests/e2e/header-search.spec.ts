@@ -34,9 +34,9 @@ const WITH_ISLAND = [
 ];
 // Pages whose main content IS a search box: no second box in the header (showHeaderSearch={false}).
 const SEARCH_PAGES = [
-  { name: 'search page', path: 'search.html' },
-  { name: 'crates page', path: 'crates.html' },
-];
+  { name: 'search page', path: 'search.html', role: 'combobox' },
+  { name: 'crates page', path: 'crates.html', role: 'searchbox' }, // no suggestion dropdown there: the list below is the result
+] as const;
 
 const plain = (page: Page) => page.locator('header form[role="search"]');
 const headerBox = (page: Page) => page.locator('header').getByRole('combobox', { name: 'Search crates (header)' });
@@ -140,7 +140,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
       if (trigger === 'focus') await input.focus();
       else if (trigger === 'pointerdown') await input.click();
       else {
-        await page.locator('header a[href$="tags.html"]').focus();
+        await page.locator('header nav li:last-child a').focus(); // the last menu link, right before the box
         await page.keyboard.press('Tab'); // Tab moves focus to the box; the keydown happens on the previous element, focusin on the form
         await expect(input).toBeFocused();
       }
@@ -286,10 +286,10 @@ for (const p of WITH_ISLAND) {
 for (const p of SEARCH_PAGES) {
   test(`H5: the ${p.name} shows one search box (its own), none in the header`, async ({ page }) => {
     await page.goto(FIX + p.path, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('combobox', { name: 'Search crates', exact: true })).toBeVisible();
+    await expect(page.getByRole(p.role, { name: 'Search crates', exact: true })).toBeVisible();
     await expect(page.locator('header form[role="search"]')).toHaveCount(0);
     await expect(page.locator('header [data-site-search]')).toHaveCount(0);
-    await expect(page.locator('input[role="combobox"]')).toHaveCount(1);
+    await expect(page.locator(`input[role="${p.role}"]`)).toHaveCount(1);
   });
 }
 

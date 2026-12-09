@@ -8,7 +8,7 @@
 // as the directory of the per-release pages (<version>.html): the stub then only adds its index.html there, and an
 // existing index.html (or a non-directory) is a collision.
 import { existsSync, statSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,6 +49,14 @@ export function legacyStubHtml(s) {
   return redirectHtml(s.to, s.title, s.label);
 }
 
+/**
+ * The crate list used to be paginated (crates.html = page 1, crates/page-N.html = the rest, 50 per page); it is now ONE page.
+ * Old page-N URLs (bookmarks, search engines) get a meta-refresh stub to the full list instead of a 404. The page count comes from the
+ * crate count of the build (api/v1/index.json); pages beyond it never existed.
+ */
+export const OLD_PAGE_SIZE = 50;
+export const oldPageStubHtml = () => redirectHtml('../crates.html', 'The crate list moved - Alire', 'the full crate list');
+
 /** Crate names are [a-z0-9_]+ (RC:159); anything else is never turned into a path. */
 const NAME = /^[a-z0-9_]+$/;
 
@@ -62,10 +70,18 @@ export async function writeStubs(dist) {
     await writeFile(target, legacyStubHtml(s));
     written.push(s.file);
   }
+  const indexFile = join(dist, 'api/v1/index.json');
+  const crateCount = existsSync(indexFile) ? (JSON.parse(await readFile(indexFile, 'utf8')).crates?.length ?? 0) : 0;
+  for (let n = 2; n <= Math.ceil(crateCount / OLD_PAGE_SIZE); n++) {
+    const file = `page-${n}.html`;
+    if (existsSync(join(dir, file))) { collisions.push(`crates/${file}`); continue; }
+    await writeFile(join(dir, file), oldPageStubHtml());
+    written.push(`crates/${file}`);
+  }
   for (const f of (await readdir(dir)).sort()) {
     if (!f.endsWith('.html')) continue;
     const name = f.slice(0, -5);
-    if (!NAME.test(name)) continue; // e.g. page-2.html (pagination) has no stub
+    if (!NAME.test(name)) continue; // e.g. page-2.html (the old pagination stubs above) has no extension-less stub
     const target = join(dir, name);
     if (existsSync(target) && (!statSync(target).isDirectory() || existsSync(join(target, 'index.html')))) { collisions.push(name); continue; }
     await mkdir(target, { recursive: true });

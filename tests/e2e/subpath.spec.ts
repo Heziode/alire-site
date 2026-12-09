@@ -28,7 +28,7 @@ for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROO
       const w = watch(page, base);
       const expected = await sparkEmbeddedCount(page, base);
       expect(expected).toBeGreaterThan(0);
-      await page.goto(base + 'crates.html');
+      await page.goto(base + 'search.html'); // the crate list (crates.html) has no suggestion dropdown
       const box = await hydrated(page);
       await box.fill('hal');
       await expect(page.getByRole('option', { name: /^hal\b/ }).first()).toBeVisible();
@@ -48,7 +48,7 @@ test('meta CSP alone (no CSP header): page loads and hydrates with no CSP violat
   const w = watch(page, SUB);
   const violations: string[] = [];
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text().slice(0, 300)); });
-  const res = await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
+  const res = await page.goto(SUB + 'search.html', { waitUntil: 'networkidle' });
   expect(res?.headers()['content-security-policy']).toBeUndefined();
   expect(res?.headers()['content-security-policy-report-only']).toBeUndefined();
   const meta = await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content');

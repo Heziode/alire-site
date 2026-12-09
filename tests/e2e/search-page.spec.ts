@@ -146,7 +146,7 @@ test('legacy /crates.html?q= links keep working, and understand the extended gra
   await expect(facets(page)).toHaveCount(0); // facets live on the search page only
   await page.goto(SUB + 'crates.html?s=hal');
   await hydrated(page);
-  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('hal');
+  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('hal'); // the crate list box is a plain searchbox
   await page.goto(SUB + 'crates.html?q=depends%3Ahal');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.dependsHal));

@@ -18,7 +18,7 @@ test('hal facts aside', async ({ page }) => {
 });
 
 test('search combobox with open listbox', async ({ page }) => {
-  await page.goto(FIX + 'crates.html'); // fixture site: the suggestions come from the synthetic zzqa_* crates
+  await page.goto(FIX + 'search.html'); // fixture site: the suggestions come from the synthetic zzqa_* crates
   const box = await hydrated(page);
   await expect(box).toMatchAriaSnapshot({ name: 'combobox-closed.aria.yml' });
   await box.fill(SEARCH_PREFIX);

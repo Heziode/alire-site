@@ -3,7 +3,7 @@ import { SUB, hydrated, watch } from './helpers';
 
 test('keyboard-only search walk: / -> type -> ArrowDown x2 -> Enter lands on a spark+embedded crate', async ({ page }) => {
   const w = watch(page, SUB);
-  await page.goto(SUB + 'crates.html');
+  await page.goto(SUB + 'search.html');
   const box = await hydrated(page);
   await page.keyboard.press('/');
   await expect(box).toBeFocused();

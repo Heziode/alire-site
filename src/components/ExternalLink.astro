@@ -1,9 +1,13 @@
 ---
 // A link to another origin (owner feedback 2026-12-09 #2, src/lib/external-link.ts): target="_blank", rel "noopener noreferrer nofollow"
 // (`ugc` adds the user-content token for a URL taken from a manifest), and a visually hidden "(opens in a new tab)" after the content.
-// Any other attribute (class, data-*) is passed through. Internal links stay plain <a>.
-import { EXTERNAL_REL, NEW_TAB_HINT, USER_REL } from '../lib/external-link';
+// Any other attribute (class, data-*) is passed through. Internal links (relative, or absolute to the site's own SITE_URL origin: the
+// same isExternalHref + siteOrigin as the README renderer) stay a plain <a>.
+import { EXTERNAL_REL, NEW_TAB_HINT, USER_REL, isExternalHref, siteOrigin } from '../lib/external-link';
 interface Props { href: string; class?: string; ugc?: boolean; [attr: string]: unknown }
 const { href, class: cls, ugc = false, ...rest } = Astro.props;
+const external = isExternalHref(href, siteOrigin(process.env.SITE_URL));
 ---
-<a href={href} class={cls} target="_blank" rel={ugc ? USER_REL : EXTERNAL_REL} {...rest}><slot /><span class="sr-only" data-new-tab-hint>{NEW_TAB_HINT}</span></a>
+{external
+  ? <a href={href} class={cls} target="_blank" rel={ugc ? USER_REL : EXTERNAL_REL} {...rest}><slot /><span class="sr-only" data-new-tab-hint>{NEW_TAB_HINT}</span></a>
+  : <a href={href} class={cls} {...rest}><slot /></a>}

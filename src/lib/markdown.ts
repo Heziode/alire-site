@@ -14,8 +14,7 @@ import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { obfuscateEmails } from '../../scripts/lib/docs.mts';
 import { README_BADGE_HOSTS, isImageHostAllowed } from './readme-forges.ts';
-import { NEW_TAB_HINT, USER_REL_TOKENS, isExternalHref } from './external-link.ts';
-import { siteBase } from './badges.ts';
+import { NEW_TAB_HINT, USER_REL_TOKENS, isExternalHref, siteOrigin as siteOriginOf } from './external-link.ts';
 import { highlightCode, normalizeLanguageClass } from './highlight.ts';
 
 export function rawHtmlAsText() {
@@ -232,8 +231,7 @@ function readmeImages(base: string | null, imageBase: string | null) {
  * In-page #fragments and absolute links to the site's own origin (SITE_URL) stay in the tab. The author's own `target` never survives
  * the sanitizer: this one is ours. */
 function externalLinks() {
-  const base = siteBase(process.env.SITE_URL);
-  const siteOrigin = base === null ? null : new URL(base).origin;
+  const siteOrigin = siteOriginOf(process.env.SITE_URL);
   return (tree: any) => {
     visit(tree, 'element', (node: any) => {
       if (node.tagName !== 'a' || typeof node.properties?.href !== 'string' || !isExternalHref(node.properties.href, siteOrigin)) return;

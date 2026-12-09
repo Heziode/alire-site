@@ -1,6 +1,7 @@
 // Links to another origin (owner feedback 2026-12-09 #2): every one opens in a new tab, passes neither the opener nor the referrer,
 // is never vouched for (nofollow), and says it opens a new tab to assistive technology (a visually hidden hint). ONE definition, used by
 // the template component (src/components/ExternalLink.astro) and by the README / long-description renderer (src/lib/markdown.ts).
+import { siteBase } from './badges.ts';
 
 /** rel of a link the site itself writes (GitHub, the alr releases, ...). */
 export const EXTERNAL_REL = 'noopener noreferrer nofollow';
@@ -25,4 +26,11 @@ export const isExternalHref = (href: string, siteOrigin: string | null = null): 
   } catch {
     return true;
   }
+};
+
+/** The site's own origin from SITE_URL (pass process.env.SITE_URL; validated by siteBase, src/lib/badges.ts), null when unset: the ONE
+ * source of isExternalHref's `siteOrigin` for ExternalLink.astro and markdown.ts. */
+export const siteOrigin = (raw: string | undefined): string | null => {
+  const base = siteBase(raw);
+  return base === null ? null : new URL(base).origin;
 };

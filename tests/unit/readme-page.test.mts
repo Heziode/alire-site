@@ -98,6 +98,25 @@ test('badges: SITE_URL unset -> links only; set -> two images and the snippet', 
   } finally { if (saved === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved; }
 });
 
+// R2-1: ExternalLink (FactsCard's manifest links) decides with isExternalHref + the SITE_URL origin, like the README renderer.
+test('FactsCard: a manifest website on the site origin stays a plain link; the other-origin repository opens a new tab', async () => {
+  const saved = process.env.SITE_URL;
+  const SAME = 'https://example.github.io/alire/crates/other.html';
+  const anchor = (html: string, href: string) => new RegExp(`<a href="${href.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"[^>]*>[\\s\\S]*?</a>`).exec(html)?.[0] ?? '';
+  try {
+    process.env.SITE_URL = 'https://example.github.io/alire/';
+    const html = plain(await page(crate({ website: SAME, website_href: SAME }), null));
+    const site = anchor(html, SAME);
+    assert.ok(site.includes('data-user-link'), `website link rendered: ${site}`);
+    assert.ok(!site.includes('target=') && !site.includes('rel=') && !site.includes('data-new-tab-hint'), site);
+    const repo = anchor(html, `${REPO}/tree/${COMMIT}`);
+    assert.ok(repo.includes('target="_blank"') && repo.includes('data-new-tab-hint') && repo.includes('noopener'), repo);
+    delete process.env.SITE_URL;
+    const off = anchor(plain(await page(crate({ website: SAME, website_href: SAME }), null)), SAME);
+    assert.ok(off.includes('target="_blank"') && off.includes('data-new-tab-hint'), `no SITE_URL: every absolute URL is external: ${off}`);
+  } finally { if (saved === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved; }
+});
+
 test('chain 2: no README -> the long description under "About"; the link stays', async () => {
   const s = section(await page(crate({ long_description: LONG }), null));
   assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);

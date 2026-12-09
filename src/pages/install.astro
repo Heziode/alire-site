@@ -12,7 +12,7 @@ const data = install as {
   status: 'ok' | 'cached' | 'unavailable'; as_of: string | null;
   releases: { version: string; tag: string; published_at: string; assets: { name: string; url: string; kind: string; size: number | null; sha256: string | null }[] }[];
 };
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const link = 'link';
 const mb = (n: number | null) => (n === null ? '' : `${(n / 1048576).toFixed(1)} MiB`);
 const [latest, ...older] = data.releases;
 ---
@@ -27,8 +27,8 @@ const [latest, ...older] = data.releases;
       {[latest, ...older].map((rel, i) => (
         <section class="mb-8" aria-labelledby={`rel-${i}`}>
           <h2 id={`rel-${i}`} class="mb-2 text-xl font-bold">alr {rel.version}{i === 0 ? ' (latest)' : ''}</h2>
-          <p class="mb-2 text-sm text-muted-foreground">Published <Time iso={rel.published_at} /></p>
-          <div class="overflow-x-auto">
+          {i > 0 && <p class="mb-2 text-sm text-muted-foreground">Published <Time iso={rel.published_at} /></p>}
+          <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label={`Downloads for alr ${rel.version}`}>
             <table class="w-full text-left text-sm">
               <caption class="sr-only">Downloads for alr {rel.version}</caption>
               <thead><tr class="border-b border-border"><th scope="col" class="py-2 pr-4">Platform</th><th scope="col" class="py-2 pr-4">File</th><th scope="col" class="py-2 pr-4">Size</th><th scope="col" class="py-2">SHA-256</th></tr></thead>
@@ -37,8 +37,10 @@ const [latest, ...older] = data.releases;
                   <tr class="border-b border-border align-top">
                     <th scope="row" class="py-2 pr-4 text-left font-normal">{a.kind}</th>
                     <td class="py-2 pr-4"><a class={link} href={a.url}>{a.name}</a></td>
-                    <td class="py-2 pr-4">{mb(a.size)}</td>
-                    <td class="whitespace-nowrap py-2">{a.sha256 ? <code class="text-xs">{a.sha256}</code> : <span class="text-muted-foreground">not published</span>}</td>
+                    <td class="whitespace-nowrap py-2 pr-4">{mb(a.size)}</td>
+                    <td class="whitespace-nowrap py-2">{a.sha256
+                      ? <><code class="inline-block max-w-[14ch] truncate align-middle font-mono text-xs" title={a.sha256}>{a.sha256}</code><button type="button" hidden data-copy={a.sha256} class="ml-2 min-h-6 rounded border border-border px-2 py-0.5 text-xs hover:border-primary">Copy<span class="sr-only"> SHA-256 of {a.name}</span></button></>
+                      : <span class="text-muted-foreground">not published</span>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -217,3 +217,27 @@ test('verify: a manifest without the flag (format version 1, before the flag was
     discarded(dir);
   }
 });
+
+// R3-1: SITE_URL decides the badges and which absolute links are external on every page, and is in no page cacheKey: it is part of
+// the cache identity like the palette-preview flag.
+test('verify: the manifest records SITE_URL; a cache sealed with another SITE_URL (or set vs unset) is discarded', (t) => {
+  const A = 'https://a.example/alire/';
+  const B = 'https://b.example/';
+  for (const [sealed, now] of [[A, B], [null, A], [A, null]] as const) {
+    const { root, dir } = setup(t);
+    sealCache(dir, root, false, sealed);
+    assert.equal(JSON.parse(readFileSync(join(dir, MANIFEST), 'utf8')).site, sealed);
+    assert.equal(verifyCache(dir, root, false, sealed), null);
+    assert.ok(existsSync(join(dir, 'dist/crates/a.html')));
+    assert.match(verifyCache(dir, root, false, now) ?? '', /SITE_URL/);
+    discarded(dir);
+  }
+});
+
+test('verify: a manifest without SITE_URL (format version 2, before it was in the cache identity) is discarded', (t) => {
+  const { root, dir } = setup(t);
+  const { files } = JSON.parse(readFileSync(join(dir, MANIFEST), 'utf8'));
+  writeFileSync(join(dir, MANIFEST), JSON.stringify({ version: 2, preview: false, files }) + '\n'); // intact files, old format
+  assert.match(verifyCache(dir, root, false, null) ?? '', /no SITE_URL/);
+  discarded(dir);
+});

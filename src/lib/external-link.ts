@@ -12,5 +12,17 @@ export const NEW_TAB_HINT = ' (opens in a new tab)';
 /** Marker attribute of the hint element, so text extractors (src/lib/sections.ts) can leave it out. */
 export const NEW_TAB_HINT_ATTR = 'data-new-tab-hint';
 
-/** An absolute http(s) URL: the only hrefs that get the new-tab treatment (in-page #fragments, relative site paths and mailto: do not). */
-export const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href);
+/**
+ * A link to ANOTHER origin gets the new-tab treatment: an absolute http(s) URL or a protocol-relative one (//host/...), unless its origin
+ * is `siteOrigin` (the site's own origin, from SITE_URL: a README link to the registry itself stays in the tab). In-page #fragments,
+ * relative site paths and mailto: are internal. A URL that does not parse counts as external (the conservative side).
+ */
+export const isExternalHref = (href: string, siteOrigin: string | null = null): boolean => {
+  if (!/^(https?:)?\/\//i.test(href)) return false;
+  if (siteOrigin === null) return true;
+  try {
+    return new URL(href, siteOrigin).origin !== siteOrigin;
+  } catch {
+    return true;
+  }
+};

@@ -3,8 +3,6 @@
 // Content = this release's manifest + previous/next/latest and the diff vs the previous version, all as of the build
 // (src/generated/releases.json). The URL is permanent; the page is rebuilt with the site and cached like any other page.
 import Breadcrumb from '../../../components/Breadcrumb.astro';
-import { rawReadmeHref } from '../../../lib/readme-raw';
-import readmeMd from '../../../generated/readme-md.json';
 import Time from '../../../components/Time.astro';
 import Base from '../../../layouts/Base.astro';
 import Parts from '../../../components/crate/Parts.astro';
@@ -18,28 +16,25 @@ import { chipHref, tagPageSet } from '../../../lib/tags';
 import { releaseDate } from '../../../lib/dates';
 import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
-import Readme from '../../../components/crate/Readme.astro';
-import { pinnedReadme } from '../../../lib/readme';
-import { README_DIR, readmeFiles } from '../../../lib/readme-files';
 import { pageKey } from '../../../lib/page-key';
 
 // cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
-// generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot, the pinned README and its raw copy.
-export async function getStaticPaths() {
+// generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot. The README is NOT on this page
+// (owner feedback 2026-12-09 #8: the crate-CI "Matrix" link lands here, and the page shows only this release's own data; the README
+// is the crate page's README tab, and the pinned source is linked below).
+export function getStaticPaths() {
   const known = new Set((crates as any[]).map((c) => c.name));
   const pages = tagPageSet(crates as any[]);
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-  return Promise.all((releases as any[]).map(async (r) => {
-    const readme = await pinnedReadme(readmeFiles, README_DIR, r.crate, r.origin?.commit);
+  return (releases as any[]).map((r) => {
     const cacheKey = pageKey({
       release: r,
       deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
       tags: r.tags.map((t: string) => chipHref('', t, pages)),
       ci: [ci.snapshot_at, ci.crates[r.crate]?.[r.version] ?? null, Boolean(ci.crates[r.crate])],
-      readme, rawReadme: readme ? rawReadmeHref('', readmeMd as Record<string, string[]>, r.crate, readme.commit) : null,
     });
     return { params: { name: r.crate, version: r.version }, props: { release: r }, cacheKey };
-  }));
+  });
 }
 
 const USER_REL = 'nofollow ugc noopener noreferrer';
@@ -58,9 +53,6 @@ const condText = (c?: { on: string; is: string }[]) =>(c && c.length ? c.map((x)
 const date = releaseDate(rel.date);
 const origin = rel.origin;
 const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-// README of THIS release's pinned commit, when the data step holds one (otherwise nothing is added to the page).
-const readme = await pinnedReadme(readmeFiles, README_DIR, rel.crate, origin?.commit);
-const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, rel.crate, readme.commit) : null;
 const title = `${rel.crate} ${rel.version} — Alire`;
 const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
@@ -109,13 +101,6 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
               ? <a class={LINK} data-user-link rel={USER_REL} href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></a>
               : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
           </p>
-        </section>
-      )}
-
-      {readme && (
-        <section aria-labelledby="readme" class="mb-8">
-          <h2 id="readme" class="mb-2 text-lg font-bold">README</h2>
-          <Readme entry={readme} rawHref={rawHref} />
         </section>
       )}
 

@@ -19,3 +19,12 @@ test('#1 no blank band under the header: the tabs start right under the meta lin
     }
   }
 });
+
+test('#8 the crate-CI matrix page (the aside "Matrix" link) shows only its own data: header, the matrix, no README', async ({ page }) => {
+  await page.goto(`${SUB}crates/powerjoular.html`);
+  await page.locator('[data-ci-link]').click();
+  await expect(page).toHaveURL(/\/crates\/powerjoular\/[^/]+\.html#ci$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('powerjoular');
+  await expect(page.locator('#ci')).toBeVisible();
+  await expect(page.locator('[data-readme], [data-readme-frame], [data-long-frame], #readme, .prose-author')).toHaveCount(0);
+});

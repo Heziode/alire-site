@@ -183,13 +183,13 @@ test('benign README, aria snapshot of the README region', async ({ page }) => {
   `);
 });
 
-test('the release page of the same release shows the same README', async ({ page }) => {
+test('owner feedback #8: the release page (where the crate-CI "Matrix" link lands) shows its own data only, never the README', async ({ page }) => {
   const c = byLabel('benign');
   const res = await page.goto(releaseUrl(c));
   expect(res!.status()).toBe(200);
-  await expect(page.locator('[data-readme]')).toHaveCount(1);
-  await expect(page.locator('[data-readme] [data-readme-frame]')).toContainText('not checked by Alire');
-  await expect(page.locator('[data-readme]').getByRole('heading', { level: 3, name: 'Fixture Project' })).toBeVisible();
+  await expect(page.locator('#ci')).toHaveCount(1);
+  await expect(page.locator('[data-readme], [data-readme-frame], #readme')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Fixture Project' })).toHaveCount(0);
 });
 
 for (const scheme of ['light', 'dark'] as const) {

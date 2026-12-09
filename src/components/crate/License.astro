@@ -6,7 +6,7 @@ import ExternalLink from '../ExternalLink.astro';
 import { licenseTokens } from '../../lib/license';
 interface Props { entries: string[] }
 const entries = Astro.props.entries.map((e) => ({ e, tokens: licenseTokens(e) }));
-const link = 'text-primary underline-offset-2 hover:underline';
+const link = 'link text-primary';
 ---
 {entries.map(({ e, tokens }, i) => (<>
   {i > 0 && ', '}

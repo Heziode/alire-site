@@ -11,7 +11,7 @@ export function getStaticPaths() { return subTabPaths('dependencies'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
 const condText = (x?: { on: string; is: string }[]) => (x && x.length ? x.map((y) => `${y.on} = ${y.is}`).join(' and ') : null);
 const PROVIDERS_SHOWN = 6;

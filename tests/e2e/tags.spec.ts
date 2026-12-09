@@ -110,6 +110,36 @@ test.describe('tags.html rare tags and filter (with JS)', () => {
     await expect(fold.locator('summary')).toContainText(/^Rare tags \(1 crate\) — \d+$/);
   });
 
+  test('filter: the "Rare tags" count follows the visible matches and goes back when cleared', async ({ page }) => {
+    test.skip(rare === undefined, 'the index holds no tag with a single crate');
+    await page.goto(`${SUB}tags.html`);
+    const fold = page.locator(`#tags-${/^[a-z]/.test(rare!.value) ? rare!.value[0] : '0-9'} details`);
+    const total = Number(await fold.locator('summary [data-n]').getAttribute('data-n'));
+    await page.getByRole('searchbox', { name: 'Filter tags' }).fill(rare!.value);
+    const shown = await fold.locator('li:not([hidden])').count();
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThanOrEqual(total);
+    await expect(fold.locator('summary')).toHaveText(`Rare tags (1 crate) — ${shown}`);
+    await page.getByRole('searchbox', { name: 'Filter tags' }).fill('');
+    await expect(fold.locator('summary')).toHaveText(`Rare tags (1 crate) — ${total}`);
+  });
+
+  test('filter: an entry rendered without a link (address-bearing tags) is matched on its visible text, not hidden by every query', async ({ page }) => {
+    // no such tag in the live index: the served HTML turns the sample tag's links into plain spans, as the template does for one
+    await page.route('**/tags.html', async (route) => {
+      const res = await route.fetch();
+      const re = new RegExp(`<li><a href="[^"]*tags/${sample.value}\\.html">(.*?)</a></li>`, 'g');
+      await route.fulfill({ response: res, body: (await res.text()).replace(re, '<li><span class="font-mono text-sm">$1</span></li>') });
+    });
+    await page.goto(`${SUB}tags.html`);
+    await expect(page.locator(`${LETTER} li span.font-mono`)).toHaveCount(1);
+    const box = page.getByRole('searchbox', { name: 'Filter tags' });
+    await box.fill(sample.value);
+    await expect(page.locator(`${LETTER} li span.font-mono`)).toBeVisible();
+    await box.fill('zzqqxx');
+    await expect(page.locator(`${LETTER} li span.font-mono`)).toBeHidden();
+  });
+
   test('filter "sp" keeps the matching tags, hides the others, opens the rare folds that match, then restores', async ({ page }) => {
     const w = watch(page, SUB);
     await page.goto(`${SUB}tags.html`);

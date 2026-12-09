@@ -12,11 +12,16 @@
   var strip = document.getElementById('tags-az');
   if (!root || !box || !input || !status || !empty) return;
   var total = Number(status.getAttribute('data-total'));
-  var entries = [].slice.call(root.querySelectorAll('section[data-group] li')).map(function (li) {
-    var a = li.querySelector('a');
-    // the label is the link's first text node; an address-bearing tag is no link: it has no label here, so no filter matches it
-    return { li: li, tag: a && a.firstChild ? String(a.firstChild.nodeValue).trim().toLowerCase() : null };
-  });
+  // The label of an entry is the text nodes directly under its link or span (Parts output): an address, only ever a
+  // button, is never part of it, so an address-bearing tag matches on its visible text and nothing else.
+  function labelOf(li) {
+    var host = li.firstElementChild;
+    if (!host) return '';
+    var t = '';
+    for (var n = host.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) t += n.nodeValue;
+    return t.trim().toLowerCase();
+  }
+  var entries = [].slice.call(root.querySelectorAll('section[data-group] li')).map(function (li) { return { li: li, tag: labelOf(li) }; });
   var groups = [].slice.call(root.querySelectorAll('section[data-group]'));
   var folds = [].slice.call(root.querySelectorAll('details'));
   var opened = [];
@@ -25,10 +30,12 @@
 
   function apply() {
     var q = input.value.trim().toLowerCase();
-    entries.forEach(function (e) { e.li.hidden = q !== '' && (e.tag === null || e.tag.indexOf(q) === -1); });
+    entries.forEach(function (e) { e.li.hidden = q !== '' && (e.tag.indexOf(q) === -1); });
     folds.forEach(function (d) {
       var hit = q !== '' && anyShown(d);
       d.hidden = q !== '' && !hit;
+      var c = d.querySelector('[data-n]');
+      if (c) c.textContent = q === '' ? c.getAttribute('data-n') : String(d.querySelectorAll('li:not([hidden])').length);
       var i = opened.indexOf(d);
       if (hit && !d.open) { d.open = true; opened.push(d); }
       else if (!hit && i !== -1) { d.open = false; opened.splice(i, 1); }

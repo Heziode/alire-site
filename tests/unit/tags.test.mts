@@ -202,3 +202,19 @@ test('/tags.html items: an unpaged tag links to the search; one holding an addre
   assert.match(html, /data-email-obf=/, 'the address stays revealable');
   assert.ok(!/<a [^>]*href="[^"]*%40/.test(html), 'no link carries the encoded address');
 });
+
+test('browseTags: popular by count, letter sections without empty letters, rare tags apart, non-letters under 0-9', async () => {
+  const { browseTags, POPULAR_MIN, RARE_MAX } = await import('../../src/lib/tags.ts');
+  const it = (label: string, n: number) => ({ label, n, href: `t/${label}` });
+  const items = [it('b', 1), it('ada', 21), it('abc', 1), it('a1', 2), it('2d', 3), it('zed', POPULAR_MIN), it('Ada2', 1), it('-x', 1)];
+  const b = browseTags(items);
+  assert.equal(b.total, items.length);
+  assert.deepEqual(b.popular.map((i) => i.label), ['ada', 'zed']);
+  assert.deepEqual(b.sections.map((s) => s.key), ['a', 'b', 'z', '0-9'], 'letters in order, 0-9 last, no empty letter');
+  const a = b.sections[0]!;
+  assert.deepEqual(a.common.map((i) => i.label), ['a1', 'ada']);
+  assert.deepEqual(a.rare.map((i) => i.label), ['Ada2', 'abc']);
+  assert.ok(a.rare.every((i) => i.n <= RARE_MAX) && a.common.every((i) => i.n > RARE_MAX));
+  assert.deepEqual(b.sections[3]!.common.map((i) => i.label), ['2d']);
+  assert.deepEqual(b.sections[3]!.rare.map((i) => i.label), ['-x']);
+});

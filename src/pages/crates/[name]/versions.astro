@@ -1,0 +1,49 @@
+---
+// Crate page, Versions tab (D-UX1): /crates/<name>/versions.html. Every release of the crate, newest first, with its date, state and
+// source link; each version links to its release page. Registry section (no card). ZERO framework JS.
+import Time from '../../../components/Time.astro';
+import Parts from '../../../components/crate/Parts.astro';
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import * as Table from '../../../lib/components/ui/table/index.ts';
+import { rootPrefix } from '../../../lib/paths';
+import { releaseDate } from '../../../lib/dates';
+import { hasEmail } from '../../../../scripts/lib/diff-view.mts';
+import { subTabPaths } from '../../../lib/crate-view';
+
+export function getStaticPaths() { return subTabPaths('versions'); }
+
+const { crate: c } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const USER_REL = 'nofollow ugc noopener noreferrer';
+const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
+---
+<CrateLayout crate={c} tab="versions">
+  <section aria-labelledby="versions-h" data-registry="versions">
+    <h2 id="versions-h" class="mb-3 text-xl font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
+    {c.versions.length === 0 ? <p class="text-muted-foreground">{c.name} has no release in the index: Alire only detects an installation that is already on your system.</p> : (
+      <Table.Root class="text-sm">
+        <Table.Caption class="sr-only">Releases of {c.name}, newest first</Table.Caption>
+        <Table.Header><Table.Row><Table.Head>Version</Table.Head><Table.Head>Released</Table.Head><Table.Head>Source</Table.Head></Table.Row></Table.Header>
+        <Table.Body>
+          {c.versions.map((v: any) => {
+            const d = releaseDate(v.added_on);
+            return (
+              <Table.Row data-release={v.version}>
+                <Table.Cell class="font-mono">
+                  <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
+                  {v.prerelease && <span class="ml-2 font-sans text-xs text-muted-foreground">pre-release</span>}
+                  {!v.available && <span class="ml-2 font-sans text-xs font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
+                </Table.Cell>
+                <Table.Cell>{d.iso ? <Time iso={d.iso} text={d.text} relative={d.kind === 'date'} /> : d.text}</Table.Cell>
+                <Table.Cell>{v.origin?.source_href ? (linkable(v.origin.source_href)
+                  ? <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a>
+                  : <span class="break-all"><Parts text={v.origin.source_href} /></span>) : <span class="text-muted-foreground">—</span>}</Table.Cell>
+              </Table.Row>
+            );
+          })}
+        </Table.Body>
+      </Table.Root>
+    )}
+  </section>
+</CrateLayout>

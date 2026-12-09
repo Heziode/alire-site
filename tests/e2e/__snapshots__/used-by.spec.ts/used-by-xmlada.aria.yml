@@ -5,163 +5,163 @@
   - list /Direct \(\d+\)/:
     - listitem:
       - link "are":
-        - /url: ../crates/are.html
+        - /url: ../../crates/are.html
     - listitem:
       - link "aws":
-        - /url: ../crates/aws.html
+        - /url: ../../crates/aws.html
     - listitem:
       - link "cheddar":
-        - /url: ../crates/cheddar.html
+        - /url: ../../crates/cheddar.html
     - listitem:
       - link "dynamo":
-        - /url: ../crates/dynamo.html
+        - /url: ../../crates/dynamo.html
     - listitem:
       - link "ews":
-        - /url: ../crates/ews.html
+        - /url: ../../crates/ews.html
     - listitem:
       - link "libgpr":
-        - /url: ../crates/libgpr.html
+        - /url: ../../crates/libgpr.html
     - listitem:
       - link "libgpr2":
-        - /url: ../crates/libgpr2.html
+        - /url: ../../crates/libgpr2.html
     - listitem:
       - link "svd2ada":
-        - /url: ../crates/svd2ada.html
+        - /url: ../../crates/svd2ada.html
     - listitem:
       - link "templates_parser":
-        - /url: ../crates/templates_parser.html
+        - /url: ../../crates/templates_parser.html
     - listitem:
       - link "tiled_code_gen":
-        - /url: ../crates/tiled_code_gen.html
+        - /url: ../../crates/tiled_code_gen.html
     - listitem:
       - link "utilada_xml":
-        - /url: ../crates/utilada_xml.html
+        - /url: ../../crates/utilada_xml.html
     - listitem:
       - link "xia":
-        - /url: ../crates/xia.html
+        - /url: ../../crates/xia.html
     - listitem:
       - link "yass":
-        - /url: ../crates/yass.html
+        - /url: ../../crates/yass.html
   - heading /Indirect only \(\d+\)/ [level=3]
   - list /Indirect only \(\d+\)/:
     - listitem:
       - link "ada_caser":
-        - /url: ../crates/ada_caser.html
+        - /url: ../../crates/ada_caser.html
     - listitem:
       - link "ada_language_server":
-        - /url: ../crates/ada_language_server.html
+        - /url: ../../crates/ada_language_server.html
     - listitem:
       - link "adalang_analyzer":
-        - /url: ../crates/adalang_analyzer.html
+        - /url: ../../crates/adalang_analyzer.html
     - listitem:
       - link "ado":
-        - /url: ../crates/ado.html
+        - /url: ../../crates/ado.html
     - listitem:
       - link "ado_all":
-        - /url: ../crates/ado_all.html
+        - /url: ../../crates/ado_all.html
     - listitem:
       - link "ado_mysql":
-        - /url: ../crates/ado_mysql.html
+        - /url: ../../crates/ado_mysql.html
     - listitem:
       - link "ado_postgresql":
-        - /url: ../crates/ado_postgresql.html
+        - /url: ../../crates/ado_postgresql.html
     - listitem:
       - link "ado_sqlite":
-        - /url: ../crates/ado_sqlite.html
+        - /url: ../../crates/ado_sqlite.html
     - listitem:
       - link "aor_jsona":
-        - /url: ../crates/aor_jsona.html
+        - /url: ../../crates/aor_jsona.html
     - listitem:
       - link "awa":
-        - /url: ../crates/awa.html
+        - /url: ../../crates/awa.html
     - listitem:
       - link "awa_unit":
-        - /url: ../crates/awa_unit.html
+        - /url: ../../crates/awa_unit.html
     - listitem:
       - link "dependency_graph_extractor":
-        - /url: ../crates/dependency_graph_extractor.html
+        - /url: ../../crates/dependency_graph_extractor.html
     - listitem:
       - link "emacs_gpr_query":
-        - /url: ../crates/emacs_gpr_query.html
+        - /url: ../../crates/emacs_gpr_query.html
     - listitem:
       - link "gnatcoll_projects":
-        - /url: ../crates/gnatcoll_projects.html
+        - /url: ../../crates/gnatcoll_projects.html
     - listitem:
       - link "gnatcoll_xref":
-        - /url: ../crates/gnatcoll_xref.html
+        - /url: ../../crates/gnatcoll_xref.html
     - listitem:
       - link "gnatdoc":
-        - /url: ../crates/gnatdoc.html
+        - /url: ../../crates/gnatdoc.html
     - listitem:
       - link "gnatformat":
-        - /url: ../crates/gnatformat.html
+        - /url: ../../crates/gnatformat.html
     - listitem:
       - link "gnattest":
-        - /url: ../crates/gnattest.html
+        - /url: ../../crates/gnattest.html
     - listitem:
       - link "gpr_unit_provider":
-        - /url: ../crates/gpr_unit_provider.html
+        - /url: ../../crates/gpr_unit_provider.html
     - listitem:
       - link "hostarm":
-        - /url: ../crates/hostarm.html
+        - /url: ../../crates/hostarm.html
     - listitem:
       - link "keypadder":
-        - /url: ../crates/keypadder.html
+        - /url: ../../crates/keypadder.html
     - listitem:
       - link "lal_highlight":
-        - /url: ../crates/lal_highlight.html
+        - /url: ../../crates/lal_highlight.html
     - listitem:
       - link "lal_refactor":
-        - /url: ../crates/lal_refactor.html
+        - /url: ../../crates/lal_refactor.html
     - listitem:
       - link "libadalang":
-        - /url: ../crates/libadalang.html
+        - /url: ../../crates/libadalang.html
     - listitem:
       - link "libadalang2xml":
-        - /url: ../crates/libadalang2xml.html
+        - /url: ../../crates/libadalang2xml.html
     - listitem:
       - link "libadalang_tools":
-        - /url: ../crates/libadalang_tools.html
+        - /url: ../../crates/libadalang_tools.html
     - listitem:
       - link "libgnatdoc":
-        - /url: ../crates/libgnatdoc.html
+        - /url: ../../crates/libgnatdoc.html
     - listitem:
       - link "libgnatformat":
-        - /url: ../crates/libgnatformat.html
+        - /url: ../../crates/libgnatformat.html
     - listitem:
       - link "liblal_refactor":
-        - /url: ../crates/liblal_refactor.html
+        - /url: ../../crates/liblal_refactor.html
     - listitem:
       - link "matreshka_spikedog_awsd":
-        - /url: ../crates/matreshka_spikedog_awsd.html
+        - /url: ../../crates/matreshka_spikedog_awsd.html
     - listitem:
       - link "mdshow":
-        - /url: ../crates/mdshow.html
+        - /url: ../../crates/mdshow.html
     - listitem:
       - link "meadowsweet":
-        - /url: ../crates/meadowsweet.html
+        - /url: ../../crates/meadowsweet.html
     - listitem:
       - link "meadowsweet_jintp":
-        - /url: ../crates/meadowsweet_jintp.html
+        - /url: ../../crates/meadowsweet_jintp.html
     - listitem:
       - link "openai":
-        - /url: ../crates/openai.html
+        - /url: ../../crates/openai.html
     - listitem:
       - link "openapi":
-        - /url: ../crates/openapi.html
+        - /url: ../../crates/openapi.html
     - listitem:
       - link "openapi_server":
-        - /url: ../crates/openapi_server.html
+        - /url: ../../crates/openapi_server.html
     - listitem:
       - link "rejuvenation":
-        - /url: ../crates/rejuvenation.html
+        - /url: ../../crates/rejuvenation.html
     - listitem:
       - link "rewriters":
-        - /url: ../crates/rewriters.html
+        - /url: ../../crates/rewriters.html
     - listitem:
       - link "security":
-        - /url: ../crates/security.html
+        - /url: ../../crates/security.html
     - listitem:
       - link "serverfaces":
-        - /url: ../crates/serverfaces.html
+        - /url: ../../crates/serverfaces.html
   - group: /Show the other \d+ of \d+/

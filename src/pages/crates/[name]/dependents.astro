@@ -1,0 +1,18 @@
+---
+// Crate page, Dependents tab (D-UX1): /crates/<name>/dependents.html. Direct and indirect dependents (dependents.json, computed over
+// every crate: its entry is in the shared cacheKey, so a change in ANOTHER crate that adds or drops a dependent re-renders this page).
+// Registry section (no card). ZERO framework JS.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import UsedBy from '../../../components/crate/UsedBy.astro';
+import { rootPrefix } from '../../../lib/paths';
+import { ctx, subTabPaths, usedByOf } from '../../../lib/crate-view';
+
+export function getStaticPaths() { return subTabPaths('dependents'); }
+
+const { crate: c } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const usedBy = usedByOf(c.name);
+---
+<CrateLayout crate={c} tab="dependents">
+  <UsedBy name={c.name} direct={usedBy.direct} transitive={usedBy.transitive} method={ctx.dependents.method} rel={r} />
+</CrateLayout>

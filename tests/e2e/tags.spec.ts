@@ -147,7 +147,7 @@ test('crate page tag chips: a page link when dist has the page, else a search li
   let pageChips = 0;
   for (const c of picked) {
     const html = readFileSync(`dist/crates/${c.name}.html`, 'utf8');
-    const ul = /<dt class="text-muted-foreground">Tags<\/dt>\s*<dd><ul[^>]*>(.*?)<\/ul><\/dd>/s.exec(html)?.[1] ?? '';
+    const ul = /<dt class="[^"]*">Tags<\/dt>\s*<dd><ul[^>]*>(.*?)<\/ul><\/dd>/s.exec(html)?.[1] ?? '';
     const chips = [...ul.matchAll(/<li>(.*?)<\/li>/gs)].map((m) => m[1]!);
     expect(chips.length, `${c.name}: one chip per tag, links and masked spans alike`).toBe(c.tags.length);
     c.tags.forEach((t, i) => {

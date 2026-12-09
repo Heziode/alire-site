@@ -1,0 +1,36 @@
+---
+// Install block of the crate pages: labelled `alr` commands (what each one does), one per line. Copy buttons are progressive
+// enhancement (D-UX3): `hidden` in the HTML, revealed and wired by assets/site.js when the Clipboard API exists; the command text
+// itself is always selectable. A system package has no alr command (its distro packages are on the README tab).
+import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
+import { Button } from '../../lib/components/ui/button/index.ts';
+import Parts from './Parts.astro';
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[] }
+const { name, variant, executables } = Astro.props;
+const commands: { label: string; cmd: string }[] =
+  variant === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
+  : variant === 'system' ? []
+  : executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${name}` }, { label: 'Get the sources to build or try', cmd: `alr get ${name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy to build or try', cmd: `alr get ${name}` }];
+---
+{commands.length > 0 && (
+  <section aria-labelledby="install" data-install>
+    <Card class="gap-3">
+      <CardHeader><CardTitle><h2 id="install" class="text-sm font-semibold uppercase tracking-wider">Install</h2></CardTitle></CardHeader>
+      <CardContent class="flex flex-col gap-3">
+        {commands.map((c) => (
+          <div data-install-command>
+            <p class="mb-1 text-sm text-muted-foreground">{c.label}</p>
+            <div class="flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3">
+              <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">{c.cmd}</code>
+              <Button type="button" hidden variant="outline" size="sm" data-copy={c.cmd}>Copy<span class="sr-only"> “{c.cmd}”</span></Button>
+            </div>
+          </div>
+        ))}
+        <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+        {variant === 'toolchain' && <p class="text-sm text-muted-foreground">Toolchains are chosen with <code class="font-mono">alr toolchain --select</code>, not added to a crate with <code class="font-mono">alr with</code>.</p>}
+        {executables.length > 0 && <p class="text-sm text-muted-foreground">Executables: <span class="font-mono [overflow-wrap:anywhere]"><Parts text={executables.join(', ')} /></span></p>}
+      </CardContent>
+    </Card>
+  </section>
+)}

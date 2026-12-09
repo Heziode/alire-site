@@ -136,7 +136,7 @@ test('no results at all: "No recent CI data", no table, the existing chips (date
   await expect(page.locator('[data-ci] [data-ci-empty]')).toContainText(`No recent CI data for ${fx.none.name} ${fx.none.version}.`);
   await expect(page.locator('[data-ci] [data-ci-link]')).toHaveAttribute('href', `../crates/${fx.none.name}/${fx.none.version}.html#ci`);
   await expect(page.locator('.freshness').first()).toBeVisible();
-  await expect(page.locator('[data-used-by]')).toBeVisible();
+  await expect(page.locator('[data-tab-link="dependents"]')).toBeVisible(); // Used by is a tab of its own (D-UX1)
 });
 
 test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with stale flags, no file for a crate without results', async ({ request }) => {
@@ -221,7 +221,7 @@ test('live build invariants: ci.json is coherent; every sampled crate shows eith
     expect(res.status()).toBe(200);
     const j = await res.json();
     expect(j.snapshot_at).toBe(meta.snapshot_at);
-    const latest = (await page.locator('[data-release]').first().getAttribute('data-release'))!;
+    const latest = (await page.locator('[data-latest] .font-mono').first().innerText()).trim(); // the facts card names the latest release
     const rel = (j.releases as { version: string; results: { stale: boolean; status: string }[] }[]).find((r) => r.version === latest);
     const fresh = rel ? rel.results.filter((r) => !r.stale && r.status !== 'untested').length : 0;
     expect(await section.locator('[data-ci-empty]').count() === 0, `${name}: summary vs data`).toBe(fresh > 0);

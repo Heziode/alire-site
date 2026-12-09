@@ -154,7 +154,7 @@ test('dette 007 (a): an address in a long description is a click-to-reveal butto
 
 test('dette 007 (a): output without an address is exactly what it was before the plugin', () => {
   // goldens taken from the pipeline as it was before obfuscateEmails was added (git show HEAD:src/lib/markdown.ts)
-  assert.equal(renderMarkdown('# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'), '<h3>T</h3>\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>');
+  assert.equal(renderMarkdown('# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'), '<h3 id="user-content-t">T</h3>\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>');
   assert.equal(renderMarkdown('[x](https://example.org/a) `c` **b**'), `<p><a href="https://example.org/a" ${REL}>x</a> <code>c</code> <strong>b</strong></p>`);
   assert.equal(renderMarkdown('<script>x</script>'), ''); // L6: raw HTML is sanitized like the README (was escaped to text)
   assert.equal(renderMarkdown('![i](docs/a.png)'), '<p>i</p>'); // L6: no forge origin -> the label (was a same-origin <img>)

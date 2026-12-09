@@ -1,53 +1,37 @@
 ---
-// Crate page — legacy URL /crates/<name>.html (build.format 'file'). ZERO framework JS.
-// Variants: source crate, system package (external only), toolchain, tombstone (removed crate).
-import Breadcrumb from '../../components/Breadcrumb.astro';
-import Time from '../../components/Time.astro';
+// Crate page, README tab — legacy URL /crates/<name>.html (build.format 'file'). ZERO framework JS (D-UX3, D-UX10).
+// Variants: source crate, system package (external only), toolchain, tombstone (removed crate). The other tabs are static
+// sub-pages (D-UX1): crates/[name]/{versions,dependencies,dependents}.astro; the frame (header, tabs, install, facts) is
+// components/crate/CrateLayout.astro. Old in-page anchors keep landing here: #install, #readme, #ci, #source, #toolchain,
+// #system-package are on this page, #versions / #deps / #rdeps are the ids of the matching tab links.
 import Base from '../../layouts/Base.astro';
-import crates from '../../generated/crates.json';
 import tombstones from '../../generated/tombstones.json';
 import { renderMarkdown } from '../../lib/markdown';
 import { pinnedBases } from '../../../scripts/lib/readme.mts';
 import { rootPrefix } from '../../lib/paths';
-import { badgeImages } from '../../lib/badges';
-import { chipHref, tagPageSet } from '../../lib/tags';
-import { releaseDate } from '../../lib/dates';
-import Parts from '../../components/crate/Parts.astro';
-import License from '../../components/crate/License.astro';
-import { licenseList } from '../../lib/license';
-import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
+import { hasEmail } from '../../../scripts/lib/diff-view.mts';
+import CrateLayout from '../../components/crate/CrateLayout.astro';
+import ReadmeCard from '../../components/crate/ReadmeCard.astro';
 import SystemPackages from '../../components/crate/SystemPackages.astro';
 import Toolchain from '../../components/crate/Toolchain.astro';
 import Tombstone from '../../components/crate/Tombstone.astro';
-import UsedBy from '../../components/crate/UsedBy.astro';
-import dependentsData from '../../generated/dependents.json';
-import ciData from '../../generated/ci.json';
-import CiSummary from '../../components/crate/CiSummary.astro';
-import Readme from '../../components/crate/Readme.astro';
 import { pinnedReadme, readmeView, type ReadmeEntry } from '../../lib/readme';
 import { README_DIR, readmeFiles } from '../../lib/readme-files';
 import { rawReadmeHref } from '../../lib/readme-raw';
 import readmeMd from '../../generated/readme-md.json';
 import { pageKey } from '../../lib/page-key';
+import { sectionsOf } from '../../lib/sections';
+import { ctx, crateKeyInputs } from '../../lib/crate-view';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
-// cacheKey (D-J44, src/lib/page-key.ts): everything below that the page reads from src/generated and the environment, as it uses it.
+// cacheKey (D-J44, src/lib/page-key.ts): the inputs shared by every crate tab (src/lib/crate-view.ts) + the README of this tab.
 export async function getStaticPaths() {
-  const known = new Set((crates as any[]).map((c) => c.name));
-  const removed = new Set(tombstones.tombstones.map((t) => t.name));
-  const pages = tagPageSet(crates as any[]);
-  const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-  const live = await Promise.all((crates as any[]).map(async (c) => {
+  const live = await Promise.all(ctx.all.map(async (c) => {
     const latest = c.versions?.[0] ?? null;
     const readme = await pinnedReadme(readmeFiles, README_DIR, c.name, latest?.origin?.commit);
     const cacheKey = pageKey({
-      crate: c,
-      deps: c.dependencies.map((d: any) => [d.name, known.has(d.name), removed.has(d.name)]),
-      tags: c.tags.map((t: string) => chipHref('', t, pages)),
-      usedBy: (dependentsData.crates as Record<string, unknown>)[c.name] ?? null, usedByMethod: dependentsData.method,
-      ci: [ci.snapshot_at, latest ? ci.crates[c.name]?.[latest.version] ?? null : null],
+      tab: 'readme', ...crateKeyInputs(c),
       readme, rawReadme: readme ? rawReadmeHref('', readmeMd as Record<string, string[]>, c.name, readme.commit) : null,
-      siteUrl: process.env.SITE_URL ?? null,
     });
     return { params: { name: c.name }, props: { crate: c, tombstone: null }, cacheKey };
   }));
@@ -57,249 +41,36 @@ export async function getStaticPaths() {
   ];
 }
 
-// Every link built from manifest data: marker attr + rel (SPEC-DIGEST §6); hrefs come from safeUrl() only.
-const USER_REL = 'nofollow ugc noopener noreferrer';
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
-type Person = { name: string | null; email_obf: string | null };
 // tagPages, readmeEntry: never passed by getStaticPaths (the build uses its own data); tests inject synthetic ones (D-J14).
 const { crate, tombstone, tagPages, readmeEntry } = Astro.props as { crate: any | null; tombstone: any | null; tagPages?: Set<string>; readmeEntry?: ReadmeEntry | null };
 const r = rootPrefix(Astro.url.pathname);
-const known = new Set((crates as any[]).map((c) => c.name));
-const removed = new Set(tombstones.tombstones.map((t) => t.name));
-const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
-const pages = tagPages ?? tagPageSet(crates as any[]);
-const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
-// Manifest strings: text through <Parts text> (shared detector, addresses -> click-to-reveal), attributes masked (Base.astro
-// masks <title>/<meta>), and a URL or search link holding an address is not linked (its text goes through Parts instead).
-const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
-const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
-
 const c = crate ?? {};
-type Used = { direct: string[]; transitive: string[] };
-// Tombstones have no Used-by section. A live crate missing from dependents.json is a build error, never "no dependents".
-let usedBy: Used = { direct: [], transitive: [] };
-if (crate) {
-  const u = (dependentsData.crates as Record<string, Used>)[crate.name];
-  if (!u) throw new Error(`dependents.json has no entry for live crate "${crate.name}": the data step and the page disagree`);
-  usedBy = u;
-}
 const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
-const licenses = licenseList(c.licenses);
 const latest = c.versions?.[0] ?? null;
 const origin = latest?.origin ?? null;
-// D-J36: the view is chosen from the SOURCE long-description (non-blank), never from what survives sanitizing: a long-description that sanitizes to nothing
-// still wins over the README (About shows a short line).
+// D-J36: the view is chosen from the SOURCE long-description (non-blank), never from what survives sanitizing: a long-description that
+// sanitizes to nothing still wins over the README (its card says it has no displayable content).
 const hasLong = typeof c.long_description === 'string' && c.long_description.trim() !== '';
 const longHtml = hasLong ? renderMarkdown(c.long_description, pinnedBases(origin)) : null;
-// README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link below).
+// README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link).
 const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(readmeFiles, README_DIR, crate.name, latest?.origin?.commit) : null;
 const aboutView = readmeView(readme, hasLong ? c.long_description : null);
-// D-J37: shields.io badge images + a paste-ready Markdown snippet; null (nothing shown but the links) without SITE_URL
-const badges = crate ? badgeImages(process.env.SITE_URL, c.name) : null;
-const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, c.name, readme.commit) : null;
-const maintainers: Person[] = c.maintainers ?? [];
-const authors: Person[] = c.authors ?? [];
-const logins: string[] = c.maintainers_logins ?? [];
-const executables: string[] = c.executables ?? [];
-const projectFiles: string[] = Array.isArray(latest?.extra?.['project-files']) ? latest.extra['project-files'] : [];
-const latestDate = latest ? releaseDate(latest.added_on) : null;
-const indexedSince = c.name ? releaseDate(c.indexed_since ?? null) : null;
-const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-const latestCi = latest ? ci.crates[c.name]?.[latest.version] : undefined;
-const typeLabel = variant === 'toolchain' ? 'toolchain' : variant === 'system' ? 'system package' : executables.length > 0 ? 'executable' : 'library';
-const title = tombstone ? `${tombstone.name} (removed) — Alire` : c.version ? `${c.name} ${c.version} — Alire` : `${c.name} — Alire`;
-const description = tombstone ? `${tombstone.name} was removed from the Alire index` : c.description ?? `The ${c.name} crate in the Alire index`;
+const rawHref = aboutView === 'readme' && readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, c.name, readme.commit) : null;
+const sections = aboutView === 'readme' ? sectionsOf(readme!.html) : aboutView === 'long' ? sectionsOf(longHtml!) : [];
+const readmeHref: string | null = origin?.readme_href ?? null;
+const title = tombstone ? `${tombstone.name} (removed) — Alire` : '';
 ---
 {tombstone ? (
-  <Base title={title} description={description} noindex>
+  <Base title={title} description={`${tombstone.name} was removed from the Alire index`} noindex>
     <Tombstone name={tombstone.name} removedOn={tombstone.removed_on} reason={tombstone.reason} incidentUrl={tombstone.incident_url}
       incidentsUrl={tombstones.incidents_url} removedVersions={tombstone.removed_versions} rel={r} />
   </Base>
 ) : (
-<Base title={title} description={description} wide>
-  <article class="grid gap-10 break-words lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant={variant}>
-    <div class="min-w-0 lg:col-start-1 lg:row-start-1">
-      <header class="mb-6">
-        <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: c.name }]} />
-        <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
-          <span class="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
-          {c.version && <span class="font-mono text-lg font-semibold text-foreground">{c.version}</span>}
-          <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-crate-type>{typeLabel}</span>
-          {licenses.length > 0 && <span class="font-mono text-sm font-medium text-muted-foreground" data-spdx><License entries={licenses} /></span>}
-          {c.uses_spark_declared && <a class="rounded border border-border px-2 py-0.5 text-sm font-medium hover:border-primary" data-spark href={`${r}search.html?q=is%3Aspark-declared`}>Uses SPARK (declared)</a>}
-        </h1>
-        {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
-      </header>
-
-      {variant === 'source' && (
-        <section aria-labelledby="install" class="mb-8">
-          <h2 id="install" class="mb-2 text-lg font-bold">Install</h2>
-          {executables.length > 0 ? (
-            <pre class="max-w-full overflow-x-auto rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr install {c.name}</code>
-<code class="prompt">alr get {c.name}</code></pre>
-          ) : (
-            <pre class="max-w-full overflow-x-auto rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr with {c.name}</code>
-<code class="prompt">alr get {c.name}</code></pre>
-          )}
-          {executables.length > 0 && <p class="mt-2 text-sm text-muted-foreground">Executables: <span class="font-mono [overflow-wrap:anywhere]"><Parts text={executables.join(', ')} /></span></p>}
-        </section>
-      )}
-
-      {variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} providedTo={c.provided_to} hasReleases={c.versions.length > 0} />}
-      {variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
-
-      <section aria-labelledby="readme" class="mb-8">
-        <h2 id="readme" class="mb-2 text-lg font-bold">{aboutView === 'readme' ? 'README' : 'About'}</h2>
-        {aboutView === 'readme' ? (
-          <Readme entry={readme!} rawHref={rawHref} />
-        ) : aboutView === 'long' && longHtml!.trim() === '' ? (
-          <p class="text-muted-foreground" data-long-empty>The long description of this crate has no displayable content (markup that is not allowed is removed). The facts on this page are generated from its manifest.</p>
-        ) : aboutView === 'long' ? (
-          <div class="prose-md" data-user-content set:html={longHtml /* lint-sinks-allow: longHtml is rehype-sanitize output produced in this build (src/lib/markdown.ts) */} />
-        ) : (
-          <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>
-        )}
-        {origin?.readme_href && (
-          <p class="mt-3">{linkable(origin.readme_href)
-            ? <a class={LINK} data-user-link rel={USER_REL} href={origin.readme_href}>README at pinned commit ↗</a>
-            : <>README at pinned commit: <span class="break-all"><Parts text={origin.readme_href} /></span></>}</p>
-        )}
-      </section>
-
-      {variant !== 'system' && origin && (
-        <section aria-labelledby="source" class="mb-8">
-          <h2 id="source" class="mb-2 text-lg font-bold">Source (pinned)</h2>
-          <p>
-            {origin.kind === 'git' && origin.commit
-              ? <>Git commit <code class="font-mono"><Parts text={origin.commit.slice(0, 12)} /></code></>
-              : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs"><Parts text={origin.hashes[0]} /></code></>}</>
-              : origin.kind === 'platform-specific' ? <>Per-platform origins (see the JSON)</>
-              : <>Unpinned origin</>}
-            {latestDate && latestDate.kind !== 'unknown' && <> · immutable since <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /></>}
-          </p>
-        </section>
-      )}
-
-      {latest && variant !== 'system' && <CiSummary crate={c.name} version={latest.version} cells={latestCi} snapshotAt={ci.snapshot_at} href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html#ci`} />}
-
-      {c.dependencies.length > 0 || variant === 'source' ? (
-        <section aria-labelledby="deps" class="mb-8">
-          <h2 id="deps" class="mb-2 text-lg font-bold">Dependencies <span class="font-normal text-muted-foreground">({c.dependencies.length})</span></h2>
-          {c.dependencies.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
-            <ul class="grid gap-1 sm:grid-cols-2">
-              {c.dependencies.map((d: any) => (
-                <li class="font-mono text-sm">
-                  {known.has(d.name) || removed.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span><Parts text={d.name} /></span>}
-                  {removed.has(d.name) && <span class="font-sans text-xs text-muted-foreground"> (removed)</span>}
-                  {d.version && <span class="text-muted-foreground"> <Parts text={d.version} /></span>}
-                  {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when <Parts text={condText(d.condition)} />)</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
-
-      <UsedBy name={c.name} direct={usedBy.direct} transitive={usedBy.transitive} method={dependentsData.method} rel={r} />
-
-      {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
-
-    </div>
-
-    <aside aria-label="Crate facts" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-      <dl class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {licenses.length > 0 && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
-        <div>
-          <dt class="text-muted-foreground">Last updated</dt>
-          <dd class="freshness">{c.last_modified
-            ? <Time iso={c.last_modified} />
-            : <span>before the indexed history window</span>}</dd>
-        </div>
-        {indexedSince && c.versions.length > 0 && (
-          <div>
-            <dt class="text-muted-foreground">Indexed since</dt>
-            <dd class="freshness" data-indexed-since>{indexedSince.iso ? <Time iso={indexedSince.iso} text={indexedSince.text} relative={indexedSince.kind === 'date'} /> : <span>{indexedSince.text}</span>}</dd>
-          </div>
-        )}
-        {origin?.source_link && variant !== 'system' && (
-          <div><dt class="text-muted-foreground">Repository</dt>
-            <dd>{linkable(origin.source_href) && !hasEmail(origin.repository ?? origin.url ?? '')
-              ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={origin.source_href}>{origin.repository ?? origin.url}</a>
-              : <span class="break-all"><Parts text={origin.repository ?? origin.url} /></span>}
-              {origin.commit && <span class="block font-mono text-xs text-muted-foreground">@ <Parts text={origin.commit.slice(0, 12)} /></span>}</dd></div>
-        )}
-        {c.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(c.website_href) && !hasEmail(c.website)
-          ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={c.website_href}>{c.website}</a>
-          : <span class="break-all"><Parts text={c.website} /></span>}</dd></div>}
-        <div><dt class="text-muted-foreground">Documentation</dt><dd><a class={`[overflow-wrap:anywhere] ${LINK}`} href={c.docs_url}>docs.ada.dev/{c.name}</a></dd></div>
-        <div><dt class="text-muted-foreground">Maintainer count</dt><dd data-maintainer-count>{c.maintainer_count}</dd></div>
-        {logins.length > 0 && (
-          <div><dt class="text-muted-foreground">Maintainers</dt>
-            <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (
-              <li>{hasEmail(l) ? <span class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs"><Parts text={`@${l}`} /></span>
-                : <a class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a>}</li>
-            ))}</ul></dd></div>
-        )}
-        {maintainers.length > 0 && (
-          <div><dt class="text-muted-foreground">Contact</dt>
-            <dd><ul class="grid gap-1">{maintainers.map((m) => (
-              <li>
-                {m.name && <span><Parts text={m.name} /> </span>}
-                {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
-              </li>
-            ))}</ul></dd></div>
-        )}
-        {authors.length > 0 && (
-          <div><dt class="text-muted-foreground">Authors</dt>
-            <dd><ul class="grid gap-1">{authors.map((a) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
-        )}
-        {c.tags.length > 0 && (
-          <div><dt class="text-muted-foreground">Tags</dt>
-            <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
-              <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
-                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={chipHref(r, t, pages)}>#{t}</a>}</li>
-            ))}</ul></dd></div>
-        )}
-        {projectFiles.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="break-all font-mono"><Parts text={projectFiles.join(', ')} /></dd></div>}
-        <div><dt class="text-muted-foreground">Data</dt>
-          <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a> ·
-            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a> ·
-            <a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
-        {badges && (
-          <div data-badges><dt class="text-muted-foreground">Badges</dt>
-            <dd>
-              <p class="flex flex-wrap items-center gap-2">{badges.map((b) => <img data-badge-img src={b.src} alt={b.alt} height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer" />)}</p>
-              <p class="mt-2 text-muted-foreground">Markdown for your README:</p>
-              <pre class="mt-1 max-w-full overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label="Markdown for the badges" data-badge-markdown><code>{badges.map((b) => b.markdown).join('\n')}</code></pre>
-            </dd></div>
-        )}
-      </dl>
-    </aside>
-
-    <!-- After the aside in the DOM on purpose: the long release list must not sit between the main column and the facts in the Tab
-         order (keyboard.spec.ts reaches "Show email" within 80 Tab stops). Same grid column (below the main column) on wide screens. -->
-  {c.versions.length > 0 && (
-    <section aria-labelledby="versions" class="mb-8 min-w-0 lg:col-start-1">
-      <h2 id="versions" class="mb-2 text-lg font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
-      <ul class="grid gap-1">
-        {c.versions.map((v: any) => {
-          const d = releaseDate(v.added_on);
-          return (
-            <li class="font-mono text-sm" data-release={v.version}>
-              <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
-              {v.prerelease && <span class="font-sans text-xs text-muted-foreground"> pre-release</span>}
-              {!v.available && <span class="font-sans text-xs font-semibold" data-withdrawn> <span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
-              <span class="font-sans text-xs text-muted-foreground"> · {d.iso ? <Time iso={d.iso} text={d.text} relative={d.kind === 'date'} /> : d.text}</span>
-              {v.origin?.source_href && <> · {linkable(v.origin.source_href)
-                ? <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a>
-                : <span class="break-all">source: <Parts text={v.origin.source_href} /></span>}</>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  )}
-  </article>
-</Base>
+  <CrateLayout crate={c} tab="readme" tagPages={tagPages}>
+    {variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} providedTo={c.provided_to} hasReleases={c.versions.length > 0} />}
+    {variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
+    <ReadmeCard view={aboutView} entry={aboutView === 'readme' ? readme : null} longHtml={longHtml} rawHref={rawHref}
+      readmeHref={readmeHref} readmeLinkable={!!readmeHref && !hasEmail(readmeHref)} sections={sections} />
+    {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
+  </CrateLayout>
 )}

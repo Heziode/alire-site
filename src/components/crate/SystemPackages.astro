@@ -8,7 +8,7 @@ const { name, packages, alsoSource = false } = Astro.props;
 const label = (p: SystemPackageSet) => (p.branch === '...' ? (p.on === 'any' ? 'any system' : `other ${p.on === 'distribution' ? 'distributions' : p.on + ' values'}`) : p.branch.split('|').join(', '));
 ---
 <section aria-labelledby="system-package" class="mb-8" data-variant-section="system-package">
-  <h2 id="system-package" class="mb-2 text-lg font-bold">{alsoSource ? 'System package (external)' : 'System package'}</h2>
+  <h2 id="system-package" class="mb-2 text-xl font-bold">{alsoSource ? 'System package (external)' : 'System package'}</h2>
   <p class="mb-3"><strong>SYSTEM PACKAGE:</strong> provided by your operating system's package manager. {alsoSource
     ? `Besides the releases below, Alire can use a ${name} already installed on your system; it does not build that one.`
     : `Alire does not build or download ${name}: it uses the package your system already provides.`}</p>

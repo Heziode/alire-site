@@ -11,6 +11,7 @@ import { getViteConfig } from 'astro/config';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { renderReadmeMarkdown } from '../../src/lib/markdown.ts';
 import { BENIGN_MD, HOSTILE_MD } from '../fixtures/readme/docs.mts';
+import { createContainer } from '../support/container.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const COMMIT = 'd'.repeat(40);
@@ -23,7 +24,7 @@ let container: Awaited<ReturnType<typeof AstroContainer.create>>;
 before(async () => {
   const cfg = await getViteConfig({ root }, { root, logLevel: 'error' })({ mode: 'development', command: 'serve' });
   server = await createServer({ ...cfg, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
-  container = await AstroContainer.create();
+  container = await createContainer(server);
 });
 after(async () => {
   await (server as unknown as Record<symbol, Promise<void> | undefined>)[Symbol.for('astro.devServerAppReady')];
@@ -51,14 +52,14 @@ test('chain 1a (D-J36): a long description wins over a rendered README: no READM
   const s = section(await page(crate({ long_description: LONG }), entry(BENIGN_MD)));
   assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);
   assert.ok(s.includes('A long description that is <strong>not</strong> the README.'));
-  assert.ok(!s.includes('data-readme') && !s.includes('Fixture Project') && !s.includes('written by the author'));
+  assert.ok(!s.includes('data-readme') && !s.includes('Fixture Project') && s.includes('data-long-frame'));
   assert.ok(s.includes(LINK) && s.includes('README at pinned commit'));
 });
 
 test('chain 1b: no long description -> the rendered README; the frame names its source; the pinned-commit link stays', async () => {
   const s = section(await page(crate(), entry(BENIGN_MD)));
   assert.match(s, /<h2 id="readme"[^>]*>README<\/h2>/);
-  assert.match(s, /<p [^>]*data-readme-frame>README from <span class="break-all">https:\/\/github\.com\/o\/synthetic<\/span>@<code class="font-mono">d{12}<\/code>, written by the author, not checked by Alire\.<\/p>/);
+  assert.match(s, /<p [^>]*data-readme-frame>README from <span class="\[overflow-wrap:anywhere\]">https:\/\/github\.com\/o\/synthetic<\/span>@<code class="font-mono">d{12}<\/code>, written by the author, not checked by Alire\.<\/p>/);
   assert.ok(s.includes('data-readme-commit="' + COMMIT + '"'));
   assert.ok(s.includes('<h3 id="user-content-fixture-project">Fixture Project</h3>'));
   assert.ok(!s.includes('>About<'));
@@ -66,7 +67,7 @@ test('chain 1b: no long description -> the rendered README; the frame names its 
   assert.ok(!/acme-widgets/.test(s));
 });
 
-test('F1 (D-J36): a long description that sanitizes to nothing still wins over the README; About shows the short line', async () => {
+test('F1 (D-J36): a long description that sanitizes to nothing still wins over the README; its card shows the short line', async () => {
   for (const long of ['<script>x</script>', '<style>p{}</style><iframe src="https://e.example"></iframe>']) {
     const s = section(await page(crate({ long_description: long }), entry(BENIGN_MD)));
     assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);

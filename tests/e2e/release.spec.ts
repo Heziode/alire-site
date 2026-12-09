@@ -55,8 +55,8 @@ test('banner "Not the latest version" with the latest link on an older release; 
   w.assertClean();
 });
 
-test('crate page links its releases; release page links back', async ({ page }) => {
-  await page.goto(SUB + 'crates/hal.html');
+test('crate Versions tab links its releases; release page links back', async ({ page }) => {
+  await page.goto(SUB + 'crates/hal/versions.html');
   await page.getByRole('link', { name: '1.0.0', exact: true }).click();
   await page.waitForURL(PAGE);
   await page.getByRole('link', { name: /All releases and the latest version of hal/ }).click();

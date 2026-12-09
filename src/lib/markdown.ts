@@ -1,8 +1,7 @@
 /**
  * Markdown rendering for BOTH the README and the manifest long-description (SPEC-DIGEST §6, D-J28, D-J30, L6). ONE processor factory
  * (makeProcessor, below): the same parse, rehype-raw, allow-list sanitize, forge-image rewrite, highlight and e-mail steps. A
- * long-description differs in two places only: it gets no generated heading ids (`ids: false`), and when the release has no forge git
- * origin `base` is null: a relative link loses its href and a relative image becomes its label as plain text (no commit to point at).
+ * long-description differs in one place only: when the release has no forge git origin `base` is null: a relative link loses its href and a relative image becomes its label as plain text (no commit to point at).
  * The rules themselves are described in the README section below.
  */
 import { unified } from 'unified';
@@ -238,19 +237,17 @@ interface ProcessorOptions {
   base: string | null;
   imageBase: string | null;
   unknown?: Map<string, number>;
-  /** generated heading ids (README only: a long-description has none, its output stays as it was) */
-  ids: boolean;
 }
 
 /** The ONE processor behind both renderers (README and long-description). */
-function makeProcessor({ base, imageBase, unknown, ids }: ProcessorOptions) {
+function makeProcessor({ base, imageBase, unknown }: ProcessorOptions) {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype, { allowDangerousHtml: true, clobberPrefix: '' })
     .use(rehypeRaw)
     .use(checkboxesAsText)
-    .use(ids ? headingIds : noop)
+    .use(headingIds) // README and long-description alike (the crate-page Sections menu links to them, D-UX2)
     .use(normalizeLanguageClass, { unknown })
     .use(rehypeSanitize, readmeSchema)
     .use(uniqueIds)
@@ -262,9 +259,6 @@ function makeProcessor({ base, imageBase, unknown, ids }: ProcessorOptions) {
     .use(obfuscateEmails)
     .use(rehypeStringify);
 }
-function noop() {
-  return () => {};
-}
 
 /**
  * A README written in Markdown -> sanitized HTML. `base`: pinned-commit blob URL prefix ("https://github.com/o/r/blob/<sha>/").
@@ -273,7 +267,7 @@ function noop() {
  * `unknown`: receives the count of each code-fence language that has no grammar (src/lib/highlight.ts); those blocks stay plain.
  */
 export function renderReadmeMarkdown(src: string, base: string, imageBase: string | null = null, unknown?: Map<string, number>): string {
-  return String(makeProcessor({ base, imageBase, unknown, ids: true }).processSync(src));
+  return String(makeProcessor({ base, imageBase, unknown }).processSync(src));
 }
 
 /**
@@ -282,7 +276,7 @@ export function renderReadmeMarkdown(src: string, base: string, imageBase: strin
  * links and images cannot point anywhere and are dropped to their label.
  */
 export function renderMarkdown(src: string, pinned: { base: string; imageBase: string | null } | null = null): string {
-  return String(makeProcessor({ base: pinned?.base ?? null, imageBase: pinned?.imageBase ?? null, ids: false }).processSync(src));
+  return String(makeProcessor({ base: pinned?.base ?? null, imageBase: pinned?.imageBase ?? null }).processSync(src));
 }
 
 const textProcessor = unified().use(obfuscateEmails).use(rehypeStringify);

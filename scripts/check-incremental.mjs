@@ -135,7 +135,7 @@ export const EDITS = {
   removeAdd: [FIXTURE, "'iota', 'kappa']", "'iota', 'lambda']"],
   depends: [FIXTURE, 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n`, SEARCH_PREFIX.slice(0, 2))', 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n${name.endsWith(\'lambda\') ? \'[[depends-on]]\\nzzqa_alpha = "*"\\n\' : \'\'}`, SEARCH_PREFIX.slice(0, 2))'],
   // (e) a component of the crate page route only
-  template: ['src/components/crate/UsedBy.astro', 'data-used-by>', 'data-used-by data-fixture-edit>'],
+  template: ['src/components/crate/FactsCard.astro', 'data-facts>', 'data-facts data-fixture-edit>'], // on every crate tab
   // (g) README text of fixture_readme_benign; README of fixture_readme_relative_images no longer served (rendered -> not found)
   readme: [FIXTURE, 'benign: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),', 'benign: (u) => ({ [u[0]!]: { body: `${BENIGN_MD}\\n\\nRevised by the incremental gate.\\n` } }),'],
   readmeGone: [FIXTURE, 'relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),', 'relative_images: () => ({}),'],
@@ -292,7 +292,11 @@ export function main(argv = process.argv.slice(2)) {
     const c = build('c-incremental', { clean: false, clock: 2 });
     const cc = build('c-clean', { clean: true, clock: 2 });
     same('(c) incremental vs clean', c.dist, cc.dist);
-    for (const p of ['/crates/zzqa_delta.html', '/crates/zzqa_delta/1.3.0.html']) expect(c.rendered.includes(p), `(c) ${p} was not re-rendered`);
+    for (const p of ['/crates/zzqa_delta.html', '/crates/zzqa_delta/1.3.0.html', ...['versions', 'dependencies', 'dependents'].map((t) => `/crates/zzqa_delta/${t}.html`)]) expect(c.rendered.includes(p), `(c) ${p} was not re-rendered`);
+    // the other crates' tab pages are restored, except a Dependencies tab that prints zzqa_delta's description (src/lib/crate-view.ts)
+    const otherTabs = c.keyed.filter((p) => /^\/crates\/[^/]+\/(versions|dependents)\.html$/.test(p) && !p.startsWith('/crates/zzqa_delta/'));
+    expect(otherTabs.length === 0, `(c) tab pages of other crates re-rendered: ${otherTabs.join(' ')}`);
+    log(`  (c) keyed pages re-rendered: ${c.keyed.join(' ')}`);
     expect(c.keyed.length <= 25, `(c) one crate changed but ${c.keyed.length} keyed pages re-rendered (generated data in the route hash again?)`);
 
     // (d)
@@ -303,6 +307,10 @@ export function main(argv = process.argv.slice(2)) {
     same('(d) incremental vs clean', d.dist, dc.dist);
     expect(!existsSync(join(d.dist, 'crates/zzqa_kappa.html')) && existsSync(join(d.dist, 'crates/zzqa_lambda.html')), '(d) zzqa_kappa not removed or zzqa_lambda not added');
     expect(d.rendered.includes('/crates/zzqa_alpha.html'), '(d) zzqa_alpha (new dependent) was not re-rendered');
+    // a change in ANOTHER crate (zzqa_lambda now depends on zzqa_alpha) reaches zzqa_alpha's Dependents tab and every tab's count
+    for (const t of ['dependents', 'versions', 'dependencies']) expect(d.rendered.includes(`/crates/zzqa_alpha/${t}.html`), `(d) /crates/zzqa_alpha/${t}.html (new dependent) was not re-rendered`);
+    expect(readFileSync(join(d.dist, 'crates/zzqa_alpha/dependents.html'), 'utf8').includes('zzqa_lambda.html'), '(d) zzqa_lambda is not listed on zzqa_alpha\'s Dependents tab');
+    log(`  (d) keyed pages re-rendered: ${d.keyed.length}`);
 
     // (g)
     const docsPages = a.rendered.filter((p) => /^\/docs\/.+\.html$/.test(p));
@@ -328,7 +336,7 @@ export function main(argv = process.argv.slice(2)) {
     const e = build('e-incremental', { clean: false, clock: 4 });
     const ec = build('e-clean', { clean: true, clock: 4 });
     same('(e) incremental vs clean', e.dist, ec.dist);
-    expect(e.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(e.dist, 'crates/zzqa_alpha.html'), 'utf8').includes('data-fixture-edit'), '(e) the template change did not reach the crate pages');
+    for (const f of ['crates/zzqa_alpha.html', 'crates/zzqa_alpha/dependents.html']) expect(e.rendered.includes(`/${f}`) && readFileSync(join(e.dist, f), 'utf8').includes('data-fixture-edit'), `(e) the template change did not reach ${f}`);
 
     // (h) the public URL (crate page badges; 404.html is never cached)
     const h = build('h-incremental', { clean: false, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });

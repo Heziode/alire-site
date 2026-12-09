@@ -76,10 +76,10 @@ test('first release page says so (no previous link, no diff table)', () => {
   assert.doesNotMatch(html, /rel="prev"/);
 });
 
-test('crate page links every release to its page', () => {
-  const html = read('crates/hal.html');
-  for (const v of ['0.1.0', '0.3.0', '0.3.1', '0.4.0', '1.0.0']) assert.match(html, new RegExp(`href="\\.\\./crates/hal/${v.replace(/\./g, '\\.')}\\.html"`));
-  assert.match(html, /href="\.\.\/badges\/hal\/state\.json"/);
+test('crate Versions tab links every release to its page', () => {
+  const html = read('crates/hal/versions.html');
+  for (const v of ['0.1.0', '0.3.0', '0.3.1', '0.4.0', '1.0.0']) assert.match(html, new RegExp(`href="\\.\\./\\.\\./crates/hal/${v.replace(/\./g, '\\.')}\\.html"`));
+  assert.match(read('crates/hal.html'), /href="\.\.\/badges\/hal\/state\.json"/);
 });
 
 test('releases.xml: strict XML, Atom shape, newest FEED_LIMIT dated releases, ids = tag: URIs, links resolve to real pages', () => {

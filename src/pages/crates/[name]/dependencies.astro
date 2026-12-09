@@ -1,0 +1,47 @@
+---
+// Crate page, Dependencies tab (D-UX1): /crates/<name>/dependencies.html. The dependencies of the latest release, with each live
+// dependency's description and latest version (in the cacheKey: src/lib/crate-view.ts subTabPaths). A virtual dependency (gnat,
+// provided by the toolchains) names its providers and is never shown as removed. Registry section (no card). ZERO framework JS.
+import Parts from '../../../components/crate/Parts.astro';
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import { rootPrefix } from '../../../lib/paths';
+import { crateSummary, depStatus, subTabPaths } from '../../../lib/crate-view';
+
+export function getStaticPaths() { return subTabPaths('dependencies'); }
+
+const { crate: c } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
+const condText = (x?: { on: string; is: string }[]) => (x && x.length ? x.map((y) => `${y.on} = ${y.is}`).join(' and ') : null);
+const PROVIDERS_SHOWN = 6;
+---
+<CrateLayout crate={c} tab="dependencies">
+  <section aria-labelledby="deps-h" data-registry="dependencies">
+    <h2 id="deps-h" class="mb-3 text-xl font-bold">Dependencies <span class="font-normal text-muted-foreground">({c.dependencies.length})</span></h2>
+    {c.versions.length > 0 && <p class="mb-3 text-sm text-muted-foreground">Of the latest release, {c.versions[0].version}. Each release page lists its own.</p>}
+    {c.dependencies.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
+      <ul class="divide-y divide-border border-y border-border">
+        {c.dependencies.map((d: any) => {
+          const st = depStatus(d.name);
+          const info = st.kind === 'crate' ? crateSummary(d.name) : null;
+          const cond = condText(d.condition);
+          return (
+            <li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6" data-dep={d.name} data-dep-kind={st.kind}>
+              <div class="min-w-0">
+                <span class="font-mono font-semibold">{st.kind === 'crate' || st.kind === 'removed' ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <Parts text={d.name} />}</span>
+                {st.kind === 'removed' && <span class="text-xs text-muted-foreground"> (removed)</span>}
+                {info?.description && <p class="text-sm text-muted-foreground" data-user-content><Parts text={info.description} /></p>}
+                {st.kind === 'virtual' && (
+                  <p class="text-sm text-muted-foreground" data-dep-providers>Provided by {st.providers.slice(0, PROVIDERS_SHOWN).map((p, i) => <>{i > 0 && ', '}<a class={`font-mono ${LINK}`} href={crateHref(p)}>{p}</a></>)}{st.providers.length > PROVIDERS_SHOWN && <> and {st.providers.length - PROVIDERS_SHOWN} more</>}</p>
+                )}
+                {cond && <p class="text-xs text-muted-foreground">When <Parts text={cond} /></p>}
+              </div>
+              <span class="shrink-0 font-mono text-sm text-muted-foreground" data-dep-version>{d.version ? <Parts text={d.version} /> : 'any version'}</span>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </section>
+</CrateLayout>

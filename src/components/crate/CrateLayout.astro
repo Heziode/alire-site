@@ -1,0 +1,75 @@
+---
+// Frame of every crate tab (D-UX1): header (name alone in the h1, description, meta line), tab bar (plain links + aria-current),
+// the install block and the facts aside, then the tab content (slot). DOM order = mobile order: header, install, facts, tab
+// content; on wide screens the aside is a sticky right column. Zero framework JS: the shadcn-svelte parts are rendered by
+// Astro without client:* (D-UX10); the copy buttons stay hidden until assets/site.js reveals them (D-UX3).
+import Breadcrumb from '../Breadcrumb.astro';
+import Base from '../../layouts/Base.astro';
+import Parts from './Parts.astro';
+import License from './License.astro';
+import InstallCard from './InstallCard.astro';
+import FactsCard from './FactsCard.astro';
+import CiSummary from './CiSummary.astro';
+import { Badge } from '../../lib/components/ui/badge/index.ts';
+import { rootPrefix } from '../../lib/paths';
+import { licenseList } from '../../lib/license';
+import { ctx, tabHref, usedByOf, type Tab } from '../../lib/crate-view';
+
+interface Props { crate: any; tab: Tab; tagPages?: Set<string> }
+const { crate: c, tab, tagPages } = Astro.props;
+const r = rootPrefix(Astro.url.pathname);
+const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
+const latest = c.versions?.[0] ?? null;
+const executables: string[] = c.executables ?? [];
+const licenses = licenseList(c.licenses);
+const usedBy = usedByOf(c.name);
+const latestCi = latest ? ctx.ci.crates[c.name]?.[latest.version] : undefined;
+const typeLabel = variant === 'toolchain' ? 'toolchain' : variant === 'system' ? 'system package' : executables.length > 0 ? 'executable' : 'library';
+const LABELS: Record<Tab, string> = { readme: 'README', versions: 'Versions', dependencies: 'Dependencies', dependents: 'Dependents' };
+const tabs: { id: Tab; count?: number; anchor?: string }[] = [
+  { id: 'readme' },
+  { id: 'versions', count: c.versions.length, anchor: 'versions' },
+  { id: 'dependencies', count: c.dependencies.length, anchor: 'deps' },
+  { id: 'dependents', count: usedBy.direct.length, anchor: 'rdeps' },
+];
+const title = tab === 'readme' ? (c.version ? `${c.name} ${c.version} — Alire` : `${c.name} — Alire`) : `${c.name}: ${LABELS[tab].toLowerCase()} — Alire`;
+const description = c.description ?? `The ${c.name} crate in the Alire index`;
+const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, href: tabHref(r, c.name, 'readme') }, ...(tab === 'readme' ? [] : [{ label: LABELS[tab] }])];
+---
+<Base title={title} description={description} wide>
+  <article class="grid gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem]" data-variant={variant} data-tab={tab}>
+    <header class="min-w-0 lg:col-start-1 lg:row-start-1" data-crate-header>
+      <Breadcrumb items={crumbs} />
+      <h1 class="mt-1 text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">{c.name}</h1>
+      {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
+      <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-meta>
+        {c.version && <span class="font-mono font-semibold" data-meta-version>{c.version}</span>}
+        <Badge variant="outline" data-crate-type>{typeLabel}</Badge>
+        {licenses.length > 0 && <span class="font-mono text-muted-foreground" data-spdx><License entries={licenses} /></span>}
+        {c.uses_spark_declared && <a class="rounded-full border border-border px-2 py-0.5 text-xs font-medium hover:border-primary" data-spark href={`${r}search.html?q=is%3Aspark-declared`}>Uses SPARK (declared)</a>}
+      </p>
+    </header>
+
+    <aside aria-label="Crate facts" class="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+      <InstallCard name={c.name} variant={variant} executables={executables} />
+      <FactsCard crate={c} r={r} tagPages={tagPages ?? ctx.tagPages} />
+      {latest && variant !== 'system' && <CiSummary crate={c.name} version={latest.version} cells={latestCi} snapshotAt={ctx.ci.snapshot_at} href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html#ci`} />}
+    </aside>
+
+    <div class="min-w-0 lg:col-start-1 lg:row-start-2">
+      <nav aria-label="Crate pages" class="mb-6 border-b border-border" data-crate-tabs>
+        <ul class="-mb-px flex flex-wrap gap-x-1">
+          {tabs.map((t) => (
+            <li>
+              <a href={tabHref(r, c.name, t.id)} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.id === tab ? 'page' : undefined} data-tab-link={t.id}
+                class="inline-flex items-baseline gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-border hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">
+                {LABELS[t.id]}{t.count !== undefined && <span class="rounded-full bg-code px-1.5 font-mono text-xs text-foreground" data-tab-count>{t.count}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <slot />
+    </div>
+  </article>
+</Base>

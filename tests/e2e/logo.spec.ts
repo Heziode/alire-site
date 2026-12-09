@@ -1,4 +1,4 @@
-// T7-logo: the header wordmark is "alire" at the top of the page and "alr" once the page is scrolled past 8 px; it
+// T7-logo (L3 logo, owner feedback 2026-12-09 #6): the header wordmark is "Alire" at the top of the page and "alr" once the page is scrolled past 8 px; it
 // unfolds only at the real top (hysteresis) and always prints as "alire". Two discrete states switched by
 // public/assets/site.js (html.wm-folded) with a CSS transition. No live data is used:
 // the page is made scrollable by the test itself (D-J14).
@@ -7,7 +7,7 @@ import { test, expect } from './base';
 import { SUB } from './helpers';
 
 type Win = { __cls: number };
-const letterE = (page: Page) => page.locator('header .wm-E');
+const letterE = (page: Page) => page.locator('header .al-e');
 const opacity = (page: Page) => letterE(page).evaluate((e) => Number(getComputedStyle(e).opacity));
 const tall = (page: Page) => page.evaluate(() => { document.body.style.minHeight = '300vh'; });
 // Scrolls, then waits two frames so the (async) scroll event has reached site.js.

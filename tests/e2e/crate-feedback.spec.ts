@@ -62,3 +62,34 @@ test('#3 README badges (shields.io...) render as images with their alt text, not
   // no README link points at a badge image any more
   await expect(page.locator('[data-user-content] a[href^="https://img.shields.io/"]')).toHaveCount(0);
 });
+
+test('#6 header logo (L3 study): "Alire" at the top, "alr" when scrolled with the "l" in --primary, ink again at the top; no style attribute', async ({ page }) => {
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme }); // reduced motion: the state switches instantly
+    await page.goto(`${SUB}crates/powerjoular.html`);
+    await page.evaluate((s) => { document.documentElement.dataset.theme = s; document.body.style.minHeight = '300vh'; }, scheme);
+    const logo = page.locator('header svg.alire-logo');
+    await expect(logo).toHaveCount(1);
+    expect(await logo.evaluate((s) => s.querySelectorAll('[style]').length + (s.hasAttribute('style') ? 1 : 0))).toBe(0);
+    const state = () => logo.evaluate((s) => {
+      const cs = (sel: string) => getComputedStyle(s.querySelector(sel)!);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--primary)';
+      document.body.append(probe);
+      const primary = getComputedStyle(probe).color;
+      probe.remove();
+      return { A: cs('.al-A').opacity, a: cs('.al-a').opacity, i: cs('.al-i').opacity, e: cs('.al-e').opacity, lFill: cs('.al-l').fill, ink: getComputedStyle(s).color, primary };
+    });
+    const top = await state();
+    expect([top.A, top.a, top.i, top.e], `${scheme} rest: "Alire"`).toEqual(['1', '0', '1', '1']);
+    expect(top.lFill, scheme).toBe(top.ink);
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect.poll(async () => (await state()).e).toBe('0');
+    const folded = await state();
+    expect([folded.A, folded.a, folded.i, folded.e], `${scheme} folded: "alr"`).toEqual(['0', '1', '0', '0']);
+    expect(folded.lFill, `${scheme}: the folded l is --primary`).toBe(folded.primary);
+    expect(folded.primary).not.toBe(folded.ink);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(async () => (await state()).lFill).toBe(top.ink);
+  }
+});

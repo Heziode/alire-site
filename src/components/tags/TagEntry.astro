@@ -1,0 +1,14 @@
+---
+// One tag of /tags.html: the label (through Parts: addresses become click-to-reveal, never raw) and its count, read by
+// screen readers as "spark, 58 crates". Styling lives on the parent list (TagList.astro): 1 200 entries, no per-entry classes.
+// An address-bearing tag (href null) is a plain span, never a link.
+import Parts from '../crate/Parts.astro';
+import type { ListItem } from '../../lib/tags';
+interface Props { item: ListItem }
+const { item } = Astro.props;
+const n = item.n;
+const said = n === 1 ? '1 crate' : `${n} crates`;
+---
+<li>{item.href !== null
+  ? <a href={item.href}><Parts text={item.label} /> <span aria-hidden="true">{n}</span><span class="sr-only">, {said}</span></a>
+  : <span class="font-mono text-sm"><Parts text={item.label} /> <span aria-hidden="true" class="text-muted-foreground">{n}</span><span class="sr-only">, {said}</span></span>}</li>

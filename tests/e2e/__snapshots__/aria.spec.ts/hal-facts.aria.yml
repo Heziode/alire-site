@@ -12,7 +12,7 @@
     - heading "Crate facts" [level=2]
     - term: License
     - definition:
-      - link "BSD-3-Clause":
+      - link "BSD-3-Clause (opens in a new tab)":
         - /url: https://choosealicense.com/licenses/bsd-3-clause
     - term: Latest release
     - definition:
@@ -26,12 +26,12 @@
       - time: /\d+ (minute|hour|day|month|year)s? ago/
     - term: Repository
     - definition:
-      - link "github.com/Fabien-Chouteau/hal":
+      - link "github.com/Fabien-Chouteau/hal (opens in a new tab)":
         - /url: https://github.com/Fabien-Chouteau/hal/tree/084c64129b8993181d4078397bf022c7ea886c79
       - text: pinned at 084c64129b89
     - term: Documentation
     - definition:
-      - link "docs.ada.dev/hal":
+      - link "docs.ada.dev/hal (opens in a new tab)":
         - /url: https://docs.ada.dev/hal/
     - term: Maintainers (1)
     - definition:

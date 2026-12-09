@@ -33,9 +33,10 @@ export const TARGET_TAGS: readonly string[] = ['aarch64', 'arm', 'avr', 'freebsd
 /** `gnat_<arch>_elf` cross-toolchain dependencies (gnat_arm_elf, gnat_avr_elf, gnat_aarch64_elf, ...) name a bare-metal target. */
 const ELF_TOOLCHAIN = /^gnat_([a-z0-9_]+?)_elf$/;
 
-/** Values accepted by `is:`. `spark-declared` is an alias of `spark` (SM:94-108 spelling). */
-export const IS_FLAGS: readonly string[] = ['binary', 'embedded', 'executable', 'external', 'library', 'spark', 'system', 'toolchain'];
-export const IS_ALIASES: Readonly<Record<string, string>> = { 'spark-declared': 'spark' };
+/** Values accepted by `is:`. SPARK is not a flag: it is the `spark` tag (see IS_TAG_ALIASES). */
+export const IS_FLAGS: readonly string[] = ['binary', 'embedded', 'executable', 'external', 'library', 'system', 'toolchain'];
+/** Old `is:` spellings that are really a tag: `is:spark` and `is:spark-declared` (legacy URLs) both mean `#spark`. */
+export const IS_TAG_ALIASES: Readonly<Record<string, string>> = { spark: 'spark', 'spark-declared': 'spark' };
 
 /** Values of CrateDoc.state (exclusive). `state:active` is a query alias for stable OR prerelease (see grammar.ts). */
 export const STATES: readonly string[] = ['prerelease', 'stable', 'unreleased'];
@@ -57,7 +58,6 @@ export function deriveSearchDoc(c: CrateSource): CrateDoc {
       case 'executable': return c.executables.length > 0;
       case 'external': return c.external;
       case 'library': return c.variant === 'source' && c.executables.length === 0;
-      case 'spark': return tags.includes('spark');
       case 'system': return c.variant === 'system';
       case 'toolchain': return c.variant === 'toolchain';
       default: return false;

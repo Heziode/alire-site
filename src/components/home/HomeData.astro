@@ -24,20 +24,20 @@ const linkTile = `${tile} block h-full hover:underline hover:decoration-primary 
   <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
     <li class={tile}><span class="block text-2xl font-extrabold" title={`${fmt(home.crates)} crates`}>{compactCount(home.crates)}</span><span class="text-sm text-muted-foreground">crates</span></li>
     <li class={tile}><span class="block text-2xl font-extrabold" title={`${fmt(home.releases)} releases`}>{compactCount(home.releases)}</span><span class="text-sm text-muted-foreground">releases</span></li>
-    <li><a class={linkTile} href={search('is:spark-declared')} data-stat="spark-declared"><span class="block text-2xl font-extrabold">{home.spark_declared_pct.toFixed(1)}%</span><span class="text-sm text-muted-foreground">of crates declare SPARK ({fmt(home.spark_declared)})</span></a></li>
+    <li><a class={linkTile} href={search('#spark')} data-stat="spark"><span class="block text-2xl font-extrabold">{home.spark_pct.toFixed(1)}%</span><span class="text-sm text-muted-foreground">of crates tagged #spark ({fmt(home.spark)})</span></a></li>
     <li><a class={linkTile} href={search('is:embedded')} data-stat="embedded"><span class="block text-2xl font-extrabold" title={`${fmt(home.embedded)} Embedded crates`}>{compactCount(home.embedded)}</span><span class="text-sm text-muted-foreground">Embedded crates</span></a></li>
-    <li><a class={linkTile} href={`${r}crates.html?q=${encodeURIComponent('#spark #embedded')}`} data-stat="spark-embedded"><span class="block text-2xl font-extrabold" title={`${fmt(home.spark_declared_embedded)} SPARK + Embedded crates`}>{compactCount(home.spark_declared_embedded)}</span><span class="text-sm text-muted-foreground">SPARK + Embedded crates</span></a></li>
+    <li><a class={linkTile} href={`${r}crates.html?q=${encodeURIComponent('#spark #embedded')}`} data-stat="spark-embedded"><span class="block text-2xl font-extrabold" title={`${fmt(home.spark_embedded)} SPARK + Embedded crates`}>{compactCount(home.spark_embedded)}</span><span class="text-sm text-muted-foreground">SPARK + Embedded crates</span></a></li>
   </ul>
   <p class="mt-3 text-sm text-muted-foreground" data-testid="home-as-of">
     As of <Time iso={home.as_of} text={home.as_of} /> (index commit <code>{home.index_commit.slice(0, 7)}</code>), computed when this site was built.
-    “Declare SPARK” means the crate's manifest carries the <code>spark</code> tag: a declaration by its maintainers, not a proof.
+    The SPARK figures count crates whose manifest carries the <code>spark</code> tag: a declaration by its maintainers, not a proof.
   </p>
 </section>
 
 <section aria-labelledby="facets" class="my-8">
   <h2 id="facets" class="mb-3 text-lg font-bold">Search by facet</h2>
   <ul class="flex flex-wrap gap-2" data-testid="home-facets">
-    <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search('is:spark-declared')}>SPARK declared <span>{fmt(home.spark_declared)}</span></a></li>
+    <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search('#spark')}>#spark <span>{fmt(home.spark)}</span></a></li>
     <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search('is:embedded')}>Embedded <span>{fmt(home.embedded)}</span></a></li>
     {home.os.map((o) => (
       <li><a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={search(`os:${o.value}`)}>{OS_LABEL[o.value] ?? o.value} <span>{fmt(o.count)}</span></a></li>

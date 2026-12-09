@@ -49,6 +49,16 @@ export function legacyStubHtml(s) {
   return redirectHtml(s.to, s.title, s.label);
 }
 
+/**
+ * The crate list used to be paginated (crates.html = page 1, crates/page-N.html = the rest, 50 per page); it is now ONE page.
+ * Old page-N URLs (bookmarks, search engines) get a meta-refresh stub to the full list instead of a 404. The range is a FIXED bound,
+ * not derived from the current crate count: the registry can shrink across a page boundary and a page that was ever published must
+ * not become a 404. 18 pages existed at 870 crates; 40 pages (2000 crates at the old 50 per page) is generous headroom.
+ */
+export const OLD_PAGE_STUBS_MAX = 40;
+export const oldPageNumbers = () => Array.from({ length: OLD_PAGE_STUBS_MAX - 1 }, (_, i) => i + 2);
+export const oldPageStubHtml = () => redirectHtml('../crates.html', 'The crate list moved - Alire', 'the full crate list');
+
 /** Crate names are [a-z0-9_]+ (RC:159); anything else is never turned into a path. */
 const NAME = /^[a-z0-9_]+$/;
 
@@ -62,10 +72,16 @@ export async function writeStubs(dist) {
     await writeFile(target, legacyStubHtml(s));
     written.push(s.file);
   }
+  for (const n of oldPageNumbers()) {
+    const file = `page-${n}.html`;
+    if (existsSync(join(dir, file))) { collisions.push(`crates/${file}`); continue; }
+    await writeFile(join(dir, file), oldPageStubHtml());
+    written.push(`crates/${file}`);
+  }
   for (const f of (await readdir(dir)).sort()) {
     if (!f.endsWith('.html')) continue;
     const name = f.slice(0, -5);
-    if (!NAME.test(name)) continue; // e.g. page-2.html (pagination) has no stub
+    if (!NAME.test(name)) continue; // e.g. page-2.html (the old pagination stubs above) has no extension-less stub
     const target = join(dir, name);
     if (existsSync(target) && (!statSync(target).isDirectory() || existsSync(join(target, 'index.html')))) { collisions.push(name); continue; }
     await mkdir(target, { recursive: true });

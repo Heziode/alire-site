@@ -15,11 +15,16 @@ const r = root ?? rootPrefix(Astro.url.pathname);
 // Footer (D-J45): no wall-clock value, a static link to the status page, which alone shows the build and index sync times
 // and the staleness banner. Every page but /status.html is therefore byte-identical across builds with the same inputs (D15,
 // scripts/check-determinism.mjs), and a page restored by the incremental build (D-J44) is exactly what a full build renders.
-const nav = [
-  { href: `${r}crates.html`, label: 'Crates', key: '/crates' },
-  { href: `${r}tags.html`, label: 'Tags', key: '/tags' },
+// Top menu = the previous site's menu (Documentation, Add a Crate, Browse Crates, Tags) with the targets this site has. Exactly one
+// item is the current page (aria-current): a page belongs to the first item whose `current` accepts its path.
+const path = Astro.url.pathname.replace(/\.html$/, '').replace(/(?<=.)\/$/, '');
+const nav: { href: string; label: string; current: (p: string) => boolean }[] = [
+  { href: `${r}docs/`, label: 'Docs', current: (p) => (p === '/docs' || p.startsWith('/docs/')) && p !== '/docs/publishing' },
+  { href: `${r}install.html`, label: 'Install', current: (p) => p === '/install' },
+  { href: `${r}crates.html`, label: 'Crates', current: (p) => p === '/crates' },
+  { href: `${r}tags.html`, label: 'Tags', current: (p) => p === '/tags' },
+  { href: `${r}docs/publishing.html`, label: 'Publish', current: (p) => p === '/docs/publishing' || p.startsWith('/publish/') },
 ];
-const path = Astro.url.pathname.replace(/\.html$/, '');
 // PREVIEW ONLY (build env PUBLIC_PALETTE_PREVIEW=1, src/integrations/palette-preview.mjs): palette switcher. Off: nothing is emitted.
 const PREVIEW = import.meta.env.PUBLIC_PALETTE_PREVIEW === '1';
 const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p2', 'P2 Mono + Ultramarine'], ['p3', 'P3 Warm Editorial'], ['p0a', 'P0 + a11y fixes']];
@@ -47,11 +52,11 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
           <Wordmark class="h-6 w-auto" />
         </a>
         <nav aria-label="Main">
-          <ul class="flex gap-5 text-sm font-medium">
+          <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
             {nav.map((n) => (
               <li>
                 <a href={n.href} class="inline-block py-1 hover:underline hover:decoration-primary hover:decoration-2"
-                   aria-current={path === n.key ? 'page' : undefined}>{n.label}</a>
+                   aria-current={n.current(path) ? 'page' : undefined}>{n.label}</a>
               </li>
             ))}
           </ul>

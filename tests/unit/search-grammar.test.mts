@@ -209,9 +209,9 @@ test('unknown qualifiers, empty values and bad flags degrade to free text', () =
 
 test('legacy parseQuery shape is unchanged; extended terms are consumed, not left in text', () => {
   assert.deepEqual(parseQuery('foo #Spark @Bob bar #'), { text: 'foo bar', tags: ['spark'], logins: ['bob'] });
-  assert.deepEqual(parseQuery('-#x depends:hal is:spark json'), { text: 'json', tags: [], logins: [] });
+  assert.deepEqual(parseQuery('-#x depends:hal is:spark json'), { text: 'json', tags: ['spark'], logins: [] }, 'is:spark is the tag #spark');
   assert.deepEqual(parseQueryFull('-#X depends:HAL target:ARM is:Spark-Declared state:Active sort:NEW json'), {
-    text: 'json', tags: [], logins: [], notTags: ['x'], depends: ['hal'], targets: ['arm'], os: [], is: ['spark'], states: ['stable', 'prerelease'], sort: 'updated',
+    text: 'json', tags: ['spark'], logins: [], notTags: ['x'], depends: ['hal'], targets: ['arm'], os: [], is: [], states: ['stable', 'prerelease'], sort: 'updated',
   });
 });
 
@@ -219,7 +219,7 @@ test('filterDocs: legacy two-field filter still valid, missing attributes mean n
   const bare: CrateDoc[] = [{ name: 'a', description: '', tags: ['x'], logins: [], version: '1' }];
   assert.equal(filterDocs(bare, { tags: [], logins: [] }).length, 1);
   assert.equal(filterDocs(bare, { tags: [], logins: [], depends: ['hal'] }).length, 0);
-  assert.equal(filterDocs(bare, { tags: [], logins: [], is: ['spark'] }).length, 0);
+  assert.equal(filterDocs(bare, { tags: [], logins: [], is: ['embedded'] }).length, 0);
   assert.equal(filterDocs(bare, { tags: [], logins: [], states: ['stable'] }).length, 0);
 });
 
@@ -277,7 +277,7 @@ test('facets follow the query: counts are over the current result set', () => {
   assert.equal(f.tags.find((x) => x.value === 'spark')!.count, n);
   assert.equal(f.tags.find((x) => x.value === 'embedded')!.count, n);
   assert.ok(f.tags.every((x) => x.count <= n));
-  assert.equal(f.is.find((x) => x.value === 'spark')!.count, n);
+  assert.equal(f.is.find((x) => x.value === 'spark'), undefined, 'spark is a tag facet only');
   assert.equal(f.state.reduce((m, x) => m + x.count, 0), n);
   assert.deepEqual(computeFacets([]), { tags: [], is: [], target: [], state: [], os: [] });
 });

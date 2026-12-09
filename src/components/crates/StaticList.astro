@@ -1,33 +1,20 @@
 ---
-// No-JS crate list: one page of PAGE_SIZE crates + numbered navigation to the static pages.
-// Page 1 is /crates.html itself; page N>1 is /crates/page-N.html ("-" is not a legal crate-name character,
-// so no crate page or extension-less stub can ever collide with it).
-import { PAGE_SIZE, pageItems, totalPages } from '../../lib/pagination';
-interface Props { crates: { name: string; description: string | null }[]; page: number; rel: string; id?: string }
-const { crates, page, rel, id } = Astro.props;
-const total = totalPages(crates.length);
-const slice = crates.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-const href = (n: number) => (n === 1 ? `${rel}crates.html` : `${rel}crates/page-${n}.html`);
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+// No-JS crate list. Without `limit` it is the FULL list (/crates.html: no pagination, the island only filters it); with `limit`
+// (the search page fallback) only the first crates are listed, with a link to the full list.
+interface Props { crates: { name: string; description: string | null }[]; rel: string; id?: string; limit?: number }
+const { crates, rel, id, limit } = Astro.props;
+const shown = limit === undefined ? crates : crates.slice(0, limit);
 ---
 <div id={id} data-static-list>
   <ul class="divide-border divide-y" data-testid="static-results">
-    {slice.map((c) => (
+    {shown.map((c) => (
       <li class="py-2">
-        <a class="font-semibold underline dark:text-primary" href={`${rel}crates/${c.name}.html`}>{c.name}</a>
+        <a class="font-semibold underline [overflow-wrap:anywhere] dark:text-primary" href={`${rel}crates/${c.name}.html`}>{c.name}</a>
         {c.description && <span class="text-muted-foreground"> — <span data-user-content>{c.description}</span></span>}
       </li>
     ))}
   </ul>
-  {total > 1 && (
-    <nav aria-label="Pagination" class="mt-6 flex flex-wrap items-center gap-2 text-sm" data-static-pagination>
-      {page > 1 ? <a class={`rounded border border-border px-3 py-1.5 ${link}`} href={href(page - 1)} rel="prev">Previous</a> : <span class="rounded border border-border px-3 py-1.5 text-muted-foreground" aria-disabled="true">Previous</span>}
-      <ol class="flex flex-wrap items-center gap-1">
-        {pageItems(page, total).map((it) => it.kind === 'gap'
-          ? <li aria-hidden="true" class="px-1 text-muted-foreground">…</li>
-          : <li><a class={`rounded border px-3 py-1.5 ${it.n === page ? 'border-primary font-bold' : 'border-border'} ${link}`} href={href(it.n)} aria-current={it.n === page ? 'page' : undefined} aria-label={`Page ${it.n}`}>{it.n}</a></li>)}
-      </ol>
-      {page < total ? <a class={`rounded border border-border px-3 py-1.5 ${link}`} href={href(page + 1)} rel="next">Next</a> : <span class="rounded border border-border px-3 py-1.5 text-muted-foreground" aria-disabled="true">Next</span>}
-    </nav>
+  {shown.length < crates.length && (
+    <p class="mt-4 text-sm">Showing the first {shown.length} of {crates.length} crates. <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${rel}crates.html`}>All crates</a></p>
   )}
 </div>

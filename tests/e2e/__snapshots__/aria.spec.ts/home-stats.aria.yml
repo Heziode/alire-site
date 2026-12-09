@@ -3,8 +3,8 @@
     - listitem: /\d[\d,.]*[KMBT]?\+? crates/
     - listitem: /\d[\d,.]*[KMBT]?\+? releases/
     - listitem:
-      - link /\d+(\.\d)?% of crates declare SPARK \(\d[\d,]*\)/:
-        - /url: ./search.html?q=is%3Aspark-declared
+      - link /\d+(\.\d)?% of crates tagged [#]spark \(\d[\d,]*\)/:
+        - /url: ./search.html?q=%23spark
     - listitem:
       - link /\d[\d,.]*[KMBT]?\+? Embedded crates/:
         - /url: ./search.html?q=is%3Aembedded
@@ -16,6 +16,6 @@
     - time: /just now|\d+ (minute|hour|day|month|year)s? ago/
     - text: (index commit
     - code: /[0-9a-f]{7}/
-    - text: /\), computed when this site was built\. “Declare SPARK” means the crate's manifest carries the/
+    - text: /\), computed when this site was built\. The SPARK figures count crates whose manifest carries the/
     - code: spark
     - text: /a declaration by its maintainers, not a proof\./

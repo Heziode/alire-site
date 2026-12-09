@@ -84,7 +84,7 @@ test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <
 
 test('crate pages ship zero framework JS (only assets/site.js + inline theme script)', () => {
   const dir = join(dist, 'crates');
-  const pages = readdirSync(dir).filter((f) => f.endsWith('.html'));
+  const pages = readdirSync(dir).filter((f) => f.endsWith('.html') && !/^page-\d+\.html$/.test(f)) // the old page-N stubs are not Astro pages;
   assert.ok(pages.length > 100);
   const bad: string[] = [];
   for (const p of pages) {
@@ -272,25 +272,24 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   assert.deepEqual(named.filter((n) => n.includes('-')), [], 'crate names never contain "-": page-N.html cannot collide');
 });
 
-test('pagination without JS: crates.html = page 1 (50), crates/page-N.html hold the rest, 50 per page, no overlap', () => {
+test('crate list without JS: crates.html holds EVERY crate once, A-Z, no pagination; old crates/page-N.html are redirect stubs', async () => {
   const total = Math.ceil(names.length / 50);
   const items = (html: string) => [...html.matchAll(/<li class="py-2">\s*<a [^>]*href="(?:\.\/|\.\.\/)crates\/([a-z0-9_]+)\.html"/g)].map((m) => m[1]!);
-  const first = readFileSync(join(dist, 'crates.html'), 'utf8');
-  const seen: string[] = items(first);
-  assert.equal(seen.length, 50);
-  assert.match(first, /<nav aria-label="Pagination"/);
-  assert.match(first, /href="\.\/crates\/page-2\.html"[^>]*rel="next"|rel="next"[^>]*href="\.\/crates\/page-2\.html"/);
+  const list = readFileSync(join(dist, 'crates.html'), 'utf8');
+  const seen = items(list);
+  assert.deepEqual(seen, [...names].sort(), 'every crate exactly once, A-Z');
+  assert.doesNotMatch(list, /aria-label="Pagination"/);
+  assert.doesNotMatch(list, /crates\/page-\d+\.html/, 'no link to a numbered page');
   for (let n = 2; n <= total; n++) {
     const html = readFileSync(join(dist, `crates/page-${n}.html`), 'utf8');
-    const got = items(html);
-    assert.equal(got.length, n < total ? 50 : names.length - 50 * (total - 1), `page ${n} size`);
-    assert.match(html, /<nav aria-label="Pagination"/);
-    assert.match(html, new RegExp(`aria-current="page"[^>]*>${n}<`));
-    seen.push(...got);
+    assert.match(html, /<meta http-equiv="refresh" content="0; url=\.\.\/crates\.html">/, `page ${n} redirects to the full list`);
+    assert.match(html, /<link rel="canonical" href="\.\.\/crates\.html">/);
+    assert.deepEqual(items(html), [], `page ${n} is a stub, not a list`);
   }
-  assert.equal(existsSync(join(dist, `crates/page-${total + 1}.html`)), false);
-  assert.deepEqual([...seen].sort(), [...names].sort(), 'every crate on exactly one static page');
-  assert.deepEqual(seen, [...seen].sort(), 'pages follow A-Z order');
+  const { OLD_PAGE_STUBS_MAX } = await import('../../scripts/write-stubs.mjs');
+  assert.ok(OLD_PAGE_STUBS_MAX >= total, 'the fixed stub range covers every page ever published');
+  for (let n = total + 1; n <= OLD_PAGE_STUBS_MAX; n++) assert.ok(existsSync(join(dist, `crates/page-${n}.html`)), `page-${n}.html: a page published when the registry was larger still resolves`);
+  assert.equal(existsSync(join(dist, `crates/page-${OLD_PAGE_STUBS_MAX + 1}.html`)), false, 'beyond the fixed bound nothing was ever published');
 });
 
 test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appear only in meta.json and the <time data-volatile> of status.html (D15, D-J45)', (t) => {
@@ -398,9 +397,9 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   assert.ok(withExe && exe);
   const eh = readFileSync(join(dist, `crates/${withExe.name}.html`), 'utf8');
   assert.ok(eh.includes(`alr install ${withExe.name}`) && eh.includes(`alr get ${withExe.name}`) && !eh.includes(`alr with ${withExe.name}`), withExe.name);
-  // SPARK only when declared
+  // SPARK is just the #spark tag: no special chip, the ordinary tag link
   const spark = readFileSync(join(dist, 'crates/sparknacl.html'), 'utf8');
-  assert.ok(spark.includes('Uses SPARK (declared)'));
+  assert.ok(/>#spark<\/a>/.test(spark) && !spark.includes('Uses SPARK'));
   assert.ok(!hal.includes('Uses SPARK'));
 });
 

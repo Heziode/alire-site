@@ -42,8 +42,19 @@ const states: { name: string; path: string; base?: string; prepare?: (page: Page
     },
   },
   {
-    name: 'crates.html with results and dropdown open',
+    name: 'crates.html with results (one page, no dropdown)',
     path: 'crates.html?q=%23spark%20%23embedded',
+    prepare: async (page) => {
+      const box = await hydrated(page);
+      await expect(page.getByTestId('results')).toBeVisible();
+      await box.fill('hal');
+      await expect(page.getByTestId('results')).toBeVisible();
+      await expect(page.getByRole('listbox')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'search.html with results and dropdown open',
+    path: 'search.html?q=%23spark%20%23embedded',
     prepare: async (page) => {
       const box = await hydrated(page);
       await expect(page.getByTestId('results')).toBeVisible();

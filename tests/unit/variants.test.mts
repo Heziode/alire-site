@@ -81,14 +81,12 @@ test('install flavour: executables of the latest release (library -> [], binary 
   assert.deepEqual(withExe[0]!.executables, m.data.executables);
 });
 
-test('SPARK is "declared" only through the spark tag (no dedicated manifest field exists)', () => {
+test('SPARK is just the spark tag (no dedicated manifest field, no model flag)', () => {
   const tagged = real().crates.filter((c) => c.tags.some((t) => t.toLowerCase() === 'spark')).map((c) => c.name);
-  assert.deepEqual(real().crates.filter((c) => c.uses_spark_declared).map((c) => c.name), tagged);
   assert.ok(tagged.length > 40);
+  assert.ok(real().crates.every((c) => !('uses_spark_declared' in c)), 'the special flag is gone from the model');
   const [c] = buildCrates([parseManifest('f', 'z', '1.0.0', 'name="z"\nversion="1.0.0"\ntags=["SPARK"]\n'), ]);
-  assert.equal(c!.uses_spark_declared, true, 'case-folded');
-  const [d] = buildCrates([parseManifest('f', 'z', '1.0.0', 'name="z"\nversion="1.0.0"\ntags=["sparkle"]\nSPARK_MODE="on"\n')]);
-  assert.equal(d!.uses_spark_declared, false, 'neither a similar tag nor an env-like key counts');
+  assert.deepEqual(c!.tags, ['spark'], 'case-folded tag');
   // no manifest anywhere declares SPARK through a dedicated top-level key
   for (const m of real().manifests) assert.ok(!Object.keys(m.data).some((k) => /^spark/i.test(k)), `${m.file}: ${Object.keys(m.data)}`);
 });

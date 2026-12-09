@@ -30,6 +30,7 @@
     initialQuery = '',
     autofocus = false,
     initialSelection = undefined,
+    listAll = false,
   }: {
     indexUrl: string;
     base?: string;
@@ -41,7 +42,10 @@
     initialQuery?: string;
     autofocus?: boolean;
     initialSelection?: [number, number];
+    listAll?: boolean;
   } = $props();
+  // listAll = the crate list page (/crates.html): every match on ONE page (no pagination) and no suggestion dropdown, since the
+  // results are already listed right below the box. The box is then a plain search field (role searchbox), not a combobox.
   // compact = the home page variant: only the autocomplete box. No result list, sort, facets or ?q= history; Enter without
   // a selected suggestion opens `action` (the search page) with the query, exactly like the no-JS form does.
   // header = the site-header box, mounted client-side on first interaction by src/lib/header-search.ts (never server-rendered, so
@@ -80,11 +84,11 @@
 
   // Same function feeds dropdown and page list, so their order is identical.
   const results = $derived(ms && !lite ? search(ms, docs, query, sort) : []);
-  const dropdown = $derived(ms && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
-  const pages = $derived(totalPages(results.length));
+  const dropdown = $derived(ms && !listAll && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
+  const pages = $derived(listAll ? 1 : totalPages(results.length));
   // ?page beyond the last page shows the last page (the URL is only rewritten on the next commit).
   const curPage = $derived(clampPage(page, pages));
-  const shown = $derived(results.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE));
+  const shown = $derived(listAll ? results : results.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE));
   // Options are shown (and so selectable by click, hover or Enter) only while they were computed from the text now in the input.
   const showPanel = $derived(open && query.trim() !== '' && query === dropQuery && status === 'ready' && dropdown.length > 0);
   const hasText = $derived(query.trim() !== '');
@@ -179,7 +183,7 @@
     if (lite) return;
     query = readQueryParam(location.search);
     sort = readSortParam(location.search) ?? 'relevance';
-    page = readPageParam(location.search);
+    page = listAll ? 1 : readPageParam(location.search); // an old ?page=N link shows the one full list; the next write drops it
   }
   function onPopState() {
     clearTimeout(timer);
@@ -347,13 +351,13 @@
       bind:ref={inputEl}
       bind:value={query}
       type="text"
-      role="combobox"
+      role={listAll ? 'searchbox' : 'combobox'}
       aria-label={header ? 'Search crates (header)' : 'Search crates'}
       data-site-search={header ? '' : undefined}
-      aria-expanded={showPanel}
-      aria-controls={listId}
-      aria-autocomplete="list"
-      aria-activedescendant={showPanel && active >= 0 ? optId(active) : undefined}
+      aria-expanded={listAll ? undefined : showPanel}
+      aria-controls={listAll ? undefined : listId}
+      aria-autocomplete={listAll ? undefined : 'list'}
+      aria-activedescendant={!listAll && showPanel && active >= 0 ? optId(active) : undefined}
       autocomplete="off"
       spellcheck="false"
       placeholder="Search crates, #tag, @maintainer"
@@ -379,6 +383,7 @@
       </button>
     {/if}
     </div>
+    {#if !listAll}
     <ul
       id={listId}
       role="listbox"
@@ -409,6 +414,7 @@
         </li>
       {/each}
     </ul>
+    {/if}
   </div>
   {#if compact}
     <button
@@ -490,14 +496,14 @@
       <p class="text-foreground">No crates found matching “{query}”</p>
     </div>
   {:else}
-    <div bind:this={resultsEl} tabindex="-1" class="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2" aria-label="Results, page {curPage} of {pages}" role="group">
+    <div bind:this={resultsEl} tabindex="-1" class="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2" aria-label={listAll ? 'Results' : `Results, page ${curPage} of ${pages}`} role="group">
     <ul class="divide-border divide-y" data-testid="results">
       {#each shown as c (c.name)}
         <li class="space-y-1 py-3">
-          <div class="flex items-baseline gap-3">
+          <div class="flex flex-wrap items-baseline gap-x-3">
             <a
               href={href(c.name)}
-              class="text-foreground dark:text-primary focus-visible:ring-ring rounded-sm text-lg font-semibold underline outline-none focus-visible:ring-2"
+              class="text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2"
               >{c.name}</a
             >
             <span class="text-muted-foreground font-mono text-sm">{c.version}</span>

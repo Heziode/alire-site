@@ -70,12 +70,12 @@ export interface HomeFacts {
   as_of: string;
   crates: number;
   releases: number;
-  /** Crates whose latest release declares the `spark` tag (a declaration, not proof). */
-  spark_declared: number;
-  /** spark_declared / crates in percent, rounded to one decimal. */
-  spark_declared_pct: number;
+  /** Crates carrying the `spark` tag (a declaration by the maintainers, not proof). */
+  spark: number;
+  /** spark / crates in percent, rounded to one decimal. */
+  spark_pct: number;
   embedded: number;
-  spark_declared_embedded: number;
+  spark_embedded: number;
   /** Crates declaring availability per OS (facets.json `os`), most frequent first. */
   os: Facet[];
   /** Latest release date per crate, newest first (releases with a real, post-migration date only). */
@@ -87,7 +87,8 @@ export function homeFacts(crates: CrateRecord[], git: { commit: string; committe
   const docs = crates.map(deriveSearchDoc);
   const facets = computeFacets(docs);
   const count = (v: string) => facets.is.find((f) => f.value === v)?.count ?? 0;
-  const spark = count('spark');
+  const hasTag = (d: { tags: string[] }, t: string) => d.tags.some((x) => x.toLowerCase() === t);
+  const spark = docs.filter((d) => hasTag(d, 'spark')).length;
   const recent = crates
     .flatMap((c) => {
       const v = c.versions[0];
@@ -103,10 +104,10 @@ export function homeFacts(crates: CrateRecord[], git: { commit: string; committe
     as_of: git.committed_at.slice(0, 10),
     crates: crates.length,
     releases: crates.reduce((n, c) => n + c.versions.length, 0),
-    spark_declared: spark,
-    spark_declared_pct: crates.length ? Math.round((spark / crates.length) * 1000) / 10 : 0,
+    spark,
+    spark_pct: crates.length ? Math.round((spark / crates.length) * 1000) / 10 : 0,
     embedded: count('embedded'),
-    spark_declared_embedded: docs.filter((d) => d.flags?.includes('spark') && d.flags.includes('embedded')).length,
+    spark_embedded: docs.filter((d) => hasTag(d, 'spark') && d.flags?.includes('embedded')).length,
     os: facets.os,
     recent,
     collections,

@@ -1,7 +1,7 @@
 - complementary "Release facts":
   - term: License
   - definition:
-    - link "BSD-3-Clause":
+    - link "BSD-3-Clause (opens in a new tab)":
       - /url: https://choosealicense.com/licenses/bsd-3-clause
   - term: Project files
   - definition: hal.gpr

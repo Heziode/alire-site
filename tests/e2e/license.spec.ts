@@ -10,6 +10,9 @@ const CAL = (id: string) => `https://choosealicense.com/licenses/${id}`;
 const SPDX = (id: string) => `https://spdx.org/licenses/${id}.html`;
 const places = ['[data-spdx]', 'aside dd.font-mono'];
 
+/** Visible text of an element: without the visually hidden "(opens in a new tab)" of its external links (owner feedback #2). */
+const seen = (l: import('@playwright/test').Locator) => l.evaluate((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll('[data-new-tab-hint]').forEach((h) => h.remove()); return c.textContent!.replace(/\s+/g, ' ').trim(); });
+
 async function check(page: Page, key: string, text: string, links: [string, string][], ops: string[]) {
   const w = watch(page, FIX);
   for (const url of [`crates/${licenseCrateName(key)}.html`, `crates/${licenseCrateName(key)}/1.0.0.html`]) {
@@ -17,12 +20,13 @@ async function check(page: Page, key: string, text: string, links: [string, stri
     const where = url.endsWith('1.0.0.html') ? ['aside dd.font-mono'] : places;
     for (const p of where) {
       const box = page.locator(p).filter({ hasText: /\S/ }).first();
-      await expect(box).toHaveText(text);
+      await expect.poll(() => seen(box)).toBe(text);
       const a = box.locator('a[data-spdx-id]');
-      await expect(a).toHaveText(links.map((l) => l[0]));
+      await expect(a).toHaveText(links.map((l) => `${l[0]} (opens in a new tab)`)); // external: new tab + hidden hint (owner feedback #2)
       for (const [n, [, href]] of links.entries()) {
         await expect(a.nth(n)).toHaveAttribute('href', href);
         await expect(a.nth(n)).toHaveAttribute('rel', REL);
+        await expect(a.nth(n)).toHaveAttribute('target', '_blank');
       }
       await expect(box.locator('small[data-spdx-op]')).toHaveText(ops);
     }

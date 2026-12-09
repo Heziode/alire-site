@@ -2,13 +2,16 @@
 // long-description HTML (src/lib/markdown.ts: demoted h1 -> h3 ... and ids prefixed `user-content-`), read with a real HTML
 // parser (parse5), never a regex over markup.
 import { parseFragment } from 'parse5';
+import { NEW_TAB_HINT_ATTR } from './external-link.ts';
 
 export interface Section { level: 3 | 4 | 5; id: string; text: string }
 
 /** Headings h3-h5 (the author's h1-h3) that carry an id, in document order, with their text content (whitespace collapsed). */
 export function sectionsOf(html: string): Section[] {
   const out: Section[] = [];
-  const text = (n: any): string => (n.nodeName === '#text' ? n.value : (n.childNodes ?? []).map(text).join(''));
+  // the visually hidden "(opens in a new tab)" of a link in a heading (src/lib/external-link.ts) is not part of the heading's name
+  const hint = (n: any) => n.attrs?.some((a: any) => a.name === NEW_TAB_HINT_ATTR);
+  const text = (n: any): string => (n.nodeName === '#text' ? n.value : hint(n) ? '' : (n.childNodes ?? []).map(text).join(''));
   const walk = (n: any) => {
     const m = /^h([345])$/.exec(n.nodeName ?? '');
     if (m) {

@@ -18,7 +18,8 @@ test('tombstone page: HTTP 200, noindex, removal date, incident link, INCIDENTS 
   // nothing installable, no badge copy
   await expect(page.locator('code.prompt')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Install' })).toHaveCount(0);
-  expect(await page.content()).not.toMatch(/alr (with|get|install)|\/badges\/|badge/i);
+  // the page body (the CSP <meta> names badge image hosts, owner feedback #3)
+  expect(await page.locator('body').innerHTML()).not.toMatch(/alr (with|get|install)|\/badges\/|badge/i);
   w.assertClean();
 });
 

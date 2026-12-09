@@ -11,6 +11,9 @@ const SHA = 'c'.repeat(40);
 const B = `https://github.com/o/r/blob/${SHA}/`;
 const RAW = `https://github.com/o/r/raw/${SHA}/`;
 const REL = 'rel="nofollow ugc noopener noreferrer"';
+// owner feedback #2: a link to another origin opens in a new tab and ends with a visually hidden hint
+const EXT = `${REL} target="_blank"`;
+const HINT = '<span class="sr-only" data-new-tab-hint=""> (opens in a new tab)</span>';
 const IMG = 'loading="lazy" decoding="async" referrerpolicy="no-referrer"';
 const md = (s: string, imageBase: string | null = RAW) => renderReadmeMarkdown(s, B, imageBase);
 
@@ -34,7 +37,7 @@ test('R2 other disallowed tags are removed, their text stays', () => {
 
 test('R2 on* handlers, style, class, align, target, title, srcset are stripped; rel is forced', () => {
   assert.equal(md('<p onclick="x()" onmouseover="y">t</p>'), '<p>t</p>');
-  assert.equal(md('<a href="https://x.example" rel="opener" target="_blank" class="c" style="x" title="t">t</a>'), `<p><a href="https://x.example" ${REL}>t</a></p>`);
+  assert.equal(md('<a href="https://x.example" rel="opener" target="_blank" class="c" style="x" title="t">t</a>'), `<p><a href="https://x.example" ${EXT}>t${HINT}</a></p>`);
   assert.equal(md('<table><tr><th align="left">h</th></tr></table>'), '<table><tbody><tr><th>h</th></tr></tbody></table>');
   assert.equal(md('<img src="https://github.com/a.png" alt="a" width="10" height="x" loading="eager" decoding="sync" referrerpolicy="unsafe-url" srcset="https://evil.example/x.png 2x" style="x" title="t" onerror="y()">'),
     `<img src="https://github.com/a.png" alt="a" ${IMG} width="10">`);
@@ -75,8 +78,8 @@ test('R3 relative images -> the forge RAW url at the pinned commit, one exact re
 });
 
 test('R3 no raw url for the forge (SourceForge): a relative image is a link to the pinned file', () => {
-  assert.equal(md('![x](docs/a.png)', null), `<p><a href="${B}docs/a.png" ${REL}>x</a></p>`);
-  assert.equal(md('[![x](docs/a.png)](https://example.org/)', null), `<p><a href="https://example.org/" ${REL}>x</a></p>`);
+  assert.equal(md('![x](docs/a.png)', null), `<p><a href="${B}docs/a.png" ${EXT}>x${HINT}</a></p>`);
+  assert.equal(md('[![x](docs/a.png)](https://example.org/)', null), `<p><a href="https://example.org/" ${EXT}>x${HINT}</a></p>`);
 });
 
 test('R3 path traversal is refused: the image is dropped to its alt text', () => {
@@ -99,10 +102,10 @@ test('R3 absolute images elsewhere are not loaded: a link (or text inside a link
   for (const src of [
     'https://example.org/a.png', 'http://github.com/a.png', 'https://github.com.evil.example/a.png', 'https://evilgithub.com/a.png',
     'https://raw.githubusercontent.com/o/r/m/a.png', 'https://www.github.com/a.png', 'https://foo.sourceforge.net/a.png', 'https://sourceforge.io.evil.example/a.png',
-    'https://github.com:8443/a.png', 'https://img.shields.io/x.svg', 'https://b.fsdn.com/a.png', 'https://fsdn.com/a.png', 'https://a.fsdn.com.evil.example/a.png', 'http://a.fsdn.com/a.png',
+    'https://github.com:8443/a.png', 'https://img.shields.io.evil.example/x.svg', 'https://www.img.shields.io/x.svg', 'https://b.fsdn.com/a.png', 'https://fsdn.com/a.png', 'https://a.fsdn.com.evil.example/a.png', 'http://a.fsdn.com/a.png',
   ]) {
-    assert.equal(md(`![x](${src})`), `<p><a href="${src}" ${REL}>x</a></p>`, src);
-    assert.equal(md(`[![x](${src})](https://example.org/l)`), `<p><a href="https://example.org/l" ${REL}>x</a></p>`, `${src} inside a link`);
+    assert.equal(md(`![x](${src})`), `<p><a href="${src}" ${EXT}>x${HINT}</a></p>`, src);
+    assert.equal(md(`[![x](${src})](https://example.org/l)`), `<p><a href="https://example.org/l" ${EXT}>x${HINT}</a></p>`, `${src} inside a link`);
   }
 });
 
@@ -127,7 +130,7 @@ test('F1 an address in img alt, an href, an img src or text never survives; a re
   assert.equal(md(`<img src="https://github.com/a.png" alt="${A}">`), `<img src="https://github.com/a.png" alt="[email]" ${IMG}>`);
   assert.equal(md(`<img src="https://github.com/${A}/a.png" alt="x">`), `<img alt="x" ${IMG}>`);
   assert.equal(md(`<img src="docs/${A}.png" alt="x">`), `<img alt="x" ${IMG}>`);
-  assert.equal(md(`<a href="https://github.com/${A}">x</a>`), `<p><a ${REL}>x</a></p>`);
+  assert.equal(md(`<a href="https://github.com/${A}">x</a>`), `<p><a ${REL}>x</a></p>`, 'href removed: no target, no new-tab hint');
   for (const src of [`<a href="mailto:${A}">x</a>`, `![${A}](https://github.com/a.png "${A}")`, `text ${A}`, `<span>${A}</span>`]) assert.ok(!md(src).includes('acme-widgets'), src);
   assert.equal(md('alice@example.org'), '<p>alice@example.org</p>');
 });
@@ -136,13 +139,14 @@ test('F1 an address in img alt, an href, an img src or text never survives; a re
 test('image host list: exact hosts, subdomains of sourceforge.io only', () => {
   for (const h of IMAGE_HOSTS) assert.ok(isImageHostAllowed(h), h);
   assert.ok(isImageHostAllowed('azip.sourceforge.io'));
-  for (const h of ['sourceforge.io.evil.example', 'xsourceforge.io', '.sourceforge.io', 'www.github.com', 'foo.sourceforge.net', 'raw.githubusercontent.com', 'github.com.evil.example', '']) assert.ok(!isImageHostAllowed(h), h);
+  for (const h of ['img.shields.io', 'badgen.net', 'badges.gitter.im', 'api.reuse.software', 'codecov.io', 'readthedocs.org']) assert.ok(isImageHostAllowed(h), `badge host ${h} (owner feedback #3)`);
+  for (const h of ['img.shields.io.evil.example', 'www.img.shields.io', 'shields.io', 'gitter.im', 'sourceforge.io.evil.example', 'xsourceforge.io', '.sourceforge.io', 'www.github.com', 'foo.sourceforge.net', 'raw.githubusercontent.com', 'github.com.evil.example', '']) assert.ok(!isImageHostAllowed(h), h);
 });
 
-test('CSP img-src: the owner list plus the justified additions (raw.githubusercontent.com for the 302, D-J37 img.shields.io for the crate badge), nothing else; the meta tag carries it', () => {
-  assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://a.fsdn.com', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com', 'https://img.shields.io']);
+test('CSP img-src: the owner list plus the justified additions (raw.githubusercontent.com for the 302, the README badge hosts of owner feedback #3, img.shields.io also serving the D-J37 crate badge), nothing else; the meta tag carries it', () => {
+  assert.deepEqual(imgSrcHosts(), ['https://github.com', 'https://gitlab.com', 'https://codeberg.org', 'https://sourceforge.net', 'https://sourceforge.io', 'https://a.fsdn.com', 'https://*.sourceforge.io', 'https://raw.githubusercontent.com', 'https://img.shields.io', 'https://badgen.net', 'https://badges.gitter.im', 'https://api.reuse.software', 'https://codecov.io', 'https://readthedocs.org']);
   const csp = buildCsp({ scriptHashes: ["'sha256-a'"], styleHashes: [] });
-  assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io"), csp);
+  assert.ok(csp.split('; ').includes("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io https://badgen.net https://badges.gitter.im https://api.reuse.software https://codecov.io https://readthedocs.org"), csp);
   // the delivered form (GitHub Pages: <meta> only): the same policy, verbatim, and no readme-assets rule anywhere
   const tag = injectMetaCsp('<head>', csp).slice('<head>'.length);
   assert.equal(tag, `<meta http-equiv="Content-Security-Policy" data-alire-csp content="${csp}">`);

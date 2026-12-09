@@ -8,6 +8,7 @@
 // data when the build fetched it" (a difference of two inputs), never "age now": a static page cannot know "now".
 import Time from '../components/Time.astro';
 import Base from '../layouts/Base.astro';
+import ExternalLink from '../components/ExternalLink.astro';
 import index from '../generated/index.json';
 import install from '../generated/install.json';
 import pending from '../generated/pending.json';
@@ -54,7 +55,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
       <dt class="font-semibold">Branch</dt>
       <dd>{index.index_branch}</dd>
       <dt class="font-semibold">Head commit</dt>
-      <dd><a class={link} href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}><code>{index.index_commit.slice(0, 7)}</code> ↗</a></dd>
+      <dd><ExternalLink class={link} href={`https://github.com/alire-project/alire-index/commit/${index.index_commit}`}><code>{index.index_commit.slice(0, 7)}</code> <span aria-hidden="true">↗</span></ExternalLink></dd>
       <dt class="font-semibold">Head commit date</dt>
       <dd><Time iso={index.generated_at} text={humanUtc(index.generated_at)} /></dd>
       <dt class="font-semibold">Crates</dt>

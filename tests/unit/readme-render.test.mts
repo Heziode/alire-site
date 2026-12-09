@@ -12,6 +12,10 @@ import { BENIGN_MD, FIXTURE_ADDRESS, HOSTILE_MD, NESTED_MD, TEXT_README } from '
 const COMMIT = 'c'.repeat(40);
 const B = `https://github.com/o/r/blob/${COMMIT}/`;
 const REL = 'rel="nofollow ugc noopener noreferrer"';
+// owner feedback #2: a link to another origin opens in a new tab and ends with a visually hidden hint
+const EXT = `${REL} target="_blank"`;
+const HINT = '<span class="sr-only" data-new-tab-hint=""> (opens in a new tab)</span>';
+const IMG = 'loading="lazy" decoding="async" referrerpolicy="no-referrer"';
 const md = (s: string) => renderReadmeMarkdown(s, B);
 const RAW = `https://github.com/o/r/raw/${COMMIT}/`;
 const hrefs = (html: string) => [...html.matchAll(/\bhref="([^"]*)"/g)].map((m) => m[1]!);
@@ -24,17 +28,21 @@ test('R3 hostile README: nothing active survives, nothing is shown escaped', () 
     assert.ok(!html.toLowerCase().includes(needle.toLowerCase()), `${needle} in ${html}`);
   }
   for (const t of tags(html)) assert.ok(!/\son[a-z]+=|\sstyle=|\sname=/i.test(t), `an active attribute in ${t}`);
-  assert.deepEqual([...new Set(tags(html).map((t) => /^<([a-z0-9]+)/.exec(t)![1]))].sort(), ['a', 'h3', 'h4', 'img', 'p']);
-  // the only image left is the relative <img src=x onerror=...>: its src is under the forge raw URL, the handler is gone
-  assert.deepEqual(html.match(/<img [^>]*>/g), [`<img src="${RAW}x" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`]);
+  assert.deepEqual([...new Set(tags(html).map((t) => /^<([a-z0-9]+)/.exec(t)![1]))].sort(), ['a', 'h3', 'h4', 'img', 'p', 'span']);
+  // images left: the relative <img src=x onerror=...> (src under the forge raw URL, handler gone) and the two shields.io badges (owner
+  // feedback #3); the tracker pixels stay links
+  assert.deepEqual(html.match(/<img [^>]*>/g), [`<img src="${RAW}x" alt="" ${IMG}>`, `<img src="https://img.shields.io/badge/verified%20by-Alire-green" alt="verified by Alire" ${IMG}>`, `<img src="https://img.shields.io/x.svg" alt="clickable badge" ${IMG}>`]);
+  assert.ok(!html.includes('<img src="https://tracker.example'), html);
+  // the only span is the new-tab hint (owner feedback #2)
+  for (const t of tags(html).filter((x) => x.startsWith('<span'))) assert.equal(t, '<span class="sr-only" data-new-tab-hint="">');
   // every href is https:, a user-content fragment (or absent), and every link carries the rel tokens
   for (const h of hrefs(html)) assert.match(h, /^(https:\/\/|#user-content-)/, h);
   for (const a of html.match(/<a [^>]*>/g) ?? []) assert.ok(a.includes(REL), a);
   // the unsafe links lost their href (the text stays)
   assert.ok(html.includes('<a>js</a> <a>entity</a> <a>data</a> <a>vbs</a>'), html);
   // the tracker images are links, never loaded
-  assert.ok(html.includes(`<a href="https://tracker.example/pixel.gif?uid=1" ${REL}>tracker</a>`));
-  assert.ok(html.includes(`<a href="https://tracker.example/pixel2.gif" ${REL}>proto-relative</a>`));
+  assert.ok(html.includes(`<a href="https://tracker.example/pixel.gif?uid=1" ${EXT}>tracker${HINT}</a>`));
+  assert.ok(html.includes(`<a href="https://tracker.example/pixel2.gif" ${EXT}>proto-relative${HINT}</a>`));
 });
 
 test('R3 ids: every id is prefixed user-content-, so a README heading never collides with an element of the page', () => {
@@ -53,11 +61,11 @@ test('R3 links: schemes after entity decoding, relative links pinned to the comm
   assert.equal(md('[x](JaVaScRiPt:alert(1))'), '<p><a>x</a></p>');
   assert.equal(md('[x](data:text/html;base64,PHNjcmlwdD4=)'), '<p><a>x</a></p>');
   assert.equal(md('[x](ftp://example.org/f)'), '<p><a>x</a></p>');
-  assert.equal(md('[x](https://example.org/p?q=1#f)'), `<p><a href="https://example.org/p?q=1#f" ${REL}>x</a></p>`);
-  assert.equal(md('[x](http://example.org/)'), `<p><a href="http://example.org/" ${REL}>x</a></p>`);
-  assert.equal(md('[x](docs/a.md#s)'), `<p><a href="${B}docs/a.md#s" ${REL}>x</a></p>`);
-  assert.equal(md('[x](./a/../b.md)'), `<p><a href="${B}b.md" ${REL}>x</a></p>`);
-  assert.equal(md('[x](/LICENSE)'), `<p><a href="${B}LICENSE" ${REL}>x</a></p>`);
+  assert.equal(md('[x](https://example.org/p?q=1#f)'), `<p><a href="https://example.org/p?q=1#f" ${EXT}>x${HINT}</a></p>`);
+  assert.equal(md('[x](http://example.org/)'), `<p><a href="http://example.org/" ${EXT}>x${HINT}</a></p>`);
+  assert.equal(md('[x](docs/a.md#s)'), `<p><a href="${B}docs/a.md#s" ${EXT}>x${HINT}</a></p>`);
+  assert.equal(md('[x](./a/../b.md)'), `<p><a href="${B}b.md" ${EXT}>x${HINT}</a></p>`);
+  assert.equal(md('[x](/LICENSE)'), `<p><a href="${B}LICENSE" ${EXT}>x${HINT}</a></p>`);
   assert.equal(md('[x](../../../../etc)'), '<p><a>x</a></p>', 'a relative link may not leave the pinned commit');
   assert.equal(md('[x](//evil.example/p)'), '<p><a>x</a></p>', 'protocol-relative is not a relative path');
   assert.equal(md('[x](#Some-Heading)'), `<p><a href="#user-content-some-heading" ${REL}>x</a></p>`);
@@ -73,14 +81,15 @@ test('R3 pinnedUrl', () => {
 });
 
 test('R3 images (no raw base known): relative -> link to the pinned file; absolute off-forge and protocol-relative -> plain link; data: -> text', () => {
-  assert.equal(md('![logo](docs/logo.png)'), `<p><a href="${B}docs/logo.png" ${REL}>logo</a></p>`);
-  assert.equal(md('![t](https://tracker.example/p.gif?u=1)'), `<p><a href="https://tracker.example/p.gif?u=1" ${REL}>t</a></p>`);
-  assert.equal(md('![t](//tracker.example/p.gif)'), `<p><a href="https://tracker.example/p.gif" ${REL}>t</a></p>`);
+  assert.equal(md('![logo](docs/logo.png)'), `<p><a href="${B}docs/logo.png" ${EXT}>logo${HINT}</a></p>`);
+  assert.equal(md('![t](https://tracker.example/p.gif?u=1)'), `<p><a href="https://tracker.example/p.gif?u=1" ${EXT}>t${HINT}</a></p>`);
+  assert.equal(md('![t](//tracker.example/p.gif)'), `<p><a href="https://tracker.example/p.gif" ${EXT}>t${HINT}</a></p>`);
   assert.equal(md('![t](data:image/png;base64,AAAA)'), '<p>t</p>');
   assert.equal(md('![](../../../x.png)'), '<p></p>');
-  assert.equal(md('[![CI](https://img.shields.io/x.svg)](https://example.org/ci)'), `<p><a href="https://example.org/ci" ${REL}>CI</a></p>`);
-  // the fake trust badge is only a link whose text is the author's claim, inside the "not checked by Alire" frame of the page
-  assert.equal(md('![verified by Alire](https://img.shields.io/badge/verified-Alire-green)'), `<p><a href="https://img.shields.io/badge/verified-Alire-green" ${REL}>verified by Alire</a></p>`);
+  assert.equal(md('[![CI](https://img.shields.io/x.svg)](https://example.org/ci)'), `<p><a href="https://example.org/ci" ${EXT}><img src="https://img.shields.io/x.svg" alt="CI" ${IMG}>${HINT}</a></p>`);
+  // owner feedback #3: a badge is an image, the author's claim included; it stays inside the "written by the author, not checked by
+  // Alire" frame of the page (src/components/crate/ReadmeCard.astro)
+  assert.equal(md('![verified by Alire](https://img.shields.io/badge/verified-Alire-green)'), `<p><img src="https://img.shields.io/badge/verified-Alire-green" alt="verified by Alire" ${IMG}></p>`);
 });
 
 test('R3 raw HTML is parsed, then sanitized: removed, never escaped; attributes cannot be smuggled in; name is never emitted', () => {
@@ -99,8 +108,8 @@ test('R3 the benign README: structure kept, headings demoted, checkboxes as text
   assert.ok(html.includes('<h4 id="user-content-usage">Usage</h4>') && html.includes('<h4 id="user-content-usage-1">Usage</h4>'), 'duplicate headings get distinct ids');
   assert.ok(html.includes('<table>') && html.includes('<th>Feature</th>') && html.includes('<code class="language-ada">'));
   assert.ok(html.includes('<li>[x] a checked item</li>') && !html.includes('<input'));
-  assert.ok(html.includes(`<a href="${B}docs/logo.png" ${REL}>logo</a>`));
-  assert.ok(html.includes(`<a href="${B}docs/guide.md" ${REL}>relative link</a>`));
+  assert.ok(html.includes(`<a href="${B}docs/logo.png" ${EXT}>logo${HINT}</a>`));
+  assert.ok(html.includes(`<a href="${B}docs/guide.md" ${EXT}>relative link${HINT}</a>`));
   assert.ok(html.includes(`<a href="#user-content-usage" ${REL}>anchor link</a>`));
   assert.deepEqual(emailHits(html), []);
   assert.ok(!html.includes('acme-widgets'));
@@ -155,7 +164,7 @@ test('dette 007 (a): an address in a long description is a click-to-reveal butto
 test('dette 007 (a): output without an address is exactly what it was before the plugin', () => {
   // goldens taken from the pipeline as it was before obfuscateEmails was added (git show HEAD:src/lib/markdown.ts)
   assert.equal(renderMarkdown('# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'), '<h3 id="user-content-t">T</h3>\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>');
-  assert.equal(renderMarkdown('[x](https://example.org/a) `c` **b**'), `<p><a href="https://example.org/a" ${REL}>x</a> <code>c</code> <strong>b</strong></p>`);
+  assert.equal(renderMarkdown('[x](https://example.org/a) `c` **b**'), `<p><a href="https://example.org/a" ${EXT}>x${HINT}</a> <code>c</code> <strong>b</strong></p>`); // + owner feedback #2 (new tab)
   assert.equal(renderMarkdown('<script>x</script>'), ''); // L6: raw HTML is sanitized like the README (was escaped to text)
   assert.equal(renderMarkdown('![i](docs/a.png)'), '<p>i</p>'); // L6: no forge origin -> the label (was a same-origin <img>)
   // L6: footnotes go through the README sanitizer (its allow-list has no <section> or data-footnote-*; ids carry ONE user-content- prefix, so

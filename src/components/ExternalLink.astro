@@ -1,0 +1,9 @@
+---
+// A link to another origin (owner feedback 2026-12-09 #2, src/lib/external-link.ts): target="_blank", rel "noopener noreferrer nofollow"
+// (`ugc` adds the user-content token for a URL taken from a manifest), and a visually hidden "(opens in a new tab)" after the content.
+// Any other attribute (class, data-*) is passed through. Internal links stay plain <a>.
+import { EXTERNAL_REL, NEW_TAB_HINT, USER_REL } from '../lib/external-link';
+interface Props { href: string; class?: string; ugc?: boolean; [attr: string]: unknown }
+const { href, class: cls, ugc = false, ...rest } = Astro.props;
+---
+<a href={href} class={cls} target="_blank" rel={ugc ? USER_REL : EXTERNAL_REL} {...rest}><slot /><span class="sr-only" data-new-tab-hint>{NEW_TAB_HINT}</span></a>

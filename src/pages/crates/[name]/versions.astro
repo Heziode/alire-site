@@ -3,6 +3,7 @@
 // source link; each version links to its release page. Registry section (no card). ZERO framework JS.
 import Time from '../../../components/Time.astro';
 import Parts from '../../../components/crate/Parts.astro';
+import ExternalLink from '../../../components/ExternalLink.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
 import * as Table from '../../../lib/components/ui/table/index.ts';
 import { rootPrefix } from '../../../lib/paths';
@@ -14,7 +15,6 @@ export function getStaticPaths() { return subTabPaths('versions'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
-const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
 ---
@@ -37,7 +37,7 @@ const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail
                 </Table.Cell>
                 <Table.Cell>{d.iso ? <Time iso={d.iso} text={d.text} relative={d.kind === 'date'} /> : d.text}</Table.Cell>
                 <Table.Cell>{v.origin?.source_href ? (linkable(v.origin.source_href)
-                  ? <a class={LINK} data-user-link rel={USER_REL} href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></a>
+                  ? <ExternalLink ugc class={LINK} data-user-link href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></ExternalLink>
                   : <span class="break-all"><Parts text={v.origin.source_href} /></span>) : <span class="text-muted-foreground">—</span>}</Table.Cell>
               </Table.Row>
             );

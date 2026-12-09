@@ -85,7 +85,11 @@
 .prose-md p, .prose-md ul, .prose-md ol, .prose-md pre, .prose-md table, .prose-md blockquote { margin: .8em 0; }
 .prose-md ul { list-style: disc; padding-left: 1.5rem; } .prose-md ol { list-style: decimal; padding-left: 1.5rem; }
 .prose-md a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
-.prose-md img { max-width: 100%; height: auto; }
+/* inline-block (Tailwind's preflight makes img a block): a row of README badges flows on one line, and a link around a badge keeps the
+   image's height as its target size (owner feedback 2026-12-09 #3; as a block inside an inline <a> the link box was 1px tall) */
+.prose-md img { max-width: 100%; height: auto; display: inline-block; vertical-align: middle; }
+/* a link around an image (a clickable badge) is a 24x24 px target at least (WCAG 2.5.8), even before its lazy image has loaded */
+.prose-md a:has(> img) { display: inline-block; min-width: 24px; min-height: 24px; }
 .prose-md code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
 .prose-md pre { background: var(--code-bg); border: 1px solid var(--border); padding: 1rem; border-radius: 6px; overflow-x: auto; }
 .prose-md pre code { background: none; padding: 0; }

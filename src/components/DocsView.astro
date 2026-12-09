@@ -5,6 +5,7 @@
 import Base from '../layouts/Base.astro';
 import DocsTocNav from './DocsTocNav.astro';
 import DocsNotice from './DocsNotice.astro';
+import ExternalLink from './ExternalLink.astro';
 import docs from '../generated/docs.json';
 import { buildToc, pageToc } from '../lib/toc';
 
@@ -22,7 +23,7 @@ const tocLabel = page ? 'Contents of this page' : 'Documentation contents';
   {(!page || !page.has_h1) && <h1 class="mb-2 text-3xl font-extrabold tracking-tight">{title}</h1>}
   {!page && (
     <p class="mb-6 text-sm text-muted-foreground">
-      Maintained in the <a class="underline" href="https://github.com/alire-project/alire/tree/master/doc">Alire GitHub repository</a>{' '}
+      Maintained in the <ExternalLink class="underline" href="https://github.com/alire-project/alire/tree/master/doc">Alire GitHub repository</ExternalLink>{' '}
       (branch <code class="font-mono">{docs.source.branch}</code>, <code class="font-mono">{docs.source.commit.slice(0, 12)}</code>).
       Suggestions for fixes and improvements are welcome there.
     </p>

@@ -3,6 +3,7 @@
 // Content = this release's manifest + previous/next/latest and the diff vs the previous version, all as of the build
 // (src/generated/releases.json). The URL is permanent; the page is rebuilt with the site and cached like any other page.
 import Breadcrumb from '../../../components/Breadcrumb.astro';
+import ExternalLink from '../../../components/ExternalLink.astro';
 import Time from '../../../components/Time.astro';
 import Base from '../../../layouts/Base.astro';
 import Parts from '../../../components/crate/Parts.astro';
@@ -37,7 +38,6 @@ export function getStaticPaths() {
   });
 }
 
-const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 // tagPages: never passed by getStaticPaths (the build uses this build's set); tests inject a synthetic set (D-J14).
 const { release: rel, tagPages } = Astro.props as { release: any; tagPages?: Set<string> };
@@ -98,7 +98,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
               : origin.kind === 'platform-specific' ? <>Per-platform origins (see the crate JSON)</>
               : <>Unpinned origin</>}
             {origin.source_href && <> · {linkable(origin.source_href)
-              ? <a class={LINK} data-user-link rel={USER_REL} href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></a>
+              ? <ExternalLink ugc class={LINK} data-user-link href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></ExternalLink>
               : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
           </p>
         </section>
@@ -130,7 +130,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
         {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
         {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
         {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
-          ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={rel.website_href}>{rel.website}</a>
+          ? <ExternalLink ugc class={`break-all ${LINK}`} data-user-link href={rel.website_href}>{rel.website}</ExternalLink>
           : <span class="break-all"><Parts text={rel.website} /></span>}</dd></div>}
         {rel.maintainers_logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>

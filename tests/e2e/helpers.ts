@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 
 export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
 export const ROOT = 'http://127.0.0.1:4322/';
@@ -23,6 +24,8 @@ export function watch(page: Page, base: string, expected404: string[] = []): Wat
   page.on('request', (req) => {
     const u = new URL(req.url());
     if (u.hostname === 'img.shields.io' && u.pathname === '/endpoint') return; // D-J37 crate badge: answered by tests/e2e/base.ts, asserted in badges.spec.ts
+    // a README image on a forge or badge host (D-J28, owner feedback #3): answered by the tests/e2e/base.ts stub, never the real host
+    if (req.resourceType() === 'image' && u.protocol === 'https:' && isImageHostAllowed(u.hostname)) return;
     if (u.origin !== baseUrl.origin || !u.pathname.startsWith(baseUrl.pathname)) problems.push(`escaped request: ${req.method()} ${req.url()}`);
   });
   page.on('response', (res) => {

@@ -75,7 +75,17 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   await expect(readme).toHaveCount(1);
   await expect(readme).toHaveAttribute('data-readme-commit', commit);
   await expect(page.getByRole('heading', { level: 2, name: 'README' })).toBeVisible();
-  await expect(readme.locator('[data-readme-frame]')).toHaveText(new RegExp(`^README from https://github\\.com/\\S+@${commit.slice(0, 12)}, written by the author, not checked by Alire\\.$`));
+  // owner feedback #7: "owner/repo" links to the forge's tree at the pinned commit, the file name to the README there; the short sha is text
+  await expect(readme.locator('[data-readme-frame]')).toHaveText(new RegExp(`^README from [^/\\s]+/[^/\\s]+ \\(opens in a new tab\\) at commit ${commit.slice(0, 12)} \\(README\\.md \\(opens in a new tab\\)\\), written by the author, not checked by Alire\\.$`));
+  const tree = readme.locator('[data-provenance-tree]');
+  const file = readme.locator('[data-provenance-file]');
+  await expect(tree).toHaveAttribute('href', new RegExp(`^https://github\\.com/[^/@]+/[^/@]+/tree/${commit}$`));
+  await expect(file).toHaveAttribute('href', new RegExp(`^https://github\\.com/[^/@]+/[^/@]+/blob/${commit}/README\\.md$`));
+  for (const a of [tree, file]) {
+    const u = new URL((await a.getAttribute('href'))!); // a valid URL, no "@<sha>" glued to the repository path
+    expect(u.pathname).not.toContain('@');
+    await expect(a).toHaveAttribute('target', '_blank');
+  }
   await expect(readme.getByRole('heading', { level: 3, name: 'Fixture Project' })).toBeVisible();
   await expect(readme.getByRole('table')).toBeVisible();
   await expect(readme.locator('pre code.language-ada')).toContainText('Ada.Text_IO.Put_Line');
@@ -94,6 +104,8 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   expect(await readme.locator('img').count()).toBe(1);
   await expect(readme.getByRole('link', { name: 'logo' })).toHaveCount(0);
   await expect(readme.getByRole('link', { name: 'relative link' })).toHaveAttribute('rel', 'nofollow ugc noopener noreferrer');
+  await expect(readme.getByRole('link', { name: 'relative link (opens in a new tab)' })).toHaveAttribute('target', '_blank'); // owner feedback #2
+  expect(await readme.getByRole('link', { name: 'anchor link' }).getAttribute('target')).toBeNull();
   // the pinned-commit link of increment 0 is kept next to the README
   await expect(page.getByRole('link', { name: /README at pinned commit/ })).toHaveAttribute('href', new RegExp(`/tree/${commit}$`));
   // the address is never text
@@ -139,9 +151,15 @@ test('benign README, aria snapshot of the README region', async ({ page }) => {
   await page.goto(url(byLabel('benign')));
   await expect(page.locator('[data-readme]')).toMatchAriaSnapshot(`
     - paragraph:
-      - text: /^README from https:\\/\\/github\\.com\\/\\S+@$/
+      - text: README from
+      - link /^[^/ ]+\\/[^/ ]+ \\(opens in a new tab\\)$/:
+        - /url: /^https:\\/\\/github\\.com\\/[^/@]+\\/[^/@]+\\/tree\\/[0-9a-f]{40}$/
+      - text: at commit
       - code: /^[0-9a-f]{12}$/
-      - text: ", written by the author, not checked by Alire."
+      - text: (
+      - link "README.md (opens in a new tab)":
+        - /url: /^https:\\/\\/github\\.com\\/[^/@]+\\/[^/@]+\\/blob\\/[0-9a-f]{40}\\/README\\.md$/
+      - text: ), written by the author, not checked by Alire.
     - heading "Fixture Project" [level=3]
     - paragraph:
       - text: A short intro with
@@ -151,7 +169,7 @@ test('benign README, aria snapshot of the README region', async ({ page }) => {
       - text: ","
       - code: inline code
       - text: ", a"
-      - link "relative link":
+      - link "relative link (opens in a new tab)":
         - /url: /^https:\\/\\/github\\.com\\/.+\\/blob\\/[0-9a-f]{40}\\/docs\\/guide\\.md$/
       - text: and an
       - link "anchor link":
@@ -262,9 +280,12 @@ test('hostile README in a real browser: nothing runs, nothing but the forge imag
   expect(facts.text).not.toContain('alert(');
   expect(facts.text).not.toContain('<script');
   expect(facts.text).not.toContain('<svg');
-  expect(facts.text).toContain('verified by Alire');
+  // owner feedback #3: the shields.io badges are images (alt kept); the fake trust badge is the author's claim, framed below
+  await expect(page.locator('[data-readme] img[alt="verified by Alire"]')).toHaveAttribute('src', /^https:\/\/img\.shields\.io\//);
   // the one image left is the relative <img src=x onerror=...>: its src is under the forge raw URL, its handler is gone
-  expect(facts.imgSrcs).toHaveLength(1);
+  // + the two shields.io badges (owner feedback #3); the tracker pixels stay links, never loaded
+  expect(facts.imgSrcs).toHaveLength(3);
+  expect(facts.imgSrcs.slice(1).every((s) => s.startsWith('https://img.shields.io/'))).toBe(true);
   expect(facts.imgSrcs[0]).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/raw\/[0-9a-f]{40}\/x$/);
   // the claim sits inside the "not checked by Alire" frame
   await expect(page.locator('[data-readme] [data-readme-frame]')).toContainText('written by the author, not checked by Alire');
@@ -294,7 +315,7 @@ test('azip-like README: exactly 3 visible <img> on sourceforge.io, each inside a
   expect(await readme.locator('a:has(img)').evaluateAll((as) => as.map((a) => a.getAttribute('rel')))).toEqual(Array(3).fill('nofollow ugc noopener noreferrer'));
   // the CSP of the page is the owner's list plus the two justified additions, and the browser honoured it for sourceforge.io (loaded above)
   const csp = (await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content'))!; // the <meta> policy (no CSP header on Pages)
-  expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io;");
+  expect(csp).toContain("img-src 'self' data: https://github.com https://gitlab.com https://codeberg.org https://sourceforge.net https://sourceforge.io https://a.fsdn.com https://*.sourceforge.io https://raw.githubusercontent.com https://img.shields.io https://badgen.net https://badges.gitter.im https://api.reuse.software https://codecov.io https://readthedocs.org;"); // + the README badge hosts (owner feedback #3)
   expect(offSite(outside.get(page)!).filter((u) => !u.startsWith('https://azip.sourceforge.io/'))).toEqual([]);
   expect(await page.content()).not.toContain('readme-assets');
   w.assertClean();

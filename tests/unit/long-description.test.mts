@@ -12,6 +12,9 @@ const SHA = 'd'.repeat(40);
 const PINNED = { base: `https://github.com/o/r/blob/${SHA}/`, imageBase: `https://github.com/o/r/raw/${SHA}/` };
 const REL = 'rel="nofollow ugc noopener noreferrer"';
 const IMG = 'loading="lazy" decoding="async" referrerpolicy="no-referrer"';
+// owner feedback #2: a link to another origin opens in a new tab and ends with a visually hidden hint
+const EXT = `${REL} target="_blank"`;
+const HINT = '<span class="sr-only" data-new-tab-hint=""> (opens in a new tab)</span>';
 
 // the shape of the azip long-description (three thumbnails, each inside a link to the full-size picture, `width="auto"`)
 const AZIP_LONG = [
@@ -30,8 +33,9 @@ test('azip-like long-description: 3 <img> inside <a href>, sourceforge.io src, l
   ]);
   assert.equal(html.match(/<img /g)!.length, 3);
   assert.equal(html.match(/<img src="[^"]*" alt="[^"]*" loading="lazy" decoding="async" referrerpolicy="no-referrer" height="140">/g)!.length, 3, 'width="auto" is not a number: dropped; height kept');
-  assert.ok(html.includes(`<a href="https://azip.sourceforge.io/azip_tree.png" ${REL}><img src="https://azip.sourceforge.io/azip_tree_mini.png" alt="azip screenshot 2" ${IMG} height="140"></a>`), html);
-  assert.ok(!html.includes('&#x3C;') && !html.includes('&lt;') && !html.includes('target='), html);
+  assert.ok(html.includes(`<a href="https://azip.sourceforge.io/azip_tree.png" ${EXT}><img src="https://azip.sourceforge.io/azip_tree_mini.png" alt="azip screenshot 2" ${IMG} height="140">${HINT}</a>`), html);
+  assert.ok(!html.includes('&#x3C;') && !html.includes('&lt;'), html);
+  assert.equal(html.match(/target=/g)!.length, 3, 'one target per external link, ours (target="_blank"), never an author value');
 });
 
 test('same input, same output as the README processor (one pipeline), apart from generated heading ids', () => {
@@ -51,16 +55,18 @@ test('images: forge host shown, other host a link only, data: refused, http refu
   assert.equal(renderMarkdown('![a](https://github.com/o/r/raw/x/a.png)', PINNED), `<p><img src="https://github.com/o/r/raw/x/a.png" alt="a" ${IMG}></p>`);
   assert.equal(renderMarkdown('<img src="https://x.sourceforge.io/p.png" alt="p">', PINNED), `<img src="https://x.sourceforge.io/p.png" alt="p" ${IMG}>`);
   assert.equal(renderMarkdown('![t](https://a.fsdn.com/p.png)', PINNED), `<p><img src="https://a.fsdn.com/p.png" alt="t" ${IMG}></p>`); // D-J39
-  assert.equal(renderMarkdown('![t](https://b.fsdn.com/p.png)', PINNED), `<p><a href="https://b.fsdn.com/p.png" ${REL}>t</a></p>`);
-  assert.equal(renderMarkdown('![t](http://github.com/p.png)', PINNED), `<p><a href="http://github.com/p.png" ${REL}>t</a></p>`);
+  assert.equal(renderMarkdown('![t](https://b.fsdn.com/p.png)', PINNED), `<p><a href="https://b.fsdn.com/p.png" ${EXT}>t${HINT}</a></p>`);
+  assert.equal(renderMarkdown('![t](http://github.com/p.png)', PINNED), `<p><a href="http://github.com/p.png" ${EXT}>t${HINT}</a></p>`);
   assert.equal(renderMarkdown('![pic](data:image/png;base64,AAAA)', PINNED), '<p>pic</p>');
   assert.equal(renderMarkdown('<img src="data:image/png;base64,AAAA" alt="pic">', PINNED), 'pic');
-  assert.equal(renderMarkdown('[![CI](https://img.shields.io/x.svg)](https://example.org/ci)', PINNED), `<p><a href="https://example.org/ci" ${REL}>CI</a></p>`);
+  assert.equal(renderMarkdown('[![CI](https://ci.example.org/x.svg)](https://example.org/ci)', PINNED), `<p><a href="https://example.org/ci" ${EXT}>CI${HINT}</a></p>`);
+  // owner feedback #3: a badge stays an image, inside its link
+  assert.equal(renderMarkdown('[![CI](https://img.shields.io/x.svg)](https://example.org/ci)', PINNED), `<p><a href="https://example.org/ci" ${EXT}><img src="https://img.shields.io/x.svg" alt="CI" ${IMG}>${HINT}</a></p>`);
 });
 
 test('relative image: forge raw URL at the pinned commit; link to the pinned file when the forge has no raw URL; label only without origin; escape dropped', () => {
   assert.equal(renderMarkdown('![logo](docs/logo.png)', PINNED), `<p><img src="https://github.com/o/r/raw/${SHA}/docs/logo.png" alt="logo" ${IMG}></p>`);
-  assert.equal(renderMarkdown('![logo](docs/logo.png)', { base: PINNED.base, imageBase: null }), `<p><a href="https://github.com/o/r/blob/${SHA}/docs/logo.png" ${REL}>logo</a></p>`);
+  assert.equal(renderMarkdown('![logo](docs/logo.png)', { base: PINNED.base, imageBase: null }), `<p><a href="https://github.com/o/r/blob/${SHA}/docs/logo.png" ${EXT}>logo${HINT}</a></p>`);
   assert.equal(renderMarkdown('![logo](docs/logo.png)', null), '<p>logo</p>');
   assert.equal(renderMarkdown('![](docs/logo.png)'), '<p>image</p>');
   assert.equal(renderMarkdown('![x](../../outside.png)', PINNED), '<p>x</p>');
@@ -68,9 +74,9 @@ test('relative image: forge raw URL at the pinned commit; link to the pinned fil
 });
 
 test('relative link: pinned to the commit with an origin, href removed without one; absolute and fragment links untouched', () => {
-  assert.equal(renderMarkdown('[g](docs/guide.md)', PINNED), `<p><a href="https://github.com/o/r/blob/${SHA}/docs/guide.md" ${REL}>g</a></p>`);
+  assert.equal(renderMarkdown('[g](docs/guide.md)', PINNED), `<p><a href="https://github.com/o/r/blob/${SHA}/docs/guide.md" ${EXT}>g${HINT}</a></p>`);
   assert.equal(renderMarkdown('[g](docs/guide.md)'), '<p><a>g</a></p>');
-  assert.equal(renderMarkdown('[s](https://example.org/a)'), `<p><a href="https://example.org/a" ${REL}>s</a></p>`);
+  assert.equal(renderMarkdown('[s](https://example.org/a)'), `<p><a href="https://example.org/a" ${EXT}>s${HINT}</a></p>`);
 });
 
 test('addresses never reach the output in plaintext, in Markdown text, in a mailto link and in raw HTML; a reserved domain is exempt (D-J11)', () => {
@@ -89,7 +95,7 @@ test('the synthetic long-description fixture: every rule above on one document',
   const html = renderMarkdown(LONG_HTML_MD, { base: `https://github.com/fixture-owner/c/blob/${SHA}/`, imageBase: `https://github.com/fixture-owner/c/raw/${SHA}/` });
   assert.equal(html.match(/<img /g)!.length, 4, 'three azip thumbnails and the relative image; the tracker is a link');
   assert.ok(html.includes(`src="https://github.com/fixture-owner/c/raw/${SHA}/docs/shot.png"`));
-  assert.ok(html.includes(`<a href="https://tracker.example/pixel.gif" ${REL}>tracker</a>`));
+  assert.ok(html.includes(`<a href="https://tracker.example/pixel.gif" ${EXT}>tracker${HINT}</a>`));
   assert.ok(!/&lt;|&#x3C;|<script|alert\(|acme-widgets/.test(html), html);
 });
 

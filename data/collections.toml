@@ -9,12 +9,12 @@
 #
 # A crate name that is not in the index is skipped with a build warning (never an error); a collection with no
 # valid crate left is dropped with a warning. Collections are editorial picks, not rankings. Nothing here claims
-# a crate is proved or certified: the SPARK facet only reports what a manifest declares.
+# a crate is proved or certified: the #spark tag only reports what a manifest declares.
 # This is a small starter list; replace it freely.
 
 [[collection]]
-id = "spark-declared"
-title = "SPARK-declared crates"
+id = "spark"
+title = "Crates tagged #spark"
 description = "Crates whose manifest carries the spark tag. A declaration by the maintainers, not a proof."
 crates = ["sparknacl", "spark_unbound"]
 

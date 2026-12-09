@@ -10,6 +10,9 @@
 // discards a cache sealed with the other flag value, or with no recorded flag (a manifest of format version 1, written before the
 // flag was part of the cache identity, when a preview build shared the unflagged directory): preview pages are never restored into
 // a production build, whatever directory they sit in (scripts/lib/astro-cache-dir.mjs gives a preview build its own one).
+// It records the public URL too (SITE_URL normalized by siteBase, src/lib/badges.ts; null when unset, "site"): it decides the badge
+// images and which absolute links are external (target, rel, new-tab hint: src/lib/external-link.ts) on every page, and is in no
+// page cacheKey, so `verify` discards a cache sealed with another SITE_URL, or with none recorded (format version 2 and before).
 // Ownership (like the scratch marker of scripts/check-determinism.mjs): this script writes or deletes only in a directory holding
 // the CACHE_MARKER file (regular file, exact content). A new or empty directory is created / adopted by writing the marker first;
 // so is <project>/node_modules/.astro, Astro's own default. Any other existing directory without a valid marker is refused.
@@ -24,10 +27,14 @@ import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:p
 import { fileURLToPath } from 'node:url';
 import { prospectiveRealPath } from './lib/real-path.mjs';
 import { astroCacheDir, previewEnabled } from './lib/astro-cache-dir.mjs';
+import { siteBase } from '../src/lib/badges.ts';
 
 export const MANIFEST = 'alire-cache-manifest.json';
-/** Manifest format version; 2 = with the "preview" flag. The CI cache key carries it (astro-v2, .github/workflows/build.yml). */
-export const MANIFEST_VERSION = 2;
+/** Manifest format version; 2 = with the "preview" flag, 3 = with the "site" (SITE_URL). The CI cache key carries it (astro-v3,
+ * .github/workflows/build.yml). */
+export const MANIFEST_VERSION = 3;
+/** The SITE_URL identity of a build: siteBase's normalized URL, null when unset (an invalid value throws, as the build would). */
+export const siteIdentity = (env = process.env) => siteBase(env.SITE_URL);
 export const CACHE_MARKER = '.alire-astro-cache';
 export const CACHE_MARKER_CONTENT = 'dedicated Astro incremental build cache of the Alire site (scripts/astro-cache.mjs); safe to delete\n';
 const STATE = 'incremental-build.json';
@@ -104,18 +111,19 @@ function discard(dir) {
 }
 
 /** Writes the manifest of `dir` (a non-regular entry is recorded as null: verify rejects it) with the palette-preview flag of the
- * build (`preview`); returns the number of files recorded. */
-export function sealCache(dir, root, preview = previewEnabled()) {
+ * build (`preview`) and its SITE_URL identity (`site`); returns the number of files recorded. */
+export function sealCache(dir, root, preview = previewEnabled(), site = siteIdentity()) {
   claim(dir, root);
   const files = hashCache(dir);
   if (kind(join(dir, MANIFEST)) === 'link') unlinkSync(join(dir, MANIFEST));
-  writeFileSync(join(dir, MANIFEST), JSON.stringify({ version: MANIFEST_VERSION, preview: Boolean(preview), files }) + '\n');
+  writeFileSync(join(dir, MANIFEST), JSON.stringify({ version: MANIFEST_VERSION, preview: Boolean(preview), site: site ?? null, files }) + '\n');
   return Object.keys(files).length;
 }
 
 /** null when the cache may be used (verified, or nothing to restore from), else the reason it was discarded. Throws when refused.
- * `preview`: the palette-preview flag of the coming build; a cache sealed with another flag, or with none recorded, is discarded. */
-export function verifyCache(dir, root, preview = previewEnabled()) {
+ * `preview`: the palette-preview flag of the coming build; a cache sealed with another flag, or with none recorded, is discarded.
+ * `site`: the SITE_URL identity of the coming build (siteIdentity); likewise, another or none recorded discards the cache. */
+export function verifyCache(dir, root, preview = previewEnabled(), site = siteIdentity()) {
   claim(dir, root);
   const odd = ENTRIES.find(([name, want]) => { const k = kind(join(dir, name)); return k !== null && k !== want; });
   let reason = odd ? `${odd[0]} is a ${kind(join(dir, odd[0]))}, not a ${odd[1]}` : null;
@@ -128,6 +136,8 @@ export function verifyCache(dir, root, preview = previewEnabled()) {
       if (!expected || typeof expected !== 'object') throw new Error('no "files" object');
       if (typeof manifest.preview !== 'boolean') reason = `manifest records no palette-preview flag (format version ${manifest.version}, before ${MANIFEST_VERSION})`;
       else if (manifest.preview !== Boolean(preview)) reason = `sealed by a build with PUBLIC_PALETTE_PREVIEW ${manifest.preview ? '' : 'un'}set, this build has it ${preview ? '' : 'un'}set`;
+      else if (!(typeof manifest.site === 'string' || manifest.site === null)) reason = `manifest records no SITE_URL (format version ${manifest.version}, before ${MANIFEST_VERSION})`;
+      else if (manifest.site !== (site ?? null)) reason = `sealed by a build with SITE_URL ${manifest.site ?? 'unset'}, this build has SITE_URL ${site ?? 'unset'}`;
     } catch (e) {
       if (Object.keys(actual).length === 0 && kind(join(dir, MANIFEST)) === null) return null; // no cached page: nothing is restored
       reason = `manifest ${kind(join(dir, MANIFEST)) ? 'unreadable' : 'missing'} (${e.code ?? e.message})`;

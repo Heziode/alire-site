@@ -18,16 +18,20 @@ export interface Forge {
   rawUrl(owner: string, repo: string, commit: string, file: string): string;
   /** URL prefix (ending with "/") under which a relative link of the README is resolved: the pinned commit's tree. */
   blobBase(owner: string, repo: string, commit: string): string;
+  /** The forge's file-tree view of the repository at the commit. */
+  treeUrl(owner: string, repo: string, commit: string): string;
 }
 /** The trusted-host list (GR-08), keyed by the EXACT hostname of the origin repository. Anything else is link-only. */
 export const TRUSTED_HOSTS: Readonly<Record<string, Forge>> = {
   'github.com': {
     rawUrl: (o, r, c, f) => `https://raw.githubusercontent.com/${o}/${r}/${c}/${f}`,
     blobBase: (o, r, c) => `https://github.com/${o}/${r}/blob/${c}/`,
+    treeUrl: (o, r, c) => `https://github.com/${o}/${r}/tree/${c}`,
   },
   'gitlab.com': {
     rawUrl: (o, r, c, f) => `https://gitlab.com/${o}/${r}/-/raw/${c}/${f}`,
     blobBase: (o, r, c) => `https://gitlab.com/${o}/${r}/-/blob/${c}/`,
+    treeUrl: (o, r, c) => `https://gitlab.com/${o}/${r}/-/tree/${c}`,
   },
 };
 
@@ -63,6 +67,18 @@ export function buildReadmeUrl(repo: Repo, commit: string, file: string): string
 export const blobBase = (repo: Repo, commit: string): string => TRUSTED_HOSTS[repo.host]!.blobBase(repo.owner, repo.repo, commit);
 /** The forge's raw-file prefix at the pinned commit (relative README images are rewritten under it, D-J28), or null. */
 export const imageBase = (repo: Repo, commit: string): string | null => rawImageBase(repo.host, repo.owner, repo.repo, commit);
+
+/**
+ * Links of the README provenance strip (owner feedback 2026-12-09 #7): `label` "owner/repo", `tree` the forge's tree view at the pinned
+ * commit, `blob` the README file there (only for a file name of README_FILES), all built from parsed components; null when the
+ * repository is not on a trusted forge or the commit is not a full SHA (the strip then shows plain text).
+ */
+export function provenanceLinks(repository: string | null | undefined, commit: string | null | undefined, file: string | null | undefined): { label: string; tree: string; blob: string | null } | null {
+  const repo = parseRepository(repository);
+  if (!repo || typeof commit !== 'string' || !COMMIT.test(commit)) return null;
+  const f = typeof file === 'string' && (README_FILES as readonly string[]).includes(file) ? file : null;
+  return { label: `${repo.owner}/${repo.repo}`, tree: TRUSTED_HOSTS[repo.host]!.treeUrl(repo.owner, repo.repo, commit), blob: f ? `${blobBase(repo, commit)}${f}` : null };
+}
 
 /** The pinned-commit bases of a release's git origin on a trusted forge (long-description links and images), or null (no such origin). */
 export function pinnedBases(origin: { kind?: string; repository?: string | null; commit?: string | null } | null | undefined): { base: string; imageBase: string | null } | null {

@@ -5,8 +5,9 @@
 // all 4.5k pages). This plugin marks those data modules the way Astro marks content-collection data ("content-data", which
 // plugin-incremental.js leaves out of the route hash), so generated data reaches a keyed page ONLY through its cacheKey.
 // Consequence, and the rule for every getStaticPaths route: its cacheKey (src/lib/page-key.ts) must cover everything that page
-// reads from src/generated (and the environment), or the route must return no cacheKey (always rendered). Code, templates, CSS
-// and dependencies stay in the dependency hash. scripts/check-incremental.mjs proves incremental == clean on fixture changes.
+// reads from src/generated (and the environment), or the route must return no cacheKey (always rendered). Exception: an environment
+// value read by every page is part of the whole cache's identity instead, recorded in its manifest (scripts/astro-cache.mjs: the
+// palette-preview flag and SITE_URL); another value discards the cache. Code, templates, CSS and dependencies stay in the dependency hash. scripts/check-incremental.mjs proves incremental == clean on fixture changes.
 // src/lib/readme-files.ts (only the lazy glob of src/generated/readme/*.json, whose code is the list of README files) is marked
 // too: an excluded module is pruned with its imports. Exactly these modules of THIS project, nothing else
 // (tests/unit/incremental-data.test.mts pins the set and the source of readme-files.ts).

@@ -210,7 +210,7 @@ policy alone is enforced.
 
 ## 7d. Incremental build (D-J44)
 
-Incremental build: the `build` job restores the Astro cache (`../.cache/astro`, its own `actions/cache` entry `astro-v2-<run id>`, `v2` being the cache format version: its manifest records the palette-preview flag), so
+Incremental build: the `build` job restores the Astro cache (`../.cache/astro`, its own `actions/cache` entry `astro-v3-<run id>`, `v3` being the cache format version: its manifest records the palette-preview flag and `SITE_URL`; a build with another `SITE_URL` renders every page), so
 crate, release, tag, list and docs pages whose inputs did not change are copied from the previous build instead of rendered (the
 `npm run build` log marks them `(restored)`). Templates, CSS, the Astro config and `package-lock.json` invalidate it on their own; no
 page but `/status.html` (never cached) carries the build or index sync time (D-J45: the footer only links to it). If a page looks stale anyway: delete the `astro-*` entries

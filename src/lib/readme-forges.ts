@@ -20,25 +20,33 @@ export const IMAGE_SUBDOMAIN_OF: readonly string[] = ['sourceforge.io'];
 export const IMAGE_REDIRECT_HOSTS: readonly string[] = ['raw.githubusercontent.com'];
 
 /**
- * D-J37: the one host that is NOT a README image host but may serve the crate page's own badge <img> (the shields.io endpoint badge of
- * src/lib/badges.ts). It is in the CSP and in isBadgeImageSrc only: isImageHostAllowed refuses it, so a README / long-description image
- * from img.shields.io stays a link (D-J28), and tools/check-third-party.mjs accepts it only on the badge element.
+ * D-J37: the host of the crate page's own badge <img> (the shields.io endpoint badge of src/lib/badges.ts, exact shape isBadgeImageSrc).
+ * Since owner feedback 2026-12-09 #3 it is also a README badge host (README_BADGE_HOSTS): one CSP entry serves both.
  */
 export const BADGE_IMAGE_HOST = 'img.shields.io';
 /** The exact shape of the badge <img src>: https://img.shields.io/endpoint?url=<percent-encoded absolute badge URL>, nothing else. */
 export const isBadgeImageSrc = (src: string): boolean => /^https:\/\/img\.shields\.io\/endpoint\?url=[A-Za-z0-9%._~!*'()-]+$/.test(src);
+
+/**
+ * Owner feedback 2026-12-09 #3: README badges (build status, SPARK, licence, docs...) are shown as images, not turned into links. These exact
+ * hosts are the badge services READMEs of the index use (survey of the README cache: img.shields.io ~80 % of absolute images, then
+ * readthedocs.org, badges.gitter.im, api.reuse.software, codecov.io, badgen.net); GitHub Actions badges are on github.com already. The
+ * images are loaded from the service, like the forge images (lazy, no referrer) and NOT copied into the site: a badge is live status by
+ * design, and an SVG served from this origin would be a same-origin document if opened directly. Exact hostnames, https only.
+ */
+export const README_BADGE_HOSTS: readonly string[] = [BADGE_IMAGE_HOST, 'badgen.net', 'badges.gitter.im', 'api.reuse.software', 'codecov.io', 'readthedocs.org'];
 
 /** The img-src list of the CSP (everything after `'self' data:`), in a fixed order. */
 export const imgSrcHosts = (): string[] => [
   ...IMAGE_HOSTS.map((h) => `https://${h}`),
   ...IMAGE_SUBDOMAIN_OF.map((h) => `https://*.${h}`),
   ...IMAGE_REDIRECT_HOSTS.map((h) => `https://${h}`),
-  `https://${BADGE_IMAGE_HOST}`,
+  ...README_BADGE_HOSTS.map((h) => `https://${h}`),
 ];
 
-/** A hostname (as URL#hostname gives it: lower case, no port) an absolute image may be loaded from. */
+/** A hostname (as URL#hostname gives it: lower case, no port) an absolute README / long-description image may be loaded from. */
 export function isImageHostAllowed(hostname: string): boolean {
-  return IMAGE_HOSTS.includes(hostname) || IMAGE_SUBDOMAIN_OF.some((d) => hostname.endsWith(`.${d}`) && hostname.length > d.length + 1);
+  return IMAGE_HOSTS.includes(hostname) || README_BADGE_HOSTS.includes(hostname) || IMAGE_SUBDOMAIN_OF.some((d) => hostname.endsWith(`.${d}`) && hostname.length > d.length + 1);
 }
 
 /**

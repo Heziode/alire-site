@@ -1,7 +1,9 @@
 ---
 // Frame of every crate tab (D-UX1): header (name alone in the h1, description, meta line), tab bar (plain links + aria-current),
 // the install block and the facts aside, then the tab content (slot). DOM order = mobile order: header, install, facts, tab
-// content; on wide screens the aside is a sticky right column. Zero framework JS: the shadcn-svelte parts are rendered by
+// content; on wide screens the aside is a sticky right column. Rows `auto 1fr`: the aside spans both, and a spanning item's extra
+// height goes to the flexible row only; with two auto rows the grid split it between them and a short README left a blank band
+// under the header (owner feedback 2026-12-09 #1, tests/e2e/crate-feedback.spec.ts). Zero framework JS: the shadcn-svelte parts are rendered by
 // Astro without client:* (D-UX10); the copy buttons stay hidden until assets/site.js reveals them (D-UX3).
 import Breadcrumb from '../Breadcrumb.astro';
 import Base from '../../layouts/Base.astro';
@@ -37,7 +39,7 @@ const description = c.description ?? `The ${c.name} crate in the Alire index`;
 const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, href: tabHref(r, c.name, 'readme') }, ...(tab === 'readme' ? [] : [{ label: LABELS[tab] }])];
 ---
 <Base title={title} description={description} wide>
-  <article class="grid gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem]" data-variant={variant} data-tab={tab}>
+  <article class="grid gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]" data-variant={variant} data-tab={tab}>
     <header class="min-w-0 lg:col-start-1 lg:row-start-1" data-crate-header>
       <Breadcrumb items={crumbs} />
       <h1 class="mt-1 text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">{c.name}</h1>

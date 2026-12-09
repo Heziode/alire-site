@@ -363,7 +363,7 @@ test('R3/R7 end to end with the real worker pool: hostile -> inert, nested -> sa
     assert.deepEqual(Object.values(r.status).map((v) => v.status), ['rendered', 'sanitizer_rejected', 'rendered', 'rendered']);
     const hostile = r.pages.get('aa')![sha(1)]!.html;
     assert.ok(!/<(script|svg|iframe)/i.test(hostile) && !/javascript:|onerror|&#x3C;|&lt;/i.test(hostile));
-    assert.deepEqual((hostile.match(/<img [^>]*>/g) ?? []).map((i) => /src="([^"]*)"/.exec(i)![1]), [`https://github.com/o/aa/raw/${sha(1)}/x`], 'the one relative image points at the forge raw url');
+    assert.deepEqual((hostile.match(/<img [^>]*>/g) ?? []).map((i) => /src="([^"]*)"/.exec(i)![1]), [`https://github.com/o/aa/raw/${sha(1)}/x`, 'https://img.shields.io/badge/verified%20by-Alire-green', 'https://img.shields.io/x.svg'], 'the one relative image points at the forge raw url; the two shields.io badges are images (owner feedback #3); the tracker pixels are not');
     assert.ok(r.pages.get('cc')![sha(3)]!.html.startsWith('<pre class="readme-text">'));
     assert.ok(r.pages.get('dd')![sha(4)]!.html.includes('<table>'));
   } finally { await pool.close(); }

@@ -40,7 +40,7 @@ test('badge images: exact src, alt, lazy/async/no-referrer, loaded and visible; 
   ]);
   // the page's policy is its <meta> CSP (GitHub Pages, like the e2e server, sends no CSP header)
   const csp = (await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content'))!;
-  expect(csp).toContain('https://raw.githubusercontent.com https://img.shields.io;');
+  expect(csp).toContain('https://raw.githubusercontent.com https://img.shields.io https://badgen.net https://badges.gitter.im https://api.reuse.software https://codecov.io https://readthedocs.org;'); // + the README badge hosts (owner feedback #3)
   w.assertClean();
 });
 

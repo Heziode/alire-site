@@ -4,11 +4,13 @@
 // bottom, so its end is visible; registry sections stay outside any card. The "Sections" jump menu (D-UX2) is a <details> of
 // anchors to the content's headings. Zero framework JS; "Copy as Markdown" stays hidden until assets/site.js reveals it.
 import Parts from './Parts.astro';
+import ExternalLink from '../ExternalLink.astro';
+import { provenanceLinks } from '../../../scripts/lib/readme.mts';
 import { Card } from '../../lib/components/ui/card/index.ts';
 import type { Section } from '../../lib/sections';
 interface Props {
   view: 'readme' | 'long' | 'none';
-  entry?: { repository: string; commit: string; kind: string; html: string } | null;
+  entry?: { repository: string; commit: string; file: string; kind: string; html: string } | null;
   longHtml?: string | null;
   rawHref?: string | null;
   /** README at the pinned commit on the forge (safeUrl output); linked only when `readmeLinkable` (no address in it) */
@@ -17,10 +19,12 @@ interface Props {
   sections: Section[];
 }
 const { view, entry = null, longHtml = null, rawHref = null, readmeHref = null, readmeLinkable = false, sections } = Astro.props;
-const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 const name = view === 'readme' ? 'README' : 'About';
 const INDENT = { 3: '', 4: 'pl-4', 5: 'pl-8' } as const;
+// Provenance strip (owner feedback 2026-12-09 #7): the forge's tree view at the pinned commit and the README file there, never a
+// made-up "<repository>@<sha>" URL.
+const prov = entry ? provenanceLinks(entry.repository, entry.commit, entry.file) : null;
 const empty = view === 'long' && (longHtml ?? '').trim() === '';
 ---
 {view === 'none' ? (
@@ -28,7 +32,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
     <h2 id="readme" class="mb-2 text-xl font-bold">About</h2>
     <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>
     {readmeHref && <p class="mt-3" data-pinned-readme>{readmeLinkable
-      ? <a class={LINK} data-user-link rel={USER_REL} href={readmeHref}>README at pinned commit ↗</a>
+      ? <ExternalLink ugc class={LINK} data-user-link href={readmeHref}>README at pinned commit <span aria-hidden="true">↗</span></ExternalLink>
       : <>README at pinned commit: <span class="break-all"><Parts text={readmeHref} /></span></>}</p>}
   </section>
 ) : (
@@ -47,7 +51,9 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border bg-background px-4 py-3 sm:px-6" data-provenance>
         <h2 id="readme" class="text-xl font-bold">{name}</h2>
         {view === 'readme' && entry ? (
-          <p class="text-sm text-muted-foreground" data-readme-frame>README from <span class="[overflow-wrap:anywhere]"><Parts text={entry.repository} /></span>@<code class="font-mono">{entry.commit.slice(0, 12)}</code>, written by the author, not checked by Alire.</p>
+          <p class="text-sm text-muted-foreground" data-readme-frame>README from {prov
+            ? <><ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-provenance-tree href={prov.tree}>{prov.label}</ExternalLink> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code>{prov.blob && <> (<ExternalLink ugc class={LINK} data-provenance-file href={prov.blob}>{entry.file}</ExternalLink>)</>}</>
+            : <><span class="[overflow-wrap:anywhere]"><Parts text={entry.repository} /></span> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code></>}, written by the author, not checked by Alire.</p>
         ) : (
           <p class="text-sm text-muted-foreground" data-long-frame>From the crate manifest (long-description), written by the author, not checked by Alire.</p>
         )}
@@ -70,7 +76,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border bg-background px-4 py-2 text-sm text-muted-foreground sm:px-6" data-content-end>
         <span>End of {view === 'readme' ? 'README' : 'description'}</span>
         {readmeHref && <span data-pinned-readme>{readmeLinkable
-          ? <a class={LINK} data-user-link rel={USER_REL} href={readmeHref}>README at pinned commit ↗</a>
+          ? <ExternalLink ugc class={LINK} data-user-link href={readmeHref}>README at pinned commit <span aria-hidden="true">↗</span></ExternalLink>
           : <>README at pinned commit: <span class="break-all"><Parts text={readmeHref} /></span></>}</span>}
       </div>
     </Card>

@@ -15,7 +15,8 @@
 //   (e) template change (a component of the crate page)            incremental == clean
 //   (g) per-crate external inputs, in one build pair: one crate's CI result, one crate's README text, another crate's README gone
 //       (rendered -> not found), a new tombstone, the docs degradation notice on        incremental == clean; the affected pages re-render
-//   (h) SITE_URL set (crate page badges)                           incremental == clean; the crate pages re-render, others are restored
+//   (h) SITE_URL set (badges, which links are external): part of the cache identity   incremental == clean; the whole cache is
+//       discarded (nothing restored stale), then a second build with the same SITE_URL restores every keyed page and equals clean
 //   (i) one cached page corrupted after (b): the cache guard (scripts/astro-cache.mjs) discards the whole cache (warning in the log,
 //       nothing restored) and the output equals the clean build (a)
 //   (j) the palette-preview flag is part of the cache identity: unflagged, flagged, unflagged builds sharing ONE cache directory;
@@ -182,7 +183,7 @@ export function main(argv = process.argv.slice(2)) {
       log(`  ${pl.restored.length} restored, ${pl.rendered.length} rendered (${keyed.length} of them keyed: ${keyed.slice(0, 8).join(' ')}${keyed.length > 8 ? ' ...' : ''})`);
       const warning = /\[astro-cache\] WARNING: cache discarded[^\n]*/.exec(out)?.[0];
       if (warning) log(`  ${warning}`);
-      if (!/^[ik]-/.test(label) && warning) problems.push(`${label}: the cache guard discarded the cache`);
+      if (!/^(?:[ik]-|h-incremental$)/.test(label) && warning) problems.push(`${label}: the cache guard discarded the cache`);
       if (clean && pl.restored.length > 0) problems.push(`${label}: a clean build restored ${pl.restored.length} page(s)`);
       if (pl.rendered.length + pl.restored.length === 0) fail(`${label}: no page line in the astro log (log format changed?)`);
       const dist = join(scratch, `dist-${label}`);
@@ -338,12 +339,17 @@ export function main(argv = process.argv.slice(2)) {
     same('(e) incremental vs clean', e.dist, ec.dist);
     for (const f of ['crates/zzqa_alpha.html', 'crates/zzqa_alpha/dependents.html']) expect(e.rendered.includes(`/${f}`) && readFileSync(join(e.dist, f), 'utf8').includes('data-fixture-edit'), `(e) the template change did not reach ${f}`);
 
-    // (h) the public URL (crate page badges; 404.html is never cached)
+    // (h) the public URL is part of the cache identity (scripts/astro-cache.mjs; it decides the badges and which absolute links are
+    // external on every page, and is in no page cacheKey): unset -> set discards the whole cache, nothing is restored stale; the
+    // next build with the same SITE_URL uses the cache again (404.html is never cached)
     const h = build('h-incremental', { clean: false, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });
     const hc = build('h-clean', { clean: true, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });
     same('(h) incremental vs clean', h.dist, hc.dist);
     expect(h.rendered.includes('/crates/zzqa_alpha.html') && readFileSync(join(h.dist, 'crates/zzqa_alpha.html'), 'utf8').includes(encodeURIComponent(FIXTURE_SITE_URL)), '(h) the badges of SITE_URL did not reach zzqa_alpha');
-    expect(h.restored.length > 0, '(h) nothing restored: SITE_URL invalidated the whole cache');
+    expect(h.restored.length === 0 && h.discarded, `(h) a SITE_URL change restored ${h.restored.length} page(s) (cache discarded: ${h.discarded})`);
+    const h2 = build('h-again', { clean: false, clock: 8, extraEnv: { SITE_URL: FIXTURE_SITE_URL } });
+    expect(h2.restored.length > 0 && h2.keyed.length === 0 && !h2.discarded, `(h) the cache is not used by the next build with the same SITE_URL: ${h2.restored.length} restored, ${h2.keyed.length} keyed rendered`);
+    same('(h) same SITE_URL again vs clean', h2.dist, hc.dist);
 
     scenarioJ();
     scenarioK();

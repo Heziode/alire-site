@@ -6,6 +6,7 @@
 import Time from '../Time.astro';
 import Parts from './Parts.astro';
 import License from './License.astro';
+import ExternalLink from '../ExternalLink.astro';
 import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
 import { badgeImages } from '../../lib/badges';
 import { chipHref } from '../../lib/tags';
@@ -15,7 +16,6 @@ import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
 interface Props { crate: any; r: string; tagPages: Set<string> }
 const { crate: c, r, tagPages } = Astro.props;
 type Person = { name: string | null; email_obf: string | null };
-const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
 const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
@@ -59,7 +59,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
         {origin?.source_link && variant !== 'system' && (
           <div id="source" data-source><dt class={DT}>Repository</dt>
             <dd>{linkable(origin.source_href) && !hasEmail(repoText ?? '')
-              ? <a class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link rel={USER_REL} href={origin.source_href}>{bare(repoText ?? origin.source_href)}</a>
+              ? <ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link href={origin.source_href}>{bare(repoText ?? origin.source_href)}</ExternalLink>
               : <span class="[overflow-wrap:anywhere]"><Parts text={repoText} /></span>}
               {origin.commit && <span class="block font-mono text-xs text-muted-foreground">pinned at <Parts text={origin.commit.slice(0, 12)} /></span>}</dd></div>
         )}
@@ -71,9 +71,9 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
               : <>Unpinned origin</>}</dd></div>
         )}
         {showWebsite && <div><dt class={DT}>Website</dt><dd>{linkable(c.website_href) && !hasEmail(c.website)
-          ? <a class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link rel={USER_REL} href={c.website_href}>{bare(c.website)}</a>
+          ? <ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link href={c.website_href}>{bare(c.website)}</ExternalLink>
           : <span class="[overflow-wrap:anywhere]"><Parts text={c.website} /></span>}</dd></div>}
-        <div><dt class={DT}>Documentation</dt><dd><a class={`[overflow-wrap:anywhere] ${LINK}`} href={c.docs_url}>docs.ada.dev/{c.name}</a></dd></div>
+        <div><dt class={DT}>Documentation</dt><dd><ExternalLink class={`[overflow-wrap:anywhere] ${LINK}`} href={c.docs_url}>docs.ada.dev/{c.name}</ExternalLink></dd></div>
         <div><dt class={DT}>Maintainers (<span data-maintainer-count>{c.maintainer_count}</span>)</dt>
           {logins.length > 0 ? (
             <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (

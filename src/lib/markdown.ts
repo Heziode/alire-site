@@ -13,7 +13,8 @@ import rehypeSanitize from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { obfuscateEmails } from '../../scripts/lib/docs.mts';
-import { isImageHostAllowed } from './readme-forges.ts';
+import { README_BADGE_HOSTS, isImageHostAllowed } from './readme-forges.ts';
+import { NEW_TAB_HINT, USER_REL_TOKENS, isExternalHref, siteOrigin as siteOriginOf } from './external-link.ts';
 import { highlightCode, normalizeLanguageClass } from './highlight.ts';
 
 export function rawHtmlAsText() {
@@ -33,14 +34,14 @@ export function rawHtmlAsText() {
 //  - every id (headings get a GitHub-style slug first) and every in-page #fragment carries the `user-content-` prefix, `name` is
 //    stripped, so nothing in a README can collide with an id of the page (banner, #readme, #install ...);
 //  - relative links are resolved against the PINNED COMMIT (`base`, a blob URL prefix ending with "/") and must stay under it;
-//  - images (readmeImages): absolute on a forge host of src/lib/readme-forges.ts -> remote <img> (lazy, async, no-referrer);
+//  - images (readmeImages): absolute on a forge or badge host of src/lib/readme-forges.ts -> remote <img> (lazy, async, no-referrer);
 //    any other absolute host -> a link (the image is not loaded); relative -> the forge's RAW URL at the pinned commit
 //    (`imageBase`), refused when it leaves the repository; no raw URL known for the forge -> a link to the pinned file;
 //  - task-list checkboxes become text (a disabled <input> without a label is an a11y defect).
 // ---------------------------------------------------------------------------------------------------------------------
 const USER_CONTENT = 'user-content-';
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
-const REL_TOKENS = ['nofollow', 'ugc', 'noopener', 'noreferrer'];
+const REL_TOKENS = [...USER_REL_TOKENS];
 
 /** Tags the sanitizer keeps. Anything else is removed (see the header comment). */
 export const README_TAGS: readonly string[] = [
@@ -189,6 +190,7 @@ function readmeImages(base: string | null, imageBase: string | null) {
     const asLink = (href: string) => (inLink ? text(label) : link(href, label));
     const dropped = () => text(alt.trim());
     const show = (src: string) => {
+      // Deliberate owner decision (2026-12-09): badges stay hot-linked from the allowlisted hosts; visitor IP exposed to badge hosts is accepted.
       const props: Record<string, unknown> = { src, alt: inLink && alt.trim() === '' ? 'image' : alt, loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' };
       for (const k of ['width', 'height']) if (DIMENSION.test(String(p[k] ?? ''))) props[k] = String(p[k]);
       return { type: 'element', tagName: 'img', properties: props, children: [] };
@@ -199,6 +201,8 @@ function readmeImages(base: string | null, imageBase: string | null) {
       const abs = src.startsWith('//') ? `https:${src}` : src; // a scheme-relative reference is https on this site
       let u: URL;
       try { u = new URL(abs); } catch { return dropped(); }
+      // an old http:// badge URL (http://img.shields.io/...) is upgraded: badge services serve the same image over https
+      if (u.protocol === 'http:' && README_BADGE_HOSTS.includes(u.hostname)) u.protocol = 'https:';
       if (u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && isImageHostAllowed(u.hostname)) return show(u.href);
       return asLink(abs);
     }
@@ -220,6 +224,21 @@ function readmeImages(base: string | null, imageBase: string | null) {
     });
   };
   return (tree: any) => walk(tree, false);
+}
+
+/** A link that still has an absolute http(s) href once every other step has run (an href holding an address was removed by obfuscateEmails)
+ * opens in a new tab and carries the visually hidden "(opens in a new tab)" hint (owner feedback 2026-12-09 #2, src/lib/external-link.ts).
+ * In-page #fragments and absolute links to the site's own origin (SITE_URL) stay in the tab. The author's own `target` never survives
+ * the sanitizer: this one is ours. */
+function externalLinks() {
+  const siteOrigin = siteOriginOf(process.env.SITE_URL);
+  return (tree: any) => {
+    visit(tree, 'element', (node: any) => {
+      if (node.tagName !== 'a' || typeof node.properties?.href !== 'string' || !isExternalHref(node.properties.href, siteOrigin)) return;
+      node.properties.target = '_blank';
+      node.children = [...(node.children ?? []), { type: 'element', tagName: 'span', properties: { className: ['sr-only'], dataNewTabHint: '' }, children: [text(NEW_TAB_HINT)] }];
+    });
+  };
 }
 
 function readmeRel() {
@@ -257,6 +276,7 @@ function makeProcessor({ base, imageBase, unknown }: ProcessorOptions) {
     .use(readmeImages, base, imageBase)
     .use(readmeRel)
     .use(obfuscateEmails)
+    .use(externalLinks)
     .use(rehypeStringify);
 }
 

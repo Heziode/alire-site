@@ -26,10 +26,10 @@ test('SITE_URL: a missing base gives no image; a base without a trailing slash i
   for (const bad of ['not a url', 'http://x.example/', 'https://u:p@x.example/', 'https://x.example/?q=1', 'https://x.example/#f']) assert.throws(() => siteBase(bad), /SITE_URL/, bad);
 });
 
-test('CSP: img.shields.io is the last img-src host; it is NOT a README image host', () => {
-  assert.equal(imgSrcHosts().at(-1), `https://${BADGE_IMAGE_HOST}`);
+test('CSP: img.shields.io appears once in img-src; since owner feedback #3 it is also a README badge host', () => {
+  assert.ok(imgSrcHosts().includes(`https://${BADGE_IMAGE_HOST}`));
   assert.equal(imgSrcHosts().filter((h) => h === 'https://img.shields.io').length, 1);
-  assert.equal(isImageHostAllowed('img.shields.io'), false);
+  assert.equal(isImageHostAllowed('img.shields.io'), true);
 });
 
 test('isBadgeImageSrc accepts only the endpoint form', () => {
@@ -37,11 +37,10 @@ test('isBadgeImageSrc accepts only the endpoint form', () => {
   for (const bad of ['https://img.shields.io/x.svg', 'http://img.shields.io/endpoint?url=a', 'https://img.shields.io/endpoint?url=a&b=c', 'https://img.shields.io.evil.example/endpoint?url=a', 'https://img.shields.io/endpoint?url=', '//img.shields.io/endpoint?url=a']) assert.equal(isBadgeImageSrc(bad), false, bad);
 });
 
-test('a README or long-description image from img.shields.io (even the endpoint form) stays a link, never an <img>', () => {
+test('owner feedback #3: a README or long-description badge from img.shields.io is an <img> (alt kept), never a link', () => {
   const src = `https://img.shields.io/endpoint?url=${enc('https://x.example/badges/a.json')}`;
-  const REL = 'rel="nofollow ugc noopener noreferrer"';
-  const want = `<p><a href="${src}" ${REL}>b</a></p>`;
-  assert.equal(renderMarkdown(`![b](${src})`), want);
-  assert.equal(renderReadmeMarkdown(`![b](${src})`, 'https://github.com/o/r/blob/' + 'a'.repeat(40) + '/'), want);
-  assert.equal(renderMarkdown(`<img src="${src}" alt="b">`), `<a href="${src}" ${REL}>b</a>`);
+  const want = `<img src="${src}" alt="b" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+  assert.equal(renderMarkdown(`![b](${src})`), `<p>${want}</p>`);
+  assert.equal(renderReadmeMarkdown(`![b](${src})`, 'https://github.com/o/r/blob/' + 'a'.repeat(40) + '/'), `<p>${want}</p>`);
+  assert.equal(renderMarkdown(`<img src="${src}" alt="b">`), want);
 });

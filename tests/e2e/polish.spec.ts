@@ -208,12 +208,12 @@ test('P5 failure: a failed fetch is announced, nothing is copied', async ({ brow
   await ctx.close();
 });
 
-test('P5 release page of the same commit offers the button too; axe is clean in light and dark', async ({ browser }) => {
+test('P5 release page of the same commit: no README there any more (owner feedback #8), so no button; axe is clean in light and dark', async ({ browser }) => {
   for (const scheme of ['light', 'dark'] as const) {
     const ctx = await browser.newContext({ permissions: [...CLIP], colorScheme: scheme });
     const page = await ctx.newPage();
     await page.goto(releaseUrl(benign));
-    await expect(page.getByRole('button', { name: 'Copy as Markdown' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy as Markdown' })).toHaveCount(0);
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), scheme).toEqual([]);
     await ctx.close();

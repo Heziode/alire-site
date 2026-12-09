@@ -3,8 +3,7 @@
 // Content = this release's manifest + previous/next/latest and the diff vs the previous version, all as of the build
 // (src/generated/releases.json). The URL is permanent; the page is rebuilt with the site and cached like any other page.
 import Breadcrumb from '../../../components/Breadcrumb.astro';
-import { rawReadmeHref } from '../../../lib/readme-raw';
-import readmeMd from '../../../generated/readme-md.json';
+import ExternalLink from '../../../components/ExternalLink.astro';
 import Time from '../../../components/Time.astro';
 import Base from '../../../layouts/Base.astro';
 import Parts from '../../../components/crate/Parts.astro';
@@ -18,31 +17,27 @@ import { chipHref, tagPageSet } from '../../../lib/tags';
 import { releaseDate } from '../../../lib/dates';
 import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
-import Readme from '../../../components/crate/Readme.astro';
-import { pinnedReadme } from '../../../lib/readme';
-import { README_DIR, readmeFiles } from '../../../lib/readme-files';
 import { pageKey } from '../../../lib/page-key';
 
 // cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
-// generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot, the pinned README and its raw copy.
-export async function getStaticPaths() {
+// generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot. The README is NOT on this page
+// (owner feedback 2026-12-09 #8: the crate-CI "Matrix" link lands here, and the page shows only this release's own data; the README
+// is the crate page's README tab, and the pinned source is linked below).
+export function getStaticPaths() {
   const known = new Set((crates as any[]).map((c) => c.name));
   const pages = tagPageSet(crates as any[]);
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-  return Promise.all((releases as any[]).map(async (r) => {
-    const readme = await pinnedReadme(readmeFiles, README_DIR, r.crate, r.origin?.commit);
+  return (releases as any[]).map((r) => {
     const cacheKey = pageKey({
       release: r,
       deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
       tags: r.tags.map((t: string) => chipHref('', t, pages)),
       ci: [ci.snapshot_at, ci.crates[r.crate]?.[r.version] ?? null, Boolean(ci.crates[r.crate])],
-      readme, rawReadme: readme ? rawReadmeHref('', readmeMd as Record<string, string[]>, r.crate, readme.commit) : null,
     });
     return { params: { name: r.crate, version: r.version }, props: { release: r }, cacheKey };
-  }));
+  });
 }
 
-const USER_REL = 'nofollow ugc noopener noreferrer';
 const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
 // tagPages: never passed by getStaticPaths (the build uses this build's set); tests inject a synthetic set (D-J14).
 const { release: rel, tagPages } = Astro.props as { release: any; tagPages?: Set<string> };
@@ -58,9 +53,6 @@ const condText = (c?: { on: string; is: string }[]) =>(c && c.length ? c.map((x)
 const date = releaseDate(rel.date);
 const origin = rel.origin;
 const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-// README of THIS release's pinned commit, when the data step holds one (otherwise nothing is added to the page).
-const readme = await pinnedReadme(readmeFiles, README_DIR, rel.crate, origin?.commit);
-const rawHref = readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, rel.crate, readme.commit) : null;
 const title = `${rel.crate} ${rel.version} — Alire`;
 const isLatest = rel.version === rel.latest;
 const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`;
@@ -106,16 +98,9 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
               : origin.kind === 'platform-specific' ? <>Per-platform origins (see the crate JSON)</>
               : <>Unpinned origin</>}
             {origin.source_href && <> · {linkable(origin.source_href)
-              ? <a class={LINK} data-user-link rel={USER_REL} href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></a>
+              ? <ExternalLink ugc class={LINK} data-user-link href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></ExternalLink>
               : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
           </p>
-        </section>
-      )}
-
-      {readme && (
-        <section aria-labelledby="readme" class="mb-8">
-          <h2 id="readme" class="mb-2 text-lg font-bold">README</h2>
-          <Readme entry={readme} rawHref={rawHref} />
         </section>
       )}
 
@@ -145,7 +130,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
         {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
         {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
         {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
-          ? <a class={`break-all ${LINK}`} data-user-link rel={USER_REL} href={rel.website_href}>{rel.website}</a>
+          ? <ExternalLink ugc class={`break-all ${LINK}`} data-user-link href={rel.website_href}>{rel.website}</ExternalLink>
           : <span class="break-all"><Parts text={rel.website} /></span>}</dd></div>}
         {rel.maintainers_logins.length > 0 && (
           <div><dt class="text-muted-foreground">Maintainers</dt>

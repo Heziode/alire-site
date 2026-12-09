@@ -11,6 +11,7 @@ import { getViteConfig } from 'astro/config';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { renderReadmeMarkdown } from '../../src/lib/markdown.ts';
 import { BENIGN_MD, HOSTILE_MD } from '../fixtures/readme/docs.mts';
+import { isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 import { createContainer } from '../support/container.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -59,7 +60,9 @@ test('chain 1a (D-J36): a long description wins over a rendered README: no READM
 test('chain 1b: no long description -> the rendered README; the frame names its source; the pinned-commit link stays', async () => {
   const s = section(await page(crate(), entry(BENIGN_MD)));
   assert.match(s, /<h2 id="readme"[^>]*>README<\/h2>/);
-  assert.match(s, /<p [^>]*data-readme-frame>README from <span class="\[overflow-wrap:anywhere\]">https:\/\/github\.com\/o\/synthetic<\/span>@<code class="font-mono">d{12}<\/code>, written by the author, not checked by Alire\.<\/p>/);
+  // owner feedback #7: the forge's tree view at the pinned commit and the README file there; the short sha stays text; never "<repo>@<sha>"
+  assert.match(s, /<p [^>]*data-readme-frame>README from <a href="https:\/\/github\.com\/o\/synthetic\/tree\/d{40}"[^>]*target="_blank"[^>]*data-provenance-tree[^>]*>o\/synthetic<span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a> at commit <code class="font-mono">d{12}<\/code> \(<a href="https:\/\/github\.com\/o\/synthetic\/blob\/d{40}\/README\.md"[^>]*data-provenance-file[^>]*>README\.md<span[^>]*>[^<]*<\/span><\/a>\), written by the author, not checked by Alire\.<\/p>/);
+  assert.ok(!s.includes('synthetic@'), 'no made-up <repository>@<sha> URL');
   assert.ok(s.includes('data-readme-commit="' + COMMIT + '"'));
   assert.ok(s.includes('<h3 id="user-content-fixture-project">Fixture Project</h3>'));
   assert.ok(!s.includes('>About<'));
@@ -95,6 +98,25 @@ test('badges: SITE_URL unset -> links only; set -> two images and the snippet', 
   } finally { if (saved === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved; }
 });
 
+// R2-1: ExternalLink (FactsCard's manifest links) decides with isExternalHref + the SITE_URL origin, like the README renderer.
+test('FactsCard: a manifest website on the site origin stays a plain link; the other-origin repository opens a new tab', async () => {
+  const saved = process.env.SITE_URL;
+  const SAME = 'https://example.github.io/alire/crates/other.html';
+  const anchor = (html: string, href: string) => new RegExp(`<a href="${href.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"[^>]*>[\\s\\S]*?</a>`).exec(html)?.[0] ?? '';
+  try {
+    process.env.SITE_URL = 'https://example.github.io/alire/';
+    const html = plain(await page(crate({ website: SAME, website_href: SAME }), null));
+    const site = anchor(html, SAME);
+    assert.ok(site.includes('data-user-link'), `website link rendered: ${site}`);
+    assert.ok(!site.includes('target=') && !site.includes('rel=') && !site.includes('data-new-tab-hint'), site);
+    const repo = anchor(html, `${REPO}/tree/${COMMIT}`);
+    assert.ok(repo.includes('target="_blank"') && repo.includes('data-new-tab-hint') && repo.includes('noopener'), repo);
+    delete process.env.SITE_URL;
+    const off = anchor(plain(await page(crate({ website: SAME, website_href: SAME }), null)), SAME);
+    assert.ok(off.includes('target="_blank"') && off.includes('data-new-tab-hint'), `no SITE_URL: every absolute URL is external: ${off}`);
+  } finally { if (saved === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved; }
+});
+
 test('chain 2: no README -> the long description under "About"; the link stays', async () => {
   const s = section(await page(crate({ long_description: LONG }), null));
   assert.match(s, /<h2 id="readme"[^>]*>About<\/h2>/);
@@ -114,7 +136,9 @@ test('a hostile README page: nothing active in the section, ids prefixed, frame 
   const html = await page(crate(), entry(HOSTILE_MD));
   const s = section(html);
   assert.ok(s.includes('data-readme-frame'));
-  assert.ok(!/<(script|svg|img|iframe)\b/i.test(s) && !/javascript:/i.test(s));
+  assert.ok(!/<(script|svg|iframe)\b/i.test(s) && !/javascript:/i.test(s));
+  // the only images are the README's badges (owner feedback #3), on an allowed badge host
+  for (const m of s.matchAll(/<img [^>]*src="([^"]*)"/g)) assert.ok(isImageHostAllowed(new URL(m[1]!).hostname), m[1]);
   for (const m of s.matchAll(/<[a-z][^>]*\sid="([^"]*)"/g)) assert.ok(m[1] === 'readme' || m[1]!.startsWith('user-content-'), m[1]);
   // no id of the page is duplicated by the README
   const idsOfPage = [...html.matchAll(/<[a-z][^>]*\sid="([^"]*)"/g)].map((m) => m[1]!);

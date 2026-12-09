@@ -6,7 +6,7 @@
 // object[data], form[action]; url()/@import in CSS (files, <style>, style=""); fetch/XMLHttpRequest/WebSocket/
 // sendBeacon/import() with a literal off-origin URL in JS (files and inline scripts).
 // One exemption (D-J28): an <img> inside a rendered README (an element with data-user-content) whose src is an https URL on a forge
-// host of src/lib/readme-forges.ts, the same list the CSP img-src is built from.
+// or README badge host (owner feedback 2026-12-09 #3) of src/lib/readme-forges.ts, the same list the CSP img-src is built from.
 // Second exemption (D-J37): the crate page's badge <img> (attribute data-badge-img) whose src is exactly
 // https://img.shields.io/endpoint?url=<encoded URL> (isBadgeImageSrc); the same src on any other <img> is a violation.
 //   usage: node tools/check-third-party.mjs [dist-dir]

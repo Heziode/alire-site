@@ -82,7 +82,7 @@ test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <
   for (const [where, html] of Object.entries(cases)) assert.deepEqual(emailHits(html), ['jo@acme-mail.io'], where);
 });
 
-test('crate pages ship zero framework JS (only assets/site.js + inline theme script)', () => {
+test('crate pages ship zero framework JS (only assets/theme-init.js + assets/site.js, no inline script)', () => {
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html') && !/^page-\d+\.html$/.test(f)) // the old page-N stubs are not Astro pages;
   assert.ok(pages.length > 100);
@@ -91,11 +91,11 @@ test('crate pages ship zero framework JS (only assets/site.js + inline theme scr
     const html = readFileSync(join(dir, p), 'utf8');
     if (html.includes('<astro-island')) bad.push(`${p}: astro-island`);
     for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
-      if (!/^(\.\.\/)?assets\/site\.js$/.test(m[1])) bad.push(`${p}: script src=${m[1]}`);
+      if (!/^(\.\.\/)?assets\/(site|theme-init)\.js$/.test(m[1])) bad.push(`${p}: script src=${m[1]}`);
     }
     if (/_astro\/[^"']*\.js/.test(html)) bad.push(`${p}: references _astro js`);
     const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)].length;
-    if (inline !== 1) bad.push(`${p}: ${inline} inline scripts (expected only the theme init)`);
+    if (inline !== 0) bad.push(`${p}: ${inline} inline scripts (expected none: the theme init is an external script)`);
   }
   assert.deepEqual(bad.slice(0, 20), []);
 });

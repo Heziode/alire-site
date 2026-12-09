@@ -261,7 +261,9 @@ for (const p of pages) {
       await expect(b).not.toBeFocused();
       await page.keyboard.press('ControlOrMeta+/');
       await expect(b).toBeFocused();
-      await page.locator('#site-search, main select').first().focus(); // another field: the header box (home) or the sort select (search page, no header box)
+      // another field: the sort select (search page). The home page has none: no header box any more (owner decision 4)
+      if (!(await page.locator('#site-search, main select').count())) return;
+      await page.locator('#site-search, main select').first().focus();
       await expect(b).not.toBeFocused();
       await page.keyboard.press('ControlOrMeta+/');
       await expect(b).toBeFocused();

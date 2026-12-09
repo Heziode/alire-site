@@ -55,6 +55,7 @@ export async function hydrated(page: Page) {
 export async function sparkEmbeddedCount(page: Page, base: string): Promise<number> {
   await page.goto(base);
   // the tile prints a compact figure (1.2K+); its tooltip carries the exact count ("1,234 SPARK + Embedded crates")
-  const t = await page.locator('[data-stat="spark-embedded"] span').first().getAttribute('title');
-  return Number(t!.replace(/[^\d]/g, ''));
+  const fig = page.locator('[data-stat="spark-embedded"] span').first();
+  const t = (await fig.getAttribute('title')) ?? (await fig.innerText()); // no tooltip when the tile already shows the exact count (UX audit H1)
+  return Number(t.replace(/[^\d]/g, ''));
 }

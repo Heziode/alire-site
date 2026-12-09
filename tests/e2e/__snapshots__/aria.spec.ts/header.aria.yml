@@ -4,12 +4,21 @@
   - navigation "Main":
     - list:
       - listitem:
+        - link "Docs":
+          - /url: ./docs/
+      - listitem:
+        - link "Install":
+          - /url: ./install.html
+      - listitem:
         - link "Crates":
           - /url: ./crates.html
       - listitem:
         - link "Tags":
           - /url: ./tags.html
-  - search:
-    - text: Search crates
-    - searchbox "Search crates"
-  - button "Dark theme"
+      - listitem:
+        - link "Publish":
+          - /url: ./docs/publishing.html
+  - 'group "Theme: System (light in use)"':
+    - button "Light"
+    - button "Dark"
+    - button "System" [pressed]

@@ -29,8 +29,7 @@ const READING = [
   { name: 'status', path: 'status.html' },
 ];
 // Pages that already carry an island: it owns the shortcut (H5).
-const WITH_ISLAND = [
-  { name: 'home', path: '', pageBox: 'Search crates' },
+const WITH_ISLAND = [ // (the home page has no header box any more, owner decision 4: tests/e2e/ux-pass.spec.ts)
 ];
 // Pages whose main content IS a search box: no second box in the header (showHeaderSearch={false}).
 const SEARCH_PAGES = [

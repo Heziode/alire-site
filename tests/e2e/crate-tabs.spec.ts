@@ -22,9 +22,9 @@ test('tabs are plain links with aria-current; each sub-page has its own URL, the
     await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     await expect(page.locator('[data-install]')).toBeVisible();
     await expect(page.locator('astro-island')).toHaveCount(0);
-    // only the theme bootstrap (inline, CSP-hashed) and assets/site.js
+    // only the theme bootstrap and assets/site.js (both external)
     const scripts = await page.locator('script').evaluateAll((s) => s.map((e) => (e as HTMLScriptElement).src.replace(/^.*\//, '') || 'inline'));
-    expect(scripts.sort()).toEqual(['inline', 'site.js']);
+    expect(scripts.sort()).toEqual(['site.js', 'theme-init.js']);
   }
   // the tab counts are the lengths of what each tab lists
   await page.goto(SUB + 'crates/hal/versions.html');
@@ -93,12 +93,12 @@ test('copy button (JS): revealed, copies the exact command, announces it', async
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('alr with functional');
 });
 
-test.describe('mobile order (360 px): header, install, facts, then the tabs and README', () => {
+test.describe('mobile order (360 px, owner decision 2): header, tabs, install, README, then the facts', () => {
   test.use({ viewport: { width: 360, height: 800 } });
   test('vertical order and no horizontal overflow', async ({ page }) => {
     await page.goto(SUB + 'crates/functional.html');
     const top = async (s: string) => (await page.locator(s).first().boundingBox())!.y;
-    const ys = [await top('h1'), await top('[data-install]'), await top('[data-facts]'), await top('[data-crate-tabs]'), await top('[data-author-content]')];
+    const ys = [await top('h1'), await top('[data-crate-tabs]'), await top('[data-install]'), await top('[data-author-content]'), await top('[data-facts]')];
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });

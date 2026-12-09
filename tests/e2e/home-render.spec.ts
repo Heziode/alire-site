@@ -48,12 +48,14 @@ test('home render (synthetic, populated): stats tiles print the given figures, d
   await show(page, POPULATED);
   const stats = page.getByRole('region', { name: 'Index statistics' });
   await expect(stats.getByRole('listitem')).toHaveText([
-    '1.2K+crates', '5.7K+releases', '4.5%of crates tagged #spark (56)', '789Embedded crates', '12SPARK + Embedded crates',
+    '1.2K+crates →', '5.7K+releases →', '4.5%of crates tagged #spark (56) →', '789Embedded crates →', '12SPARK + Embedded crates →',
   ]);
   // the rounded figure keeps its exact value in the tooltip (StatsDisplay.vue:22-29 rule, src/lib/format.ts)
   await expect(stats.locator('li').first().locator('span').first()).toHaveAttribute('title', '1,234 crates');
   await expect(stats.locator('li').nth(1).locator('span').first()).toHaveAttribute('title', '5,678 releases');
-  await expect(stats.getByRole('link')).toHaveCount(3);
+  await expect(stats.getByRole('link')).toHaveCount(5); // every tile is a link (owner decision 3)
+  await expect(stats.locator('[data-stat="crates"]')).toHaveAttribute('href', './crates.html');
+  await expect(stats.locator('[data-stat="releases"]')).toHaveAttribute('href', './search.html?q=sort%3Anew');
   await expect(stats.locator('[data-stat="spark"]')).toHaveAttribute('href', './search.html?q=%23spark');
   await expect(stats.locator('[data-stat="embedded"]')).toHaveAttribute('href', './search.html?q=is%3Aembedded');
   await expect(stats.locator('[data-stat="spark-embedded"]')).toHaveAttribute('href', './crates.html?q=%23spark%20%23embedded');
@@ -157,7 +159,7 @@ test('home render (synthetic, empty): honest "no date" note, no recent list, no 
   `);
   await expect(page.getByTestId('home-facets').getByRole('link')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Index statistics' }).getByRole('listitem')).toHaveText([
-    '0crates', '0releases', '0.0%of crates tagged #spark (0)', '0Embedded crates', '0SPARK + Embedded crates',
+    '0crates →', '0releases →', '0.0%of crates tagged #spark (0) →', '0Embedded crates →', '0SPARK + Embedded crates →',
   ]);
   await expect(page.getByTestId('home-as-of')).toContainText('As of 2026-03-05 (index commit abcdef0)');
   // no empty block: every list has an item, every heading has a non-empty section after it, no <time> without a date

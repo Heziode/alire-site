@@ -137,7 +137,7 @@
   }
 
   const href = (name: string) => `${base}crates/${name}.html`;
-  const pill = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
+  const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
 
   /**
    * URL <-> state. History policy:
@@ -397,14 +397,13 @@
           id={optId(i)}
           role="option"
           aria-selected={i === active}
-          class="text-sm {i === active
+          class="px-3 py-2 text-sm {i === active
             ? 'bg-code text-foreground shadow-[inset_4px_0_0_var(--primary)]'
             : ''}"
           onmousedown={(e) => e.preventDefault()}
+          onclick={() => location.assign(href(c.name))}
           onmousemove={() => (active = i)}
         >
-          <!-- A real link (UX audit S5): middle/Cmd-click opens a tab and the URL previews; focus stays on the combobox (tabindex -1). -->
-          <a href={href(c.name)} tabindex="-1" class="block px-3 py-2 no-underline">
           <div class="flex items-baseline justify-between gap-3">
             <span class="font-medium">{c.name}</span>
             <span class="font-mono text-xs opacity-80">{c.version}</span>
@@ -413,7 +412,6 @@
           {#if c.tags.length}
             <p class="mt-0.5 truncate font-mono text-xs opacity-80">{#each c.tags.slice(0, 4) as t, ti (t)}{ti > 0 ? ' ' : ''}#{t}{/each}</p>
           {/if}
-          </a>
         </li>
       {/each}
     </ul>
@@ -517,14 +515,14 @@
               {#each c.tags as t (t)}
                 <a
                   href={chip('#', t)}
-                  class="pill pill-link bg-code text-muted-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
+                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
                   >#{t}</a
                 >
               {/each}
               {#each c.logins as l (l)}
                 <a
                   href={chip('@', l)}
-                  class="pill pill-link bg-code text-muted-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
+                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
                   >@{l}</a
                 >
               {/each}

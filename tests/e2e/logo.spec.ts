@@ -151,7 +151,7 @@ test('header logo: folding and unfolding cause no layout shift', async ({ page }
   expect(await page.evaluate(() => (window as unknown as Win).__cls)).toBeLessThan(0.01);
 });
 
-test('header logo: the page loads the one site script once, and no other script (no framework JS)', async ({ page }) => {
+test('header logo: the page loads the theme bootstrap and the one site script once each, and no other script (no framework JS)', async ({ page }) => {
   await page.goto(SUB + 'status.html');
-  expect(await page.locator('script[src]').evaluateAll((s) => s.map((e) => e.getAttribute('src')))).toHaveLength(1);
+  expect(await page.locator('script[src]').evaluateAll((s) => s.map((e) => e.getAttribute('src')))).toEqual(['./assets/theme-init.js', './assets/site.js']);
 });

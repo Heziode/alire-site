@@ -29,7 +29,7 @@ test('release page with results: matrix GNAT x OS/distro, dated cells, recent / 
   await expect(mention).toContainText('unsigned, published by crate-CI');
   await expect(mention).toContainText('environment problem');
   await expect(mention.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
-  await expect(mention.locator('time')).toHaveText('2 days ago'); // D-J33 (was the absolute date); the absolute stays in the title
+  await expect(mention.locator('time')).toHaveText(/^2 days ago \(\d{4}-\d{2}-\d{2}\)$/); // D-J33 (was the absolute date); the exact day follows (owner decision 1); the absolute stays in the title
   await expect(mention.locator('time')).toHaveAttribute('title', '2026-01-05 00:00:00 UTC');
   const table = section.getByRole('table', { name: new RegExp(`Crate-CI results for ${fx.recent.name} ${fx.recent.version}`) });
   await expect(table).toBeVisible();
@@ -164,7 +164,7 @@ test('status.html: a crate-CI row with the snapshot date and its age at the fetc
   const row = page.locator('main tbody tr').filter({ has: page.locator('th', { hasText: 'Crate CI results' }) });
   await expect(row.locator('td').nth(0)).toContainText('Results branch of alire-crates-ci as of the sync of this build (unsigned, published by crate-CI)');
   await expect(row.locator('time')).toHaveAttribute('datetime', fx.snapshotAt);
-  await expect(row.locator('td').nth(1)).toHaveText('2 days ago'); // D-J33 (was the absolute date)
+  await expect(row.locator('td').nth(1)).toHaveText(/^2 days ago \(\d{4}-\d{2}-\d{2}\)$/); // D-J33 (was the absolute date); the exact day follows (owner decision 1)
   await expect(row.locator('time')).toHaveAttribute('title', '2026-01-05 00:00:00 UTC');
   await expect(row.locator('td').nth(2)).toHaveText('2 d'); // snapshot 2026-01-05T00:00Z, fixture fetch instant 2026-01-07T12:00Z
 });

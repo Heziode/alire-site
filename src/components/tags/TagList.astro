@@ -1,15 +1,63 @@
 ---
-// The chips of /tags.html. A label is manifest data: through Parts (addresses become click-to-reveal), never raw.
-import Parts from '../crate/Parts.astro';
-import type { ListItem } from '../../lib/tags';
+// The body of /tags.html: popular chips, an A–Z strip, then one section per first letter with a collapsed "Rare tags"
+// list. All of it is plain HTML (works without JS); public/assets/tags-filter.js only adds the filter box.
+import TagEntry from './TagEntry.astro';
+import { browseTags, LETTER_KEYS, POPULAR_MIN, RARE_MAX, type ListItem } from '../../lib/tags';
 interface Props { items: ListItem[] }
 const { items } = Astro.props;
-const cls = 'tag-chip inline-block rounded-full border border-border px-2.5 py-1 font-mono text-sm';
+const { total, popular, sections } = browseTags(items);
+const present = new Set(sections.map((s) => s.key));
+const crates = (n: number) => (n === 1 ? '1 crate' : `${n} crates`);
+// styles of the entries, set once per list (descendant variants) instead of on each of the ~1 200 links
+const base = '[&_a]:font-mono [&_a]:text-sm [&_a>span]:text-muted-foreground [&_a:hover]:underline';
+const chips = `flex flex-wrap gap-2 ${base} [&_a]:inline-block [&_a]:rounded-full [&_a]:border [&_a]:border-border [&_a]:px-2.5 [&_a]:py-1 [&_a:hover]:border-primary`;
+const cols = `grid gap-x-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${base} [&_a]:inline-block [&_a]:py-0.5`;
+const heading = 'mb-3 scroll-mt-20 text-xl font-bold tracking-tight';
 ---
-<ul class="flex flex-wrap gap-2" data-testid="tag-list">
-  {items.map((it) => (
-    <li>{it.href !== null
-      ? <a class={`${cls} hover:border-primary`} href={it.href}>#<Parts text={it.label} /> <span class="text-muted-foreground">{it.n}</span></a>
-      : <span class={cls}>#<Parts text={it.label} /> <span class="text-muted-foreground">{it.n}</span></span>}</li>
+<div id="tags-browse" data-testid="tag-list">
+  <div id="tags-filter" class="mb-6" hidden>
+    <label for="tags-filter-input" class="mb-1 block text-sm font-medium">Filter tags</label>
+    <input id="tags-filter-input" type="search" autocomplete="off" spellcheck="false" placeholder="filter tags…"
+           class="h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-72" />
+  </div>
+  <p id="tags-status" class="mb-6 text-sm text-muted-foreground" aria-live="polite" data-total={total}>{total.toLocaleString('en-US')} tags</p>
+  <p id="tags-empty" class="mb-6" hidden>No tag matches your filter.</p>
+
+  {popular.length > 0 && (
+    <section data-group="popular" class="mb-8" aria-labelledby="tags-popular">
+      <h2 id="tags-popular" class={heading}>Popular <span class="text-base font-normal text-muted-foreground">(≥ {POPULAR_MIN} crates)</span></h2>
+      <ul class={chips} data-testid="tag-popular">
+        {popular.map((it) => <TagEntry item={it} />)}
+      </ul>
+    </section>
+  )}
+
+  <nav id="tags-az" aria-label="Browse tags by first letter" class="mb-8">
+    <ul class="flex flex-wrap gap-1.5 font-mono text-sm">
+      {LETTER_KEYS.map((k) => (
+        <li>{present.has(k)
+          ? <a class="inline-block min-w-8 rounded-md border border-border px-2 py-1 text-center font-semibold uppercase hover:border-primary hover:underline" href={`#tags-${k}`}>{k}</a>
+          : <span class="inline-block min-w-8 px-2 py-1 text-center uppercase text-muted-foreground"><span class="sr-only">No tag starts with </span>{k}</span>}</li>
+      ))}
+    </ul>
+  </nav>
+
+  {sections.map((s) => (
+    <section id={`tags-${s.key}`} data-group="letter" class="mb-8 scroll-mt-20" aria-labelledby={`tags-${s.key}-h`}>
+      <h2 id={`tags-${s.key}-h`} class={`${heading} uppercase`}>{s.key}</h2>
+      {s.common.length > 0 && (
+        <ul class={cols}>
+          {s.common.map((it) => <TagEntry item={it} />)}
+        </ul>
+      )}
+      {s.rare.length > 0 && (
+        <details class="mt-2">
+          <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Rare tags ({crates(RARE_MAX)}) — <span data-n={s.rare.length}>{s.rare.length}</span></summary>
+          <ul class={`mt-2 ${cols}`}>
+            {s.rare.map((it) => <TagEntry item={it} />)}
+          </ul>
+        </details>
+      )}
+    </section>
   ))}
-</ul>
+</div>

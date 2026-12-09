@@ -1,5 +1,5 @@
 ---
-// /tags.html — every tag with its crate count; each links to its static page /tags/<tag>.html (D-J18).
+// /tags.html — every tag with its crate count: popular chips, an A–Z strip, per-letter sections (src/lib/tags.ts browseTags); each links to its static page /tags/<tag>.html (D-J18).
 // A tag with no page (not URL-safe, see src/lib/tags.ts) falls back to the search deep link, never to a broken URL.
 import Base from '../layouts/Base.astro';
 import TagList from '../components/tags/TagList.astro';
@@ -13,6 +13,7 @@ const items = listItems(crates as any[], r, hasEmail);
 ---
 <Base title="Tags — Alire" description={`All ${items.length} tags used by crates in the Alire index.`} wide>
   <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Tags</h1>
-  <p class="mb-6 text-muted-foreground">{items.length} tags. Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}search.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
+  <p class="mb-4 text-muted-foreground">Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}search.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
   <TagList items={items} />
+  <script is:inline src={`${r}assets/tags-filter.js`} defer></script>
 </Base>

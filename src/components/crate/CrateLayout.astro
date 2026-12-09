@@ -46,7 +46,6 @@ const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, h
         {c.version && <span class="font-mono font-semibold" data-meta-version>{c.version}</span>}
         <Badge variant="outline" data-crate-type>{typeLabel}</Badge>
         {licenses.length > 0 && <span class="font-mono text-muted-foreground" data-spdx><License entries={licenses} /></span>}
-        {c.uses_spark_declared && <a class="rounded-full border border-border px-2 py-0.5 text-xs font-medium hover:border-primary" data-spark href={`${r}search.html?q=is%3Aspark-declared`}>Uses SPARK (declared)</a>}
       </p>
     </header>
 

@@ -1,4 +1,4 @@
-// T5-show: the home showcase and the SPARK-declared / embedded / per-OS facets. Run against the LIVE index (the cron
+// T5-show: the home showcase and the #spark / embedded / per-OS facets. Run against the LIVE index (the cron
 // build): no literal count, no named crate, no assumed presence of a collection, tag or OS value (D-J14). Oracles are
 // recomputed from the published JSON (dist/api/v1/facets.json, meta.json) and from the generated home facts.
 import { compactCount } from '../../src/lib/format.ts';
@@ -11,7 +11,7 @@ import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 
 type Facet = { value: string; count: number };
 const api = <T,>(f: string) => JSON.parse(readFileSync(`dist/api/v1/${f}`, 'utf8')) as T;
-const facets = api<{ total: number; is: Facet[]; os: Facet[] }>('facets.json');
+const facets = api<{ total: number; is: Facet[]; tags: Facet[]; os: Facet[] }>('facets.json');
 const meta = api<{ index_commit: string }>('meta.json');
 const home = JSON.parse(readFileSync('src/generated/home.json', 'utf8')) as {
   as_of: string;
@@ -19,6 +19,8 @@ const home = JSON.parse(readFileSync('src/generated/home.json', 'utf8')) as {
   recent: { name: string; version: string; date: string }[];
 };
 const flag = (v: string) => facets.is.find((f) => f.value === v)?.count ?? 0;
+// SPARK is not a flag: it is the `spark` tag.
+const spark = () => facets.tags.find((f) => f.value === 'spark')?.count ?? 0;
 const num = (s: string) => Number(s.replace(/[^\d.]/g, ''));
 
 test.describe('no JavaScript', () => {
@@ -39,9 +41,9 @@ test.describe('no JavaScript', () => {
     const crateTile = stats.locator('li').first().locator('span').first();
     expect(num((await crateTile.getAttribute('title'))!)).toBe(facets.total);
     expect(await crateTile.innerText()).toBe(compactCount(facets.total));
-    const pct = num(await stats.locator('[data-stat="spark-declared"] span').first().innerText());
-    expect(Math.abs(pct - (100 * flag('spark')) / facets.total)).toBeLessThanOrEqual(0.05 + 1e-9);
-    expect(await stats.locator('[data-stat="spark-declared"]').innerText()).toContain(`(${flag('spark').toLocaleString('en-US')})`);
+    const pct = num(await stats.locator('[data-stat="spark"] span').first().innerText());
+    expect(Math.abs(pct - (100 * spark()) / facets.total)).toBeLessThanOrEqual(0.05 + 1e-9);
+    expect(await stats.locator('[data-stat="spark"]').innerText()).toContain(`(${spark().toLocaleString('en-US')})`);
     const embTile = stats.locator('[data-stat="embedded"] span').first();
     expect(num((await embTile.getAttribute('title'))!)).toBe(flag('embedded'));
     expect(await embTile.innerText()).toBe(compactCount(flag('embedded')));
@@ -69,14 +71,14 @@ test.describe('no JavaScript', () => {
   test('home: facet links match facets.json and lead to the search with exactly that many results (no JS list)', async ({ page }) => {
     await page.goto(SUB);
     const chips = page.getByTestId('home-facets').getByRole('link');
-    const spark = chips.filter({ hasText: /^SPARK declared/ });
-    await expect(spark).toHaveAttribute('href', './search.html?q=is%3Aspark-declared');
-    expect(num(await spark.locator('span').innerText())).toBe(flag('spark'));
+    const sparkChip = chips.filter({ hasText: /^#spark/ });
+    await expect(sparkChip).toHaveAttribute('href', './search.html?q=%23spark');
+    expect(num(await sparkChip.locator('span').innerText())).toBe(spark());
     const emb = chips.filter({ hasText: /^Embedded/ });
     await expect(emb).toHaveAttribute('href', './search.html?q=is%3Aembedded');
     expect(num(await emb.locator('span').innerText())).toBe(flag('embedded'));
     // one chip per OS facet value, in facet order, each with its count
-    const osChips = chips.filter({ has: page.locator('span') }).filter({ hasNotText: /^(SPARK declared|Embedded)/ });
+    const osChips = chips.filter({ has: page.locator('span') }).filter({ hasNotText: /^(#spark|Embedded)/ });
     await expect(osChips).toHaveCount(facets.os.length);
     for (const [i, o] of facets.os.entries()) {
       await expect(osChips.nth(i)).toHaveAttribute('href', `./search.html?q=${encodeURIComponent(`os:${o.value}`)}`);
@@ -129,7 +131,7 @@ test('home: structural aria snapshot of the facet chips and (when there are rele
   await expect(page.getByTestId('home-facets')).toMatchAriaSnapshot(`
     - list:
       - listitem:
-        - link /SPARK declared \\d[\\d,]*/
+        - link /#spark \\d[\\d,]*/
       - listitem:
         - link /Embedded \\d[\\d,]*/
   `);
@@ -155,38 +157,39 @@ test('home: the hero writes plain text "alire" (h1), with no logo graphic in the
 
 test('home: keyboard walk reaches a stat link and Enter opens the search with exactly its count', async ({ page }) => {
   await page.goto(SUB);
-  const link = page.locator('[data-stat="spark-declared"]');
+  const link = page.locator('[data-stat="spark"]');
   for (let i = 0; i < 40 && !(await link.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark-declared`);
+  await expect(page).toHaveURL(`${SUB}search.html?q=%23spark`);
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText(`${flag('spark')} crate${flag('spark') === 1 ? '' : 's'}`);
+  await expect(page.getByTestId('result-count')).toHaveText(`${spark()} crate${spark() === 1 ? '' : 's'}`);
 });
 
 const facetBtn = (page: Page, name: RegExp) => page.getByRole('region', { name: 'Filters' }).getByRole('button', { name });
 
 // Live index: a facet value with no crate is omitted by computeFacets, so presence is read from facets.json, never assumed.
-test('search (live index): SPARK declared and embedded facets follow facets.json (absent when no crate has the value) and the alias still filters', async ({ page }) => {
+test('search (live index): #spark (a tag facet) and embedded (a type facet) follow facets.json (absent when no crate has the value) and the legacy alias still filters', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'search.html');
   await hydrated(page);
-  for (const [label, value] of [['SPARK declared', 'spark'], ['embedded', 'embedded']] as const) {
-    const btn = facetBtn(page, new RegExp(`^${label} `));
-    if (flag(value) === 0) await expect(btn).toHaveCount(0);
-    else await expect(facetBtn(page, new RegExp(`^${label} ${flag(value)} crates$`))).toHaveCount(1);
+  const sparkBtn = groupBtn(page, 'Tags', /^#spark /);
+  if (spark() === 0) await expect(sparkBtn).toHaveCount(0);
+  else await expect(groupBtn(page, 'Tags', new RegExp(`^#spark ${spark()} crates$`))).toHaveCount(1);
+  const embBtn = groupBtn(page, 'Type', /^embedded /);
+  if (flag('embedded') === 0) await expect(embBtn).toHaveCount(0);
+  else await expect(groupBtn(page, 'Type', new RegExp(`^embedded ${flag('embedded')} crates$`))).toHaveCount(1);
+  if (spark() > 0) {
+    await sparkBtn.click();
+    await expect(page).toHaveURL(`${SUB}search.html?q=%23spark`);
+    await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('result-count')).toHaveText(`${spark()} crate${spark() === 1 ? '' : 's'}`);
   }
-  if (flag('spark') > 0) {
-    await facetBtn(page, /^SPARK declared /).click();
-    await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aspark`);
-    await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('result-count')).toHaveText(`${flag('spark')} crate${flag('spark') === 1 ? '' : 's'}`);
-  }
-  // the documented alias gives the same result set; a pressed value always renders (count 0 when nothing matches)
+  // the old URL (is:spark-declared) is treated as #spark; a pressed value always renders (count 0 when nothing matches)
   await page.goto(SUB + 'search.html?q=is%3Aspark-declared');
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText(`${flag('spark')} crate${flag('spark') === 1 ? '' : 's'}`);
-  await expect(facetBtn(page, /^SPARK declared /)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('result-count')).toHaveText(`${spark()} crate${spark() === 1 ? '' : 's'}`);
+  await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
   w.assertClean();
 });
 
@@ -217,7 +220,7 @@ const resultNames = async (page: Page) =>
   (await page.getByTestId('results').locator(':scope > li > div:first-child > a').allInnerTexts()).sort();
 
 const SYNTH_FACETS = [
-  { group: 'Type', label: 'SPARK declared', term: 'is%3Aspark', count: 2, names: ['aa', 'bb'] },
+  { group: 'Tags', label: '#spark', term: '%23spark', count: 2, names: ['aa', 'bb'] },
   { group: 'Type', label: 'embedded', term: 'is%3Aembedded', count: 2, names: ['aa', 'cc'] },
   { group: 'OS (declared)', label: 'linux', term: 'os%3Alinux', count: 2, names: ['aa', 'bb'] },
   { group: 'OS (declared)', label: 'windows', term: 'os%3Awindows', count: 1, names: ['aa'] },
@@ -259,23 +262,23 @@ test('search (synthetic index): facets combine (all must match) and removing one
   expect(await resultNames(page)).toEqual(['aa', 'bb']);
 });
 
-test('search (synthetic index): the is:spark-declared alias shows the SPARK facet pressed, filters like is:spark, and toggling removes the alias term', async ({ page }) => {
+test('search (synthetic index): the legacy is:spark-declared URL is #spark: the #spark facet is pressed, results match, and toggling removes the alias term', async ({ page }) => {
   const w = watch(page, SUB);
   await synthetic(page, 'is%3Aspark-declared');
   await expect(page.getByTestId('result-count')).toHaveText('2 crates');
   expect(await resultNames(page)).toEqual(['aa', 'bb']);
-  const spark = groupBtn(page, 'Type', /^SPARK declared /);
-  await expect(spark).toHaveAttribute('aria-pressed', 'true');
-  await spark.click();
+  const sparkBtn = groupBtn(page, 'Tags', /^#spark /);
+  await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
+  await sparkBtn.click();
   await expect(page).toHaveURL(`${SUB}search.html`);
   await expect(page.getByTestId('result-count')).toHaveText('4 crates');
-  await expect(spark).toHaveAttribute('aria-pressed', 'false');
+  await expect(sparkBtn).toHaveAttribute('aria-pressed', 'false');
   // with another term: only the alias is removed
   await synthetic(page, 'is%3Aspark-declared+is%3Aembedded');
   await expect(page.getByTestId('result-count')).toHaveText('1 crate');
-  await expect(spark).toHaveAttribute('aria-pressed', 'true');
+  await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(groupBtn(page, 'Type', /^embedded /)).toHaveAttribute('aria-pressed', 'true');
-  await spark.click();
+  await sparkBtn.click();
   await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded`);
   await expect(page.getByTestId('result-count')).toHaveText('2 crates');
   expect(await resultNames(page)).toEqual(['aa', 'cc']);
@@ -310,19 +313,14 @@ test('search: the OS facet group lists every os value of facets.json with its co
   w.assertClean();
 });
 
-test('crate page: the SPARK (declared) chip links to is:spark-declared; crates that do not declare SPARK have no chip', async ({ page }) => {
-  const crates = JSON.parse(readFileSync('src/generated/crates.json', 'utf8')) as { name: string; uses_spark_declared: boolean }[];
-  const yes = crates.filter((c) => c.uses_spark_declared).slice(0, 3);
-  const no = crates.filter((c) => !c.uses_spark_declared).slice(0, 2);
-  expect(yes.length + no.length, 'the index has crates to sample').toBeGreaterThan(0);
+test('crate page: no special "Uses SPARK" chip any more; a crate tagged spark shows the ordinary #spark tag link', async ({ page }) => {
+  const crates = JSON.parse(readFileSync('src/generated/crates.json', 'utf8')) as { name: string; tags: string[] }[];
+  const yes = crates.filter((c) => c.tags.includes('spark')).slice(0, 3);
+  expect(yes.length, 'the index has crates tagged spark').toBeGreaterThan(0);
   for (const c of yes) {
     await page.goto(`${SUB}crates/${c.name}.html`);
-    const chip = page.locator('[data-spark]');
-    await expect(chip).toHaveText('Uses SPARK (declared)');
-    await expect(chip).toHaveAttribute('href', '../search.html?q=is%3Aspark-declared');
-  }
-  for (const c of no) {
-    await page.goto(`${SUB}crates/${c.name}.html`);
     await expect(page.locator('[data-spark]')).toHaveCount(0);
+    await expect(page.getByText('Uses SPARK')).toHaveCount(0);
+    await expect(page.locator('a[href$="tags/spark.html"]').first()).toBeVisible();
   }
 });

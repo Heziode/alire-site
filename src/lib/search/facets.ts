@@ -1,7 +1,7 @@
 // Facet counts and query editing (pure, erasable TS). The query string is the single source of truth: a facet is
 // just a grammar term (`#tag`, `is:spark`, `target:arm`, `state:stable`); clicking one edits the query (toggleTerm).
 import type { CrateDoc } from './grammar.ts';
-import { IS_ALIASES } from './derive.ts';
+import { IS_TAG_ALIASES } from './derive.ts';
 
 export type Facet = { value: string; count: number };
 export type FacetGroup = 'tags' | 'is' | 'target' | 'state' | 'os';
@@ -11,9 +11,8 @@ export type Facets = Record<FacetGroup, Facet[]>;
 export const facetTerm = (group: FacetGroup, value: string): string =>
   group === 'tags' ? `#${value}` : `${group}:${value}`;
 
-/** Visible wording of the few facet values whose raw word would mislead: `is:spark` is what a manifest DECLARES, never proof. */
-export const facetLabel = (group: FacetGroup, value: string): string =>
-  group === 'is' && value === 'spark' ? 'SPARK declared' : `${group === 'tags' ? '#' : ''}${value}`;
+/** Visible wording of a facet value. */
+export const facetLabel = (group: FacetGroup, value: string): string => `${group === 'tags' ? '#' : ''}${value}`;
 
 function tally(values: Iterable<string>): Facet[] {
   const m = new Map<string, number>();
@@ -32,11 +31,11 @@ export function computeFacets(docs: CrateDoc[]): Facets {
   };
 }
 
-/** Case-folded term with an `is:` alias replaced by its flag, so a typed `is:spark-declared` is the facet term `is:spark`. */
+/** Case-folded term with a legacy `is:` tag alias replaced by its tag, so a typed `is:spark-declared` is the facet term `#spark`. */
 const canon = (t: string): string => {
   const l = t.toLowerCase();
-  const a = l.startsWith('is:') && Object.hasOwn(IS_ALIASES, l.slice(3)) ? IS_ALIASES[l.slice(3)] : undefined;
-  return a ? `is:${a}` : l;
+  const a = l.startsWith('is:') && Object.hasOwn(IS_TAG_ALIASES, l.slice(3)) ? IS_TAG_ALIASES[l.slice(3)] : undefined;
+  return a ? `#${a}` : l;
 };
 const same = (a: string, b: string) => canon(a) === canon(b);
 

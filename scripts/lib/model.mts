@@ -50,8 +50,6 @@ export interface CrateRecord {
   variant: 'source' | 'system' | 'toolchain';
   /** `executables` of the latest release ([] = library); drives the install block. */
   executables: string[];
-  /** True when the latest release declares the `spark` tag (the only SPARK declaration manifests have; not proof). */
-  uses_spark_declared: boolean;
   /** OSes the latest release declares itself available on (case(os) only, see availableOs); [] = any / unknown. */
   os_available: string[];
   /** max(#maintainers, #maintainers-logins) of the latest release. */
@@ -130,7 +128,6 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
       source_link: versions[0]?.origin?.source_link ?? null,
       variant: toolchain ? 'toolchain' : latest ? 'source' : 'system',
       executables: strs(latest?.data.executables),
-      uses_spark_declared: tags.includes('spark'),
       os_available: availableOs(latest?.data.available),
       maintainer_count: Math.max(maintainers.length, logins.length),
       system_packages: systemPackages(externals),

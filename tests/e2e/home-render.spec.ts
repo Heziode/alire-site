@@ -19,10 +19,10 @@ const POPULATED: HomeFacts = {
   as_of: '2026-03-05',
   crates: 1234,
   releases: 5678,
-  spark_declared: 56,
-  spark_declared_pct: 4.5,
+  spark: 56,
+  spark_pct: 4.5,
   embedded: 789,
-  spark_declared_embedded: 12,
+  spark_embedded: 12,
   os: [{ value: 'linux', count: 3 }, { value: 'windows', count: 2 }, { value: 'openbsd', count: 1 }, { value: 'solaris', count: 1 }],
   recent: [
     { name: 'zeta', version: '2.0.0', date: '2026-03-04' },
@@ -34,7 +34,7 @@ const POPULATED: HomeFacts = {
   ],
 };
 const EMPTY: HomeFacts = {
-  ...POPULATED, crates: 0, releases: 0, spark_declared: 0, spark_declared_pct: 0, embedded: 0, spark_declared_embedded: 0, os: [], recent: [], collections: [],
+  ...POPULATED, crates: 0, releases: 0, spark: 0, spark_pct: 0, embedded: 0, spark_embedded: 0, os: [], recent: [], collections: [],
 };
 
 /** Renders the component as the site root page ('/', so hrefs are './...') and loads it in the browser. */
@@ -48,13 +48,13 @@ test('home render (synthetic, populated): stats tiles print the given figures, d
   await show(page, POPULATED);
   const stats = page.getByRole('region', { name: 'Index statistics' });
   await expect(stats.getByRole('listitem')).toHaveText([
-    '1.2K+crates', '5.7K+releases', '4.5%of crates declare SPARK (56)', '789Embedded crates', '12SPARK + Embedded crates',
+    '1.2K+crates', '5.7K+releases', '4.5%of crates tagged #spark (56)', '789Embedded crates', '12SPARK + Embedded crates',
   ]);
   // the rounded figure keeps its exact value in the tooltip (StatsDisplay.vue:22-29 rule, src/lib/format.ts)
   await expect(stats.locator('li').first().locator('span').first()).toHaveAttribute('title', '1,234 crates');
   await expect(stats.locator('li').nth(1).locator('span').first()).toHaveAttribute('title', '5,678 releases');
   await expect(stats.getByRole('link')).toHaveCount(3);
-  await expect(stats.locator('[data-stat="spark-declared"]')).toHaveAttribute('href', './search.html?q=is%3Aspark-declared');
+  await expect(stats.locator('[data-stat="spark"]')).toHaveAttribute('href', './search.html?q=%23spark');
   await expect(stats.locator('[data-stat="embedded"]')).toHaveAttribute('href', './search.html?q=is%3Aembedded');
   await expect(stats.locator('[data-stat="spark-embedded"]')).toHaveAttribute('href', './crates.html?q=%23spark%20%23embedded');
   await expect(stats.locator('time')).toHaveAttribute('datetime', '2026-03-05');
@@ -69,7 +69,7 @@ test('home render (synthetic, populated): facet chips, one per OS in the given o
   await expect(chips).toMatchAriaSnapshot(`
     - list:
       - listitem:
-        - link "SPARK declared 56"
+        - link "#spark 56"
       - listitem:
         - link "Embedded 789"
       - listitem:
@@ -84,7 +84,7 @@ test('home render (synthetic, populated): facet chips, one per OS in the given o
   await expect(chips.getByRole('link')).toHaveCount(6); // an OS without a label (solaris) shows its manifest value
   const hrefs = await chips.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   expect(hrefs).toEqual([
-    './search.html?q=is%3Aspark-declared', './search.html?q=is%3Aembedded',
+    './search.html?q=%23spark', './search.html?q=is%3Aembedded',
     './search.html?q=os%3Alinux', './search.html?q=os%3Awindows', './search.html?q=os%3Aopenbsd', './search.html?q=os%3Asolaris',
   ]);
   await expect(page.getByRole('region', { name: 'Search by facet' })).toContainText('As of 2026-03-05.');
@@ -151,13 +151,13 @@ test('home render (synthetic, empty): honest "no date" note, no recent list, no 
   await expect(page.getByTestId('home-facets')).toMatchAriaSnapshot(`
     - list:
       - listitem:
-        - link "SPARK declared 0"
+        - link "#spark 0"
       - listitem:
         - link "Embedded 0"
   `);
   await expect(page.getByTestId('home-facets').getByRole('link')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Index statistics' }).getByRole('listitem')).toHaveText([
-    '0crates', '0releases', '0.0%of crates declare SPARK (0)', '0Embedded crates', '0SPARK + Embedded crates',
+    '0crates', '0releases', '0.0%of crates tagged #spark (0)', '0Embedded crates', '0SPARK + Embedded crates',
   ]);
   await expect(page.getByTestId('home-as-of')).toContainText('As of 2026-03-05 (index commit abcdef0)');
   // no empty block: every list has an item, every heading has a non-empty section after it, no <time> without a date

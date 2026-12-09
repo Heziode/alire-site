@@ -398,9 +398,9 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   assert.ok(withExe && exe);
   const eh = readFileSync(join(dist, `crates/${withExe.name}.html`), 'utf8');
   assert.ok(eh.includes(`alr install ${withExe.name}`) && eh.includes(`alr get ${withExe.name}`) && !eh.includes(`alr with ${withExe.name}`), withExe.name);
-  // SPARK only when declared
+  // SPARK is just the #spark tag: no special chip, the ordinary tag link
   const spark = readFileSync(join(dist, 'crates/sparknacl.html'), 'utf8');
-  assert.ok(spark.includes('Uses SPARK (declared)'));
+  assert.ok(/>#spark<\/a>/.test(spark) && !spark.includes('Uses SPARK'));
   assert.ok(!hal.includes('Uses SPARK'));
 });
 

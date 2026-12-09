@@ -58,7 +58,8 @@ test('os: parses like target:, lowercases, degrades nothing; the doc carries sor
   assert.deepEqual(parseQueryFull('os:Linux os:macos foo').os, ['linux', 'macos']);
   assert.equal(parseQueryFull('os:linux foo').text, 'foo');
   assert.equal(parseQueryFull('os:').text, 'os:', 'empty value stays free text');
-  assert.deepEqual(parseQueryFull('is:spark-declared').is, ['spark'], 'is:spark-declared keeps its alias semantics');
+  assert.deepEqual(parseQueryFull('is:spark-declared').tags, ['spark'], 'legacy is:spark-declared is the tag #spark');
+  assert.deepEqual(parseQueryFull('is:spark-declared').is, [], 'and no longer a flag');
   assert.deepEqual(deriveSearchDoc(src('a', { os_available: ['Windows', 'linux', 'linux'] })).os, ['linux', 'windows']);
   assert.deepEqual(deriveSearchDoc(src('a')).os, [], 'no declaration = no os');
 });
@@ -80,7 +81,7 @@ test('os: filters on declared availability only; several os: terms must all matc
   assert.deepEqual(filterDocs([{ name: 'bare', description: '', tags: [], logins: [], version: '1' } as CrateDoc], { tags: [], logins: [], os: ['linux'] }), [], 'a doc without os has none');
 });
 
-test('is:spark-declared and is:embedded facets: counts and the visible wording on synthetic docs', () => {
+test('legacy is:spark-declared is #spark; is:embedded is a flag: counts and the visible wording on synthetic docs', () => {
   const ds = [
     deriveSearchDoc(src('s', { tags: ['spark'] })),
     deriveSearchDoc(src('e', { tags: ['Embedded'] })),
@@ -88,11 +89,11 @@ test('is:spark-declared and is:embedded facets: counts and the visible wording o
     deriveSearchDoc(src('none')),
   ];
   const is = Object.fromEntries(computeFacets(ds).is.map((f) => [f.value, f.count]));
-  assert.equal(is.spark, 2);
+  assert.equal(computeFacets(ds).tags.find((f) => f.value === 'spark')?.count, 2, 'SPARK is counted as the tag');
   assert.equal(is.embedded, 2);
   assert.deepEqual(filterDocs(ds, parseQueryFull('is:spark-declared')).map((d) => d.name), ['s', 'se']);
   assert.deepEqual(filterDocs(ds, parseQueryFull('is:spark-declared is:embedded')).map((d) => d.name), ['se']);
-  assert.equal(facetLabel('is', 'spark'), 'SPARK declared');
+  assert.equal(is.spark, undefined, 'spark is not a flag any more');
   assert.equal(facetLabel('is', 'embedded'), 'embedded');
   assert.equal(facetLabel('tags', 'spark'), '#spark');
   assert.equal(facetLabel('os', 'linux'), 'linux');
@@ -108,8 +109,7 @@ test('normalizeTags: trim + lowercase, empties dropped, duplicates merged (first
 test('buildCrates: a crate\'s tags share one key with facets and tagSlug (case/space variants collapse)', () => {
   const [c] = buildCrates([parseManifest('m', 'z', '1.0.0', 'name="z"\nversion="1.0.0"\ntags=[" SPARK ", "spark", "A B", "a b", "Web"]\n')]);
   assert.deepEqual(c!.tags, ['spark', 'a b', 'web']);
-  assert.equal(c!.uses_spark_declared, true);
-  const d = deriveSearchDoc(c! as never);
+    const d = deriveSearchDoc(c! as never);
   const facetTags = computeFacets([d]).tags.map((f) => f.value).sort();
   assert.deepEqual(facetTags, [...c!.tags].sort(), 'facet values == model tags');
   for (const t of c!.tags) assert.equal(tagSlug(t), t === 'a b' ? null : t, 'tagSlug of a normalized tag is the tag itself (or none)');
@@ -210,14 +210,14 @@ test('homeFacts: counts, dated percentage, recent order and the migration cutoff
   assert.equal(h.index_commit, 'abcdef0123456789');
   assert.equal(h.crates, 4);
   assert.equal(h.releases, 5);
-  assert.equal(h.spark_declared, 2);
-  assert.equal(h.spark_declared_pct, 50);
+  assert.equal(h.spark, 2);
+  assert.equal(h.spark_pct, 50);
   assert.equal(h.embedded, 2);
-  assert.equal(h.spark_declared_embedded, 1);
+  assert.equal(h.spark_embedded, 1);
   assert.deepEqual(h.os, [{ value: 'linux', count: 1 }]);
   // aa 09:00Z is before bb 09:30Z; cc predates the migration cutoff and dd has no date: neither is "recent"
   assert.deepEqual(h.recent, [{ name: 'bb', version: '1.0.0', date: '2026-03-02' }, { name: 'aa', version: '1.0.0', date: '2026-03-02' }]);
-  assert.equal(homeFacts([], { commit: 'x', committed_at: '2026-01-01T00:00:00Z' }, []).spark_declared_pct, 0, 'no crates: 0, not NaN');
+  assert.equal(homeFacts([], { commit: 'x', committed_at: '2026-01-01T00:00:00Z' }, []).spark_pct, 0, 'no crates: 0, not NaN');
 });
 
 test('homeFacts: percentage rounds to one decimal; recent is capped and ties are A-Z', () => {
@@ -225,7 +225,7 @@ test('homeFacts: percentage rounds to one decimal; recent is capped and ties are
   const crates = buildCrates(ms);
   applyReleaseDates(crates, new Map(crates.map((c) => [`${c.name}@1.0.0`, '2026-06-01T00:00:00Z'])));
   const h = homeFacts(crates, { commit: 'c', committed_at: '2026-06-02T00:00:00Z' }, []);
-  assert.equal(h.spark_declared_pct, Math.round((1 / (RECENT_LIMIT + 3)) * 1000) / 10);
+  assert.equal(h.spark_pct, Math.round((1 / (RECENT_LIMIT + 3)) * 1000) / 10);
   assert.equal(h.recent.length, RECENT_LIMIT);
   assert.deepEqual(h.recent.map((r) => r.name), crates.slice(0, RECENT_LIMIT).map((c) => c.name));
 });
@@ -301,11 +301,12 @@ test('live: home.json percentage and counts agree with an independent recount fr
   const gen = JSON.parse(readFileSync(resolve(root, 'src/generated/crates.json'), 'utf8')) as { name: string; versions: { version: string; added_on: string | null }[] }[];
   const f = api('facets.json');
   const flag = (v: string) => (f.is as { value: string; count: number }[]).find((x) => x.value === v)?.count ?? 0;
+  const tagCount = (v: string) => (f.tags as { value: string; count: number }[]).find((x) => x.value === v)?.count ?? 0;
   assert.equal(home.crates, f.total);
-  assert.equal(home.spark_declared, flag('spark'));
+  assert.equal(home.spark, tagCount('spark'));
   assert.equal(home.embedded, flag('embedded'));
-  assert.ok(Math.abs(home.spark_declared_pct - (100 * flag('spark')) / f.total) <= 0.05 + 1e-9);
-  assert.equal(home.spark_declared, real().crates.filter((c) => c.uses_spark_declared).length);
+  assert.ok(Math.abs(home.spark_pct - (100 * tagCount('spark')) / f.total) <= 0.05 + 1e-9);
+  assert.equal(home.spark, real().crates.filter((c) => c.tags.some((t) => t.toLowerCase() === 'spark')).length);
   assert.match(home.as_of, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(api('meta.json').index_commit, home.index_commit);
   assert.ok(home.recent.length <= RECENT_LIMIT);
@@ -331,11 +332,11 @@ test('live: home.json percentage and counts agree with an independent recount fr
 
 test('facet terms: a typed is: alias is the facet term (pressed state and toggling), other terms are untouched', async () => {
   const { hasTerm, toggleTerm } = await import('../../src/lib/search/facets.ts');
-  assert.equal(hasTerm('json is:spark-declared', 'is:spark'), true);
-  assert.equal(hasTerm('IS:Spark-Declared', 'is:spark'), true);
-  assert.equal(toggleTerm('json is:spark-declared', 'is:spark'), 'json', 'toggling removes the alias, no duplicate is added');
-  assert.equal(toggleTerm('json', 'is:spark'), 'json is:spark');
-  assert.equal(hasTerm('is:sparkle', 'is:spark'), false);
-  assert.equal(hasTerm('is:constructor', 'is:spark'), false, 'an inherited member is not an alias');
+  assert.equal(hasTerm('json is:spark-declared', '#spark'), true);
+  assert.equal(hasTerm('IS:Spark-Declared', '#spark'), true);
+  assert.equal(toggleTerm('json is:spark-declared', '#spark'), 'json', 'toggling removes the alias, no duplicate is added');
+  assert.equal(toggleTerm('json', '#spark'), 'json #spark');
+  assert.equal(hasTerm('is:sparkle', '#spark'), false);
+  assert.equal(hasTerm('is:constructor', '#spark'), false, 'an inherited member is not an alias');
   assert.equal(hasTerm('os:linux', 'target:linux'), false);
 });

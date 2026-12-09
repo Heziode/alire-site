@@ -7,7 +7,7 @@
 //  - Query param is ?q= (legacy site) with ?s= accepted as an alias; no double URL encoding; malformed
 //    percent-encoding never throws; no minimum query length.
 import MiniSearch from 'minisearch';
-import { IS_ALIASES, IS_FLAGS, STATES } from './derive.ts';
+import { IS_FLAGS, IS_TAG_ALIASES, STATES } from './derive.ts';
 
 export type CrateDoc = {
   id?: string;
@@ -104,9 +104,13 @@ function applyQualifier(out: FullQuery, term: string): boolean {
       out.os.push(value);
       return true;
     case 'is': {
-      const f = own(IS_ALIASES, value) ?? value;
-      if (!IS_FLAGS.includes(f)) return false;
-      out.is.push(f);
+      const tag = own(IS_TAG_ALIASES, value);
+      if (tag) {
+        out.tags.push(tag); // legacy is:spark / is:spark-declared == #spark
+        return true;
+      }
+      if (!IS_FLAGS.includes(value)) return false;
+      out.is.push(value);
       return true;
     }
     case 'state': {

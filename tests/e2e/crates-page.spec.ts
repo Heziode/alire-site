@@ -221,29 +221,45 @@ const themes = [
   { name: 'light', scheme: 'light' as const, expected: 'light', init: false },
   { name: 'dark', scheme: 'light' as const, expected: 'dark', init: true },
 ];
+// One full-page scan per state. Cost is driven by what is on screen: 23 rows and ~250 facet buttons for the filtered states, but the
+// WHOLE list (870 rows, 1226 facet buttons) once the query is cleared and the tags are expanded: measured 8.9 s for that single scan on a
+// fast laptop, 0.2-0.5 s for each of the others. That state therefore gets its own test and a budget to match, instead of squeezing the
+// three cheap states and it into one 30 s test.
+const audit = async (page: Page, label: string) => {
+  const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const summary = res.violations.map((v) => `${label}: ${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' ;; ')}`);
+  expect(summary, summary.join('\n')).toEqual([]);
+};
 for (const th of themes) {
-  test(`axe ${th.name}: crates.html (pressed facets, typing, tags expanded, empty state)`, async ({ page }) => {
+  test(`axe ${th.name}: crates.html (pressed facets, typing)`, async ({ page }) => {
     const w = watch(page, SUB);
     if (th.init) await page.addInitScript(() => localStorage.setItem('alire-theme', 'dark'));
     await page.goto(SUB + 'crates.html?q=%23spark+%23embedded+-%23linux', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', th.expected);
     const box = await hydrated(page);
-    const audit = async (label: string) => {
-      const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-      const summary = res.violations.map((v) => `${label}: ${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' ;; ')}`);
-      expect(summary, summary.join('\n')).toEqual([]);
-    };
-    await audit('pressed facets');
+    await audit(page, 'pressed facets');
     await box.fill('hal');
     await expect(page.getByRole('listbox')).toHaveCount(0); // no suggestion popup on this page
-    await audit('typing');
+    await audit(page, 'typing');
+    w.assertClean();
+  });
+  // The original sequence, intact: clear the query, expand the tags (every row and every facet button on screen: the slowest state),
+  // then type a query that matches nothing. A single scan of the expanded state measured 8.9 s on a fast laptop against 0.2-0.5 s for
+  // each filtered state, so this tail runs on its own budget (test.slow(): 3x the default) instead of sharing the 30 s of the cheap test.
+  test(`axe ${th.name}: crates.html (tags expanded, the whole list on screen, empty state)`, async ({ page }) => {
+    test.slow();
+    const w = watch(page, SUB);
+    if (th.init) await page.addInitScript(() => localStorage.setItem('alire-theme', 'dark'));
+    await page.goto(SUB + 'crates.html?q=%23spark+%23embedded+-%23linux', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', th.expected);
+    const box = await hydrated(page);
     await box.fill('');
     await page.getByRole('button', { name: /^Show all \d+ tags$/ }).click();
     await expect(page.getByRole('button', { name: /^Show fewer tags$/ })).toHaveAttribute('aria-expanded', 'true');
-    await audit('tags expanded');
+    await audit(page, 'tags expanded');
     await box.fill('depends:no_such_crate');
     await expect(page.getByText(/No crates found/)).toBeVisible();
-    await audit('no results');
+    await audit(page, 'no results');
     w.assertClean();
   });
 }

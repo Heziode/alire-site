@@ -299,9 +299,9 @@ page. No JS; the scrollable matrix is a focusable `role="region"`.
   an existing path: a collision is reported and fails the build.
 * **ONE crates page** (`/crates.html`, U2b): it is the list AND the search. No query: every crate, A-Z. `?q=` filters with the grammar below,
   `?sort=` sorts, facets (a closed disclosure under md, a side column from md up) edit the query. There is NO pagination (an old `?page=N` is ignored)
-  and NO suggestion dropdown (the box is a plain `searchbox`; the results are right below). The full A-Z list is in the HTML (no-JS fallback,
-  `StaticList.astro`); the island (`CrateSearch.svelte`, page variant) removes it once the index is loaded and renders all matches in one keyed list whose rows
-  use `content-visibility: auto` (cost: docs/crates-page/README.md). An empty result is not a dead end: removable term buttons, "Clear search", a link to the tags.
+  and NO suggestion dropdown (the box is a plain `searchbox`; the results are right below). The full A-Z list is in the HTML as full rows (the no-JS page,
+  `StaticList.astro`); the island (`CrateSearch.svelte`, page variant) renders no list: once the index is loaded it adopts those rows and filters/sorts them in
+  place (detaching and moving the existing nodes), so focus and scroll survive the index load. Rows use `content-visibility: auto` (cost: docs/crates-page/README.md). An empty result is not a dead end: removable term buttons, "Clear search", a link to the tags.
   The home box and the header search (reading pages) keep their dropdown; their forms and "Enter" go to `crates.html?q=`.
   `/search.html` (`public/search.html` + `assets/search-page-redirect.js`) and `/search/` (`assets/search-redirect.js`) are static redirects to `crates.html` that keep the
   query and hash (external script; without JS a noscript meta refresh and a visible link, the query cannot be kept). The former static pages

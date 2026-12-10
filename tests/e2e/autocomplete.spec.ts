@@ -19,7 +19,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 const pages = [
   { name: 'home', path: '', compact: true },
-  { name: 'search page', path: 'search.html', compact: false },
+  // (the crates page has no suggestion dropdown any more: tests/e2e/crates-page.spec.ts)
 ];
 
 // exact: once the header box has been used (it upgrades on first interaction) it is a second combobox named 'Search crates (header)'.
@@ -217,11 +217,11 @@ for (const p of pages) {
       await b.fill(q);
       await b.press('Enter');
       if (p.compact) {
-        await page.waitForURL(`${SUB}search.html?${new URLSearchParams({ q })}`);
-        await expect(box(page)).toHaveValue(q); // the search page reads the same ?q=
+        await page.waitForURL(`${SUB}crates.html?${new URLSearchParams({ q })}`);
+        await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue(q); // the crates page reads the same ?q=
       } else {
         await expect(b).toHaveAttribute('aria-expanded', 'false');
-        await expect(page).toHaveURL(`${SUB}search.html?${new URLSearchParams({ q })}`);
+        await expect(page).toHaveURL(`${SUB}crates.html?${new URLSearchParams({ q })}`);
         await expect(b).toHaveValue(q);
       }
     });
@@ -292,33 +292,7 @@ test('home: the Search button hands the query to the search page', async ({ page
   await ready(page, '');
   await box(page).fill(Q2);
   await page.getByRole('button', { name: 'Search', exact: true }).first().click();
-  await page.waitForURL(`${SUB}search.html?q=${Q2}`);
-});
-
-test('search page: ?q= is kept in sync (debounced), Back/Forward restores query and suggestions', async ({ page }) => {
-  await ready(page, 'search.html');
-  const b = box(page);
-  await b.pressSequentially(Q, { delay: 20 });
-  await expect(page).toHaveURL(`${SUB}search.html?q=${Q}`, { timeout: 250 + 500 });
-  await b.press('Enter'); // commit: the typed entry is final
-  await b.fill('');
-  await b.pressSequentially(Q2, { delay: 20 });
-  await expect(page).toHaveURL(`${SUB}search.html?q=${Q2}`, { timeout: 250 + 500 });
-  await page.goBack();
-  await expect(b).toHaveValue(Q);
-  await page.goForward();
-  await expect(b).toHaveValue(Q2);
-  await b.press('ArrowDown');
-  await expect(options(page).first()).toBeVisible();
-  expect(await names(page)).toEqual(expectedFor(Q2, 'relevance'));
-});
-
-test('search page: ?s= deep link (the prototype parameter) fills the box and the suggestions work', async ({ page }) => {
-  await page.goto(`${SUB}search.html?s=${Q}`);
-  await expect(box(page)).toHaveValue(Q);
-  await page.waitForLoadState('networkidle');
-  await box(page).press('ArrowDown');
-  await expect(options(page).first()).toBeVisible();
+  await page.waitForURL(`${SUB}crates.html?q=${Q2}`);
 });
 
 test('the header search on a crate page stays a plain GET form with no island', async ({ page }) => {
@@ -328,7 +302,7 @@ test('the header search on a crate page stays a plain GET form with no island', 
   await expect(page.getByRole('combobox')).toHaveCount(0);
   const form = page.locator('header form[role="search"]');
   await expect(form).toHaveAttribute('method', 'get');
-  await expect(form).toHaveAttribute('action', '../search.html');
+  await expect(form).toHaveAttribute('action', '../crates.html');
 });
 
 test.describe('pages without the island ship no framework JS', () => {
@@ -390,7 +364,7 @@ for (const p of pages) {
     await b.press('Enter'); // no active option for the new text: query handed on, never the old active crate
     await page.waitForTimeout(400);
     expect(page.url()).not.toContain('/crates/');
-    await expect(b).toHaveValue(Q2);
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue(Q2); // handed on to the crates page
   });
 
   test(`${p.name}: a hover on a suggestion of the OLD text, then Enter, both before the debounce fires, opens nothing`, async ({ page }) => {
@@ -422,7 +396,7 @@ for (const p of pages) {
     expect(page.url()).not.toContain(oldOnly);
     expect(page.url()).not.toContain('/crates/');
     // what Enter with no active option does: the query goes to the search page (home) / stays there (search page)
-    await expect(page).toHaveURL(`${SUB}search.html?q=${Q2}`);
-    await expect(box(page)).toHaveValue(Q2);
+    await expect(page).toHaveURL(`${SUB}crates.html?q=${Q2}`);
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue(Q2); // landed on the crates page
   });
 }

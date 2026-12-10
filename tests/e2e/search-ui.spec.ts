@@ -20,24 +20,24 @@ test.describe('no JavaScript', () => {
 
 test.describe('sort select shows the effective order', () => {
   test('filter-only query: Relevance disabled, A–Z displayed; text query: Relevance selectable', async ({ page }) => {
-    await page.goto(SUB + 'search.html?q=%23spark');
+    await page.goto(SUB + 'crates.html?q=%23spark');
     await hydrated(page);
     const sort = page.getByLabel('Sort');
     const relevance = sort.locator('option[value="relevance"]');
     await expect(sort).toHaveValue('name-asc');
     await expect(relevance).toBeDisabled();
 
-    await page.goto(SUB + 'search.html');
+    await page.goto(SUB + 'crates.html');
     await hydrated(page);
     await expect(sort).toHaveValue('name-asc');
     await expect(relevance).toBeDisabled();
 
-    await page.getByRole('combobox', { name: 'Search crates' }).fill('hal');
+    await page.getByRole('searchbox', { name: 'Search crates' }).fill('hal');
     await expect(relevance).toBeEnabled();
     await expect(sort).toHaveValue('relevance');
 
     await sort.selectOption('name-desc');
-    await page.getByRole('combobox', { name: 'Search crates' }).fill('#spark');
+    await page.getByRole('searchbox', { name: 'Search crates' }).fill('#spark');
     await expect(sort).toHaveValue('name-desc');
   });
 });

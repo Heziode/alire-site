@@ -55,12 +55,12 @@ test.describe('no JavaScript', () => {
     w.assertClean();
   });
 
-  test('home: the only island is the search box (a plain GET form to search.html without JS), links resolve under the subpath', async ({ page }) => {
+  test('home: the only island is the search box (a plain GET form to crates.html without JS), links resolve under the subpath', async ({ page }) => {
     await page.goto(SUB);
     // L4B: the hero search is the autocomplete island; everything else on the page is static HTML.
     expect(await page.locator('astro-island').count()).toBe(1);
     const form = page.locator('astro-island form[role="search"][method="get"]');
-    await expect(form).toHaveAttribute('action', './search.html');
+    await expect(form).toHaveAttribute('action', './crates.html');
     await expect(form.locator('input[name="q"]')).toBeVisible();
     await expect(page.getByRole('combobox')).toHaveCount(0);
     const hrefs = await page.locator('main a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
@@ -72,16 +72,16 @@ test.describe('no JavaScript', () => {
     await page.goto(SUB);
     const chips = page.getByTestId('home-facets').getByRole('link');
     const sparkChip = chips.filter({ hasText: /^#spark/ });
-    await expect(sparkChip).toHaveAttribute('href', './search.html?q=%23spark');
+    await expect(sparkChip).toHaveAttribute('href', './crates.html?q=%23spark');
     expect(num(await sparkChip.locator('span').innerText())).toBe(spark());
     const emb = chips.filter({ hasText: /^Embedded/ });
-    await expect(emb).toHaveAttribute('href', './search.html?q=is%3Aembedded');
+    await expect(emb).toHaveAttribute('href', './crates.html?q=is%3Aembedded');
     expect(num(await emb.locator('span').innerText())).toBe(flag('embedded'));
     // one chip per OS facet value, in facet order, each with its count
     const osChips = chips.filter({ has: page.locator('span') }).filter({ hasNotText: /^(#spark|Embedded)/ });
     await expect(osChips).toHaveCount(facets.os.length);
     for (const [i, o] of facets.os.entries()) {
-      await expect(osChips.nth(i)).toHaveAttribute('href', `./search.html?q=${encodeURIComponent(`os:${o.value}`)}`);
+      await expect(osChips.nth(i)).toHaveAttribute('href', `./crates.html?q=${encodeURIComponent(`os:${o.value}`)}`);
       expect(num(await osChips.nth(i).locator('span').innerText())).toBe(o.count);
     }
   });
@@ -161,7 +161,7 @@ test('home: keyboard walk reaches a stat link and Enter opens the search with ex
   for (let i = 0; i < 40 && !(await link.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${SUB}search.html?q=%23spark`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=%23spark`);
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(`${spark()} crate${spark() === 1 ? '' : 's'}`);
 });
@@ -171,7 +171,7 @@ const facetBtn = (page: Page, name: RegExp) => page.getByRole('region', { name: 
 // Live index: a facet value with no crate is omitted by computeFacets, so presence is read from facets.json, never assumed.
 test('search (live index): #spark (a tag facet) and embedded (a type facet) follow facets.json (absent when no crate has the value) and the legacy alias still filters', async ({ page }) => {
   const w = watch(page, SUB);
-  await page.goto(SUB + 'search.html');
+  await page.goto(SUB + 'crates.html');
   await hydrated(page);
   const sparkBtn = groupBtn(page, 'Tags', /^#spark /);
   if (spark() === 0) await expect(sparkBtn).toHaveCount(0);
@@ -181,12 +181,12 @@ test('search (live index): #spark (a tag facet) and embedded (a type facet) foll
   else await expect(groupBtn(page, 'Type', new RegExp(`^embedded ${flag('embedded')} crates$`))).toHaveCount(1);
   if (spark() > 0) {
     await sparkBtn.click();
-    await expect(page).toHaveURL(`${SUB}search.html?q=%23spark`);
+    await expect(page).toHaveURL(`${SUB}crates.html?q=%23spark`);
     await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('result-count')).toHaveText(`${spark()} crate${spark() === 1 ? '' : 's'}`);
   }
   // the old URL (is:spark-declared) is treated as #spark; a pressed value always renders (count 0 when nothing matches)
-  await page.goto(SUB + 'search.html?q=is%3Aspark-declared');
+  await page.goto(SUB + 'crates.html?q=is%3Aspark-declared');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(`${spark()} crate${spark() === 1 ? '' : 's'}`);
   await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
@@ -210,14 +210,14 @@ const SYNTH_BODY = JSON.stringify(createIndex([
 
 async function synthetic(page: Page, q = '') {
   await page.route(onSite(SUB, /\/api\/v1\/search-minisearch\.json$/), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: SYNTH_BODY }));
-  await page.goto(`${SUB}search.html${q ? `?q=${q}` : ''}`);
+  await page.goto(`${SUB}crates.html${q ? `?q=${q}` : ''}`);
   await hydrated(page);
 }
 // Scoped to ONE facet group (an OS name or a flag could also be a tag/target value).
 const groupBtn = (page: Page, group: string, name: RegExp) =>
   page.getByRole('region', { name: 'Filters' }).locator(`div:has(> h3:text-is("${group}"))`).getByRole('button', { name });
 const resultNames = async (page: Page) =>
-  (await page.getByTestId('results').locator(':scope > li > div:first-child > a').allInnerTexts()).sort();
+  (await page.getByTestId('results').locator(':scope > li > div:first-child > a').allTextContents()).map((t) => t.trim()).sort(); // textContent: rows are content-visibility:auto
 
 const SYNTH_FACETS = [
   { group: 'Tags', label: '#spark', term: '%23spark', count: 2, names: ['aa', 'bb'] },
@@ -235,12 +235,12 @@ for (const f of SYNTH_FACETS) {
     await expect(btn).toHaveCount(1);
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
     await btn.click();
-    await expect(page).toHaveURL(`${SUB}search.html?q=${f.term}`);
+    await expect(page).toHaveURL(`${SUB}crates.html?q=${f.term}`);
     await expect(page.getByTestId('result-count')).toHaveText(`${f.count} crate${f.count === 1 ? '' : 's'}`);
     expect(await resultNames(page)).toEqual(f.names);
     await expect(btn).toHaveAttribute('aria-pressed', 'true');
     await btn.click(); // toggles off: back to the full set, nothing pressed
-    await expect(page).toHaveURL(`${SUB}search.html`);
+    await expect(page).toHaveURL(`${SUB}crates.html`);
     await expect(page.getByTestId('result-count')).toHaveText('4 crates');
     expect(await resultNames(page)).toEqual(['aa', 'bb', 'cc', 'dd']);
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
@@ -251,13 +251,13 @@ for (const f of SYNTH_FACETS) {
 test('search (synthetic index): facets combine (all must match) and removing one keeps the other', async ({ page }) => {
   await synthetic(page);
   await groupBtn(page, 'Type', /^embedded /).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=is%3Aembedded`);
   await groupBtn(page, 'OS (declared)', /^linux /).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded+os%3Alinux`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=is%3Aembedded+os%3Alinux`);
   await expect(page.getByTestId('result-count')).toHaveText('1 crate');
   expect(await resultNames(page)).toEqual(['aa']);
   await groupBtn(page, 'Type', /^embedded /).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=os%3Alinux`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=os%3Alinux`);
   await expect(page.getByTestId('result-count')).toHaveText('2 crates');
   expect(await resultNames(page)).toEqual(['aa', 'bb']);
 });
@@ -270,7 +270,7 @@ test('search (synthetic index): the legacy is:spark-declared URL is #spark: the 
   const sparkBtn = groupBtn(page, 'Tags', /^#spark /);
   await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
   await sparkBtn.click();
-  await expect(page).toHaveURL(`${SUB}search.html`);
+  await expect(page).toHaveURL(`${SUB}crates.html`);
   await expect(page.getByTestId('result-count')).toHaveText('4 crates');
   await expect(sparkBtn).toHaveAttribute('aria-pressed', 'false');
   // with another term: only the alias is removed
@@ -279,7 +279,7 @@ test('search (synthetic index): the legacy is:spark-declared URL is #spark: the 
   await expect(sparkBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(groupBtn(page, 'Type', /^embedded /)).toHaveAttribute('aria-pressed', 'true');
   await sparkBtn.click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=is%3Aembedded`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=is%3Aembedded`);
   await expect(page.getByTestId('result-count')).toHaveText('2 crates');
   expect(await resultNames(page)).toEqual(['aa', 'cc']);
   w.assertClean();
@@ -287,7 +287,7 @@ test('search (synthetic index): the legacy is:spark-declared URL is #spark: the 
 
 test('search: the OS facet group lists every os value of facets.json with its count; clicking one filters to exactly that many', async ({ page }) => {
   const w = watch(page, SUB);
-  await page.goto(SUB + 'search.html');
+  await page.goto(SUB + 'crates.html');
   await hydrated(page);
   const group = page.getByRole('heading', { name: 'OS (declared)' });
   if (facets.os.length === 0) {
@@ -300,12 +300,12 @@ test('search: the OS facet group lists every os value of facets.json with its co
   for (const o of facets.os.slice(0, 12)) await expect(osBtn(new RegExp(`^${o.value} ${o.count} crates$`))).toBeVisible();
   const first = facets.os[0]!;
   await osBtn(new RegExp(`^${first.value} `)).click();
-  await expect(page).toHaveURL(`${SUB}search.html?q=${encodeURIComponent(`os:${first.value}`)}`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=${encodeURIComponent(`os:${first.value}`)}`);
   await expect(page.getByTestId('result-count')).toHaveText(`${first.count} crate${first.count === 1 ? '' : 's'}`);
   // shared link with two os: terms: all must match, so never more than either alone
   if (facets.os.length > 1) {
     const second = facets.os[1]!;
-    await page.goto(`${SUB}search.html?q=${encodeURIComponent(`os:${first.value} os:${second.value}`)}`);
+    await page.goto(`${SUB}crates.html?q=${encodeURIComponent(`os:${first.value} os:${second.value}`)}`);
     await hydrated(page);
     const n = num(await page.getByTestId('result-count').innerText());
     expect(n).toBeLessThanOrEqual(Math.min(first.count, second.count));

@@ -7,7 +7,7 @@ import { SUB, hydrated, watch } from './helpers';
 
 const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const results = (page: Page) => page.locator('[data-testid="results"] > li a.text-lg');
-const sortedNames = async (page: Page) => (await results(page).allInnerTexts()).sort();
+const sortedNames = async (page: Page) => (await results(page).allTextContents()).map((t) => t.trim()).sort() // textContent: off-screen items are content-visibility:auto, whose innerText is empty;
 let all: string[] = [];
 test.beforeAll(async ({ request }) => {
   const idx = await (await request.get(SUB + 'api/v1/index.json')).json();
@@ -99,14 +99,6 @@ test.describe('crate list page', () => {
     await expect(page.locator('header').getByRole('option').first()).toBeVisible();
   });
 
-  test('the search page keeps its combobox dropdown (results below are paginated there)', async ({ page }) => {
-    await page.goto(SUB + 'search.html');
-    const box = await hydrated(page);
-    await expect(box).toHaveAttribute('role', 'combobox');
-    await box.fill('hal');
-    await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
-  });
-
   test('old paginated URLs: ?page=N shows the whole list; crates/page-N.html redirects to it (no 404)', async ({ page }) => {
     await page.goto(SUB + 'crates.html?page=3');
     await hydrated(page);
@@ -142,7 +134,7 @@ test.describe('crate list page', () => {
 });
 
 test.describe('SPARK is the #spark tag', () => {
-  for (const path of ['crates.html', 'search.html']) {
+  for (const path of ['crates.html']) {
     test(`${path}?q=is:spark-declared (old URL) lists exactly the #spark crates`, async ({ page }) => {
       await page.goto(SUB + path + '?q=%23spark');
       await hydrated(page);

@@ -1,5 +1,5 @@
 import { test, expect } from './base';
-import { SUB, FIX, hydrated } from './helpers';
+import { SUB, FIX } from './helpers';
 import { SEARCH_PREFIX } from '../fixtures/external/routes.mts';
 
 test('header and nav', async ({ page }) => {
@@ -18,8 +18,9 @@ test('hal facts aside', async ({ page }) => {
 });
 
 test('search combobox with open listbox', async ({ page }) => {
-  await page.goto(FIX + 'search.html'); // fixture site: the suggestions come from the synthetic zzqa_* crates
-  const box = await hydrated(page);
+  await page.goto(FIX); // fixture site home: the suggestions come from the synthetic zzqa_* crates (the crates page has no dropdown)
+  const box = page.getByRole('combobox', { name: 'Search crates' });
+  await expect(box).toBeVisible();
   await expect(box).toMatchAriaSnapshot({ name: 'combobox-closed.aria.yml' });
   await box.fill(SEARCH_PREFIX);
   await expect(page.getByRole('option').first()).toBeVisible();

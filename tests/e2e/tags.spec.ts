@@ -52,7 +52,7 @@ test.describe('no JavaScript', () => {
     await expect(page.getByTestId('tag-count')).toContainText(`${crateWord(sample.count)} ·`);
     const names = await page.getByTestId('tag-crates').locator('li > a').allInnerTexts();
     expect(names).toEqual([...names].sort());
-    await expect(page.getByRole('link', { name: 'Refine this search' })).toHaveAttribute('href', `../search.html?q=%23${sample.value}`);
+    await expect(page.getByRole('link', { name: 'Refine this search' })).toHaveAttribute('href', `../crates.html?q=%23${sample.value}`);
     // a crate link leads to its crate page
     await page.getByTestId('tag-crates').locator('li > a').first().click();
     await expect(page).toHaveURL(`${SUB}crates/${names[0]}.html`);
@@ -60,7 +60,7 @@ test.describe('no JavaScript', () => {
     w.assertClean();
   });
 
-  test('tags.html lists every tag once under its letter, each linked to its page; the search no-JS notice links to the tag pages', async ({ page }) => {
+  test('tags.html lists every tag once under its letter, each linked to its page; the crates page links to it', async ({ page }) => {
     const w = watch(page, SUB);
     await page.goto(`${SUB}tags.html`);
     // page complete without JS: the filter box stays hidden, every tag is in a letter section, rare tags sit in (closed) <details>
@@ -70,8 +70,8 @@ test.describe('no JavaScript', () => {
     await expect(page.locator('#tags-status')).toHaveText(`${facets.length.toLocaleString('en-US')} tags`);
     await page.locator(LETTER).getByRole('link', { name: nameOf(sample) }).click();
     await expect(page).toHaveURL(`${SUB}tags/${sample.value}.html`);
-    await page.goto(`${SUB}search.html`);
-    await page.getByRole('link', { name: 'tag pages' }).click();
+    await page.goto(`${SUB}crates.html`);
+    await page.getByRole('link', { name: 'Browse the tags' }).first().click();
     await expect(page).toHaveURL(`${SUB}tags.html`);
     w.assertClean();
   });
@@ -190,7 +190,7 @@ test('tag page: the refine link is reachable with Tab and opens the search for #
   for (let i = 0; i < 30 && !(await refine.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(refine).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${SUB}search.html?q=%23${sample.value}`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=%23${sample.value}`);
 });
 
 test('mounted at the root and under the subpath, every internal link of a tag page resolves', async ({ page }) => {

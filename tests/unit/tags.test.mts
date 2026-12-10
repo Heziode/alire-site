@@ -53,8 +53,8 @@ test('warnSkipped: silent when nothing is skipped, one JSON-quoted warning line 
 });
 
 test('refineHref: the search deep link of the tag, relative to the page root', () => {
-  assert.equal(refineHref('../', 'embedded'), '../search.html?q=%23embedded');
-  assert.equal(refineHref('./', 'a b&c'), './search.html?q=%23a%20b%26c');
+  assert.equal(refineHref('../', 'embedded'), '../crates.html?q=%23embedded');
+  assert.equal(refineHref('./', 'a b&c'), './crates.html?q=%23a%20b%26c');
 });
 
 test('live index: every facet tag has exactly one group, with the facet count, and every other tag is reported as skipped', () => {
@@ -91,7 +91,7 @@ test('tag page template: escaped description, masked address, relative links, si
   const page = (await server.ssrLoadModule('/src/pages/tags/[tag].astro')).default;
   const html = await container.renderToString(page, { props: { group }, request: new Request('http://localhost/tags/ada.html') });
   assert.match(html, /<title>Crates tagged #ada — Alire<\/title>/);
-  assert.match(html, /data-testid="tag-count"[^>]*>2 crates · <a [^>]*href="\.\.\/search\.html\?q=%23ada"[^>]*>Refine this search<\/a>/);
+  assert.match(html, /data-testid="tag-count"[^>]*>2 crates · <a [^>]*href="\.\.\/crates\.html\?q=%23ada"[^>]*>Refine this search<\/a>/);
   assert.match(html, /<a [^>]*href="\.\.\/crates\/foo\.html"[^>]*>foo<\/a>/);
   assert.match(html, /<a [^>]*href="\.\.\/crates\/bar\.html"[^>]*>bar<\/a>/);
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt; &amp; mail '), 'description escaped');
@@ -125,9 +125,9 @@ test('chipHref / tagPageSet: a chip links to a page only when that page exists i
   const pages = tagPageSet([{ name: 'a', tags: ['Ada', 'web'] }]);
   assert.deepEqual([...pages].sort(), ['ada', 'web']);
   assert.equal(chipHref('../', 'Ada', pages), '../tags/ada.html');
-  assert.equal(chipHref('../', 'only-on-an-old-release', pages), '../search.html?q=%23only-on-an-old-release', 'URL-safe but no current crate has it');
-  assert.equal(chipHref('../', 'a b', pages), '../search.html?q=%23a%20b');
-  assert.equal(chipHref('../', 'index', pages), '../search.html?q=%23index');
+  assert.equal(chipHref('../', 'only-on-an-old-release', pages), '../crates.html?q=%23only-on-an-old-release', 'URL-safe but no current crate has it');
+  assert.equal(chipHref('../', 'a b', pages), '../crates.html?q=%23a%20b');
+  assert.equal(chipHref('../', 'index', pages), '../crates.html?q=%23index');
 });
 
 test('crate page: chips link to existing tag pages only; an address-bearing tag and README/source URL are masked non-links (dette/007 c)', async () => {
@@ -146,8 +146,8 @@ test('crate page: chips link to existing tag pages only; an address-bearing tag 
   const chips = chipsOf(html);
   assert.equal(chips.length, 5, 'one chip per tag');
   assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/tags\/embedded\.html">#embedded<\/a>$/, 'page exists: page link');
-  assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/search\.html\?q=%23bad%20tag">#bad tag<\/a>$/, 'not URL-safe: search link');
-  assert.match(chips[2]!, /^<a class="tag-chip[^"]*" href="\.\.\/search\.html\?q=%23zz-no-page">#zz-no-page<\/a>$/, 'URL-safe, no page in this build: search link');
+  assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/crates\.html\?q=%23bad%20tag">#bad tag<\/a>$/, 'not URL-safe: search link');
+  assert.match(chips[2]!, /^<a class="tag-chip[^"]*" href="\.\.\/crates\.html\?q=%23zz-no-page">#zz-no-page<\/a>$/, 'URL-safe, no page in this build: search link');
   // `#jo@...` is one address token for the shared detector, so the `#` is inside the masked part
   assert.match(chips[3]!, /^<span class="tag-chip[^"]*">#?<button[^>]*data-email-obf="[^"]+"/, 'address-bearing tag: masked non-link');
   assert.ok(!chips[3]!.includes('href='), 'address-bearing tag: no href');
@@ -165,7 +165,7 @@ test('crate page: chips link to existing tag pages only; an address-bearing tag 
   const dflt = chipsOf(await container.renderToString(page, { props: { crate: synthetic, tombstone: null }, request: request() }));
   assert.equal(dflt.length, 5);
   assert.deepEqual([0, 1, 2, 4].map((i) => /href="([^"]+)"/.exec(dflt[i]!)?.[1]), ['Embedded', 'bad tag', 'zz-no-page', fresh].map((t) => chipHref('../', t, livePages)));
-  assert.equal(/href="([^"]+)"/.exec(dflt[4]!)?.[1], `../search.html?q=%23${fresh}`, 'default: a slug absent from the live set has no page');
+  assert.equal(/href="([^"]+)"/.exec(dflt[4]!)?.[1], `../crates.html?q=%23${fresh}`, 'default: a slug absent from the live set has no page');
   assert.equal(dflt[3], chips[3]);
 });
 
@@ -183,8 +183,8 @@ test('release page: a URL-safe tag only an older release carries links to the se
   const html = await container.renderToString(await pageOf('/src/pages/crates/[name]/[version].astro'), { props: { release: old, tagPages }, request: new Request('http://localhost/crates/foo/1.0.0.html') });
   const chips = chipsOf(html);
   assert.equal(chips.length, 3, 'one chip per tag');
-  assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/\.\.\/search\.html\?q=%23zz-only-on-the-old-release">#zz-only-on-the-old-release<\/a>$/);
-  assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/\.\.\/search\.html\?q=%23bad%20tag">#bad tag<\/a>$/);
+  assert.match(chips[0]!, /^<a class="tag-chip[^"]*" href="\.\.\/\.\.\/crates\.html\?q=%23zz-only-on-the-old-release">#zz-only-on-the-old-release<\/a>$/);
+  assert.match(chips[1]!, /^<a class="tag-chip[^"]*" href="\.\.\/\.\.\/crates\.html\?q=%23bad%20tag">#bad tag<\/a>$/);
   assert.match(chips[2]!, new RegExp(`^<a class="tag-chip[^"]*" href="\\.\\./\\.\\./tags/${kept}\\.html">#${kept}</a>$`), 'a tag the current crate still carries links to its page');
   assert.ok(!html.includes('tags/zz-only'), 'no link to a missing tag page');
 });
@@ -194,7 +194,7 @@ test('/tags.html items: an unpaged tag links to the search; one holding an addre
   const crates = [{ name: 'a', tags: ['ok', 'a b', MAIL, 'index'] }, { name: 'b', tags: ['ok', 'a b'] }];
   const items = listItems(crates, '../', hasEmail);
   assert.deepEqual(items.map((i) => [i.label, i.n, i.href]), [
-    ['ok', 2, '../tags/ok.html'], ['a b', 2, '../search.html?q=%23a%20b'], ['index', 1, '../search.html?q=%23index'], [MAIL, 1, null],
+    ['ok', 2, '../tags/ok.html'], ['a b', 2, '../crates.html?q=%23a%20b'], ['index', 1, '../crates.html?q=%23index'], [MAIL, 1, null],
   ]);
   const html = await container.renderToString(await pageOf('/src/components/tags/TagList.astro'), { props: { items } });
   assert.deepEqual(emailHits(html), [], 'no plaintext address (text or attribute)');

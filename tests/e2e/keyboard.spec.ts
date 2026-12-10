@@ -1,19 +1,19 @@
 import { test, expect } from './base';
 import { SUB, hydrated, watch } from './helpers';
 
-test('keyboard-only search walk: / -> type -> ArrowDown x2 -> Enter lands on a spark+embedded crate', async ({ page }) => {
+test('keyboard-only search walk: / -> type -> results narrow (no popup) -> Tab reaches a result link -> Enter opens a spark+embedded crate', async ({ page }) => {
   const w = watch(page, SUB);
-  await page.goto(SUB + 'search.html');
+  await page.goto(SUB + 'crates.html');
   const box = await hydrated(page);
   await page.keyboard.press('/');
   await expect(box).toBeFocused();
   await page.keyboard.type('#spark #embedded');
-  await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  const active = page.getByRole('listbox', { name: 'Crate suggestions' }).getByRole('option', { selected: true });
-  await expect(active).toHaveCount(1);
-  const name = (await active.locator('span').first().innerText()).trim();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(page).toHaveURL(/crates\.html\?q=%23spark\+%23embedded$/);
+  const link = page.locator('[data-testid="results"] > li a.text-lg').first();
+  await expect(link).toBeVisible();
+  const name = ((await link.textContent()) ?? '').trim();
+  await link.focus();
   await page.keyboard.press('Enter');
   await page.waitForURL(new RegExp(`/crates/${name}\\.html$`));
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name);

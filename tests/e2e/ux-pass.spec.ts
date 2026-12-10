@@ -114,7 +114,7 @@ test.describe('home (owner decisions 3 and 4, H1, H2)', () => {
     await expect(stats.getByRole('listitem')).toHaveCount(5);
     await expect(stats.getByRole('link')).toHaveCount(5);
     const hrefs = await stats.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    expect(hrefs).toEqual(['./crates.html', './search.html?q=sort%3Anew', './search.html?q=%23spark', './search.html?q=is%3Aembedded', './crates.html?q=%23spark%20%23embedded']);
+    expect(hrefs).toEqual(['./crates.html', './crates.html?q=sort%3Anew', './crates.html?q=%23spark', './crates.html?q=is%3Aembedded', './crates.html?q=%23spark%20%23embedded']);
     for (const a of await stats.getByRole('link').all()) expect((await request.get(await a.evaluate((e) => (e as HTMLAnchorElement).href))).status()).toBe(200);
   });
 
@@ -194,7 +194,7 @@ test.describe('release page (R1-R4)', () => {
 
 test.describe('pointer and tooltip affordances (owner item 10, G1, G2)', () => {
   test('buttons, summaries and selects show the hand; a disabled control does not', async ({ page }) => {
-    await page.goto(SUB + 'search.html?q=json');
+    await page.goto(SUB + 'crates.html?q=json');
     await hydrated(page);
     const cursors = await page.evaluate(() => {
       const c = (el: Element | null) => (el ? getComputedStyle(el).cursor : 'missing');
@@ -267,16 +267,16 @@ test.describe('small fixes', () => {
     const copy = firstSection.getByRole('button', { name: /^Copy SHA-256 of / }).first();
     if (await copy.count()) {
       await expect(copy).toBeVisible();
-      await expect(firstSection.locator('code[title]').first()).toHaveAttribute('title', /^[0-9a-f]{64}$/);
+      await expect(firstSection.locator('code').filter({ hasText: /^[0-9a-f]{64}$/ }).first()).toBeVisible(); // the full hash is text, not a tooltip (I1)
     }
   });
 
   test('search: the suggestions listbox is not a Tab stop (S3) (S5, options as links, stays open: axe nested-interactive forbids a link inside role=option)', async ({ page }) => {
-    await page.goto(SUB + 'search.html?q=hal');
-    await hydrated(page);
-    await expect(page.locator('ul[role="listbox"]')).toHaveAttribute('tabindex', '-1');
+    await page.goto(SUB); // the home box keeps the dropdown; the crates page has none
     const box = page.getByRole('combobox', { name: 'Search crates', exact: true });
+    await expect(box).toBeVisible();
     await box.fill('hal');
+    await expect(page.locator('ul[role="listbox"]')).toHaveAttribute('tabindex', '-1');
     const opt = page.getByRole('option').first();
     await expect(opt).toBeVisible();
     await expect(opt.locator('a')).toHaveCount(0);

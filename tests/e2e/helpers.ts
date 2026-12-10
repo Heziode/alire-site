@@ -45,7 +45,7 @@ export async function escapesRecordedByServer(base: string): Promise<string[]> {
 }
 
 export async function hydrated(page: Page) {
-  // the in-page box: a combobox on /search.html and the home page, a plain searchbox on /crates.html (no suggestion dropdown there)
+  // the in-page box: a combobox on /crates.html and the home page, a plain searchbox on /crates.html (no suggestion dropdown there)
   const box = page.getByRole('combobox', { name: 'Search crates' }).or(page.getByRole('searchbox', { name: 'Search crates' }));
   await expect(box).toBeVisible();
   await expect(page.getByTestId('result-count')).toContainText(/\d+ crates?/);

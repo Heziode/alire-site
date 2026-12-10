@@ -1,4 +1,4 @@
-// Dedicated search page (/search.html): facets, extended grammar, no-JS, header form, history, a11y, JS budget.
+// Dedicated search page (/crates.html): facets, extended grammar, no-JS, header form, history, a11y, JS budget.
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
@@ -22,37 +22,33 @@ const facet = (page: Page, name: RegExp | string) => facets(page).getByRole('but
 
 test.describe('no JavaScript', () => {
   test.use({ javaScriptEnabled: false });
-  test('search.html: plain GET form to search.html, static list, notice linking to crates.html, no dead UI', async ({ page }) => {
-    await page.goto(SUB + 'search.html?q=%23spark');
-    const form = page.locator('main form[method="get"][action$="search.html"]');
+  test('crates.html without JS: plain GET form to crates.html, the FULL static list, no dead UI', async ({ page }) => {
+    await page.goto(SUB + 'crates.html?q=%23spark');
+    const form = page.locator('main form[method="get"][action$="crates.html"]');
     await expect(form).toHaveCount(1);
     await expect(form.locator('input[name="q"]')).toBeVisible();
     await expect(page.getByRole('combobox')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Filters' })).toHaveCount(0);
-    await expect(page.getByText(/Searching and filtering need JavaScript/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'the full crate list' })).toHaveAttribute('href', './crates.html');
-    expect(await page.locator('#crates-static [data-testid="static-results"] > li').count()).toBe(50);
-    await page.getByRole('link', { name: 'the full crate list' }).click();
-    await expect(page).toHaveURL(SUB + 'crates.html');
+    expect(await page.locator('#crates-static [data-testid="static-results"] > li').count(), 'every crate, not a page of 50').toBeGreaterThan(50);
   });
-  test('header form on a crate page is a GET form to search.html (submits without JS)', async ({ page }) => {
+  test('header form on a crate page is a GET form to crates.html (submits without JS)', async ({ page }) => {
     await page.goto(SUB + 'crates/hal.html');
     const form = page.locator('header form[role="search"]');
-    await expect(form).toHaveAttribute('action', '../search.html');
+    await expect(form).toHaveAttribute('action', '../crates.html');
     await expect(form).toHaveAttribute('method', 'get');
     await form.getByRole('searchbox').fill('#spark depends:hal');
     await form.getByRole('searchbox').press('Enter');
-    await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+depends%3Ahal');
+    await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark+depends%3Ahal');
   });
 });
 
 test.describe('header search, reading pages carry no framework JS', () => {
-  // (crates.html and search.html have no header box: their own search box is the page; tests/e2e/header-search.spec.ts)
+  // (crates.html and crates.html have no header box: their own search box is the page; tests/e2e/header-search.spec.ts)
   for (const path of ['crates/hal.html', 'tags.html']) { // (the home page has no header box: owner decision 4)
-    test(`header form on ${path || 'home'} targets search.html`, async ({ page }) => {
+    test(`header form on ${path || 'home'} targets crates.html`, async ({ page }) => {
       await page.goto(SUB + path);
       const action = await page.locator('header form[role="search"]').getAttribute('action');
-      expect(action).toMatch(/(^|\/)search\.html$/);
+      expect(action).toMatch(/(^|\/)crates\.html$/);
     });
   }
   test('crate page has no island and no module script', async ({ page }) => {
@@ -62,9 +58,9 @@ test.describe('header search, reading pages carry no framework JS', () => {
   });
 });
 
-test('search.html hydrates with facets; counts match the query; q round-trips', async ({ page }) => {
+test('crates.html hydrates with facets; counts match the query; q round-trips', async ({ page }) => {
   const w = watch(page, SUB);
-  await page.goto(SUB + 'search.html');
+  await page.goto(SUB + 'crates.html');
   await hydrated(page);
   await expect(facets(page)).toBeVisible();
   const d = await data(page);
@@ -74,31 +70,31 @@ test('search.html hydrates with facets; counts match the query; q round-trips', 
 
   // facet click edits the query, URL and results
   await facet(page, /^#spark /).click();
-  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark');
-  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('#spark');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark');
+  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('#spark');
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'spark')));
   await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
   // counts follow the query: #embedded within #spark = the home-stat intersection
   const expectedBoth = await sparkEmbeddedCount(page, SUB);
-  await page.goto(SUB + 'search.html?q=%23spark');
+  await page.goto(SUB + 'crates.html?q=%23spark');
   await hydrated(page);
   const both = await (async () => {
     await facet(page, /^#embedded /).click();
-    await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+%23embedded');
+    await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark+%23embedded');
     return page.getByTestId('result-count').innerText();
   })();
   expect(both).toBe(crates(expectedBoth));
   await expect(facet(page, new RegExp(`^#embedded ${expectedBoth} crates$`))).toBeVisible();
   // toggling off removes the term
   await facet(page, /^#spark /).click();
-  await expect(page).toHaveURL(SUB + 'search.html?q=%23embedded');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23embedded');
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'embedded')));
   w.assertClean();
 });
 
 test('#spark #embedded on the page equals the home stat (grammar ratified)', async ({ page }) => {
   const expected = await sparkEmbeddedCount(page, SUB);
-  await page.goto(SUB + 'search.html?q=%23spark%20%23embedded');
+  await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(`${expected} crates`);
 });
@@ -116,23 +112,23 @@ test('extended grammar through ?q= (shared link): every qualifier, exact counts'
     ['is:bogus', '0 crates'],
   ];
   for (const [q, n] of cases) {
-    await page.goto(SUB + 'search.html?q=' + encodeURIComponent(q));
+    await page.goto(SUB + 'crates.html?q=' + encodeURIComponent(q));
     const box = await hydrated(page);
     await expect(box).toHaveValue(q);
     if (n) await expect(page.getByTestId('result-count')).toHaveText(n);
     else await expect(page.getByTestId('result-count')).toContainText(/\d+ crates?/);
   }
   // an empty result is explained, not blank; sort: in the query is shown by the select
-  await page.goto(SUB + 'search.html?q=depends%3Ano_such_crate');
+  await page.goto(SUB + 'crates.html?q=depends%3Ano_such_crate');
   await hydrated(page);
   await expect(page.getByText('No crates found matching “depends:no_such_crate”')).toBeVisible();
-  await page.goto(SUB + 'search.html?q=%23spark+sort%3Anew');
+  await page.goto(SUB + 'crates.html?q=%23spark+sort%3Anew');
   await hydrated(page);
   await expect(page.getByLabel('Sort')).toHaveValue('updated');
-  await page.goto(SUB + 'search.html?q=%23spark+sort%3Apopular');
+  await page.goto(SUB + 'crates.html?q=%23spark+sort%3Apopular');
   await hydrated(page);
-  await expect(page.getByLabel('Sort')).toHaveValue('relevance'); // invalid sort: is plain text, so the query has text and relevance applies
-  await expect(page.getByTestId('result-count')).toHaveText('0 crates');
+  await expect(page.getByTestId('result-count')).toHaveText('0 crates'); // invalid sort: is plain text, so it matches nothing
+  await expect(page.getByLabel('Sort')).toHaveCount(0); // nothing to sort; the empty state offers the way out instead
 });
 
 test('legacy /crates.html?q= links keep working, and understand the extended grammar', async ({ page }) => {
@@ -141,12 +137,9 @@ test('legacy /crates.html?q= links keep working, and understand the extended gra
   await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(crates(both));
-  await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
-  await hydrated(page);
-  await expect(facets(page)).toHaveCount(0); // facets live on the search page only
   await page.goto(SUB + 'crates.html?s=hal');
   await hydrated(page);
-  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('hal'); // the crate list box is a plain searchbox
+  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('hal'); // legacy ?s= alias, read into the box
   await page.goto(SUB + 'crates.html?q=depends%3Ahal');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.dependsHal));
@@ -154,37 +147,37 @@ test('legacy /crates.html?q= links keep working, and understand the extended gra
 
 test('Back/Forward restores query and facet state', async ({ page }) => {
   const d = await data(page);
-  await page.goto(SUB + 'search.html');
+  await page.goto(SUB + 'crates.html');
   const box = await hydrated(page);
   await facet(page, /^#spark /).click();
   await facet(page, /^is:library|^library /).first().click();
-  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+is%3Alibrary');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark+is%3Alibrary');
   const n2 = await count(page);
   await page.goBack();
-  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark');
   await expect(box).toHaveValue('#spark');
   await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
   await page.goBack();
-  await expect(page).toHaveURL(SUB + 'search.html');
+  await expect(page).toHaveURL(SUB + 'crates.html');
   await expect(box).toHaveValue('');
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.total));
   await page.goForward();
   await page.goForward();
-  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark+is%3Alibrary');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark+is%3Alibrary');
   await expect(box).toHaveValue('#spark is:library');
   expect(await count(page)).toBe(n2);
 });
 
 test('sort select edits the query: changing it drops a sort: term', async ({ page }) => {
-  await page.goto(SUB + 'search.html?q=%23spark+sort%3Anew');
+  await page.goto(SUB + 'crates.html?q=%23spark+sort%3Anew');
   const box = await hydrated(page);
   await page.getByLabel('Sort').selectOption('name-desc');
   await expect(box).toHaveValue('#spark');
-  await expect(page).toHaveURL(SUB + 'search.html?q=%23spark&sort=name-desc');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark&sort=name-desc');
 });
 
 test('keyboard-only: / focuses the box, type, Tab reaches a facet, Space toggles it, Enter on a result link', async ({ page }) => {
-  await page.goto(SUB + 'search.html');
+  await page.goto(SUB + 'crates.html');
   const box = await hydrated(page);
   await page.keyboard.press('/');
   await expect(box).toBeFocused();
@@ -212,7 +205,7 @@ test('keyboard-only: / focuses the box, type, Tab reaches a facet, Space toggles
 });
 
 test('aria: filters panel structure (roles, names, pressed state; no live-data literals)', async ({ page }) => {
-  await page.goto(SUB + 'search.html?q=%23spark+%23embedded');
+  await page.goto(SUB + 'crates.html?q=%23spark+%23embedded');
   await hydrated(page);
   const panel = facets(page);
   await expect(panel.getByRole('heading', { level: 2, name: 'Filters' })).toHaveCount(1);
@@ -230,10 +223,10 @@ const themes = [
   { name: 'dark', scheme: 'light' as const, expected: 'dark', init: true },
 ];
 for (const th of themes) {
-  test(`axe ${th.name}: search.html (pressed facets, dropdown open, tags expanded, no results)`, async ({ page }) => {
+  test(`axe ${th.name}: crates.html (pressed facets, typing, tags expanded, empty state)`, async ({ page }) => {
     const w = watch(page, SUB);
     if (th.init) await page.addInitScript(() => localStorage.setItem('alire-theme', 'dark'));
-    await page.goto(SUB + 'search.html?q=%23spark+%23embedded+-%23linux', { waitUntil: 'networkidle' });
+    await page.goto(SUB + 'crates.html?q=%23spark+%23embedded+-%23linux', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', th.expected);
     const box = await hydrated(page);
     const audit = async (label: string) => {
@@ -243,8 +236,8 @@ for (const th of themes) {
     };
     await audit('pressed facets');
     await box.fill('hal');
-    await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
-    await audit('dropdown open');
+    await expect(page.getByRole('listbox')).toHaveCount(0); // no suggestion popup on this page
+    await audit('typing');
     await box.fill('');
     await page.getByRole('button', { name: /^Show all \d+ tags$/ }).click();
     await expect(page.getByRole('button', { name: /^Show fewer tags$/ })).toHaveAttribute('aria-expanded', 'true');
@@ -256,7 +249,7 @@ for (const th of themes) {
   });
 }
 
-test('JS budget: search.html <= 70 KB gz, crate page 0 B of framework JS', async ({ page }) => {
+test('JS budget: crates.html <= 70 KB gz, crate page 0 B of framework JS', async ({ page }) => {
   const seen = new Set<string>();
   let total = 0;
   page.on('response', async (r) => {
@@ -266,7 +259,7 @@ test('JS budget: search.html <= 70 KB gz, crate page 0 B of framework JS', async
       total += gzipSync(await r.body()).length;
     }
   });
-  await page.goto(SUB + 'search.html', { waitUntil: 'networkidle' });
+  await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
   await hydrated(page);
   expect(seen.size).toBeGreaterThan(1);
   expect(total).toBeLessThanOrEqual(70 * 1024);
@@ -277,10 +270,10 @@ test('JS budget: search.html <= 70 KB gz, crate page 0 B of framework JS', async
   expect([...crate]).toEqual([]);
 });
 
-test('root deployment: search.html works at /', async ({ page }) => {
+test('root deployment: crates.html works at /', async ({ page }) => {
   const w = watch(page, ROOT);
   const d = await data(page);
-  await page.goto(ROOT + 'search.html?q=target%3Aarm', { waitUntil: 'networkidle' });
+  await page.goto(ROOT + 'crates.html?q=target%3Aarm', { waitUntil: 'networkidle' });
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('target', 'arm')));
   w.assertClean();
@@ -296,7 +289,7 @@ test('selected facets stay (pressed, count 0) when the result set is empty, and 
   for (const a of top) for (const b of top) if (!pair && a < b && ![...sets.get(a)!].some((n) => sets.get(b)!.has(n))) pair = [a, b];
   expect(pair, 'the index has two frequent tags with no crate in common').toBeTruthy();
   const [a, b] = pair!;
-  await page.goto(SUB + 'search.html?q=' + encodeURIComponent(`#${a}`));
+  await page.goto(SUB + 'crates.html?q=' + encodeURIComponent(`#${a}`));
   const box = await hydrated(page);
   await box.fill(`#${a} #${b}`); // #b is not offered inside #a (count 0), so it is typed
   await box.press('Enter');
@@ -314,7 +307,7 @@ test('selected facets stay (pressed, count 0) when the result set is empty, and 
 test('inherited-property qualifier values in a shared link degrade to text and the island keeps working', async ({ page }) => {
   const w = watch(page, SUB);
   for (const q of ['state:constructor', 'sort:__proto__', 'is:toString', 'state:hasOwnProperty']) {
-    await page.goto(SUB + 'search.html?q=' + encodeURIComponent(q));
+    await page.goto(SUB + 'crates.html?q=' + encodeURIComponent(q));
     const box = await hydrated(page);
     await expect(box).toHaveValue(q);
     await expect(page.getByTestId('result-count')).toHaveText('0 crates');

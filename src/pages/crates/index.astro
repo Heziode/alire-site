@@ -31,6 +31,8 @@ const code = 'font-mono';
   <p class="mb-6 text-sm"><a class="link" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for. <a class="link" href="./tags.html">Browse the tags</a>.</p>
   <div class="group/crates grid gap-4 md:has-[[data-facets]]:grid-cols-[16rem_minmax(0,1fr)] md:has-[[data-facets]]:gap-x-8">
     <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" staticListId="crates-static" />
+    <!-- A static page cannot search: without JS the search form is hidden ([data-needs-js]) and this note says so (shown only without the `js` class). -->
+    <p data-no-js class="text-muted-foreground col-span-full text-sm">Search needs JavaScript — browse the list below or <a class="link" href="./tags.html">by tag</a>.</p>
     <!-- Every crate, server-rendered: the page without JS, and the rows the island filters and sorts in place with JS. -->
     <StaticList id="crates-static" crates={crates} rel="./" />
   </div>

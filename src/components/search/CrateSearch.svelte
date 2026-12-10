@@ -352,9 +352,9 @@
   }
 
   onMount(async () => {
-    // Text the reader typed in the server-rendered box before this mount (hydration kept it in `query`, the node is the same): it is what
-    // they asked for, so it wins over ?q=. Untouched box: ?q= as usual.
-    const typed = !header && inputEl && inputEl.value !== inputEl.defaultValue ? inputEl.value : null;
+    // The reader edited the server-rendered box before this mount (data-dirty, set by assets/theme-init.js on any input event; the node is
+    // the same): their last edit wins over ?q=, even an empty one (then no filter, and the URL drops q). Untouched box: ?q= as usual.
+    const typed = !header && inputEl?.hasAttribute('data-dirty') ? inputEl.value : null;
     readUrl();
     if (typed !== null) query = typed;
     if (header && initialQuery) query = initialQuery;
@@ -410,6 +410,7 @@
   method={header ? undefined : 'get'}
   action={header ? undefined : action}
   onsubmit={header ? undefined : onSubmit}
+  data-needs-js={lite ? undefined : ''}
   class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'}
   role={lite ? 'search' : undefined}
   onfocusout={onFocusOut}

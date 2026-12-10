@@ -22,11 +22,10 @@ const facet = (page: Page, name: RegExp | string) => facets(page).getByRole('but
 
 test.describe('no JavaScript', () => {
   test.use({ javaScriptEnabled: false });
-  test('crates.html without JS: plain GET form to crates.html, the FULL static list, no dead UI', async ({ page }) => {
+  test('crates.html without JS: no search form (a static page cannot search), the FULL static list, no dead UI', async ({ page }) => {
     await page.goto(SUB + 'crates.html?q=%23spark');
-    const form = page.locator('main form[method="get"][action$="crates.html"]');
-    await expect(form).toHaveCount(1);
-    await expect(form.locator('input[name="q"]')).toBeVisible();
+    await expect(page.locator('main form')).toBeHidden();
+    await expect(page.getByText('Search needs JavaScript')).toBeVisible();
     await expect(page.getByRole('combobox')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Filters' })).toHaveCount(0);
     expect(await page.locator('#crates-static [data-testid="results"] > li').count(), 'every crate, not a page of 50').toBeGreaterThan(50);

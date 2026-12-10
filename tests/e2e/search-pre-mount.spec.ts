@@ -74,6 +74,48 @@ test('crates page: nothing typed before the mount: ?q= fills the box as before',
   await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('#spark');
 });
 
+test('crates page: typed then erased before the mount: the last edit (empty) wins over ?q=: whole list, q dropped from the URL', async ({ page }) => {
+  const total = ((await (await page.request.get(SUB + 'api/v1/index.json')).json()) as { crates: unknown[] }).crates.length;
+  const release = await hold(page, SUB, ISLAND);
+  await page.goto(SUB + 'crates.html?q=%23spark', { waitUntil: 'domcontentloaded' });
+  const box = page.locator('main input[name="q"]');
+  await box.focus();
+  await page.keyboard.type('ab');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(box).toHaveValue('');
+  release();
+  await expect(page.getByTestId('result-count')).toHaveText(`${total} crates`);
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+  await expect(page).toHaveURL(SUB + 'crates.html');
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('crates page: no search form (a static page cannot search); a note says so and links to the tags; the list is complete', async ({ page }) => {
+    const total = ((await (await page.request.get(SUB + 'api/v1/index.json')).json()) as { crates: unknown[] }).crates.length;
+    await page.goto(SUB + 'crates.html?q=hal');
+    await expect(page.locator('main form')).toBeHidden();
+    await expect(page.locator('main input[name="q"]')).toBeHidden();
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    const note = page.getByText('Search needs JavaScript — browse the list below or by tag');
+    await expect(note).toBeVisible();
+    await expect(note.getByRole('link', { name: 'by tag' })).toHaveAttribute('href', './tags.html');
+    await expect(page.locator('[data-testid="results"] > li')).toHaveCount(total);
+  });
+});
+
+test('crates page with JavaScript: the form is shown from the first paint (before mount) and the no-JS note is not', async ({ page }) => {
+  const release = await hold(page, SUB, ISLAND);
+  await page.goto(SUB + 'crates.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('main input[name="q"]')).toBeVisible();
+  await expect(page.getByText('Search needs JavaScript')).toBeHidden();
+  release();
+  await hydrated(page);
+  await expect(page.getByText('Search needs JavaScript')).toBeHidden();
+});
+
 test('home box: typed and focused before the island mounts: the same input keeps focus, value and caret; Enter opens the crates page', async ({ page }) => {
   const release = await hold(page, SUB, ISLAND);
   await page.goto(SUB, { waitUntil: 'domcontentloaded' });

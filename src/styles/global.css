@@ -114,6 +114,9 @@
   &:hover { border-color: var(--primary); }
 }
 
+/* `js` on <html> is set before the first paint by assets/theme-init.js: what only works with JS is hidden without it, and the reverse. */
+html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; }
+
 /* The crate list of /crates.html (src/components/crates/StaticList.astro, adopted in place by the search island): 870 rows, so the rows
    carry no utility classes (they tripled the page weight) and are styled here. A row: name + version, description, tag/maintainer chips. */
 @layer components {

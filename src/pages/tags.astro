@@ -13,7 +13,7 @@ const items = listItems(crates as any[], r, hasEmail);
 ---
 <Base title="Tags — Alire" description={`All ${items.length} tags used by crates in the Alire index.`} wide>
   <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Tags</h1>
-  <p class="mb-4 text-muted-foreground">Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}search.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
+  <p class="mb-4 text-muted-foreground">Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}crates.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
   <TagList items={items} />
   <script is:inline src={`${r}assets/tags-filter.js`} defer></script>
 </Base>

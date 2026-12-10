@@ -145,11 +145,11 @@
   })();
 
   // ---- Header search: "/" and Cmd+/ / Ctrl+/ focus it; the first interaction loads the live autocomplete ----
-  // The header is a plain GET form to search.html?q= (works with JS off). On the FIRST focus, pointerdown or keydown inside it
+  // The header is a plain GET form to crates.html?q= (works with JS off). On the FIRST focus, pointerdown or keydown inside it
   // (the shortcut focuses it, so it counts) we import() the content-hashed _astro/header-search.<hash>.js (file name in the form's data-search-module), which swaps the form for the CrateSearch island
   // (header variant) and carries over the typed text and the focus. Until then no framework JS and no search index is
   // downloaded. If the import fails the plain form keeps working and the form gets data-search-error.
-  // Shortcut owner: this file, on every page WITHOUT a page-level island (the home page, /search.html and /crates.html carry an
+  // Shortcut owner: this file, on every page WITHOUT a page-level island (the home page and /crates.html carry an
   // <astro-island>: there the island's own handler owns "/" and Cmd/Ctrl+/ and this one stays out, so there is one handler).
   var siteScript = document.querySelector('script[src$="assets/site.js"]');
   var searchInput = document.querySelector('[data-site-search]');

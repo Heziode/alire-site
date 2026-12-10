@@ -7,7 +7,6 @@
     loadIndex,
     withoutSortQualifier,
     readQueryParam,
-    readPageParam,
     effectiveSort,
     parseQuery,
     readSortParam,
@@ -17,20 +16,18 @@
     type SortKey,
   } from '../../lib/search/grammar.ts';
   import { computeFacets, facetLabel, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
-  import { PAGE_SIZE, clampPage, pageItems, totalPages } from '../../lib/pagination.ts';
 
   let {
     indexUrl,
     base = './',
     staticListId = 'crates-static',
-    facets = false,
+    facets = true,
     action = `${base}crates.html`,
     compact = false,
     header = false,
     initialQuery = '',
     autofocus = false,
     initialSelection = undefined,
-    listAll = false,
   }: {
     indexUrl: string;
     base?: string;
@@ -42,12 +39,15 @@
     initialQuery?: string;
     autofocus?: boolean;
     initialSelection?: [number, number];
-    listAll?: boolean;
   } = $props();
-  // listAll = the crate list page (/crates.html): every match on ONE page (no pagination) and no suggestion dropdown, since the
-  // results are already listed right below the box. The box is then a plain search field (role searchbox), not a combobox.
+  // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a plain
+  // search field (role searchbox, no suggestion dropdown, the results are listed right below it), every match is on ONE page (no
+  // pagination), with the facets and the sort. The list itself is server-rendered (StaticList.astro, also the no-JS page) and adopted in
+  // place (see adoptRows); its rows are content-visibility: auto, so the browser skips layout and paint of everything off screen
+  // (docs/crates-page/README.md has the measured numbers). The page variant's root is display: contents: its parts are items of the
+  // page grid (src/pages/crates/index.astro) that also holds the list, so the filters column sits beside it from md up.
   // compact = the home page variant: only the autocomplete box. No result list, sort, facets or ?q= history; Enter without
-  // a selected suggestion opens `action` (the search page) with the query, exactly like the no-JS form does.
+  // a selected suggestion opens `action` (the crates page) with the query, exactly like the no-JS form does.
   // header = the site-header box, mounted client-side on first interaction by src/lib/header-search.ts (never server-rendered, so
   // `live` starts true): same behaviour as compact, smaller chrome. `initialQuery` is the text typed in the plain form before the
   // upgrade and `autofocus` says the plain input had focus: the new input takes both over. The shortcut is NOT handled here for the
@@ -63,8 +63,6 @@
   let sort = $state<SortKey>('relevance');
   let open = $state(false);
   let active = $state(-1);
-  let page = $state(1);
-  let resultsEl = $state<HTMLElement | null>(null);
   let inputEl = $state<HTMLInputElement | null>(null);
   let mounted = false;
   // SSR/no-JS renders only a plain GET form (below); the combobox UI exists only after mount.
@@ -84,11 +82,7 @@
 
   // Same function feeds dropdown and page list, so their order is identical.
   const results = $derived(ms && !lite ? search(ms, docs, query, sort) : []);
-  const dropdown = $derived(ms && !listAll && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
-  const pages = $derived(listAll ? 1 : totalPages(results.length));
-  // ?page beyond the last page shows the last page (the URL is only rewritten on the next commit).
-  const curPage = $derived(clampPage(page, pages));
-  const shown = $derived(listAll ? results : results.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE));
+  const dropdown = $derived(ms && lite && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
   // Options are shown (and so selectable by click, hover or Enter) only while they were computed from the text now in the input.
   const showPanel = $derived(open && query.trim() !== '' && query === dropQuery && status === 'ready' && dropdown.length > 0);
   const hasText = $derived(query.trim() !== '');
@@ -132,12 +126,32 @@
   };
   function toggleFacet(g: FacetGroup, value: string) {
     query = toggleTerm(query, facetTerm(g, value));
-    page = 1;
+    commit();
+  }
+  // Filters panel: open from md up, a closed disclosure below it so the results start on the first screen (UX audit S2). The width is
+  // followed, not sampled once: crossing md (resize, rotation) re-applies the rule, and from md up the panel cannot stay closed (its summary
+  // is not clickable there, so a closed panel would be unreachable by pointer).
+  let filtersOpen = $state(true);
+  const DESKTOP = '(min-width: 48rem)';
+  // On the element, not the state: bind:open also listens to `toggle` and may run after this handler.
+  function keepFiltersOpenOnDesktop(e: Event) {
+    const d = e.currentTarget as HTMLDetailsElement;
+    if (!d.open && window.matchMedia(DESKTOP).matches) d.open = true;
+  }
+  const activeFilters = $derived.by(() => {
+    const p = parseQueryFull(query);
+    return p.tags.length + p.is.length + p.targets.length + p.states.length + p.os.length;
+  });
+  // Results column of the page grid (index.astro, group/crates): column 2 from md up once the filters column exists. Same class as the list's.
+  const RIGHT = 'min-w-0 md:group-has-[[data-facets]]/crates:col-start-2';
+  // The terms of the query that narrow the result and can be dropped one by one from the empty state (#tag, @login, is:, os: ...).
+  const removable = $derived(query.trim().split(/\s+/).filter((t) => t !== '' && /^(-?#|@|[a-z]+:)/.test(t)));
+  function dropTerm(term: string) {
+    query = query.trim().split(/\s+/).filter((t) => t !== term).join(' ');
     commit();
   }
 
   const href = (name: string) => `${base}crates/${name}.html`;
-  const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
 
   /**
    * URL <-> state. History policy:
@@ -150,7 +164,7 @@
    */
   function writeUrl(commit: boolean) {
     if (lite) return;
-    const next = writeQueryParam(location.search, query, sort, page);
+    const next = writeQueryParam(location.search, query, sort, 1); // 1: an old ?page=N link is dropped by the next write
     if (next !== location.search) {
       const url = `${location.pathname}${next}${location.hash}`;
       if (entryOpen) history.replaceState(history.state, '', url);
@@ -174,7 +188,7 @@
     dropQuery = query;
     writeUrl(true);
   }
-  // Home variant: hand the query to the search page (?q=, read there with the full grammar).
+  // Home variant: hand the query to the crates page (?q=, read there with the full grammar).
   function openSearch() {
     const q = query.trim();
     if (q) location.assign(`${action}${writeQueryParam('', q)}`);
@@ -183,7 +197,6 @@
     if (lite) return;
     query = readQueryParam(location.search);
     sort = readSortParam(location.search) ?? 'relevance';
-    page = listAll ? 1 : readPageParam(location.search); // an old ?page=N link shows the one full list; the next write drops it
   }
   function onPopState() {
     clearTimeout(timer);
@@ -196,25 +209,11 @@
   function setSort(next: SortKey) {
     query = withoutSortQualifier(query); // a sort: term in the query would override the select
     sort = next;
-    page = 1;
     commit();
   }
-  async function goPage(n: number) {
-    page = clampPage(n, pages);
-    commit();
-    await tick();
-    // The pager sits below the list: bring the top of the new page into view (instant, never smooth: no motion to opt out of;
-    // html scroll-padding-top keeps it clear of the sticky header), then move focus there without a second scroll.
-    resultsEl?.focus({ preventScroll: true });
-    resultsEl?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }
-  // Modified clicks (new tab/window) keep the link's real href.
-  const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-  const pageHref =(n: number) => `${location.pathname}${writeQueryParam(location.search, query, sort, n)}${location.hash}`;
 
   function clearQuery() {
     query = '';
-    page = 1;
     open = false;
     active = -1;
     commit();
@@ -224,7 +223,6 @@
   function onInput() {
     open = true;
     active = -1;
-    page = 1;
     scheduleSync();
   }
 
@@ -282,13 +280,96 @@
     }
   }
 
+  // The result list is NOT rendered here: it is the server-rendered list (StaticList.astro, id `staticListId`), every crate as a full row,
+  // which is also the no-JS page. Once the index is loaded the island adopts those rows and shows a result set by detaching the rows that
+  // do not match and moving the out-of-place ones; it never re-creates a server row. So nothing changes when the index arrives with no query (the
+  // list already is every crate A-Z): focus and scroll stay by construction, and the browser's scroll anchoring keeps the reader's place
+  // when the list does change. Only a row that leaves the list can lose focus: it then goes to the results region, or to the empty state.
+  let rows: Map<string, Element> | null = null;
+  let region: HTMLElement | null = null;
+  let list: HTMLUListElement | null = null;
+  function adoptRows() {
+    region = document.getElementById(staticListId);
+    list = region?.querySelector('ul') ?? null;
+    if (list) rows = new Map([...list.children].map((li) => [(li as HTMLElement).dataset.name ?? '', li]));
+  }
+  // A crate the index has but this HTML lacks (a cached page older than the index): built once, same markup as a server row (StaticList.astro),
+  // with textContent/setAttribute only (no HTML parsing of index data).
+  function makeRow(c: CrateDoc): Element {
+    const el = (tag: string, text: string | null, attrs: Record<string, string> = {}) => {
+      const e = document.createElement(tag);
+      if (text !== null) e.textContent = text;
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      return e;
+    };
+    const li = el('li', null, { 'data-name': c.name });
+    const head = el('div', null);
+    head.append(el('a', c.name, { class: 'crate-name', href: href(c.name) }), ' ', el('span', c.version));
+    li.append(head);
+    if (c.description) li.append(el('p', c.description, { 'data-user-content': '' }));
+    if (c.tags.length || c.logins.length) {
+      const chips = el('div', null, { class: 'chips' });
+      for (const t of c.tags) chips.append(el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` }));
+      for (const l of c.logins) chips.append(el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` }));
+      li.append(chips);
+    }
+    rows!.set(c.name, li);
+    return li;
+  }
+  function applyResults(shown: CrateDoc[]) {
+    if (!rows || !list || !region) return;
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && region.contains(active) ? active : null;
+    const want = shown.map((c) => rows!.get(c.name) ?? makeRow(c));
+    const keep = new Set(want);
+    for (const li of [...list.children]) if (!keep.has(li)) li.remove();
+    let at = list.firstElementChild; // minimal moves: a row already in place is not touched
+    for (const li of want) {
+      if (li === at) at = li.nextElementSibling;
+      else list.insertBefore(li, at);
+    }
+    region.hidden = want.length === 0;
+    if (focused && document.activeElement !== focused) {
+      // still listed (only moved by a sort): the same link again, scrolled into view only if the move took it out of view; dropped: the
+      // results region, or the empty state when nothing matches
+      if (focused.isConnected) focused.focus();
+      else (want.length > 0 ? region : document.querySelector<HTMLElement>('[data-testid="no-results"]'))?.focus();
+    }
+  }
+  // $effect runs after this component's DOM update, so the empty state already exists when focus has to move to it.
+  $effect(() => {
+    if (status === 'ready' && !lite) applyResults(results);
+  });
+
+  // Page and home variants: the form is the server one, adopted (see the markup). Mounted, it never navigates by itself: the crates page
+  // commits the query in place, the home box opens the crates page with it (as Enter does).
+  function onSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    commit();
+    open = false;
+    active = -1;
+    if (lite) openSearch();
+  }
+
   onMount(async () => {
+    // The reader edited the server-rendered box before this mount (data-dirty, set by assets/theme-init.js on any input event; the node is
+    // the same): their last edit wins over ?q=, even an empty one (then no filter, and the URL drops q). Untouched box: ?q= as usual.
+    const typed = !header && inputEl?.hasAttribute('data-dirty') ? inputEl.value : null;
     readUrl();
+    if (typed !== null) query = typed;
     if (header && initialQuery) query = initialQuery;
     dropQuery = query;
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘/';
     mounted = true;
     live = true;
+    if (typed !== null) {
+      open = document.activeElement === inputEl; // home box: the suggestions for the typed text, as if typed now
+      scheduleSync(); // crates page: the URL follows, like any typing
+    }
+    const desktop = window.matchMedia(DESKTOP);
+    filtersOpen = desktop.matches;
+    desktop.addEventListener('change', (e) => (filtersOpen = e.matches));
+    if (!lite) adoptRows();
     if (header && autofocus) {
       open = true;
       await tick();
@@ -303,8 +384,6 @@
       docs = allDocs(index);
       ms = index;
       status = 'ready';
-      const el = document.getElementById(staticListId);
-      if (el) el.hidden = true; // JS took over: hide the no-JS fallback list
     } catch {
       status = 'error';
     }
@@ -323,21 +402,20 @@
 
 <svelte:window onkeydown={onGlobalKey} onpopstate={onPopState} />
 
-{#if !live && compact}
-  <form role="search" method="get" {action} class="mx-auto mt-8 flex max-w-xl gap-2">
-    <label for="hero-search" class="sr-only">Search crates</label>
-    <input id="hero-search" name="q" type="search" placeholder="Search crates, #tag, @maintainer"
-           class="border-border bg-card placeholder:text-muted-foreground min-w-0 flex-1 rounded-md border px-4 py-2.5 text-base" />
-    <button type="submit" class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground rounded-md px-4 py-2.5 font-semibold hover:opacity-90">Search</button>
-  </form>
-{:else if !live}
-  <form method="get" {action} class="flex gap-2">
-    <Input type="search" name="q" aria-label="Search crates" placeholder="Search crates, #tag, @maintainer" />
-    <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
-  </form>
-{:else}
-<div class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'space-y-4'} role={lite ? 'search' : undefined} onfocusout={onFocusOut}>
-  <div class={compact ? 'flex gap-2' : ''}>
+<!-- Page and home variants: the server renders a plain GET form that works without JS, and hydration ADOPTS that form and its input (the
+     same nodes, never a replacement), so focus, caret and text typed before the island mounts stay; onMount makes typed text the query.
+     Only what needs JS appears once mounted (`live`). The header variant is mounted client-side (src/lib/header-search.ts), always live. -->
+<svelte:element
+  this={header ? 'div' : 'form'}
+  method={header ? undefined : 'get'}
+  action={header ? undefined : action}
+  onsubmit={header ? undefined : onSubmit}
+  data-needs-js={lite ? undefined : ''}
+  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'}
+  role={lite ? 'search' : undefined}
+  onfocusout={onFocusOut}
+>
+  <div class={compact ? 'flex gap-2' : header ? '' : 'col-span-full flex gap-2'}>
   <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <div
@@ -350,14 +428,15 @@
     <Input
       bind:ref={inputEl}
       bind:value={query}
+      name="q"
       type="text"
-      role={listAll ? 'searchbox' : 'combobox'}
+      role={lite ? (live ? 'combobox' : undefined) : 'searchbox'}
       aria-label={header ? 'Search crates (header)' : 'Search crates'}
       data-site-search={header ? '' : undefined}
-      aria-expanded={listAll ? undefined : showPanel}
-      aria-controls={listAll ? undefined : listId}
-      aria-autocomplete={listAll ? undefined : 'list'}
-      aria-activedescendant={!listAll && showPanel && active >= 0 ? optId(active) : undefined}
+      aria-expanded={lite && live ? showPanel : undefined}
+      aria-controls={lite && live ? listId : undefined}
+      aria-autocomplete={lite && live ? 'list' : undefined}
+      aria-activedescendant={lite && showPanel && active >= 0 ? optId(active) : undefined}
       autocomplete="off"
       spellcheck="false"
       placeholder="Search crates, #tag, @maintainer"
@@ -368,7 +447,7 @@
       onblur={commit}
     />
     <!-- Shown only while this is the last child (no clear button): the hint gives way to the x as soon as there is text. -->
-    {#if !header}
+    {#if !header && live}
     <span class="text-muted-foreground mr-3 hidden text-xs md:last:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
     {/if}
     {#if query !== ''}
@@ -383,7 +462,7 @@
       </button>
     {/if}
     </div>
-    {#if !listAll}
+    {#if lite && live}
     <ul
       id={listId}
       role="listbox"
@@ -419,20 +498,26 @@
   </div>
   {#if compact}
     <button
-      type="button"
+      type="submit"
       class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground focus-visible:ring-ring rounded-md px-4 py-2.5 font-semibold outline-none hover:opacity-90 focus-visible:ring-2"
-      onclick={() => (commit(), openSearch())}>Search</button
+      >Search</button
     >
+  {:else if !header && !live}
+    <!-- no-JS submit; once mounted the list follows the box as you type -->
+    <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-10 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
   {/if}
   </div>
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 
-  {#if !lite}
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="text-muted-foreground text-sm" data-testid="result-count">
-      {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{/if}
+  {#if !lite && live}
+  <!-- Nothing above the list changes size when the index arrives (no layout shift to compensate): this line is as tall as the sort select
+       before it appears and says "Loading" in place of the count; the Filters disclosure is there from mount, filled once ready. -->
+  <div class="col-span-full flex min-h-9 flex-wrap items-center justify-between gap-3">
+    <p class="text-muted-foreground text-sm" data-testid="result-count" aria-busy={status === 'loading'}>
+      {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{:else if status === 'loading'}Loading crates…{/if}
     </p>
+    {#if results.length > 0}
     <label class="text-muted-foreground flex items-center gap-2 text-sm">
       Sort
       <select
@@ -446,12 +531,15 @@
         <option value="updated">Recently released</option>
       </select>
     </label>
+    {/if}
   </div>
 
-  <div class={showFacets ? 'grid gap-8 md:grid-cols-[16rem_minmax(0,1fr)]' : ''}>
-  {#if facetData && showFacets}
-    <section aria-labelledby="facets-h" class="space-y-4" data-testid="facets">
-      <h2 id="facets-h" class="text-lg font-semibold">Filters</h2>
+  <!-- From md up the page grid gets its filters column as soon as this section exists ([data-facets]); it spans the status row and the list. -->
+  {#if status === 'loading' || (facetData && showFacets)}
+    <section aria-labelledby="facets-h" data-facets class="md:col-start-1 md:row-span-2">
+    <details bind:open={filtersOpen} ontoggle={keepFiltersOpenOnDesktop} class="space-y-4 max-md:border-border max-md:rounded-md max-md:border max-md:px-3 max-md:py-2" data-testid="facets">
+      <summary class="text-lg font-semibold md:pointer-events-none md:list-none md:[&::-webkit-details-marker]:hidden"><h2 id="facets-h" class="inline">Filters{#if activeFilters > 0}<span class="text-muted-foreground ml-1.5 text-sm font-normal">({activeFilters} active)</span>{/if}</h2></summary>
+      {#if facetData}
       {#each GROUPS as g (g.key)}
         {#if facetData[g.key].length > 0}
           <div>
@@ -484,88 +572,30 @@
           </div>
         {/if}
       {/each}
+      {/if}
+    </details>
     </section>
   {/if}
-  <div class="min-w-0 space-y-4">
 
-  {#if status === 'loading'}
-    <p class="text-muted-foreground" aria-busy="true">Loading crates…</p>
-  {:else if status === 'error'}
-    <p class="text-foreground" role="alert">Search is unavailable right now. The full crate list is shown below.</p>
-  {:else if results.length === 0}
-    <div class="bg-card border-border rounded-md border p-6">
-      <p class="text-foreground">No crates found matching “{query}”</p>
-    </div>
-  {:else}
-    <div bind:this={resultsEl} tabindex="-1" class="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2" aria-label={listAll ? 'Results' : `Results, page ${curPage} of ${pages}`} role="group">
-    <ul class="divide-border divide-y" data-testid="results">
-      {#each shown as c (c.name)}
-        <li class="space-y-1 py-3">
-          <div class="flex flex-wrap items-baseline gap-x-3">
-            <a
-              href={href(c.name)}
-              class="text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2"
-              >{c.name}</a
-            >
-            <span class="text-muted-foreground font-mono text-sm">{c.version}</span>
-          </div>
-          {#if c.description}<p class="text-foreground text-sm" data-user-content>{c.description}</p>{/if}
-          {#if c.tags.length || c.logins.length}
-            <div class="flex flex-wrap gap-2 pt-1">
-              {#each c.tags as t (t)}
-                <a
-                  href={chip('#', t)}
-                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
-                  >#{t}</a
-                >
-              {/each}
-              {#each c.logins as l (l)}
-                <a
-                  href={chip('@', l)}
-                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
-                  >@{l}</a
-                >
-              {/each}
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    </div>
-    {#if pages > 1}
-      <nav aria-label="Pagination" class="flex flex-wrap items-center gap-2 text-sm" data-testid="pagination">
-        {#if curPage > 1}
-          <a href={pageHref(curPage - 1)} rel="prev" class="border-border rounded border px-3 py-1.5 underline" onclick={(e) => plain(e) && (e.preventDefault(), goPage(curPage - 1))}>Previous</a>
-        {:else}
-          <span class="border-border text-muted-foreground rounded border px-3 py-1.5" aria-disabled="true">Previous</span>
-        {/if}
-        <ol class="flex flex-wrap items-center gap-1">
-          {#each pageItems(curPage, pages) as it, i (i)}
-            {#if it.kind === 'gap'}
-              <li aria-hidden="true" class="text-muted-foreground px-1">…</li>
-            {:else}
-              <li>
-                <a
-                  href={pageHref(it.n)}
-                  aria-label="Page {it.n}"
-                  aria-current={it.n === curPage ? 'page' : undefined}
-                  class="rounded border px-3 py-1.5 underline {it.n === curPage ? 'border-primary font-bold' : 'border-border'}"
-                  onclick={(e) => plain(e) && (e.preventDefault(), goPage(it.n))}>{it.n}</a
-                >
-              </li>
-            {/if}
+  <!-- The list is not rendered here: it is the server-rendered #staticListId that follows this island in the page grid (see adoptRows). -->
+  {#if status === 'error'}
+    <p class="text-foreground {RIGHT}" role="alert">Search is unavailable right now. The full crate list is shown below.</p>
+  {:else if status === 'ready' && results.length === 0}
+    <div tabindex="-1" class="bg-card border-border space-y-3 rounded-md border p-6 outline-none {RIGHT}" data-testid="no-results">
+      <p class="text-foreground">No crates found matching “{query}”.</p>
+      <p class="text-muted-foreground text-sm">Check the spelling{removable.length > 0 ? ', or remove a term' : ''}. Free text matches a crate's name and description.</p>
+      {#if removable.length > 0}
+        <ul class="flex flex-wrap gap-2" aria-label="Terms of the search">
+          {#each removable as t, ti (`${ti}:${t}`)}
+            <li><button type="button" onclick={() => dropTerm(t)} class="pill border-border bg-code text-foreground focus-visible:ring-ring gap-1 border outline-none focus-visible:ring-2">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
           {/each}
-        </ol>
-        {#if curPage < pages}
-          <a href={pageHref(curPage + 1)} rel="next" class="border-border rounded border px-3 py-1.5 underline" onclick={(e) => plain(e) && (e.preventDefault(), goPage(curPage + 1))}>Next</a>
-        {:else}
-          <span class="border-border text-muted-foreground rounded border px-3 py-1.5" aria-disabled="true">Next</span>
-        {/if}
-      </nav>
-    {/if}
+        </ul>
+      {/if}
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-visible:ring-ring min-h-8 rounded-md border px-3 outline-none focus-visible:ring-2">Clear search</button>
+        <a class="link" href={`${base}tags.html`}>Browse the tags</a>
+      </p>
+    </div>
   {/if}
-  </div>
-  </div>
   {/if}
-</div>
-{/if}
+</svelte:element>

@@ -297,16 +297,20 @@ page. No JS; the scrollable matrix is a focusable `role="region"`.
   For the form with a trailing slash, `/crates/<name>/`, `scripts/write-stubs.mjs` writes `dist/crates/<name>/index.html`, a relative meta refresh
   to `../<name>.html` with a canonical link (without it that URL is a 404: the directory exists anyway for the release pages). It never overwrites
   an existing path: a collision is reported and fails the build.
-* **Crate list (no pagination)**: `/crates.html` lists EVERY crate on one page. The full A-Z list is in the HTML (no-JS fallback, `StaticList.astro`); the island
-  (`CrateSearch.svelte`, `listAll`) hides it and filters in the page: one page of results, no suggestion dropdown (the box is a plain `searchbox`; the
-  results are already below), `?q=`/`?sort=` as before, an old `?page=N` shows the whole list. The header and `search.html` boxes keep their dropdown;
-  `search.html` keeps its numbered pagination (50 per page, `?page=N`) and a no-JS list of the first 50 with a link to the full list. The former static pages
+* **ONE crates page** (`/crates.html`, U2b): it is the list AND the search. No query: every crate, A-Z. `?q=` filters with the grammar below,
+  `?sort=` sorts, facets (a closed disclosure under md, a side column from md up) edit the query. There is NO pagination (an old `?page=N` is ignored)
+  and NO suggestion dropdown (the box is a plain `searchbox`; the results are right below). The full A-Z list is in the HTML as full rows (the no-JS page,
+  `StaticList.astro`); the island (`CrateSearch.svelte`, page variant) renders no list: once the index is loaded it adopts those rows and filters/sorts them in
+  place (detaching and moving the existing nodes), so focus and scroll survive the index load. Rows use `content-visibility: auto` (cost: docs/crates-page/README.md). An empty result is not a dead end: removable term buttons, "Clear search", a link to the tags.
+  The home box and the header search (reading pages) keep their dropdown; their forms and "Enter" go to `crates.html?q=`.
+  `/search.html` (`public/search.html` + `assets/search-page-redirect.js`) and `/search/` (`assets/search-redirect.js`) are static redirects to `crates.html` that keep the
+  query and hash (external script; without JS a noscript meta refresh and a visible link, the query cannot be kept). The former static pages
   `crates/page-N.html` are meta-refresh stubs to `../crates.html` (`write-stubs.mjs`), written for N = 2..`OLD_PAGE_STUBS_MAX` (40), a fixed bound
   independent of the current crate count (the registry can shrink across a page boundary; a previously published page must never 404). The "-" is deliberate:
   crate names are `[a-z0-9_]+`, so no crate page or stub can ever collide with it.
-* **History** (`CrateSearch.svelte`): committed changes (Enter, leaving the input, sort, page) use `pushState`; keystroke debounce (250 ms) uses
+* **History** (`CrateSearch.svelte`): committed changes (Enter, leaving the input, sort) use `pushState`; keystroke debounce (250 ms) uses
   `replaceState` while the current entry was created by typing, and the first change after a committed state is a `pushState` (otherwise Back could
-  never reach the committed query). `popstate` re-reads `q`/`sort`/`page` from the URL, cancels the pending debounce and writes nothing back.
+  never reach the committed query). `popstate` re-reads `q`/`sort` from the URL, cancels the pending debounce and writes nothing back.
 * **Legacy inventory**: `tests/legacy-urls.txt` (regenerate with `node scripts/crawl-legacy-urls.mjs`; the header says live-crawled or not) and
   `tests/legacy-known-gaps.txt` (URLs that do not resolve yet: `/docs/`, `/install.html`, `/publish/pending.html`; the gate prints them and
   fails on any unlisted gap, stale entry, or entry outside this D14 allow-list). Any other legacy shape without a page gets a meta-refresh stub
@@ -320,8 +324,8 @@ Source: `scripts/sync-docs.sh` keeps `../.cache/alire-docs/{doc/,status.json,deg
 `kind`: `docs-sync-failed-using-cache` (last sync failed, cached copy used) or `settings-builtins-not-appended` (`alr` absent). Email addresses in the docs are written with `&#64;` for `@` (same anti-harvesting friction as crate pages).
 
 
-## Search (`/search.html`, `src/lib/search/`)
-* `/search.html` is the search page (island with facets); `/crates.html?q=` keeps working and understands the same grammar. Every page's header search is a plain GET form to `search.html`; reading pages carry no JS framework.
+## Search (`/crates.html?q=`, `src/lib/search/`)
+* `/crates.html` is the search page AND the crate list (island with facets; see "ONE crates page" above); `/search.html?q=` redirects to it. Every page's header search is a plain GET form to `crates.html`; reading pages carry no JS framework.
 * Grammar, one string in `?q=` (terms separated by one space, qualifiers case-insensitive):
   `#tag` (all must match) | `-#tag` (excluded) | `@login` (any; substring) | `depends:<crate>` (direct dependency of the latest release; all must match) |
   `target:<t>` (all must match) | `os:<os>` (all must match; T5) | `is:<flag>` (all) | `state:<s>` (any) | `sort:<key>` (last valid wins; overrides the sort select) | anything else is ranked free text.

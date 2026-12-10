@@ -1,20 +1,23 @@
 ---
-// No-JS crate list. Without `limit` it is the FULL list (/crates.html: no pagination, the island only filters it); with `limit`
-// (the search page fallback) only the first crates are listed, with a link to the full list.
-interface Props { crates: { name: string; description: string | null }[]; rel: string; id?: string; limit?: number }
-const { crates, rel, id, limit } = Astro.props;
-const shown = limit === undefined ? crates : crates.slice(0, limit);
+// THE crate list of /crates.html: every crate, A–Z, as full rows (name, version, description, tags, maintainers). Without JS this is the page.
+// With JS the island (CrateSearch.svelte) ADOPTS these rows: it filters and sorts by detaching and moving these very nodes, never by rendering a
+// list of its own, so a focused link and the reader's scroll position survive the moment the search index loads (nothing is swapped).
+// The rows carry no utility classes: 870 rows of them tripled the page weight, so `.crate-rows` (src/styles/global.css) styles them, each row
+// content-visibility: auto so the browser skips layout and paint of the rows off screen.
+interface Props { crates: { name: string; version: string; description: string | null; tags: string[]; logins: string[] }[]; rel: string; id: string }
+const { crates, rel, id } = Astro.props;
+const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
 ---
-<div id={id} data-static-list>
-  <ul class="divide-border divide-y" data-testid="static-results">
-    {shown.map((c) => (
-      <li class="py-2">
-        <a class="font-semibold underline [overflow-wrap:anywhere] dark:text-primary" href={`${rel}crates/${c.name}.html`}>{c.name}</a>
-        {c.description && <span class="text-muted-foreground"> — <span data-user-content>{c.description}</span></span>}
+<div id={id} role="group" aria-label="Results" tabindex="-1" data-testid="results-region" class="outline-none md:group-has-[[data-facets]]/crates:col-start-2">
+  <ul class="crate-rows" data-testid="results">
+    {crates.map((c) => (
+      <li data-name={c.name}>
+        <div><a class="crate-name" href={`${rel}crates/${c.name}.html`}>{c.name}</a> <span>{c.version}</span></div>
+        {c.description && <p data-user-content>{c.description}</p>}
+        {(c.tags.length > 0 || c.logins.length > 0) && (
+          <div class="chips">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>
+        )}
       </li>
     ))}
   </ul>
-  {shown.length < crates.length && (
-    <p class="mt-4 text-sm">Showing the first {shown.length} of {crates.length} crates. <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${rel}crates.html`}>All crates</a></p>
-  )}
 </div>

@@ -33,7 +33,6 @@ const WITH_ISLAND = [ // (the home page has no header box any more, owner decisi
 ];
 // Pages whose main content IS a search box: no second box in the header (showHeaderSearch={false}).
 const SEARCH_PAGES = [
-  { name: 'search page', path: 'search.html', role: 'combobox' },
   { name: 'crates page', path: 'crates.html', role: 'searchbox' }, // no suggestion dropdown there: the list below is the result
 ] as const;
 
@@ -54,7 +53,7 @@ test('oracle precondition: the typed query matches 10 fixture crates (more than 
 
 for (const p of READING) {
   test.describe(`header autocomplete on a ${p.name} page`, () => {
-    test('H1: type -> top 8 options, arrows wrap, Enter opens the option, Escape closes, Enter with no option goes to search.html?q=', async ({ page }) => {
+    test('H1: type -> top 8 options, arrows wrap, Enter opens the option, Escape closes, Enter with no option goes to crates.html?q=', async ({ page }) => {
       const w = watch(page, FIX);
       await page.goto(FIX + p.path);
       await expect(page.getByRole('combobox')).toHaveCount(0); // plain form until the first interaction
@@ -93,13 +92,13 @@ for (const p of READING) {
       w.assertClean();
     });
 
-    test('H1: Enter with no option selected goes to search.html?q= with the typed text', async ({ page }) => {
+    test('H1: Enter with no option selected goes to crates.html?q= with the typed text', async ({ page }) => {
       await page.goto(FIX + p.path);
       await page.locator('[data-site-search]').click();
       const b = headerBox(page);
       await b.pressSequentially('#fixture depends:x', { delay: 10 });
       await b.press('Enter');
-      await expect(page).toHaveURL(FIX + 'search.html?q=%23fixture+depends%3Ax');
+      await expect(page).toHaveURL(FIX + 'crates.html?q=%23fixture+depends%3Ax');
     });
 
     test('H1: a query without a match opens no list; Enter still goes to the search page', async ({ page }) => {
@@ -110,7 +109,7 @@ for (const p of READING) {
       await expect(b).toHaveAttribute('aria-expanded', 'false');
       await expect(headerOptions(page)).toHaveCount(0);
       await b.press('Enter');
-      await expect(page).toHaveURL(`${FIX}search.html?q=${NONE}`);
+      await expect(page).toHaveURL(`${FIX}crates.html?q=${NONE}`);
     });
   });
 }
@@ -197,7 +196,7 @@ test.describe('H2: nothing is downloaded before the first interaction; typed tex
     await expect(page.getByRole('combobox')).toHaveCount(0);
     await input.fill('abc def');
     await input.press('Enter');
-    await expect(page).toHaveURL(FIX + 'search.html?q=abc+def');
+    await expect(page).toHaveURL(FIX + 'crates.html?q=abc+def');
   });
 });
 
@@ -309,16 +308,16 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('H3: with JavaScript off the header is a GET form to search.html?q= and submits', async ({ browser }) => {
+test('H3: with JavaScript off the header is a GET form to crates.html?q= and submits', async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(FIX + READING[0]!.path);
   const form = plain(page);
   await expect(form).toHaveAttribute('method', 'get');
-  await expect(form).toHaveAttribute('action', '../search.html');
+  await expect(form).toHaveAttribute('action', '../crates.html');
   await form.getByRole('searchbox').fill('zzqa depends:hal');
   await form.getByRole('searchbox').press('Enter');
-  await expect(page).toHaveURL(FIX + 'search.html?q=zzqa+depends%3Ahal');
+  await expect(page).toHaveURL(FIX + 'crates.html?q=zzqa+depends%3Ahal');
   await ctx.close();
 });
 

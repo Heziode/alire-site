@@ -92,8 +92,9 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
         <div data-install class="flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3">
           <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">alr get {rel.crate}={rel.version}</code>
           <Button type="button" hidden variant="outline" size="sm" data-copy={`alr get ${rel.crate}=${rel.version}`}>Copy<span class="sr-only"> “alr get {rel.crate}={rel.version}”</span></Button>
+          <!-- inside [data-install]: assets/site.js looks the status region up from the button's [data-install] ancestor (UX review R4) -->
+          <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
         </div>
-        <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
       </section>
 
       {origin && (

@@ -55,9 +55,9 @@ test('home render (synthetic, populated): stats tiles print the given figures, d
   await expect(stats.locator('li').nth(1).locator('span').first()).toHaveAttribute('title', '5,678 releases');
   await expect(stats.getByRole('link')).toHaveCount(5); // every tile is a link (owner decision 3)
   await expect(stats.locator('[data-stat="crates"]')).toHaveAttribute('href', './crates.html');
-  await expect(stats.locator('[data-stat="releases"]')).toHaveAttribute('href', './search.html?q=sort%3Anew');
-  await expect(stats.locator('[data-stat="spark"]')).toHaveAttribute('href', './search.html?q=%23spark');
-  await expect(stats.locator('[data-stat="embedded"]')).toHaveAttribute('href', './search.html?q=is%3Aembedded');
+  await expect(stats.locator('[data-stat="releases"]')).toHaveAttribute('href', './crates.html?q=sort%3Anew');
+  await expect(stats.locator('[data-stat="spark"]')).toHaveAttribute('href', './crates.html?q=%23spark');
+  await expect(stats.locator('[data-stat="embedded"]')).toHaveAttribute('href', './crates.html?q=is%3Aembedded');
   await expect(stats.locator('[data-stat="spark-embedded"]')).toHaveAttribute('href', './crates.html?q=%23spark%20%23embedded');
   await expect(stats.locator('time')).toHaveAttribute('datetime', '2026-03-05');
   await expect(stats.locator('time')).toHaveAttribute('title', '2026-03-05 (UTC date)');
@@ -86,8 +86,8 @@ test('home render (synthetic, populated): facet chips, one per OS in the given o
   await expect(chips.getByRole('link')).toHaveCount(6); // an OS without a label (solaris) shows its manifest value
   const hrefs = await chips.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   expect(hrefs).toEqual([
-    './search.html?q=%23spark', './search.html?q=is%3Aembedded',
-    './search.html?q=os%3Alinux', './search.html?q=os%3Awindows', './search.html?q=os%3Aopenbsd', './search.html?q=os%3Asolaris',
+    './crates.html?q=%23spark', './crates.html?q=is%3Aembedded',
+    './crates.html?q=os%3Alinux', './crates.html?q=os%3Awindows', './crates.html?q=os%3Aopenbsd', './crates.html?q=os%3Asolaris',
   ]);
   await expect(page.getByRole('region', { name: 'Search by facet' })).toContainText('As of 2026-03-05.');
 });

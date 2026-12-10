@@ -11,4 +11,12 @@
   var dark = p === 'dark' || (p === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   d.setAttribute('data-theme-pref', p);
   d.setAttribute('data-theme', dark ? 'dark' : 'light');
+  // JS is on: class `js` on <html> before the first paint, so CSS (global.css, [data-needs-js] / [data-no-js]) shows the JS-only search form
+  // and hides the no-JS note without a flash. And the reader's edits of a search box made before its island mounts are flagged
+  // (data-dirty): the island then keeps the box's current value, even empty, over ?q= (CrateSearch.svelte, onMount).
+  d.classList.add('js');
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.name === 'q' && t.setAttribute) t.setAttribute('data-dirty', '');
+  }, true);
 })();

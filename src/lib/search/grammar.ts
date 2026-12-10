@@ -1,4 +1,4 @@
-// Search grammar for /search.html and /crates.html (port of the VitePress prototype CrateSearch.vue, SPEC-DIGEST §4; extended: docs/data-model.md "Search").
+// Search grammar for /crates.html (the one crates page; /search.html redirects to it) (port of the VitePress prototype CrateSearch.vue, SPEC-DIGEST §4; extended: docs/data-model.md "Search").
 // Erasable TS only (Node 24 type stripping); consumers import with an explicit .ts extension.
 //
 // Deviations from the prototype (all documented in SPEC-DIGEST §4):

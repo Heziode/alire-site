@@ -31,16 +31,22 @@ const [latest, ...older] = data.releases;
           <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label={`Downloads for alr ${rel.version}`}>
             <table class="w-full text-left text-sm">
               <caption class="sr-only">Downloads for alr {rel.version}</caption>
-              <thead><tr class="border-b border-border"><th scope="col" class="py-2 pr-4">Platform</th><th scope="col" class="py-2 pr-4">File</th><th scope="col" class="py-2 pr-4">Size</th><th scope="col" class="py-2">SHA-256</th></tr></thead>
+              <thead><tr class="border-b border-border"><th scope="col" class="py-2 pr-4">Platform</th><th scope="col" class="py-2 pr-4">File and SHA-256</th><th scope="col" class="py-2">Size</th></tr></thead>
               <tbody>
                 {rel.assets.map((a) => (
                   <tr class="border-b border-border align-top">
                     <th scope="row" class="py-2 pr-4 text-left font-normal">{a.kind}</th>
-                    <td class="py-2 pr-4"><a class={link} href={a.url}>{a.name}</a></td>
-                    <td class="whitespace-nowrap py-2 pr-4">{mb(a.size)}</td>
-                    <td class="whitespace-nowrap py-2">{a.sha256
-                      ? <><code class="inline-block max-w-[14ch] truncate align-middle font-mono text-xs" title={a.sha256}>{a.sha256}</code><button type="button" hidden data-copy={a.sha256} class="ml-2 min-h-6 rounded border border-border px-2 py-0.5 text-xs hover:border-primary">Copy<span class="sr-only"> SHA-256 of {a.name}</span></button></>
-                      : <span class="text-muted-foreground">not published</span>}</td>
+                    <td class="py-2 pr-4">
+                      <a class={link} href={a.url}>{a.name}</a>
+                      <!-- The full SHA-256 is plain wrapped text (UX review I1): readable and selectable without JS, without the Clipboard API, by keyboard
+                           and on touch; the Copy button is progressive enhancement and never the only way to get it. -->
+                      <div data-install class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {a.sha256
+                          ? <><span class="text-xs text-muted-foreground">SHA-256</span> <code class="font-mono text-xs [overflow-wrap:anywhere]">{a.sha256}</code><button type="button" hidden data-copy={a.sha256} class="min-h-6 rounded border border-border px-2 py-0.5 text-xs hover:border-primary">Copy<span class="sr-only"> SHA-256 of {a.name}</span></button><span class="sr-only" role="status" aria-live="polite" data-copy-status></span></>
+                          : <span class="text-xs text-muted-foreground">SHA-256: not published</span>}
+                      </div>
+                    </td>
+                    <td class="whitespace-nowrap py-2">{mb(a.size)}</td>
                   </tr>
                 ))}
               </tbody>

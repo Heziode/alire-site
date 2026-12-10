@@ -50,7 +50,7 @@ export function warnSkipped(skipped: string[]): void {
 }
 
 /** Deep link to the search page holding `#<tag>` (the "Refine this search" link). `r` is the root prefix. */
-export const refineHref = (r: string, tag: string) => `${r}search.html?q=${encodeURIComponent('#' + tag)}`;
+export const refineHref = (r: string, tag: string) => `${r}crates.html?q=${encodeURIComponent('#' + tag)}`;
 
 const pageSets = new WeakMap<object, Set<string>>();
 /** The slugs that HAVE a page: the single source of truth, the same groupByTag() that feeds getStaticPaths. */

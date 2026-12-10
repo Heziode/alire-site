@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import { buildOutputs, META_TTL_HOURS, snapshotEligibility, type MetaInput } from '../../scripts/lib/emit.mts';
 import { readIndexSync, SYNC_MARKER } from '../../scripts/lib/git.mts';
-import { clampPage, pageItems, PAGE_SIZE, totalPages } from '../../src/lib/pagination.ts';
 import { releaseDate, MIGRATION_CUTOFF } from '../../src/lib/dates.ts';
 import { readPageParam, writeQueryParam, readQueryParam } from '../../src/lib/search/grammar.ts';
 import { real, root } from './helpers.mts';
@@ -200,18 +199,6 @@ test('thresholds.toml has the contract keys; site.js constants mirror banner_amb
   assert.equal(Number(/var BANNER_RED_DAYS = (\d+);/.exec(js)?.[1]), t.banner_red_days);
 });
 
-test('pagination: 50 per page, windowing, clamping', () => {
-  assert.equal(PAGE_SIZE, 50);
-  assert.deepEqual([0, 1, 50, 51, 870].map(totalPages), [1, 1, 1, 2, 18]);
-  assert.deepEqual([NaN, -3, 0, 1.5, 2, 99].map((p) => clampPage(p, 18)), [1, 1, 1, 1, 2, 18]);
-  const flat = (c: number, t: number) => pageItems(c, t).map((i) => (i.kind === 'gap' ? '…' : i.n)).join(' ');
-  assert.equal(flat(1, 1), '1');
-  assert.equal(flat(1, 3), '1 2 3');
-  assert.equal(flat(1, 18), '1 2 … 18');
-  assert.equal(flat(9, 18), '1 … 8 9 10 … 18');
-  assert.equal(flat(3, 18), '1 2 3 4 … 18');
-  assert.equal(flat(18, 18), '1 … 17 18');
-});
 
 test('?page param: strict integer >= 1; written only when > 1; other params preserved', () => {
   for (const [s, n] of [['', 1], ['?page=2', 2], ['?q=x&page=17', 17], ['?page=0', 1], ['?page=-1', 1], ['?page=2.5', 1], ['?page=abc', 1], ['?page=', 1], ['?page=%0A3', 1]] as const) {

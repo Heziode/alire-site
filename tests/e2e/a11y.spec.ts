@@ -30,18 +30,6 @@ const states: { name: string; path: string; base?: string; prepare?: (page: Page
     },
   },
   {
-    name: 'search.html with suggestions open and an active option',
-    path: 'search.html',
-    base: FIX,
-    prepare: async (page) => {
-      const box = await hydrated(page);
-      await box.fill(SEARCH_PREFIX);
-      await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
-      await box.press('ArrowDown');
-      await expect(page.getByRole('listbox', { name: 'Crate suggestions' }).getByRole('option', { selected: true })).toHaveCount(1);
-    },
-  },
-  {
     name: 'crates.html with results (one page, no dropdown)',
     path: 'crates.html?q=%23spark%20%23embedded',
     prepare: async (page) => {
@@ -53,14 +41,11 @@ const states: { name: string; path: string; base?: string; prepare?: (page: Page
     },
   },
   {
-    name: 'search.html with results and dropdown open',
-    path: 'search.html?q=%23spark%20%23embedded',
+    name: 'crates.html empty state (no match: clear button, removable terms, tags link)',
+    path: 'crates.html?q=%23spark%20depends%3Ano_such_crate',
     prepare: async (page) => {
-      const box = await hydrated(page);
-      await expect(page.getByTestId('results')).toBeVisible();
-      await box.fill('hal');
-      await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
-      await expect(page.getByRole('option').first()).toBeVisible();
+      await hydrated(page);
+      await expect(page.getByTestId('no-results')).toBeVisible();
     },
   },
   { name: 'crates/hal.html', path: 'crates/hal.html' },

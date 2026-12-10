@@ -63,7 +63,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
         </nav>
         <div class:list={['flex items-center gap-3', showHeaderSearch ? 'w-full sm:ml-auto sm:w-auto' : 'ml-auto']}>
           {showHeaderSearch && (
-            <form role="search" method="get" action={`${r}search.html`} class="flex min-w-0 flex-1 sm:flex-none"
+            <form role="search" method="get" action={`${r}crates.html`} class="flex min-w-0 flex-1 sm:flex-none"
                   data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__">
               <label for="site-search" class="sr-only">Search crates</label>
               <input id="site-search" name="q" type="search" placeholder="Search crates ( / )"

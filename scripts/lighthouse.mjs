@@ -44,7 +44,7 @@ const SITE = 4331;
 const PAGES = [
   { name: 'home', port: SITE, path: '/' },
   { name: 'crates', port: SITE, path: '/crates.html' },
-  { name: 'search', port: SITE, path: '/search.html' },
+  { name: 'search', port: SITE, path: '/crates.html?q=json' },
   { name: 'crate', port: SITE, path: '/crates/hal.html' },
   { name: 'tombstone', port: SITE, path: '/crates/gnat.html' },
   { name: 'install', port: SITE, path: '/install.html' },

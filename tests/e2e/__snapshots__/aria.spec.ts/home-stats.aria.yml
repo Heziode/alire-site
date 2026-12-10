@@ -5,13 +5,13 @@
         - /url: ./crates.html
     - listitem:
       - link /\d[\d,.]*[KMBT]?\+? releases/:
-        - /url: ./search.html?q=sort%3Anew
+        - /url: ./crates.html?q=sort%3Anew
     - listitem:
       - 'link /\d+(\.\d)?% of crates tagged #spark \(\d[\d,]*\)/':
-        - /url: ./search.html?q=%23spark
+        - /url: ./crates.html?q=%23spark
     - listitem:
       - link /\d[\d,.]*[KMBT]?\+? Embedded crates/:
-        - /url: ./search.html?q=is%3Aembedded
+        - /url: ./crates.html?q=is%3Aembedded
     - listitem:
       - link /\d[\d,.]*[KMBT]?\+? SPARK \+ Embedded crates/:
         - /url: ./crates.html?q=%23spark%20%23embedded

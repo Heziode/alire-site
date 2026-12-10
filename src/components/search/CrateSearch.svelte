@@ -341,13 +341,31 @@
     if (status === 'ready' && !lite) applyResults(results);
   });
 
+  // Page and home variants: the form is the server one, adopted (see the markup). Mounted, it never navigates by itself: the crates page
+  // commits the query in place, the home box opens the crates page with it (as Enter does).
+  function onSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    commit();
+    open = false;
+    active = -1;
+    if (lite) openSearch();
+  }
+
   onMount(async () => {
+    // Text the reader typed in the server-rendered box before this mount (hydration kept it in `query`, the node is the same): it is what
+    // they asked for, so it wins over ?q=. Untouched box: ?q= as usual.
+    const typed = !header && inputEl && inputEl.value !== inputEl.defaultValue ? inputEl.value : null;
     readUrl();
+    if (typed !== null) query = typed;
     if (header && initialQuery) query = initialQuery;
     dropQuery = query;
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘/';
     mounted = true;
     live = true;
+    if (typed !== null) {
+      open = document.activeElement === inputEl; // home box: the suggestions for the typed text, as if typed now
+      scheduleSync(); // crates page: the URL follows, like any typing
+    }
     const desktop = window.matchMedia(DESKTOP);
     filtersOpen = desktop.matches;
     desktop.addEventListener('change', (e) => (filtersOpen = e.matches));
@@ -384,21 +402,19 @@
 
 <svelte:window onkeydown={onGlobalKey} onpopstate={onPopState} />
 
-{#if !live && compact}
-  <form role="search" method="get" {action} class="mx-auto mt-8 flex max-w-xl gap-2">
-    <label for="hero-search" class="sr-only">Search crates</label>
-    <input id="hero-search" name="q" type="search" placeholder="Search crates, #tag, @maintainer"
-           class="border-border bg-card placeholder:text-muted-foreground min-w-0 flex-1 rounded-md border px-4 py-2.5 text-base" />
-    <button type="submit" class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground rounded-md px-4 py-2.5 font-semibold hover:opacity-90">Search</button>
-  </form>
-{:else if !live}
-  <form method="get" {action} class="col-span-full flex gap-2">
-    <Input type="search" name="q" aria-label="Search crates" placeholder="Search crates, #tag, @maintainer" />
-    <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
-  </form>
-{:else}
-<div class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'} role={lite ? 'search' : undefined} onfocusout={onFocusOut}>
-  <div class={compact ? 'flex gap-2' : header ? '' : 'col-span-full'}>
+<!-- Page and home variants: the server renders a plain GET form that works without JS, and hydration ADOPTS that form and its input (the
+     same nodes, never a replacement), so focus, caret and text typed before the island mounts stay; onMount makes typed text the query.
+     Only what needs JS appears once mounted (`live`). The header variant is mounted client-side (src/lib/header-search.ts), always live. -->
+<svelte:element
+  this={header ? 'div' : 'form'}
+  method={header ? undefined : 'get'}
+  action={header ? undefined : action}
+  onsubmit={header ? undefined : onSubmit}
+  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'}
+  role={lite ? 'search' : undefined}
+  onfocusout={onFocusOut}
+>
+  <div class={compact ? 'flex gap-2' : header ? '' : 'col-span-full flex gap-2'}>
   <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <div
@@ -411,13 +427,14 @@
     <Input
       bind:ref={inputEl}
       bind:value={query}
+      name="q"
       type="text"
-      role={lite ? 'combobox' : 'searchbox'}
+      role={lite ? (live ? 'combobox' : undefined) : 'searchbox'}
       aria-label={header ? 'Search crates (header)' : 'Search crates'}
       data-site-search={header ? '' : undefined}
-      aria-expanded={lite ? showPanel : undefined}
-      aria-controls={lite ? listId : undefined}
-      aria-autocomplete={lite ? 'list' : undefined}
+      aria-expanded={lite && live ? showPanel : undefined}
+      aria-controls={lite && live ? listId : undefined}
+      aria-autocomplete={lite && live ? 'list' : undefined}
       aria-activedescendant={lite && showPanel && active >= 0 ? optId(active) : undefined}
       autocomplete="off"
       spellcheck="false"
@@ -429,7 +446,7 @@
       onblur={commit}
     />
     <!-- Shown only while this is the last child (no clear button): the hint gives way to the x as soon as there is text. -->
-    {#if !header}
+    {#if !header && live}
     <span class="text-muted-foreground mr-3 hidden text-xs md:last:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
     {/if}
     {#if query !== ''}
@@ -444,7 +461,7 @@
       </button>
     {/if}
     </div>
-    {#if lite}
+    {#if lite && live}
     <ul
       id={listId}
       role="listbox"
@@ -480,16 +497,19 @@
   </div>
   {#if compact}
     <button
-      type="button"
+      type="submit"
       class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground focus-visible:ring-ring rounded-md px-4 py-2.5 font-semibold outline-none hover:opacity-90 focus-visible:ring-2"
-      onclick={() => (commit(), openSearch())}>Search</button
+      >Search</button
     >
+  {:else if !header && !live}
+    <!-- no-JS submit; once mounted the list follows the box as you type -->
+    <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-10 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
   {/if}
   </div>
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 
-  {#if !lite}
+  {#if !lite && live}
   <!-- Nothing above the list changes size when the index arrives (no layout shift to compensate): this line is as tall as the sort select
        before it appears and says "Loading" in place of the count; the Filters disclosure is there from mount, filled once ready. -->
   <div class="col-span-full flex min-h-9 flex-wrap items-center justify-between gap-3">
@@ -577,5 +597,4 @@
     </div>
   {/if}
   {/if}
-</div>
-{/if}
+</svelte:element>

@@ -3,11 +3,10 @@
 // status region found by site.js) and H4 (gap between a pill's label and its count).
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
-import { SUB, hydrated, onSite, watch } from './helpers';
+import { SUB, FIX, hydrated, onSite, watch } from './helpers';
+import { INSTALL_SHA256 } from '../fixtures/external/routes.mts';
 
 const names = async (page: Page) => (await page.locator('[data-testid="results"] > li a.crate-name').allTextContents()).map((t) => t.trim());
-const SHA = /^[0-9a-f]{64}$/;
-
 test.describe('/search.html redirects to /crates.html and keeps the query', () => {
   test('script path: query and sort survive', async ({ page }) => {
     await page.goto(SUB + 'search.html?q=%23spark%20%23embedded&sort=name-desc');
@@ -140,33 +139,45 @@ test('performance: all crates in one list stay cheap (content-visibility on rows
 });
 
 test.describe('I1: the full SHA-256 is plain text', () => {
+  // The releases come from the FIXTURE site (tests/fixtures/external/routes.mts), never the network: the live build's /install.html
+  // depends on the GitHub releases API, and a build that cannot reach it (HTTP 403 in CI) renders the "unavailable" notice with no
+  // checksum at all. Only the data source changes here; every assertion of the original tests is kept.
   test.use({ javaScriptEnabled: false });
   test('without JS: visible, selectable, not truncated, no horizontal overflow at 320 px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    await page.goto(SUB + 'install.html');
-    const hashes = page.locator('main code').filter({ hasText: SHA });
-    expect(await hashes.count()).toBeGreaterThan(0);
-    const h = hashes.first();
+    await page.goto(FIX + 'install.html');
+    await expect(page.getByTestId('install-unavailable'), 'precondition: the fixture releases are published').toHaveCount(0);
+    const h = page.locator('main code', { hasText: INSTALL_SHA256 });
+    await expect(h).toHaveCount(1);
     await expect(h).toBeVisible();
-    expect(((await h.textContent()) ?? '').trim()).toMatch(SHA);
+    expect(((await h.textContent()) ?? '').trim()).toBe(INSTALL_SHA256); // the whole digest, no truncation of the text itself
     await expect(h).not.toHaveAttribute('title', /.+/);
     expect(await h.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis')).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    await expect(page.locator('button[data-copy]').first()).toBeHidden(); // enhancement only: the text is the way to get it
+    await expect(page.locator('button[data-copy]'), 'the enhancement exists in the markup').toHaveCount(1);
+    await expect(page.locator('button[data-copy]')).toBeHidden(); // enhancement only: the text is the way to get it
   });
 });
 
 test('I1 with JS: Copy is offered, copies the exact hash, and announces it', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(SUB).origin });
-  await page.goto(SUB + 'install.html');
-  await expect(page.getByRole('button', { name: /^Copy SHA-256 of / }).first()).toBeVisible();
-  const btn = page.locator('button[data-copy]').first(); // not by name: the name changes to "Copied …" after the click
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(FIX).origin });
+  await page.goto(FIX + 'install.html'); // deterministic releases, see the describe above
+  await expect(page.getByTestId('install-unavailable')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Copy SHA-256 of / })).toHaveCount(1); // accessible name: the platform and the file
+  await expect(page.getByRole('button', { name: /^Copy SHA-256 of / })).toBeVisible();
+  const btn = page.locator(`button[data-copy="${INSTALL_SHA256}"]`); // not by name: the name changes to "Copied …" after the click
+  await expect(btn).toHaveCount(1);
   const hash = (await btn.getAttribute('data-copy'))!;
-  expect(hash).toMatch(SHA);
+  expect(hash).toBe(INSTALL_SHA256); // the fixture's digest: what is copied is pinned, not whatever the data source held
+  const card = btn.locator('xpath=ancestor::*[@data-install][1]');
+  await expect(card.locator('code')).toHaveText(hash); // the visible text and the copied value are the same
   await btn.click();
   await expect(btn).toContainText('Copied');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hash);
-  await expect(btn.locator('xpath=ancestor::*[@data-install][1]').locator('[data-copy-status]')).toHaveText(`Copied: ${hash}`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(INSTALL_SHA256);
+  const status = card.locator('[data-copy-status]');
+  await expect(status).toHaveText(`Copied: ${INSTALL_SHA256}`);
+  await expect(status).toHaveAttribute('role', 'status'); // announced: a live region, in the page's accessibility tree
+  await expect(status).toHaveAttribute('aria-live', 'polite');
 });
 
 test.describe('R4: the copy status region lives inside [data-install] (release page)', () => {

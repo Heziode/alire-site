@@ -3,6 +3,7 @@
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, SUB, watch } from './helpers';
+import { INSTALL_SHA256 } from '../fixtures/external/routes.mts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PREFIX = 'https://github.com/alire-project/alire/releases/download/';
@@ -18,7 +19,7 @@ test('install.html: allowlisted download links only, dates in <time>, checksums,
   const html = await page.content();
   for (const bad of ['evil', 'onerror', 'http://github.com']) expect(html).not.toContain(bad);
   await expect(page.locator('main time[datetime]').first()).toHaveAttribute('datetime', '2026-05-29T06:06:40Z');
-  await expect(page.locator('main code', { hasText: '09c66bcd8c35dd4b97b72c3d9b76e44caa6964a2db35aba069f396f00f1f64c7' })).toHaveCount(1);
+  await expect(page.locator('main code', { hasText: INSTALL_SHA256 })).toHaveCount(1);
   await expect(page.getByText('not published').first()).toBeVisible();
   await expect(page.getByTestId('install-unavailable')).toHaveCount(0);
   w.assertClean();

@@ -39,6 +39,9 @@ export function baseRoutes(): Record<string, Route> {
   };
 }
 
+/** The only well-formed digest in the fixture releases: the install page must show it as plain text (e2e I1) and its Copy button must copy it. */
+export const INSTALL_SHA256 = '09c66bcd8c35dd4b97b72c3d9b76e44caa6964a2db35aba069f396f00f1f64c7';
+
 export const releases = [
   { tag_name: 'nightly', draft: false, prerelease: true, published_at: '2026-01-16T10:19:55Z', assets: [] },
   { tag_name: 'v3.0.0-rc1', draft: false, prerelease: true, published_at: '2026-06-01T00:00:00Z', assets: [] },
@@ -46,7 +49,7 @@ export const releases = [
   {
     tag_name: 'v2.1.1', draft: false, prerelease: false, published_at: '2026-05-29T06:06:40Z',
     assets: [
-      { name: 'alr-2.1.1-bin-x86_64-linux.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip', size: 12800698, digest: 'sha256:' + '09c66bcd8c35dd4b97b72c3d9b76e44caa6964a2db35aba069f396f00f1f64c7' },
+      { name: 'alr-2.1.1-bin-x86_64-linux.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip', size: 12800698, digest: 'sha256:' + INSTALL_SHA256 },
       { name: 'alr-2.1.1-bin-aarch64-macos.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-aarch64-macos.zip', size: 8816840, digest: null },
       { name: 'alr-2.1.1-bin-x86_64-windows.zip', browser_download_url: 'https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-windows.zip', size: 13399889, digest: 'sha256:xyz' },
       { name: 'evil-host.zip', browser_download_url: 'https://github.com.evil.example/alire-project/alire/releases/download/v2.1.1/evil-host.zip', size: 1, digest: null },

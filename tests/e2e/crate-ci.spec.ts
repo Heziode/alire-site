@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { FIX, SUB, watch } from './helpers';
+import { assertCiCard } from './ci-card';
 
 interface Pick { name: string; version: string }
 const fx = JSON.parse(readFileSync('.fixture-build/ci-fixture.json', 'utf8')) as { recent: Pick; staleOnly: Pick; none: Pick; untestedOnly: Pick; snapshotAt: string };
@@ -68,7 +69,7 @@ test('release page with results: matrix GNAT x OS/distro, dated cells, recent / 
   w.assertClean();
 });
 
-test('crate page: the latest release summary links to its release page; the aria structure of the section', async ({ page }) => {
+test('crate page: the latest release summary links to its release page; the aria structure of the section', async ({ page, request }) => {
   await page.goto(crate(fx.recent));
   const section = page.locator('[data-ci]');
   await expect(section.locator('[data-ci-summary]')).toHaveText(`Latest release ${fx.recent.version}: 3 pass, 1 fail, 1 missing dependencies or unavailable across 5 recent results; 2 older than 90 days (no recent data). Matrix for ${fx.recent.name} ${fx.recent.version} (release page)`);
@@ -79,6 +80,9 @@ test('crate page: the latest release summary links to its release page; the aria
         - text: /Latest release .*/
         - link /Matrix for .* \\(release page\\)/
   `);
+  // the aside card: 'recent' wording and link name, the whole mention/caveat, the snapshot <time> — the branch aria.spec.ts takes on
+  // the live build, pinned here to the synthetic data the fixture writes
+  await assertCiCard(page, request, { base: FIX, crate: fx.recent.name, version: fx.recent.version, expectState: 'recent' });
   await section.getByRole('link', { name: /Matrix for/ }).click();
   await page.waitForURL(`${rel(fx.recent)}#ci`);
   await expect(page.locator('table[data-ci-matrix]')).toBeVisible();
@@ -124,7 +128,7 @@ test('only untested entries: "No recent CI data" but never "older than 90 days" 
   await expect(empty).not.toContainText('older than');
 });
 
-test('no results at all: "No recent CI data", no table, the existing chips (dates, used by) stay as they are', async ({ page }) => {
+test('no results at all: "No recent CI data", no table, the existing chips (dates, used by) stay as they are', async ({ page, request }) => {
   await page.goto(rel(fx.none));
   const section = page.locator('[data-ci]');
   await expect(section).toHaveAttribute('data-ci-state', 'none');
@@ -137,6 +141,9 @@ test('no results at all: "No recent CI data", no table, the existing chips (date
   await expect(page.locator('[data-ci] [data-ci-link]')).toHaveAttribute('href', `../crates/${fx.none.name}/${fx.none.version}.html#ci`);
   await expect(page.locator('.freshness').first()).toBeVisible();
   await expect(page.locator('[data-tab-link="dependents"]')).toBeVisible(); // Used by is a tab of its own (D-UX1)
+  // The aside card of the same crate page: 'none' wording and link, the whole mention/caveat and the snapshot <time> — the checks
+  // the live build gets in aria.spec.ts, pinned here to the state the fixture writes for this crate.
+  await assertCiCard(page, request, { base: FIX, crate: fx.none.name, version: fx.none.version, expectState: 'none' });
 });
 
 test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with stale flags, no file for a crate without results', async ({ request }) => {

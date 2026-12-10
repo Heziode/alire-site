@@ -287,8 +287,11 @@
     if (twin) {
       // rows are content-visibility:auto: their real height replaces the estimate as they get near the viewport, so re-anchor for a few frames
       const anchorTwin = () => window.scrollBy(0, twin.getBoundingClientRect().top - top);
-      anchorTwin();
-      requestAnimationFrame(() => { anchorTwin(); requestAnimationFrame(anchorTwin); });
+      let stop = false; // the reader takes over as soon as they scroll, click or press a key
+      for (const ev of ['wheel', 'touchstart', 'mousedown', 'keydown']) window.addEventListener(ev, () => { stop = true; }, { once: true, passive: true });
+      const t0 = performance.now();
+      const follow = () => { if (stop || performance.now() - t0 > 800) return; anchorTwin(); requestAnimationFrame(follow); };
+      follow();
     }
   }
 

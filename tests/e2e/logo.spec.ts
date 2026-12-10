@@ -1,4 +1,4 @@
-// T7-logo (L3 logo, owner feedback 2026-12-09 #6): the header wordmark is "Alire" at the top of the page and "alr" once the page is scrolled past 8 px; it
+// T7-logo: the header wordmark is "alire" at the top of the page and "alr" once the page is scrolled past 8 px; it
 // unfolds only at the real top (hysteresis) and always prints as "alire". Two discrete states switched by
 // public/assets/site.js (html.wm-folded) with a CSS transition. No live data is used:
 // the page is made scrollable by the test itself (D-J14).
@@ -7,7 +7,7 @@ import { test, expect } from './base';
 import { SUB } from './helpers';
 
 type Win = { __cls: number };
-const letterE = (page: Page) => page.locator('header .al-e');
+const letterE = (page: Page) => page.locator('header .wm-E');
 const opacity = (page: Page) => letterE(page).evaluate((e) => Number(getComputedStyle(e).opacity));
 const tall = (page: Page) => page.evaluate(() => { document.body.style.minHeight = '300vh'; });
 // Scrolls, then waits two frames so the (async) scroll event has reached site.js.
@@ -154,4 +154,74 @@ test('header logo: folding and unfolding cause no layout shift', async ({ page }
 test('header logo: the page loads the theme bootstrap and the one site script once each, and no other script (no framework JS)', async ({ page }) => {
   await page.goto(SUB + 'status.html');
   expect(await page.locator('script[src]').evaluateAll((s) => s.map((e) => e.getAttribute('src')))).toEqual(['./assets/theme-init.js', './assets/site.js']);
+});
+
+test('header logo: the restored fold geometry — classes, transforms and the six wm-* parts, no style attribute (CSP)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // instant, so computed values are the end state
+  await page.goto(SUB);
+  await tall(page);
+  const logo = page.locator('header svg');
+  for (const part of ['.wm-L', '.wm-ltip', '.wm-R', '.wm-stem', '.wm-I', '.wm-E']) await expect(logo.locator(part)).toHaveCount(1);
+  expect(await logo.evaluate((s) => s.querySelectorAll('[style]').length + (s.hasAttribute('style') ? 1 : 0))).toBe(0);
+  const m = (sel: string) => logo.locator(sel).evaluate((e) => {
+    const t = new DOMMatrix(getComputedStyle(e).transform);
+    return [t.a, t.b, t.c, t.d, t.e, t.f].map((n) => Math.round(n * 100) / 100 + 0);
+  });
+  expect(await m('.wm-L')).toEqual([1, 0, 0, 1, 104.22, 0]);
+  expect(await m('.wm-R')).toEqual([1, 0, 0, 1, 247.32, 0]);
+  await scrollTo(page, 600);
+  await folded(page);
+  expect(await isFolded(page)).toBe(true);
+  const skew = Math.round(Math.tan((20.13 * Math.PI) / 180) * 100) / 100;
+  expect(await m('.wm-L')).toEqual([1, 0, skew, 1, 75, 0]);
+  expect(await m('.wm-R')).toEqual([1, 0, skew, 1, 87.77, 0]);
+  expect(await m('.wm-stem')).toEqual([1, 0, 0, 0, 0, 0]);
+  expect(await m('.wm-I')).toEqual([0.2, 0, 0, 0, 0, 0]);
+  expect(await m('.wm-E')).toEqual([0.4, 0, 0, 0.4, 30, 0]); // translateX(30px) scale(.4)
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`header logo (${scheme}): the folded "l" is --primary, the unfolded wordmark keeps the ink colour`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
+    await page.goto(SUB);
+    await page.evaluate((s) => { document.documentElement.dataset.theme = s; }, scheme);
+    await tall(page);
+    const read = () => page.locator('header svg').evaluate((s) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--primary)';
+      document.body.append(probe);
+      const primary = getComputedStyle(probe).color;
+      probe.remove();
+      return { ink: getComputedStyle(s).color, primary, fills: [...s.querySelectorAll('.wm-L path')].map((p) => getComputedStyle(p).fill), others: [...s.querySelectorAll('path:not(.wm-L path), rect')].map((p) => getComputedStyle(p).fill) };
+    });
+    const top = await read();
+    expect(top.primary, `${scheme}: --primary differs from the ink`).not.toBe(top.ink);
+    expect(top.fills, `${scheme} unfolded: the l is ink`).toEqual([top.ink, top.ink]);
+    await scrollTo(page, 600);
+    await folded(page);
+    const f = await read();
+    expect(f.fills, `${scheme} folded: the l is --primary`).toEqual([f.primary, f.primary]);
+    expect(f.others.every((c) => c === f.ink), `${scheme} folded: every other glyph keeps the ink`).toBe(true);
+    await scrollTo(page, 0);
+    await unfolded(page);
+    expect((await read()).fills, `${scheme}: ink again at the top`).toEqual([top.ink, top.ink]);
+  });
+}
+
+test('header logo: the l colour moves with the fold timing; reduced motion has no colour transition and still shows the primary l', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(SUB);
+  const t = () => page.locator('header .wm-L path').first().evaluate((e) => getComputedStyle(e).transition);
+  const withMotion = await t();
+  expect(withMotion).toContain('fill 0.35s cubic-bezier(0.7, 0, 0.25, 1)');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.locator('header .wm-L path').first().evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+  await tall(page);
+  await scrollTo(page, 600);
+  await folded(page);
+  const [fill, primary] = await page.evaluate(() => {
+    const p = document.createElement('span'); p.style.color = 'var(--primary)'; document.body.append(p);
+    return [getComputedStyle(document.querySelector('header .wm-L path')!).fill, getComputedStyle(p).color];
+  });
+  expect(fill).toBe(primary);
 });

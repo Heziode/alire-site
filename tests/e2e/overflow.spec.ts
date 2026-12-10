@@ -26,7 +26,7 @@ const noSidewaysScroll = async (page: Page) => {
   expect(scrollWidth, `document is ${scrollWidth}px wide in a ${innerWidth}px viewport`).toBeLessThanOrEqual(innerWidth);
 };
 
-/** The 404 document got its stylesheet: the header is sticky with a bottom border and the wordmark is 28px tall (Tailwind h-7, L3 logo study). */
+/** The 404 document got its stylesheet: the header is sticky with a bottom border and the wordmark is 24px tall (Tailwind classes). */
 const styled = (page: Page) => page.evaluate(() => {
   const header = getComputedStyle(document.querySelector('header')!);
   const logo = document.querySelector('header a[aria-label="Alire home"] svg')!.getBoundingClientRect();
@@ -85,7 +85,7 @@ for (const viewport of VIEWPORTS) {
         const res = await page.goto(base + missing, { waitUntil: 'networkidle' });
         expect(res?.status()).toBe(404);
         await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-        expect(await styled(page)).toEqual({ position: 'sticky', border: 'solid', logoHeight: 28 });
+        expect(await styled(page)).toEqual({ position: 'sticky', border: 'solid', logoHeight: 24 });
         await expect(page.getByRole('link', { name: 'crate list' })).toHaveJSProperty('href', base + 'crates.html');
         await expect(page.getByRole('link', { name: 'Alire home' })).toHaveJSProperty('href', base);
         await noSidewaysScroll(page);

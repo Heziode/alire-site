@@ -25,7 +25,9 @@ What keeps it cheap, and keeps the reader's place:
    stays, by construction, with no timer. Nothing above the list changes size either (the count line says "Loading crates…" at the height of the sort select,
    the Filters disclosure exists from mount). When a query does change the list, a focused row that stays keeps focus (re-focused if a sort moved it);
    a focused row that is filtered out hands focus to the results region, or to the empty state when nothing matches. A crate the index has but a cached HTML
-   lacks gets a row built once with the same markup (DOM APIs only, no HTML parsing).
+   lacks gets a row built once with the same markup (DOM APIs only, no HTML parsing). The search box follows the same rule: the server renders a
+   plain GET form (it works without JS) whose input hydration adopts, so text, caret and focus given before the island mounts stay, and typed text
+   wins over `?q=` (`tests/e2e/search-pre-mount.spec.ts`, which holds the island module back while typing; the home box is adopted the same way).
 3. **Rows are skipped by the browser until they are near the viewport.** Each row has `content-visibility: auto` and `contain-intrinsic-size: auto 6.5rem`;
    style, layout and paint of the off-screen rows are not done, and the scrollbar stays stable. (Side effect: `innerText` of an off-screen row is empty;
    tests read `textContent`. Find-in-page and selection still work.)

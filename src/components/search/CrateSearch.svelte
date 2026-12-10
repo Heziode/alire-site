@@ -270,6 +270,28 @@
     }
   }
 
+  // JS took over: drop the no-JS fallback list (halves the DOM of the unpaginated page) WITHOUT losing the reader's place. The link the
+  // reader is on (focused, else the first one in view) is found again in the island list: focus moves to its twin (or to the results region
+  // when the query filtered it out) and the page is scrolled so the twin sits where the old link was.
+  async function swapOutStaticList() {
+    const el = document.getElementById(staticListId);
+    if (!el) return;
+    const focused = el.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const anchor = focused?.closest('a') ?? [...el.querySelectorAll('a')].find((a) => a.getBoundingClientRect().bottom > 0) ?? null;
+    const href = anchor?.getAttribute('href') ?? null;
+    const top = anchor?.getBoundingClientRect().top ?? 0;
+    await tick(); // the island rows exist before the old ones go
+    el.remove();
+    const twin = href ? [...document.querySelectorAll<HTMLAnchorElement>('[data-testid="results"] a')].find((a) => a.getAttribute('href') === href) : undefined;
+    if (focused) (twin ?? document.querySelector<HTMLElement>('[data-testid="results-region"]'))?.focus({ preventScroll: true });
+    if (twin) {
+      // rows are content-visibility:auto: their real height replaces the estimate as they get near the viewport, so re-anchor for a few frames
+      const anchorTwin = () => window.scrollBy(0, twin.getBoundingClientRect().top - top);
+      anchorTwin();
+      requestAnimationFrame(() => { anchorTwin(); requestAnimationFrame(anchorTwin); });
+    }
+  }
+
   onMount(async () => {
     readUrl();
     if (header && initialQuery) query = initialQuery;
@@ -292,8 +314,7 @@
       docs = allDocs(index);
       ms = index;
       status = 'ready';
-      const el = document.getElementById(staticListId);
-      if (el) el.remove(); // JS took over: drop the no-JS fallback list (halves the DOM of the unpaginated page)
+      await swapOutStaticList();
     } catch {
       status = 'error';
     }
@@ -491,7 +512,7 @@
       <p class="text-muted-foreground text-sm">Check the spelling{removable.length > 0 ? ', or remove a term' : ''}. Free text matches a crate's name and description.</p>
       {#if removable.length > 0}
         <ul class="flex flex-wrap gap-2" aria-label="Terms of the search">
-          {#each removable as t (t)}
+          {#each removable as t, ti (`${ti}:${t}`)}
             <li><button type="button" onclick={() => dropTerm(t)} class="pill border-border bg-code text-foreground focus-visible:ring-ring gap-1 border outline-none focus-visible:ring-2">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
           {/each}
         </ul>
@@ -502,7 +523,7 @@
       </p>
     </div>
   {:else}
-    <div aria-label="Results" role="group">
+    <div aria-label="Results" role="group" tabindex="-1" data-testid="results-region" class="outline-none">
     <ul class="divide-border divide-y" data-testid="results">
       {#each results as c (c.name)}
         <li class="space-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]">

@@ -3,9 +3,9 @@
 // status region found by site.js) and H4 (gap between a pill's label and its count).
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
-import { SUB, hydrated, watch } from './helpers';
+import { SUB, hydrated, onSite, watch } from './helpers';
 
-const names = async (page: Page) => (await page.locator('[data-testid="results"] > li a.text-lg').allTextContents()).map((t) => t.trim());
+const names = async (page: Page) => (await page.locator('[data-testid="results"] > li a.crate-name').allTextContents()).map((t) => t.trim());
 const SHA = /^[0-9a-f]{64}$/;
 
 test.describe('/search.html redirects to /crates.html and keeps the query', () => {
@@ -119,20 +119,22 @@ test.describe('S1: an empty search is not a dead end', () => {
   });
 });
 
-test('performance: all crates in one list stay cheap (content-visibility on rows, static fallback removed)', async ({ page }) => {
+test('performance: all crates in one list stay cheap (content-visibility on rows, ONE list: the server rows are adopted, not duplicated)', async ({ page }) => {
   await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
   await hydrated(page);
   const stats = await page.evaluate(() => {
     const li = document.querySelector('[data-testid="results"] > li') as HTMLElement;
     return {
       rows: document.querySelectorAll('[data-testid="results"] > li').length,
+      lists: document.querySelectorAll('[data-testid="results"]').length,
       cv: getComputedStyle(li).contentVisibility,
-      staticList: document.getElementById('crates-static') !== null,
+      adopted: !!li.closest('#crates-static'),
       dom: document.getElementsByTagName('*').length,
     };
   });
   expect(stats.cv).toBe('auto');
-  expect(stats.staticList, 'the no-JS list is removed once the island renders').toBe(false);
+  expect(stats.lists, 'one list on the page').toBe(1);
+  expect(stats.adopted, 'the rows are the server-rendered ones').toBe(true);
   expect(stats.rows).toBeGreaterThan(100);
   expect(stats.dom, 'about 11 elements per row; a regression to something much heavier fails here').toBeLessThan(stats.rows * 20 + 400);
 });
@@ -199,38 +201,126 @@ test.describe('R4: the copy status region lives inside [data-install] (release p
 test('H4: a pill keeps a gap between its label and its count', async ({ page }) => {
   await page.goto(SUB + 'crates.html?q=%23spark');
   await hydrated(page);
-  const pills = page.locator('.pill');
+  const pills = page.locator('.pill, .crate-rows .chips > a'); // the row chips get `pill` through the .crate-rows stylesheet rule
   expect(await pills.count()).toBeGreaterThan(0);
   const gaps = await pills.evaluateAll((els) => els.map((e) => getComputedStyle(e).columnGap));
   for (const g of gaps) expect(parseFloat(g), `column-gap ${g}`).toBeGreaterThanOrEqual(4);
 });
 
-test('R2: swapping out the static list keeps focus and scroll position (focus moves to the same crate)', async ({ page }) => {
+// R2 (review round 2): the island no longer swaps the list: it adopts the server-rendered rows and filters/sorts them in place. Each test holds
+// the search index back, acts on the no-JS list, lets the index in, then checks at a settled point (count shown, network idle, two frames)
+// and AGAIN later: a time-boxed re-anchoring or a late re-layout would show as a difference between the two readings.
+async function holdIndex(page: Page) {
   let release!: () => void;
   const gate = new Promise<void>((r) => { release = r; });
-  await page.route('**/api/v1/search-minisearch.json', async (route) => { await gate; await route.continue(); });
-  await page.goto(SUB + 'crates.html');
-  const link = page.locator('#crates-static a').nth(300);
-  await link.scrollIntoViewIfNeeded();
-  await link.focus();
-  const href = (await link.getAttribute('href'))!;
-  const before = (await link.boundingBox())!.y;
-  release();
-  await expect(page.locator('#crates-static')).toHaveCount(0);
-  const active = await page.evaluate(() => { const a = document.activeElement as HTMLAnchorElement; return { href: a.getAttribute('href'), inResults: !!a.closest('[data-testid="results"]') }; });
-  expect(active).toEqual({ href, inResults: true });
-  const twin = page.locator('[data-testid="results"] a[href="' + href + '"]');
-  await expect.poll(async () => Math.abs((await twin.boundingBox())!.y - before), { message: 'the crate stays where it was in the viewport' }).toBeLessThan(4);
+  await page.route(onSite(SUB, /\/api\/v1\/search-minisearch\.json$/), async (route) => { await gate; await route.continue(); });
+  return release;
+}
+const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+async function settled(page: Page) {
+  await hydrated(page);
+  await page.waitForLoadState('networkidle');
+  await frames(page);
+}
+// Where the reader is: scroll offset, the probed row's place in the viewport, and which node has focus.
+const place = (page: Page) => page.evaluate(() => {
+  const probe = document.querySelector('[data-probe]');
+  return {
+    scrollY: Math.round(window.scrollY),
+    top: probe?.isConnected ? Math.round(probe.getBoundingClientRect().top) : null,
+    focus: (document.activeElement as HTMLElement | null)?.dataset.probe ?? (document.activeElement as HTMLElement | null)?.dataset.testid ?? document.activeElement?.tagName ?? null,
+  };
+});
+async function twice(page: Page, check: (p: Awaited<ReturnType<typeof place>>) => void) {
+  await settled(page);
+  const first = await place(page);
+  check(first);
+  await page.waitForTimeout(1000); // longer than any re-anchoring window the swap design used (800 ms)
+  await frames(page);
+  const second = await place(page);
+  check(second);
+  expect(second, 'stable: nothing moves after the index has settled').toEqual(first);
+}
+const row = (page: Page, i: number) => page.locator('#crates-static [data-testid="results"] > li').nth(i);
+
+test.describe('R2: the index load keeps the reader\'s place (rows adopted in place, no swap, no timer)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('no focus, no query: the row at the top of the viewport stays there', async ({ page }) => {
+    const release = await holdIndex(page);
+    await page.goto(SUB + 'crates.html');
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible(); // island mounted, index still held
+    const li = row(page, 300);
+    // A jump into the list renders the content-visibility rows around the target, whose real heights replace the estimate: jump, let them
+    // render, jump again, and check the page is at rest BEFORE the index is let in (otherwise that settling would be blamed on the island).
+    await li.evaluate((e) => { e.setAttribute('data-probe', 'row'); e.scrollIntoView({ block: 'start' }); });
+    await page.waitForTimeout(500);
+    await li.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await frames(page);
+    const before = await place(page);
+    expect(before.scrollY).toBeGreaterThan(1000);
+    await page.waitForTimeout(500);
+    await frames(page);
+    expect(await place(page), 'precondition: the page is at rest before the index loads').toEqual(before);
+    release();
+    await twice(page, (p) => {
+      expect(Math.abs((p.top ?? NaN) - (before.top ?? NaN)), 'the row stays where it was in the viewport').toBeLessThanOrEqual(1);
+      expect(p.scrollY, 'nothing above the list changed size: no scroll correction was needed').toBe(before.scrollY);
+      expect(p.focus).toBe('BODY');
+    });
+  });
+
+  test('a focused row that survives the query keeps focus (the same node) and stays in view, even when the sort moves it', async ({ page }) => {
+    const release = await holdIndex(page);
+    await page.goto(SUB + 'crates.html?q=hal');
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    const link = page.locator('#crates-static a[href="./crates/hal.html"]');
+    await link.evaluate((e) => e.setAttribute('data-probe', 'hal'));
+    await link.focus();
+    release();
+    await twice(page, (p) => expect(p.focus, 'focus is still on the very same link').toBe('hal'));
+    await expect(link).toBeInViewport();
+    expect((await names(page)).length).toBeLessThan(100); // the query did filter
+  });
+
+  test('a focused row filtered out with ZERO results: focus goes to the empty state, which is in view', async ({ page }) => {
+    const release = await holdIndex(page);
+    await page.goto(SUB + 'crates.html?q=zzzz_no_such_crate_zzzz');
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    const link = row(page, 300).locator('a.crate-name');
+    await link.focus();
+    release();
+    await twice(page, (p) => expect(p.focus).toBe('no-results'));
+    await expect(page.getByTestId('no-results')).toBeInViewport();
+    await expect(page.getByTestId('results-region')).toBeHidden();
+  });
+
+  test('a focused row filtered out while others match: focus goes to the results region', async ({ page }) => {
+    const release = await holdIndex(page);
+    await page.goto(SUB + 'crates.html?q=hal');
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    await page.locator('#crates-static a[href="./crates/a0b_armv7m.html"]').focus();
+    release();
+    await twice(page, (p) => expect(p.focus).toBe('results-region'));
+    await expect(page.locator('a[href="./crates/a0b_armv7m.html"]'), 'filtered out').toHaveCount(0);
+  });
 });
 
-test('R2: when the query filters the focused crate out, focus goes to the results region', async ({ page }) => {
-  let release!: () => void;
-  const gate = new Promise<void>((r) => { release = r; });
-  await page.route('**/api/v1/search-minisearch.json', async (route) => { await gate; await route.continue(); });
-  await page.goto(SUB + 'crates.html?q=hal');
-  const link = page.locator('#crates-static a').nth(300);
-  await link.focus();
-  release();
-  await expect(page.locator('#crates-static')).toHaveCount(0);
-  await expect(page.getByTestId('results-region')).toBeFocused();
+test('R2-2: mounted at mobile width (filters closed), then resized to desktop: the filters open and work; back to mobile they close', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(SUB + 'crates.html');
+  await hydrated(page);
+  const facets = page.getByTestId('facets');
+  await expect(facets).not.toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(facets).toHaveAttribute('open', '');
+  const first = facets.getByRole('button', { pressed: false }).first();
+  await expect(first).toBeVisible();
+  await first.click();
+  await expect(page).toHaveURL(/\?q=/);
+  await expect(facets.getByRole('button', { pressed: true })).toHaveCount(1);
+  await facets.locator('summary').press('Enter'); // from md up the panel cannot be closed (its summary is not clickable there)
+  await expect(facets).toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(facets).not.toHaveAttribute('open', '');
 });

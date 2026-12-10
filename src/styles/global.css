@@ -114,6 +114,19 @@
   &:hover { border-color: var(--primary); }
 }
 
+/* The crate list of /crates.html (src/components/crates/StaticList.astro, adopted in place by the search island): 870 rows, so the rows
+   carry no utility classes (they tripled the page weight) and are styled here. A row: name + version, description, tag/maintainer chips. */
+@layer components {
+  .crate-rows { @apply divide-border divide-y; }
+  .crate-rows > li { @apply space-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]; }
+  .crate-rows > li > div:first-child { @apply flex flex-wrap items-baseline gap-x-3; }
+  .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2; }
+  .crate-rows > li > div:first-child > span { @apply text-muted-foreground font-mono text-sm; }
+  .crate-rows > li > p { @apply text-foreground text-sm; }
+  .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }
+  .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2; }
+}
+
 /* The `$` prompt motif — accent signature for install commands and code blocks. */
 .prompt::before { content: "$ "; color: var(--primary); font-weight: 600; user-select: none; }
 

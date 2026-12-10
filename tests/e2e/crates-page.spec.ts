@@ -29,7 +29,7 @@ test.describe('no JavaScript', () => {
     await expect(form.locator('input[name="q"]')).toBeVisible();
     await expect(page.getByRole('combobox')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Filters' })).toHaveCount(0);
-    expect(await page.locator('#crates-static [data-testid="static-results"] > li').count(), 'every crate, not a page of 50').toBeGreaterThan(50);
+    expect(await page.locator('#crates-static [data-testid="results"] > li').count(), 'every crate, not a page of 50').toBeGreaterThan(50);
   });
   test('header form on a crate page is a GET form to crates.html (submits without JS)', async ({ page }) => {
     await page.goto(SUB + 'crates/hal.html');

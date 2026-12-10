@@ -13,7 +13,7 @@ test.describe('no JavaScript', () => {
     await expect(page.locator('#crates-static')).toBeVisible();
     // every crate is in the HTML (JS only filters); no pagination
     const idx = await (await page.request.get(SUB + 'api/v1/index.json')).json();
-    expect(await page.locator('#crates-static [data-testid="static-results"] > li').count()).toBe(idx.crates.length);
+    expect(await page.locator('#crates-static [data-testid="results"] > li').count()).toBe(idx.crates.length);
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);
   });
 });

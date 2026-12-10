@@ -6,7 +6,7 @@ import { test, expect } from './base';
 import { SUB, hydrated, watch } from './helpers';
 
 const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
-const results = (page: Page) => page.locator('[data-testid="results"] > li a.text-lg');
+const results = (page: Page) => page.locator('[data-testid="results"] > li a.crate-name');
 const sortedNames = async (page: Page) => (await results(page).allTextContents()).map((t) => t.trim()).sort() // textContent: off-screen items are content-visibility:auto, whose innerText is empty;
 let all: string[] = [];
 test.beforeAll(async ({ request }) => {
@@ -70,7 +70,7 @@ test.describe('crate list page', () => {
     expect(await sortedNames(page)).toEqual(all);
     await expect(page.getByTestId('result-count')).toHaveText(`${all.length} crates`);
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);
-    await expect(page.locator('#crates-static')).toBeHidden(); // JS took over: the static list is only the no-JS fallback
+    await expect(page.locator('#crates-static [data-testid="results"]')).toBeVisible(); // JS adopted the server-rendered list (no second list)
     // typing filters the list below; no popup of any kind
     await box.focus();
     await page.keyboard.type('hal');
@@ -118,7 +118,7 @@ test.describe('crate list page', () => {
     test.use({ javaScriptEnabled: false });
     test('the full list is rendered at build time (every crate once, A-Z), page weight stays small', async ({ page, request }) => {
       await page.goto(SUB + 'crates.html');
-      const names = await page.locator('#crates-static [data-testid="static-results"] > li > a').allInnerTexts();
+      const names = (await page.locator('#crates-static [data-testid="results"] > li a.crate-name').allTextContents()).map((t) => t.trim()); // textContent: rows are content-visibility:auto
       expect(names).toEqual(all);
       await expect(page.locator('#crates-static')).toBeVisible();
       await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);

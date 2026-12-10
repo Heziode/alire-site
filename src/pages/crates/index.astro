@@ -1,8 +1,9 @@
 ---
 // THE crates page (/crates.html): replaces the former crate list and search pages. Without a query it lists every crate; ?q= filters it with
 // the whole search grammar (#tag, -#tag, @login, is:, os:, target:, state:, sort:), with facets and a sort, all on ONE page (no pagination).
-// No suggestion dropdown here: the results are the list. Without JS the full static list below is the page; the island removes it once
-// the search index has loaded (and renders the list itself, content-visibility: auto keeping the off-screen part cheap).
+// No suggestion dropdown here: the results are the list. Without JS the full server-rendered list below is the page; with JS the island adopts
+// those very rows (filters and sorts by detaching/moving them, never re-renders them), so focus and scroll survive the index load.
+// Layout: one grid shared by the island (display: contents) and the list; from md up a filters column appears once the facets exist.
 import Base from '../../layouts/Base.astro';
 import CrateSearch from '../../components/search/CrateSearch.svelte';
 import StaticList from '../../components/crates/StaticList.astro';
@@ -28,7 +29,9 @@ const code = 'font-mono';
     </ul>
   </details>
   <p class="mb-6 text-sm"><a class="link" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for. <a class="link" href="./tags.html">Browse the tags</a>.</p>
-  <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" />
-  <!-- No-JS fallback: the full static list of every crate; the island removes it once the search index has loaded. -->
-  <StaticList id="crates-static" crates={crates} rel="./" />
+  <div class="group/crates grid gap-4 md:has-[[data-facets]]:grid-cols-[16rem_minmax(0,1fr)] md:has-[[data-facets]]:gap-x-8">
+    <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" staticListId="crates-static" />
+    <!-- Every crate, server-rendered: the page without JS, and the rows the island filters and sorts in place with JS. -->
+    <StaticList id="crates-static" crates={crates} rel="./" />
+  </div>
 </Base>

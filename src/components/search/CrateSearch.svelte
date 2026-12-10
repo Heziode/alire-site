@@ -42,9 +42,10 @@
   } = $props();
   // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a plain
   // search field (role searchbox, no suggestion dropdown, the results are listed right below it), every match is on ONE page (no
-  // pagination), with the facets and the sort. Performance of the unpaginated list: the build ships it as static HTML (no-JS fallback), the
-  // island removes that copy once the index is loaded and renders each result with content-visibility: auto, so the browser skips
-  // layout and paint of everything off screen (docs/crates-page/README.md has the measured numbers).
+  // pagination), with the facets and the sort. The list itself is server-rendered (StaticList.astro, also the no-JS page) and adopted in
+  // place (see adoptRows); its rows are content-visibility: auto, so the browser skips layout and paint of everything off screen
+  // (docs/crates-page/README.md has the measured numbers). The page variant's root is display: contents: its parts are items of the
+  // page grid (src/pages/crates/index.astro) that also holds the list, so the filters column sits beside it from md up.
   // compact = the home page variant: only the autocomplete box. No result list, sort, facets or ?q= history; Enter without
   // a selected suggestion opens `action` (the crates page) with the query, exactly like the no-JS form does.
   // header = the site-header box, mounted client-side on first interaction by src/lib/header-search.ts (never server-rendered, so
@@ -127,12 +128,22 @@
     query = toggleTerm(query, facetTerm(g, value));
     commit();
   }
-  // Filters panel: open from md up, a closed disclosure below it so the results start on the first screen (UX audit S2).
+  // Filters panel: open from md up, a closed disclosure below it so the results start on the first screen (UX audit S2). The width is
+  // followed, not sampled once: crossing md (resize, rotation) re-applies the rule, and from md up the panel cannot stay closed (its summary
+  // is not clickable there, so a closed panel would be unreachable by pointer).
   let filtersOpen = $state(true);
+  const DESKTOP = '(min-width: 48rem)';
+  // On the element, not the state: bind:open also listens to `toggle` and may run after this handler.
+  function keepFiltersOpenOnDesktop(e: Event) {
+    const d = e.currentTarget as HTMLDetailsElement;
+    if (!d.open && window.matchMedia(DESKTOP).matches) d.open = true;
+  }
   const activeFilters = $derived.by(() => {
     const p = parseQueryFull(query);
     return p.tags.length + p.is.length + p.targets.length + p.states.length + p.os.length;
   });
+  // Results column of the page grid (index.astro, group/crates): column 2 from md up once the filters column exists. Same class as the list's.
+  const RIGHT = 'min-w-0 md:group-has-[[data-facets]]/crates:col-start-2';
   // The terms of the query that narrow the result and can be dropped one by one from the empty state (#tag, @login, is:, os: ...).
   const removable = $derived(query.trim().split(/\s+/).filter((t) => t !== '' && /^(-?#|@|[a-z]+:)/.test(t)));
   function dropTerm(term: string) {
@@ -141,7 +152,6 @@
   }
 
   const href = (name: string) => `${base}crates/${name}.html`;
-  const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
 
   /**
    * URL <-> state. History policy:
@@ -270,30 +280,66 @@
     }
   }
 
-  // JS took over: drop the no-JS fallback list (halves the DOM of the unpaginated page) WITHOUT losing the reader's place. The link the
-  // reader is on (focused, else the first one in view) is found again in the island list: focus moves to its twin (or to the results region
-  // when the query filtered it out) and the page is scrolled so the twin sits where the old link was.
-  async function swapOutStaticList() {
-    const el = document.getElementById(staticListId);
-    if (!el) return;
-    const focused = el.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-    const anchor = focused?.closest('a') ?? [...el.querySelectorAll('a')].find((a) => a.getBoundingClientRect().bottom > 0) ?? null;
-    const href = anchor?.getAttribute('href') ?? null;
-    const top = anchor?.getBoundingClientRect().top ?? 0;
-    await tick(); // the island rows exist before the old ones go
-    el.remove();
-    const twin = href ? [...document.querySelectorAll<HTMLAnchorElement>('[data-testid="results"] a')].find((a) => a.getAttribute('href') === href) : undefined;
-    if (focused) (twin ?? document.querySelector<HTMLElement>('[data-testid="results-region"]'))?.focus({ preventScroll: true });
-    if (twin) {
-      // rows are content-visibility:auto: their real height replaces the estimate as they get near the viewport, so re-anchor for a few frames
-      const anchorTwin = () => window.scrollBy(0, twin.getBoundingClientRect().top - top);
-      let stop = false; // the reader takes over as soon as they scroll, click or press a key
-      for (const ev of ['wheel', 'touchstart', 'mousedown', 'keydown']) window.addEventListener(ev, () => { stop = true; }, { once: true, passive: true });
-      const t0 = performance.now();
-      const follow = () => { if (stop || performance.now() - t0 > 800) return; anchorTwin(); requestAnimationFrame(follow); };
-      follow();
+  // The result list is NOT rendered here: it is the server-rendered list (StaticList.astro, id `staticListId`), every crate as a full row,
+  // which is also the no-JS page. Once the index is loaded the island adopts those rows and shows a result set by detaching the rows that
+  // do not match and moving the out-of-place ones; it never re-creates a server row. So nothing changes when the index arrives with no query (the
+  // list already is every crate A-Z): focus and scroll stay by construction, and the browser's scroll anchoring keeps the reader's place
+  // when the list does change. Only a row that leaves the list can lose focus: it then goes to the results region, or to the empty state.
+  let rows: Map<string, Element> | null = null;
+  let region: HTMLElement | null = null;
+  let list: HTMLUListElement | null = null;
+  function adoptRows() {
+    region = document.getElementById(staticListId);
+    list = region?.querySelector('ul') ?? null;
+    if (list) rows = new Map([...list.children].map((li) => [(li as HTMLElement).dataset.name ?? '', li]));
+  }
+  // A crate the index has but this HTML lacks (a cached page older than the index): built once, same markup as a server row (StaticList.astro),
+  // with textContent/setAttribute only (no HTML parsing of index data).
+  function makeRow(c: CrateDoc): Element {
+    const el = (tag: string, text: string | null, attrs: Record<string, string> = {}) => {
+      const e = document.createElement(tag);
+      if (text !== null) e.textContent = text;
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      return e;
+    };
+    const li = el('li', null, { 'data-name': c.name });
+    const head = el('div', null);
+    head.append(el('a', c.name, { class: 'crate-name', href: href(c.name) }), ' ', el('span', c.version));
+    li.append(head);
+    if (c.description) li.append(el('p', c.description, { 'data-user-content': '' }));
+    if (c.tags.length || c.logins.length) {
+      const chips = el('div', null, { class: 'chips' });
+      for (const t of c.tags) chips.append(el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` }));
+      for (const l of c.logins) chips.append(el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` }));
+      li.append(chips);
+    }
+    rows!.set(c.name, li);
+    return li;
+  }
+  function applyResults(shown: CrateDoc[]) {
+    if (!rows || !list || !region) return;
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && region.contains(active) ? active : null;
+    const want = shown.map((c) => rows!.get(c.name) ?? makeRow(c));
+    const keep = new Set(want);
+    for (const li of [...list.children]) if (!keep.has(li)) li.remove();
+    let at = list.firstElementChild; // minimal moves: a row already in place is not touched
+    for (const li of want) {
+      if (li === at) at = li.nextElementSibling;
+      else list.insertBefore(li, at);
+    }
+    region.hidden = want.length === 0;
+    if (focused && document.activeElement !== focused) {
+      // still listed (only moved by a sort): the same link again, scrolled into view only if the move took it out of view; dropped: the
+      // results region, or the empty state when nothing matches
+      if (focused.isConnected) focused.focus();
+      else (want.length > 0 ? region : document.querySelector<HTMLElement>('[data-testid="no-results"]'))?.focus();
     }
   }
+  // $effect runs after this component's DOM update, so the empty state already exists when focus has to move to it.
+  $effect(() => {
+    if (status === 'ready' && !lite) applyResults(results);
+  });
 
   onMount(async () => {
     readUrl();
@@ -302,7 +348,10 @@
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘/';
     mounted = true;
     live = true;
-    filtersOpen = window.matchMedia('(min-width: 48rem)').matches;
+    const desktop = window.matchMedia(DESKTOP);
+    filtersOpen = desktop.matches;
+    desktop.addEventListener('change', (e) => (filtersOpen = e.matches));
+    if (!lite) adoptRows();
     if (header && autofocus) {
       open = true;
       await tick();
@@ -317,7 +366,6 @@
       docs = allDocs(index);
       ms = index;
       status = 'ready';
-      await swapOutStaticList();
     } catch {
       status = 'error';
     }
@@ -344,13 +392,13 @@
     <button type="submit" class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground rounded-md px-4 py-2.5 font-semibold hover:opacity-90">Search</button>
   </form>
 {:else if !live}
-  <form method="get" {action} class="flex gap-2">
+  <form method="get" {action} class="col-span-full flex gap-2">
     <Input type="search" name="q" aria-label="Search crates" placeholder="Search crates, #tag, @maintainer" />
     <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
   </form>
 {:else}
-<div class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'space-y-4'} role={lite ? 'search' : undefined} onfocusout={onFocusOut}>
-  <div class={compact ? 'flex gap-2' : ''}>
+<div class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'} role={lite ? 'search' : undefined} onfocusout={onFocusOut}>
+  <div class={compact ? 'flex gap-2' : header ? '' : 'col-span-full'}>
   <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <div
@@ -442,9 +490,11 @@
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 
   {#if !lite}
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="text-muted-foreground text-sm" data-testid="result-count">
-      {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{/if}
+  <!-- Nothing above the list changes size when the index arrives (no layout shift to compensate): this line is as tall as the sort select
+       before it appears and says "Loading" in place of the count; the Filters disclosure is there from mount, filled once ready. -->
+  <div class="col-span-full flex min-h-9 flex-wrap items-center justify-between gap-3">
+    <p class="text-muted-foreground text-sm" data-testid="result-count" aria-busy={status === 'loading'}>
+      {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{:else if status === 'loading'}Loading crates…{/if}
     </p>
     {#if results.length > 0}
     <label class="text-muted-foreground flex items-center gap-2 text-sm">
@@ -463,11 +513,12 @@
     {/if}
   </div>
 
-  <div class={showFacets ? 'grid gap-8 md:grid-cols-[16rem_minmax(0,1fr)]' : ''}>
-  {#if facetData && showFacets}
-    <section aria-labelledby="facets-h">
-    <details bind:open={filtersOpen} class="space-y-4 max-md:border-border max-md:rounded-md max-md:border max-md:px-3 max-md:py-2" data-testid="facets">
+  <!-- From md up the page grid gets its filters column as soon as this section exists ([data-facets]); it spans the status row and the list. -->
+  {#if status === 'loading' || (facetData && showFacets)}
+    <section aria-labelledby="facets-h" data-facets class="md:col-start-1 md:row-span-2">
+    <details bind:open={filtersOpen} ontoggle={keepFiltersOpenOnDesktop} class="space-y-4 max-md:border-border max-md:rounded-md max-md:border max-md:px-3 max-md:py-2" data-testid="facets">
       <summary class="text-lg font-semibold md:pointer-events-none md:list-none md:[&::-webkit-details-marker]:hidden"><h2 id="facets-h" class="inline">Filters{#if activeFilters > 0}<span class="text-muted-foreground ml-1.5 text-sm font-normal">({activeFilters} active)</span>{/if}</h2></summary>
+      {#if facetData}
       {#each GROUPS as g (g.key)}
         {#if facetData[g.key].length > 0}
           <div>
@@ -500,17 +551,16 @@
           </div>
         {/if}
       {/each}
+      {/if}
     </details>
     </section>
   {/if}
-  <div class="min-w-0 space-y-4">
 
-  {#if status === 'loading'}
-    <p class="text-muted-foreground" aria-busy="true">Loading crates…</p>
-  {:else if status === 'error'}
-    <p class="text-foreground" role="alert">Search is unavailable right now. The full crate list is shown below.</p>
-  {:else if results.length === 0}
-    <div class="bg-card border-border space-y-3 rounded-md border p-6" data-testid="no-results">
+  <!-- The list is not rendered here: it is the server-rendered #staticListId that follows this island in the page grid (see adoptRows). -->
+  {#if status === 'error'}
+    <p class="text-foreground {RIGHT}" role="alert">Search is unavailable right now. The full crate list is shown below.</p>
+  {:else if status === 'ready' && results.length === 0}
+    <div tabindex="-1" class="bg-card border-border space-y-3 rounded-md border p-6 outline-none {RIGHT}" data-testid="no-results">
       <p class="text-foreground">No crates found matching “{query}”.</p>
       <p class="text-muted-foreground text-sm">Check the spelling{removable.length > 0 ? ', or remove a term' : ''}. Free text matches a crate's name and description.</p>
       {#if removable.length > 0}
@@ -525,45 +575,7 @@
         <a class="link" href={`${base}tags.html`}>Browse the tags</a>
       </p>
     </div>
-  {:else}
-    <div aria-label="Results" role="group" tabindex="-1" data-testid="results-region" class="outline-none">
-    <ul class="divide-border divide-y" data-testid="results">
-      {#each results as c (c.name)}
-        <li class="space-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]">
-          <div class="flex flex-wrap items-baseline gap-x-3">
-            <a
-              href={href(c.name)}
-              class="text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2"
-              >{c.name}</a
-            >
-            <span class="text-muted-foreground font-mono text-sm">{c.version}</span>
-          </div>
-          {#if c.description}<p class="text-foreground text-sm" data-user-content>{c.description}</p>{/if}
-          {#if c.tags.length || c.logins.length}
-            <div class="flex flex-wrap gap-2 pt-1">
-              {#each c.tags as t (t)}
-                <a
-                  href={chip('#', t)}
-                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
-                  >#{t}</a
-                >
-              {/each}
-              {#each c.logins as l (l)}
-                <a
-                  href={chip('@', l)}
-                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
-                  >@{l}</a
-                >
-              {/each}
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    </div>
   {/if}
-  </div>
-  </div>
   {/if}
 </div>
 {/if}

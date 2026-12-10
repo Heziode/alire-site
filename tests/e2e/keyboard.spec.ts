@@ -10,7 +10,7 @@ test('keyboard-only search walk: / -> type -> results narrow (no popup) -> Tab r
   await page.keyboard.type('#spark #embedded');
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(page).toHaveURL(/crates\.html\?q=%23spark\+%23embedded$/);
-  const link = page.locator('[data-testid="results"] > li a.text-lg').first();
+  const link = page.locator('[data-testid="results"] > li a.crate-name').first();
   await expect(link).toBeVisible();
   const name = ((await link.textContent()) ?? '').trim();
   await link.focus();

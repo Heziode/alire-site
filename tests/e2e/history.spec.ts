@@ -3,7 +3,7 @@ import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { SUB, hydrated, watch } from './helpers';
 
-const first = (page: Page) => page.locator('[data-testid="results"] > li a.text-lg').first().textContent(); // textContent: items are content-visibility:auto
+const first = (page: Page) => page.locator('[data-testid="results"] > li a.crate-name').first().textContent(); // textContent: items are content-visibility:auto
 const count = (page: Page) => page.getByTestId('result-count').innerText();
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 

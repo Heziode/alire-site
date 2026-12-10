@@ -1,4 +1,4 @@
-// U2b: ONE crates page. /search.html redirects to it keeping the query; mobile order and collapsible filters (S2); the empty state is
+// U2b: ONE crates page. /search.html redirects to it keeping the query; collapsible filters above the results on mobile (S2, owner decision: a closed "Filters (N active)" disclosure with the first result on the first screen); the empty state is
 // not a dead end (S1); sort; the whole list stays cheap to render; and the U2a review follow-ups I1 (full SHA-256 as text), R4 (copy
 // status region found by site.js) and H4 (gap between a pill's label and its count).
 import { type Page } from '@playwright/test';
@@ -52,7 +52,7 @@ test('no query: every crate in one list; sort reverses it; no dropdown, no pagin
   w.assertClean();
 });
 
-test.describe('S2: mobile order and collapsible filters (390 px)', () => {
+test.describe('S2: closed filters disclosure above the results, first result on the first screen (390 px)', () => {
   test.use({ viewport: { width: 390, height: 800 } });
   test('the results start on the first screen; the filters are a closed disclosure that opens on demand', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
@@ -85,6 +85,18 @@ test('desktop: the filters are open and in a side column', async ({ page }) => {
 });
 
 test.describe('S1: an empty search is not a dead end', () => {
+  test('a repeated qualifier does not crash the empty state (R1); removing one removes both', async ({ page }) => {
+    const w = watch(page, SUB);
+    await page.goto(SUB + 'crates.html?q=%23zz_nonexistent+%23zz_nonexistent');
+    await hydrated(page);
+    const empty = page.getByTestId('no-results');
+    await expect(empty).toBeVisible();
+    await expect(empty.getByRole('button', { name: /^#zz_nonexistent/ })).toHaveCount(2);
+    await empty.getByRole('button', { name: /^#zz_nonexistent/ }).first().click();
+    await expect(page).toHaveURL(SUB + 'crates.html');
+    expect((await names(page)).length).toBeGreaterThan(100);
+    w.assertClean();
+  });
   test('message, removable terms, clear button and a link to the tags', async ({ page }) => {
     await page.goto(SUB + 'crates.html?q=%23spark+depends%3Ano_such_crate');
     await hydrated(page);
@@ -191,4 +203,34 @@ test('H4: a pill keeps a gap between its label and its count', async ({ page }) 
   expect(await pills.count()).toBeGreaterThan(0);
   const gaps = await pills.evaluateAll((els) => els.map((e) => getComputedStyle(e).columnGap));
   for (const g of gaps) expect(parseFloat(g), `column-gap ${g}`).toBeGreaterThanOrEqual(4);
+});
+
+test('R2: swapping out the static list keeps focus and scroll position (focus moves to the same crate)', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route('**/api/v1/search-minisearch.json', async (route) => { await gate; await route.continue(); });
+  await page.goto(SUB + 'crates.html');
+  const link = page.locator('#crates-static a').nth(300);
+  await link.scrollIntoViewIfNeeded();
+  await link.focus();
+  const href = (await link.getAttribute('href'))!;
+  const before = (await link.boundingBox())!.y;
+  release();
+  await expect(page.locator('#crates-static')).toHaveCount(0);
+  const active = await page.evaluate(() => { const a = document.activeElement as HTMLAnchorElement; return { href: a.getAttribute('href'), inResults: !!a.closest('[data-testid="results"]') }; });
+  expect(active).toEqual({ href, inResults: true });
+  const twin = page.locator('[data-testid="results"] a[href="' + href + '"]');
+  await expect.poll(async () => Math.abs((await twin.boundingBox())!.y - before), { message: 'the crate stays where it was in the viewport' }).toBeLessThan(4);
+});
+
+test('R2: when the query filters the focused crate out, focus goes to the results region', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route('**/api/v1/search-minisearch.json', async (route) => { await gate; await route.continue(); });
+  await page.goto(SUB + 'crates.html?q=hal');
+  const link = page.locator('#crates-static a').nth(300);
+  await link.focus();
+  release();
+  await expect(page.locator('#crates-static')).toHaveCount(0);
+  await expect(page.getByTestId('results-region')).toBeFocused();
 });

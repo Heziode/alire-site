@@ -12,7 +12,7 @@ import Time from '../Time.astro';
 interface Props { home: HomeFacts }
 const { home } = Astro.props;
 const r = rootPrefix(Astro.url.pathname);
-const search = (s: string) => `${r}search.html?q=${encodeURIComponent(s)}`;
+const search = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
 // Exact counts (facet chips, tooltips): deterministic, locale-pinned (SPEC-DIGEST §7). Tile figures are compactCount (src/lib/format.ts).
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');

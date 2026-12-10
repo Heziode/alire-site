@@ -15,7 +15,7 @@ export function upgrade(form: HTMLFormElement): void {
     header: true,
     indexUrl: form.dataset.searchIndex ?? '',
     base: form.dataset.searchBase ?? './',
-    action: form.getAttribute('action') ?? 'search.html',
+    action: form.getAttribute('action') ?? 'crates.html',
     initialQuery: input.value,
     initialSelection: [input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length] as [number, number],
     autofocus: document.activeElement === input,

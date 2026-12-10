@@ -1,9 +1,8 @@
 ---
-// No-JS crate list. Without `limit` it is the FULL list (/crates.html: no pagination, the island only filters it); with `limit`
-// (the search page fallback) only the first crates are listed, with a link to the full list.
-interface Props { crates: { name: string; description: string | null }[]; rel: string; id?: string; limit?: number }
-const { crates, rel, id, limit } = Astro.props;
-const shown = limit === undefined ? crates : crates.slice(0, limit);
+// No-JS crate list: the FULL list of /crates.html (no pagination). The island removes it once it has loaded the search index.
+interface Props { crates: { name: string; description: string | null }[]; rel: string; id?: string }
+const { crates, rel, id } = Astro.props;
+const shown = crates;
 ---
 <div id={id} data-static-list>
   <ul class="divide-border divide-y" data-testid="static-results">
@@ -14,7 +13,4 @@ const shown = limit === undefined ? crates : crates.slice(0, limit);
       </li>
     ))}
   </ul>
-  {shown.length < crates.length && (
-    <p class="mt-4 text-sm">Showing the first {shown.length} of {crates.length} crates. <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${rel}crates.html`}>All crates</a></p>
-  )}
 </div>

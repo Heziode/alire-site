@@ -1,16 +1,34 @@
 ---
+// THE crates page (/crates.html): replaces the former crate list and search pages. Without a query it lists every crate; ?q= filters it with
+// the whole search grammar (#tag, -#tag, @login, is:, os:, target:, state:, sort:), with facets and a sort, all on ONE page (no pagination).
+// No suggestion dropdown here: the results are the list. Without JS the full static list below is the page; the island removes it once
+// the search index has loaded (and renders the list itself, content-visibility: auto keeping the off-screen part cheap).
 import Base from '../../layouts/Base.astro';
 import CrateSearch from '../../components/search/CrateSearch.svelte';
 import StaticList from '../../components/crates/StaticList.astro';
 import index from '../../generated/index.json';
 
 const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+const code = 'font-mono';
 ---
-<Base title="Crates" description="Browse and search all crates in the Alire index" showHeaderSearch={false}>
+<Base title="Crates" description="Browse and search all crates in the Alire index by name, tag, maintainer, dependency, target and type" wide showHeaderSearch={false}>
   <h1 class="text-3xl font-semibold">Crates</h1>
-  <p class="text-muted-foreground mt-2 mb-6">Search by name or description. Use <code class="font-mono">#tag</code> to filter by tag and <code class="font-mono">@login</code> by maintainer.</p>
-  <p class="mb-6 text-sm"><a class="underline hover:underline hover:decoration-primary hover:decoration-2" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for.</p>
-  <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" listAll />
-  <!-- No-JS fallback: the full static list of every crate; hidden by the island once the search index has loaded (JS only filters). -->
+  <p class="text-muted-foreground mt-2 mb-2">Every crate of the index, as of the last build. Free text matches name and description; combine terms, every term narrows the result.</p>
+  <details class="mb-6 text-sm">
+    <summary class="underline">Query syntax</summary>
+    <ul class="mt-2 list-disc space-y-1 pl-6">
+      <li><code class={code}>#tag</code> has the tag; <code class={code}>-#tag</code> does not. Several tags must all match.</li>
+      <li><code class={code}>@login</code> is maintained by; several logins match any of them.</li>
+      <li><code class={code}>depends:crate</code> directly depends on the crate (latest release).</li>
+      <li><code class={code}>target:arm</code> targets arm, aarch64, avr, riscv, nostd, linux, windows, macos or freebsd.</li>
+      <li><code class={code}>is:embedded</code>, <code class={code}>is:library</code>, <code class={code}>is:executable</code>, <code class={code}>is:binary</code>, <code class={code}>is:external</code>, <code class={code}>is:system</code>, <code class={code}>is:toolchain</code>.</li>
+      <li><code class={code}>state:stable</code>, <code class={code}>state:prerelease</code>, <code class={code}>state:unreleased</code>, or <code class={code}>state:active</code> (stable or prerelease).</li>
+      <li><code class={code}>sort:name</code>, <code class={code}>sort:name-desc</code>, <code class={code}>sort:new</code> (latest release first), <code class={code}>sort:relevance</code>.</li>
+      <li>Anything else, including an unknown qualifier, is free text.</li>
+    </ul>
+  </details>
+  <p class="mb-6 text-sm"><a class="link" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for. <a class="link" href="./tags.html">Browse the tags</a>.</p>
+  <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" />
+  <!-- No-JS fallback: the full static list of every crate; the island removes it once the search index has loaded. -->
   <StaticList id="crates-static" crates={crates} rel="./" />
 </Base>

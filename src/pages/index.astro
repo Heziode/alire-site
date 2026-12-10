@@ -14,7 +14,7 @@ const r = rootPrefix(Astro.url.pathname);
   <section aria-labelledby="hero-title" class="py-8 text-center sm:py-14">
     <h1 id="hero-title" class="text-7xl font-extrabold tracking-tight text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>
     <p class="mx-auto mt-8 max-w-2xl text-xl">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
-    <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}search.html`} />
+    <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}crates.html`} />
     <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr init --bin my_project</code></pre>
   </section>
 

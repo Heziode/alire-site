@@ -7,7 +7,6 @@
     loadIndex,
     withoutSortQualifier,
     readQueryParam,
-    readPageParam,
     effectiveSort,
     parseQuery,
     readSortParam,
@@ -17,20 +16,18 @@
     type SortKey,
   } from '../../lib/search/grammar.ts';
   import { computeFacets, facetLabel, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
-  import { PAGE_SIZE, clampPage, pageItems, totalPages } from '../../lib/pagination.ts';
 
   let {
     indexUrl,
     base = './',
     staticListId = 'crates-static',
-    facets = false,
+    facets = true,
     action = `${base}crates.html`,
     compact = false,
     header = false,
     initialQuery = '',
     autofocus = false,
     initialSelection = undefined,
-    listAll = false,
   }: {
     indexUrl: string;
     base?: string;
@@ -42,12 +39,14 @@
     initialQuery?: string;
     autofocus?: boolean;
     initialSelection?: [number, number];
-    listAll?: boolean;
   } = $props();
-  // listAll = the crate list page (/crates.html): every match on ONE page (no pagination) and no suggestion dropdown, since the
-  // results are already listed right below the box. The box is then a plain search field (role searchbox), not a combobox.
+  // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a plain
+  // search field (role searchbox, no suggestion dropdown, the results are listed right below it), every match is on ONE page (no
+  // pagination), with the facets and the sort. Performance of the unpaginated list: the build ships it as static HTML (no-JS fallback), the
+  // island removes that copy once the index is loaded and renders each result with content-visibility: auto, so the browser skips
+  // layout and paint of everything off screen (docs/crates-page/README.md has the measured numbers).
   // compact = the home page variant: only the autocomplete box. No result list, sort, facets or ?q= history; Enter without
-  // a selected suggestion opens `action` (the search page) with the query, exactly like the no-JS form does.
+  // a selected suggestion opens `action` (the crates page) with the query, exactly like the no-JS form does.
   // header = the site-header box, mounted client-side on first interaction by src/lib/header-search.ts (never server-rendered, so
   // `live` starts true): same behaviour as compact, smaller chrome. `initialQuery` is the text typed in the plain form before the
   // upgrade and `autofocus` says the plain input had focus: the new input takes both over. The shortcut is NOT handled here for the
@@ -63,8 +62,6 @@
   let sort = $state<SortKey>('relevance');
   let open = $state(false);
   let active = $state(-1);
-  let page = $state(1);
-  let resultsEl = $state<HTMLElement | null>(null);
   let inputEl = $state<HTMLInputElement | null>(null);
   let mounted = false;
   // SSR/no-JS renders only a plain GET form (below); the combobox UI exists only after mount.
@@ -84,11 +81,7 @@
 
   // Same function feeds dropdown and page list, so their order is identical.
   const results = $derived(ms && !lite ? search(ms, docs, query, sort) : []);
-  const dropdown = $derived(ms && !listAll && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
-  const pages = $derived(listAll ? 1 : totalPages(results.length));
-  // ?page beyond the last page shows the last page (the URL is only rewritten on the next commit).
-  const curPage = $derived(clampPage(page, pages));
-  const shown = $derived(listAll ? results : results.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE));
+  const dropdown = $derived(ms && lite && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
   // Options are shown (and so selectable by click, hover or Enter) only while they were computed from the text now in the input.
   const showPanel = $derived(open && query.trim() !== '' && query === dropQuery && status === 'ready' && dropdown.length > 0);
   const hasText = $derived(query.trim() !== '');
@@ -132,7 +125,18 @@
   };
   function toggleFacet(g: FacetGroup, value: string) {
     query = toggleTerm(query, facetTerm(g, value));
-    page = 1;
+    commit();
+  }
+  // Filters panel: open from md up, a closed disclosure below it so the results start on the first screen (UX audit S2).
+  let filtersOpen = $state(true);
+  const activeFilters = $derived.by(() => {
+    const p = parseQueryFull(query);
+    return p.tags.length + p.is.length + p.targets.length + p.states.length + p.os.length;
+  });
+  // The terms of the query that narrow the result and can be dropped one by one from the empty state (#tag, @login, is:, os: ...).
+  const removable = $derived(query.trim().split(/\s+/).filter((t) => t !== '' && /^(-?#|@|[a-z]+:)/.test(t)));
+  function dropTerm(term: string) {
+    query = query.trim().split(/\s+/).filter((t) => t !== term).join(' ');
     commit();
   }
 
@@ -150,7 +154,7 @@
    */
   function writeUrl(commit: boolean) {
     if (lite) return;
-    const next = writeQueryParam(location.search, query, sort, page);
+    const next = writeQueryParam(location.search, query, sort, 1); // 1: an old ?page=N link is dropped by the next write
     if (next !== location.search) {
       const url = `${location.pathname}${next}${location.hash}`;
       if (entryOpen) history.replaceState(history.state, '', url);
@@ -174,7 +178,7 @@
     dropQuery = query;
     writeUrl(true);
   }
-  // Home variant: hand the query to the search page (?q=, read there with the full grammar).
+  // Home variant: hand the query to the crates page (?q=, read there with the full grammar).
   function openSearch() {
     const q = query.trim();
     if (q) location.assign(`${action}${writeQueryParam('', q)}`);
@@ -183,7 +187,6 @@
     if (lite) return;
     query = readQueryParam(location.search);
     sort = readSortParam(location.search) ?? 'relevance';
-    page = listAll ? 1 : readPageParam(location.search); // an old ?page=N link shows the one full list; the next write drops it
   }
   function onPopState() {
     clearTimeout(timer);
@@ -196,25 +199,11 @@
   function setSort(next: SortKey) {
     query = withoutSortQualifier(query); // a sort: term in the query would override the select
     sort = next;
-    page = 1;
     commit();
   }
-  async function goPage(n: number) {
-    page = clampPage(n, pages);
-    commit();
-    await tick();
-    // The pager sits below the list: bring the top of the new page into view (instant, never smooth: no motion to opt out of;
-    // html scroll-padding-top keeps it clear of the sticky header), then move focus there without a second scroll.
-    resultsEl?.focus({ preventScroll: true });
-    resultsEl?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }
-  // Modified clicks (new tab/window) keep the link's real href.
-  const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-  const pageHref =(n: number) => `${location.pathname}${writeQueryParam(location.search, query, sort, n)}${location.hash}`;
 
   function clearQuery() {
     query = '';
-    page = 1;
     open = false;
     active = -1;
     commit();
@@ -224,7 +213,6 @@
   function onInput() {
     open = true;
     active = -1;
-    page = 1;
     scheduleSync();
   }
 
@@ -289,6 +277,7 @@
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘/';
     mounted = true;
     live = true;
+    filtersOpen = window.matchMedia('(min-width: 48rem)').matches;
     if (header && autofocus) {
       open = true;
       await tick();
@@ -304,7 +293,7 @@
       ms = index;
       status = 'ready';
       const el = document.getElementById(staticListId);
-      if (el) el.hidden = true; // JS took over: hide the no-JS fallback list
+      if (el) el.remove(); // JS took over: drop the no-JS fallback list (halves the DOM of the unpaginated page)
     } catch {
       status = 'error';
     }
@@ -351,13 +340,13 @@
       bind:ref={inputEl}
       bind:value={query}
       type="text"
-      role={listAll ? 'searchbox' : 'combobox'}
+      role={lite ? 'combobox' : 'searchbox'}
       aria-label={header ? 'Search crates (header)' : 'Search crates'}
       data-site-search={header ? '' : undefined}
-      aria-expanded={listAll ? undefined : showPanel}
-      aria-controls={listAll ? undefined : listId}
-      aria-autocomplete={listAll ? undefined : 'list'}
-      aria-activedescendant={!listAll && showPanel && active >= 0 ? optId(active) : undefined}
+      aria-expanded={lite ? showPanel : undefined}
+      aria-controls={lite ? listId : undefined}
+      aria-autocomplete={lite ? 'list' : undefined}
+      aria-activedescendant={lite && showPanel && active >= 0 ? optId(active) : undefined}
       autocomplete="off"
       spellcheck="false"
       placeholder="Search crates, #tag, @maintainer"
@@ -383,7 +372,7 @@
       </button>
     {/if}
     </div>
-    {#if !listAll}
+    {#if lite}
     <ul
       id={listId}
       role="listbox"
@@ -433,6 +422,7 @@
     <p class="text-muted-foreground text-sm" data-testid="result-count">
       {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{/if}
     </p>
+    {#if results.length > 0}
     <label class="text-muted-foreground flex items-center gap-2 text-sm">
       Sort
       <select
@@ -446,12 +436,14 @@
         <option value="updated">Recently released</option>
       </select>
     </label>
+    {/if}
   </div>
 
   <div class={showFacets ? 'grid gap-8 md:grid-cols-[16rem_minmax(0,1fr)]' : ''}>
   {#if facetData && showFacets}
-    <section aria-labelledby="facets-h" class="space-y-4" data-testid="facets">
-      <h2 id="facets-h" class="text-lg font-semibold">Filters</h2>
+    <section aria-labelledby="facets-h">
+    <details bind:open={filtersOpen} class="space-y-4 max-md:border-border max-md:rounded-md max-md:border max-md:px-3 max-md:py-2" data-testid="facets">
+      <summary class="text-lg font-semibold md:pointer-events-none md:list-none md:[&::-webkit-details-marker]:hidden"><h2 id="facets-h" class="inline">Filters{#if activeFilters > 0}<span class="text-muted-foreground ml-1.5 text-sm font-normal">({activeFilters} active)</span>{/if}</h2></summary>
       {#each GROUPS as g (g.key)}
         {#if facetData[g.key].length > 0}
           <div>
@@ -484,6 +476,7 @@
           </div>
         {/if}
       {/each}
+    </details>
     </section>
   {/if}
   <div class="min-w-0 space-y-4">
@@ -493,14 +486,26 @@
   {:else if status === 'error'}
     <p class="text-foreground" role="alert">Search is unavailable right now. The full crate list is shown below.</p>
   {:else if results.length === 0}
-    <div class="bg-card border-border rounded-md border p-6">
-      <p class="text-foreground">No crates found matching “{query}”</p>
+    <div class="bg-card border-border space-y-3 rounded-md border p-6" data-testid="no-results">
+      <p class="text-foreground">No crates found matching “{query}”.</p>
+      <p class="text-muted-foreground text-sm">Check the spelling{removable.length > 0 ? ', or remove a term' : ''}. Free text matches a crate's name and description.</p>
+      {#if removable.length > 0}
+        <ul class="flex flex-wrap gap-2" aria-label="Terms of the search">
+          {#each removable as t (t)}
+            <li><button type="button" onclick={() => dropTerm(t)} class="pill border-border bg-code text-foreground focus-visible:ring-ring gap-1 border outline-none focus-visible:ring-2">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
+          {/each}
+        </ul>
+      {/if}
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-visible:ring-ring min-h-8 rounded-md border px-3 outline-none focus-visible:ring-2">Clear search</button>
+        <a class="link" href={`${base}tags.html`}>Browse the tags</a>
+      </p>
     </div>
   {:else}
-    <div bind:this={resultsEl} tabindex="-1" class="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2" aria-label={listAll ? 'Results' : `Results, page ${curPage} of ${pages}`} role="group">
+    <div aria-label="Results" role="group">
     <ul class="divide-border divide-y" data-testid="results">
-      {#each shown as c (c.name)}
-        <li class="space-y-1 py-3">
+      {#each results as c (c.name)}
+        <li class="space-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]">
           <div class="flex flex-wrap items-baseline gap-x-3">
             <a
               href={href(c.name)}
@@ -532,37 +537,6 @@
       {/each}
     </ul>
     </div>
-    {#if pages > 1}
-      <nav aria-label="Pagination" class="flex flex-wrap items-center gap-2 text-sm" data-testid="pagination">
-        {#if curPage > 1}
-          <a href={pageHref(curPage - 1)} rel="prev" class="border-border rounded border px-3 py-1.5 underline" onclick={(e) => plain(e) && (e.preventDefault(), goPage(curPage - 1))}>Previous</a>
-        {:else}
-          <span class="border-border text-muted-foreground rounded border px-3 py-1.5" aria-disabled="true">Previous</span>
-        {/if}
-        <ol class="flex flex-wrap items-center gap-1">
-          {#each pageItems(curPage, pages) as it, i (i)}
-            {#if it.kind === 'gap'}
-              <li aria-hidden="true" class="text-muted-foreground px-1">…</li>
-            {:else}
-              <li>
-                <a
-                  href={pageHref(it.n)}
-                  aria-label="Page {it.n}"
-                  aria-current={it.n === curPage ? 'page' : undefined}
-                  class="rounded border px-3 py-1.5 underline {it.n === curPage ? 'border-primary font-bold' : 'border-border'}"
-                  onclick={(e) => plain(e) && (e.preventDefault(), goPage(it.n))}>{it.n}</a
-                >
-              </li>
-            {/if}
-          {/each}
-        </ol>
-        {#if curPage < pages}
-          <a href={pageHref(curPage + 1)} rel="next" class="border-border rounded border px-3 py-1.5 underline" onclick={(e) => plain(e) && (e.preventDefault(), goPage(curPage + 1))}>Next</a>
-        {:else}
-          <span class="border-border text-muted-foreground rounded border px-3 py-1.5" aria-disabled="true">Next</span>
-        {/if}
-      </nav>
-    {/if}
   {/if}
   </div>
   </div>

@@ -52,7 +52,7 @@ const heading = 'mb-3 scroll-mt-20 text-xl font-bold tracking-tight';
       )}
       {s.rare.length > 0 && (
         <details class="mt-2">
-          <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Rare tags ({crates(RARE_MAX)}) — <span data-n={s.rare.length}>{s.rare.length}</span></summary>
+          <summary class="text-sm text-muted-foreground hover:text-foreground">Rare tags ({crates(RARE_MAX)}) — <span data-n={s.rare.length}>{s.rare.length}</span></summary>
           <ul class={`mt-2 ${cols}`}>
             {s.rare.map((it) => <TagEntry item={it} />)}
           </ul>

@@ -19,7 +19,7 @@ interface Props {
   sections: Section[];
 }
 const { view, entry = null, longHtml = null, rawHref = null, readmeHref = null, readmeLinkable = false, sections } = Astro.props;
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
 const name = view === 'readme' ? 'README' : 'About';
 const INDENT = { 3: '', 4: 'pl-4', 5: 'pl-8' } as const;
 // Provenance strip (owner feedback 2026-12-09 #7): the forge's tree view at the pinned commit and the README file there, never a
@@ -39,7 +39,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
   <section aria-labelledby="readme" class="mb-8" data-author-content={view}>
     {sections.length > 1 && (
       <details class="mb-3 rounded-lg border border-border bg-card text-sm" data-sections>
-        <summary class="cursor-pointer px-3 py-2 font-medium">Sections <span class="text-muted-foreground">({sections.length})</span></summary>
+        <summary class="px-3 py-2 font-medium">Sections <span class="text-muted-foreground">({sections.length})</span></summary>
         <nav aria-label={view === 'readme' ? 'Sections of the README' : 'Sections of the description'} class="max-h-80 overflow-y-auto border-t border-border px-3 py-2">
           <ol class="grid gap-0.5" data-user-content>
             {sections.map((s) => <li class={INDENT[s.level] || undefined}><a class="block rounded px-1 py-0.5 hover:bg-code hover:underline" href={`#${s.id}`}>{s.text}</a></li>)}

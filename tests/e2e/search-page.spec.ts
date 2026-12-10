@@ -48,7 +48,7 @@ test.describe('no JavaScript', () => {
 
 test.describe('header search, reading pages carry no framework JS', () => {
   // (crates.html and search.html have no header box: their own search box is the page; tests/e2e/header-search.spec.ts)
-  for (const path of ['', 'crates/hal.html', 'tags.html']) {
+  for (const path of ['crates/hal.html', 'tags.html']) { // (the home page has no header box: owner decision 4)
     test(`header form on ${path || 'home'} targets search.html`, async ({ page }) => {
       await page.goto(SUB + path);
       const action = await page.locator('header form[role="search"]').getAttribute('action');

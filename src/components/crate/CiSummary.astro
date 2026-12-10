@@ -10,7 +10,7 @@ const { crate, version, cells = [], snapshotAt, href } = Astro.props;
 const usable = snapshotAt !== null;
 const recent = usable ? cells.filter((c) => isFresh(c, snapshotAt)).length : 0;
 const summary = usable ? summarize(cells, snapshotAt) : null;
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
 ---
 <section aria-labelledby="ci" data-ci data-ci-state={recent > 0 ? 'recent' : 'none'}>
   <Card class="gap-3">

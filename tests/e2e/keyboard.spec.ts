@@ -31,7 +31,7 @@ test('crate page: Tab reaches theme toggle and "Show email"; Enter reveals mailt
     const id = await page.evaluate(() => {
       const e = document.activeElement as HTMLElement | null;
       if (!e) return '';
-      if (e.hasAttribute('data-theme-toggle')) return 'theme-toggle';
+      if (e.hasAttribute('data-theme-choice')) return 'theme-toggle';
       if (e.hasAttribute('data-email-obf')) return 'show-email';
       return e.tagName;
     });
@@ -58,13 +58,13 @@ test('skip link works', async ({ page }) => {
   await expect(page.locator('main')).toBeFocused();
 });
 
-test('theme toggle via keyboard persists and flips data-theme', async ({ page }) => {
+test('theme control via keyboard (Dark) persists and flips data-theme', async ({ page }) => {
   await page.goto(SUB);
-  const toggle = page.locator('[data-theme-toggle]');
-  await toggle.focus();
+  const dark = page.locator('[data-theme-choice="dark"]');
+  await dark.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(dark).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });

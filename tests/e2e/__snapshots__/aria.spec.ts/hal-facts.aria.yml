@@ -18,12 +18,15 @@
     - definition:
       - text: 1.0.0 ·
       - time: /\d+ (minute|hour|day|month|year)s? ago/
+      - text: /\(\d+-\d+-\d+\)/
     - term: Last updated
     - definition:
       - time: /\d+ (minute|hour|day|month|year)s? ago/
+      - text: /\(\d+-\d+-\d+\)/
     - term: Indexed since
     - definition:
       - time: /\d+ (minute|hour|day|month|year)s? ago/
+      - text: /\(\d+-\d+-\d+\)/
     - term: Repository
     - definition:
       - link "github.com/Fabien-Chouteau/hal (opens in a new tab)":
@@ -77,4 +80,4 @@
     - paragraph:
       - text: Results are unsigned, published by crate-CI (github.com/alire-project/alire-crates-ci); this site copies them as they are and does not verify them. Snapshot of
       - time: /\d+ (minute|hour|day|month|year)s? ago/
-      - text: ". A failing cell can be an environment problem (runner, network, distribution package) and not a defect of the crate: read it as a hint, not a verdict."
+      - text: "/\\(\\d+-\\d+-\\d+\\)\\. A failing cell can be an environment problem \\(runner, network, distribution package\\) and not a defect of the crate: read it as a hint, not a verdict\\./"

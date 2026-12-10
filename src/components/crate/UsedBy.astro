@@ -5,7 +5,7 @@ interface Props { name: string; direct: string[]; transitive: string[]; method: 
 const { name, direct, transitive, method, rel } = Astro.props;
 const CAP = 40;
 const href = (n: string) => `${rel}crates/${encodeURIComponent(n)}.html`;
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
 const directSet = new Set(direct);
 const indirect = transitive.filter((n) => !directSet.has(n));
 const lists = [
@@ -28,7 +28,7 @@ const lists = [
           </ul>
           {l.items.length > CAP && (
             <details class="mt-2">
-              <summary class="cursor-pointer text-sm">Show the other {l.items.length - CAP} of {l.items.length}</summary>
+              <summary class="text-sm">Show the other {l.items.length - CAP} of {l.items.length}</summary>
               <ul class="mt-2 flex flex-wrap gap-2" aria-labelledby={l.id}>
                 {l.items.slice(CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}</a></li>)}
               </ul>

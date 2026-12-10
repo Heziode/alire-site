@@ -18,6 +18,7 @@ import { releaseDate } from '../../../lib/dates';
 import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
 import { pageKey } from '../../../lib/page-key';
+import { Button } from '../../../lib/components/ui/button/index.ts';
 
 // cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
 // generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot. The README is NOT on this page
@@ -38,7 +39,10 @@ export function getStaticPaths() {
   });
 }
 
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
+// the same facts vocabulary as the crate page (components/crate/FactsCard.astro; UX audit R3)
+const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
 // tagPages: never passed by getStaticPaths (the build uses this build's set); tests inject a synthetic set (D-J14).
 const { release: rel, tagPages } = Astro.props as { release: any; tagPages?: Set<string> };
 const r = rootPrefix(Astro.url.pathname);
@@ -85,7 +89,11 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
 
       <section aria-labelledby="get" class="mb-8">
         <h2 id="get" class="mb-2 text-lg font-bold">Get this release</h2>
-        <pre class="max-w-full overflow-x-auto rounded-md border border-border bg-code px-4 py-3 text-sm"><code class="prompt">alr get {rel.crate}={rel.version}</code></pre>
+        <div data-install class="flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3">
+          <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">alr get {rel.crate}={rel.version}</code>
+          <Button type="button" hidden variant="outline" size="sm" data-copy={`alr get ${rel.crate}=${rel.version}`}>Copy<span class="sr-only"> “alr get {rel.crate}={rel.version}”</span></Button>
+        </div>
+        <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
       </section>
 
       {origin && (
@@ -125,46 +133,48 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
     </div>
 
     <aside aria-label="Release facts" class="min-w-0">
-      <dl class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-card p-4 text-sm">
-        {rel.licenses_list.length > 0 && <div><dt class="text-muted-foreground">License</dt><dd class="font-mono"><License entries={rel.licenses_list} /></dd></div>}
-        {rel.executables.length > 0 && <div><dt class="text-muted-foreground">Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
-        {rel.project_files.length > 0 && <div><dt class="text-muted-foreground">Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
-        {rel.website && <div><dt class="text-muted-foreground">Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
-          ? <ExternalLink ugc class={`break-all ${LINK}`} data-user-link href={rel.website_href}>{rel.website}</ExternalLink>
-          : <span class="break-all"><Parts text={rel.website} /></span>}</dd></div>}
+      <div class="rounded-lg border border-border bg-card p-4">
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider">Release facts</h2>
+      <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
+        {rel.licenses_list.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={rel.licenses_list} /></dd></div>}
+        {rel.executables.length > 0 && <div><dt class={DT}>Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
+        {rel.project_files.length > 0 && <div><dt class={DT}>Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
+        {rel.website && <div><dt class={DT}>Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
+          ? <ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link href={rel.website_href}>{bare(rel.website)}</ExternalLink>
+          : <span class="[overflow-wrap:anywhere]"><Parts text={rel.website} /></span>}</dd></div>}
         {rel.maintainers_logins.length > 0 && (
-          <div><dt class="text-muted-foreground">Maintainers</dt>
+          <div><dt class={DT}>Maintainers</dt>
             <dd><ul class="flex flex-wrap gap-2">{rel.maintainers_logins.map((l: string) => (
-              <li class="rounded-full border border-border px-2 py-0.5 font-mono text-xs"><Parts text={`@${l}`} /></li>
+              <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
+                : <a class="tag-chip pill pill-link bg-code" href={`${r}crates.html?q=${encodeURIComponent('@' + l)}`}>@{l}</a>}</li>
             ))}</ul></dd></div>
         )}
         {rel.maintainers.length > 0 && (
-          <div><dt class="text-muted-foreground">Contact</dt>
+          <div><dt class={DT}>Contact</dt>
             <dd><ul class="grid gap-1">{rel.maintainers.map((m: any) => (
               <li>
                 {m.name && <span><Parts text={m.name} /> </span>}
                 {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+                  class="min-h-6 rounded border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
               </li>
             ))}</ul></dd></div>
         )}
         {rel.authors.length > 0 && (
-          <div><dt class="text-muted-foreground">Authors</dt>
+          <div><dt class={DT}>Authors</dt>
             <dd><ul class="grid gap-1">{rel.authors.map((a: any) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
         )}
         {rel.tags.length > 0 && (
-          <div><dt class="text-muted-foreground">Tags</dt>
+          <div><dt class={DT}>Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{rel.tags.map((t: string) => (
-              <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
-                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={chipHref(r, t, pages)}>#{t}</a>}</li>
+              <li>{hasEmail(t) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`#${t}`} /></span>
+                : <a class="tag-chip pill pill-link bg-code" href={chipHref(r, t, pages)}>#{t}</a>}</li>
             ))}</ul></dd></div>
         )}
-        {rel.other_keys.length > 0 && <div><dt class="text-muted-foreground">Other manifest keys</dt><dd class="font-mono"><Parts text={rel.other_keys.join(', ')} /></dd></div>}
-        <div><dt class="text-muted-foreground">Data</dt>
-          <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(rel.crate)}.json`}>crate JSON</a> ·
-            <a class={LINK} href={`${r}api/v1/releases.json`}>all releases</a> ·
-            <a class={LINK} href={`${r}feeds/releases.xml`}>feed</a></dd></div>
+        {rel.other_keys.length > 0 && <div><dt class={DT}>Other manifest keys</dt><dd class="font-mono"><Parts text={rel.other_keys.join(', ')} /></dd></div>}
+        <div><dt class={DT}>Data</dt>
+          <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(rel.crate)}.json`}>crate JSON</a>{' · '}<a class={LINK} href={`${r}api/v1/releases.json`}>all releases</a>{' · '}<a class={LINK} href={`${r}feeds/releases.xml`}>feed</a></dd></div>
       </dl>
+      </div>
     </aside>
   </article>
 </Base>

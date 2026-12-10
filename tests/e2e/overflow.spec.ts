@@ -62,7 +62,7 @@ for (const viewport of VIEWPORTS) {
           if (r.width === 0 && r.height === 0) continue;
           if (r.right > box.right + 1 || r.left < box.left - 1) bad.push(`${n.tagName.toLowerCase()} "${(n.textContent ?? '').trim().slice(0, 40)}" [${Math.round(r.left)}, ${Math.round(r.right)}]`);
         }
-        const asideBox = el.getBoundingClientRect();
+        const asideBox = (el.getBoundingClientRect().width > 0 ? el : el.parentElement!).getBoundingClientRect(); // below lg the aside is display: contents (no box): the article is the frame
         if (box.right > asideBox.right + 1) bad.unshift(`card right ${Math.round(box.right)} > aside right ${Math.round(asideBox.right)}`);
         return { bad, cardRight: Math.round(box.right) };
       });

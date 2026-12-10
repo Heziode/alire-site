@@ -1,9 +1,13 @@
 - region "Index statistics":
   - list:
-    - listitem: /\d[\d,.]*[KMBT]?\+? crates/
-    - listitem: /\d[\d,.]*[KMBT]?\+? releases/
     - listitem:
-      - link /\d+(\.\d)?% of crates tagged [#]spark \(\d[\d,]*\)/:
+      - link /\d[\d,.]*[KMBT]?\+? crates/:
+        - /url: ./crates.html
+    - listitem:
+      - link /\d[\d,.]*[KMBT]?\+? releases/:
+        - /url: ./search.html?q=sort%3Anew
+    - listitem:
+      - 'link /\d+(\.\d)?% of crates tagged #spark \(\d[\d,]*\)/':
         - /url: ./search.html?q=%23spark
     - listitem:
       - link /\d[\d,.]*[KMBT]?\+? Embedded crates/:
@@ -14,8 +18,8 @@
   - paragraph:
     - text: As of
     - time: /just now|\d+ (minute|hour|day|month|year)s? ago/
-    - text: (index commit
+    - text: /\(\d+-\d+-\d+\) \(index commit/
     - code: /[0-9a-f]{7}/
     - text: /\), computed when this site was built\. The SPARK figures count crates whose manifest carries the/
     - code: spark
-    - text: /a declaration by its maintainers, not a proof\./
+    - text: "/tag: a declaration by its maintainers, not a proof\\./"

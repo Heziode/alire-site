@@ -21,7 +21,7 @@ const day = (iso: string) => iso.slice(0, 10);
   {cells.length > 0 && usable && (
     <>
       <p class="mb-2 text-sm text-muted-foreground">Each cell shows the date of its result. A result older than {STALE_AFTER_DAYS} days before the snapshot is marked "No recent data".</p>
-      <div class="overflow-x-auto rounded-md border border-border" role="region" aria-label={`Crate-CI matrix for ${crate} ${version} (scrollable)`} tabindex="0" data-ci-scroll>
+      <div class="relative overflow-x-auto rounded-md border border-border" role="region" aria-label={`Crate-CI matrix for ${crate} ${version} (scrollable)`} tabindex="0" data-ci-scroll>
         <table class="w-full min-w-max border-collapse text-left text-sm" data-ci-matrix>
           <caption class="sr-only">Crate-CI results for {crate} {version}: rows are OS and distribution, columns are GNAT versions</caption>
           <thead>

@@ -1,7 +1,7 @@
 ---
-// Frame of every crate tab (D-UX1): header (name alone in the h1, description, meta line), tab bar (plain links + aria-current),
-// the install block and the facts aside, then the tab content (slot). DOM order = mobile order: header, install, facts, tab
-// content; on wide screens the aside is a sticky right column. Rows `auto 1fr`: the aside spans both, and a spanning item's extra
+// Frame of every crate tab (D-UX1, reordered by owner decision 2 of the UX pass): header (name alone in the h1, description, meta line), tab bar (plain links +
+// aria-current), the install block and the facts aside, then the tab content (slot). Mobile order: header, tabs, install, tab content, facts, CI (the
+// aside is display: contents below lg and its blocks carry `order`; the DOM keeps header, tabs, aside, content); on wide screens the aside is a sticky right column. Rows `auto 1fr`: the aside spans both, and a spanning item's extra
 // height goes to the flexible row only; with two auto rows the grid split it between them and a short README left a blank band
 // under the header (owner feedback 2026-12-09 #1, tests/e2e/crate-feedback.spec.ts). Zero framework JS: the shadcn-svelte parts are rendered by
 // Astro without client:* (D-UX10); the copy buttons stay hidden until assets/site.js reveals them (D-UX3).
@@ -39,8 +39,8 @@ const description = c.description ?? `The ${c.name} crate in the Alire index`;
 const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, href: tabHref(r, c.name, 'readme') }, ...(tab === 'readme' ? [] : [{ label: LABELS[tab] }])];
 ---
 <Base title={title} description={description} wide>
-  <article class="grid gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]" data-variant={variant} data-tab={tab}>
-    <header class="min-w-0 lg:col-start-1 lg:row-start-1" data-crate-header>
+  <article class="grid gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]" data-variant={variant} data-tab={tab}>
+    <header class="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1" data-crate-header>
       <Breadcrumb items={crumbs} />
       <h1 class="mt-1 text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">{c.name}</h1>
       {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
@@ -51,25 +51,28 @@ const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, h
       </p>
     </header>
 
-    <aside aria-label="Crate facts" class="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-      <InstallCard name={c.name} variant={variant} executables={executables} />
-      <FactsCard crate={c} r={r} tagPages={tagPages ?? ctx.tagPages} />
-      {latest && variant !== 'system' && <CiSummary crate={c.name} version={latest.version} cells={latestCi} snapshotAt={ctx.ci.snapshot_at} href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html#ci`} />}
+    <nav aria-label="Crate pages" class="order-2 border-b border-border lg:order-none lg:col-start-1 lg:row-start-2" data-crate-tabs>
+      <ul class="-mb-px flex flex-wrap gap-x-1">
+        {tabs.map((t) => (
+          <li>
+            <a href={tabHref(r, c.name, t.id)} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.id === tab ? 'page' : undefined} data-tab-link={t.id}
+              class="inline-flex items-baseline gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-border hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground aria-[current=page]:[&_[data-tab-count]]:bg-primary/15">
+              {LABELS[t.id]}{t.count !== undefined && <span class="rounded-full bg-code px-1.5 font-mono text-xs text-foreground" data-tab-count>{t.count}</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <!-- Mobile order (owner decision 2): header, tab bar, Install, tab content, then the facts. Below lg the aside is `display: contents`,
+         so its blocks are grid items ordered with the others; from lg it is the sticky right column spanning the three rows. -->
+    <aside aria-label="Crate facts" class="min-w-0 max-lg:contents lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:flex lg:flex-col lg:gap-6 lg:self-start">
+      <div class="order-3 min-w-0 lg:order-none"><InstallCard name={c.name} variant={variant} executables={executables} /></div>
+      <div class="order-5 min-w-0 lg:order-none"><FactsCard crate={c} r={r} tagPages={tagPages ?? ctx.tagPages} /></div>
+      {latest && variant !== 'system' && <div class="order-6 min-w-0 lg:order-none"><CiSummary crate={c.name} version={latest.version} cells={latestCi} snapshotAt={ctx.ci.snapshot_at} href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html#ci`} /></div>}
     </aside>
 
-    <div class="min-w-0 lg:col-start-1 lg:row-start-2">
-      <nav aria-label="Crate pages" class="mb-6 border-b border-border" data-crate-tabs>
-        <ul class="-mb-px flex flex-wrap gap-x-1">
-          {tabs.map((t) => (
-            <li>
-              <a href={tabHref(r, c.name, t.id)} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.id === tab ? 'page' : undefined} data-tab-link={t.id}
-                class="inline-flex items-baseline gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-border hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">
-                {LABELS[t.id]}{t.count !== undefined && <span class="rounded-full bg-code px-1.5 font-mono text-xs text-foreground" data-tab-count>{t.count}</span>}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <div class="order-4 min-w-0 lg:order-none lg:col-start-1 lg:row-start-3">
       <slot />
     </div>
   </article>

@@ -5,7 +5,7 @@
 interface Crumb { label: string; href?: string }
 interface Props { items: Crumb[] }
 const { items } = Astro.props;
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
 ---
 <nav aria-label="Breadcrumb" class="text-sm text-muted-foreground" data-breadcrumb>
   <ol class="flex flex-wrap gap-x-1">

@@ -28,7 +28,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
       <p id="pending-stale" class="mb-4 rounded-md border border-border p-3" hidden={!stale}>This snapshot is more than 6 hours old. Check the GitHub live view for current submissions.</p>
       <script is:inline src={`${r}assets/pending-freshness.js`} defer></script>
       {snap.rows.length > 0 && (
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
           <table class="w-full text-left text-sm">
             <caption class="sr-only">Open index submissions</caption>
             <thead>

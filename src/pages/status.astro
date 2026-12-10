@@ -31,6 +31,8 @@ const rows = [
 // absolute times (the no-JS text, doc 11:235), exact markup checked by tests/support/volatile.mjs
 const builtAt: string = freshness.built_at;
 const syncedAt: string | null = freshness.index_synced_at;
+// A raw RFC 3339 stamp inside a reason ("2026-12-05T13:04:08Z") reads like the other dates of the page: "2026-12-05 13:04 UTC" (UX audit T1).
+const readable = (text: string) => text.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b/g, humanUtc);
 const degraded = (degradedFile as { degraded: { feature: string; reason: string; since: string }[] }).degraded;
 ---
 <Base title="Status — Alire" description="How fresh the data on this site is: index, pending submissions, alr releases and crate-CI results." wide>
@@ -66,7 +68,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
   <section aria-labelledby="st-sources" class="mb-8">
     <h2 id="st-sources" class="mb-2 text-xl font-bold">Data sources</h2>
     <p class="mb-2 text-sm">Age is how old the data was when this build fetched it. A source marked unavailable or last good keeps its own date; nothing here is the date of the build.</p>
-    <div class="overflow-x-auto">
+    <div class="relative overflow-x-auto">
       <table class="w-full text-left text-sm">
         <caption class="sr-only">Data sources of this build</caption>
         <thead>
@@ -98,7 +100,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
       ? <p class="text-sm" data-testid="status-no-degraded">None: every feature used fresh data in the last build.</p>
       : (
         <ul class="list-disc pl-6 text-sm" data-testid="status-degraded">
-          {degraded.map((d) => <li><strong>{d.feature}</strong>: {d.reason} (since <Time iso={d.since} text={humanUtc(d.since)} />)</li>)}
+          {degraded.map((d) => <li><strong>{d.feature}</strong>: {readable(d.reason)} (since <Time iso={d.since} text={humanUtc(d.since)} />)</li>)}
         </ul>
       )}
   </section>

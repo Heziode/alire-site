@@ -16,7 +16,7 @@ import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
 interface Props { crate: any; r: string; tagPages: Set<string> }
 const { crate: c, r, tagPages } = Astro.props;
 type Person = { name: string | null; email_obf: string | null };
-const LINK = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const LINK = 'link';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
 const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
 const variant = c.variant ?? 'source';
@@ -77,8 +77,8 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
         <div><dt class={DT}>Maintainers (<span data-maintainer-count>{c.maintainer_count}</span>)</dt>
           {logins.length > 0 ? (
             <dd><ul class="flex flex-wrap gap-2">{logins.map((l) => (
-              <li>{hasEmail(l) ? <span class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs"><Parts text={`@${l}`} /></span>
-                : <a class="tag-chip rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:border-primary" href={q('@' + l)}>@{l}</a>}</li>
+              <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
+                : <a class="tag-chip pill pill-link bg-code" href={q('@' + l)}>@{l}</a>}</li>
             ))}</ul></dd>
           ) : <dd class="text-muted-foreground">No GitHub login listed</dd>}
         </div>
@@ -88,7 +88,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
               <li>
                 {m.name && <span><Parts text={m.name} /> </span>}
                 {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="rounded border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+                  class="min-h-6 rounded border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
               </li>
             ))}</ul></dd></div>
         )}
@@ -99,8 +99,8 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
         {c.tags.length > 0 && (
           <div><dt class={DT}>Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
-              <li>{hasEmail(t) ? <span class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs"><Parts text={`#${t}`} /></span>
-                : <a class="tag-chip rounded-full bg-code px-2 py-0.5 font-mono text-xs hover:underline hover:decoration-primary hover:decoration-2" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
+              <li>{hasEmail(t) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`#${t}`} /></span>
+                : <a class="tag-chip pill pill-link bg-code" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
             ))}</ul></dd></div>
         )}
         {projectFiles.length > 0 && <div><dt class={DT}>Project files</dt><dd class="font-mono [overflow-wrap:anywhere]"><Parts text={projectFiles.join(', ')} /></dd></div>}

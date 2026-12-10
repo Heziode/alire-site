@@ -39,17 +39,17 @@ test('every release in releases.json has a page at its (relative, host-neutral) 
 // The rule crate pages obey (legacy-urls.test.mts "crate pages ship zero framework JS"), applied unchanged to release pages:
 // no astro-island, no _astro/ chunk, only assets/site.js (the shared theme + click-to-reveal script, loaded by Base.astro
 // on every reading page) and exactly one inline script (the theme init). Release pages sit one level deeper, hence `(../)*`.
-test('release pages obey the crate-page script rule: no island, no _astro js, only assets/site.js + the theme init', () => {
+test('release pages obey the crate-page script rule: no island, no _astro js, only assets/theme-init.js + assets/site.js', () => {
   const bad: string[] = [];
   for (const r of rel.releases) {
     const html = readFileSync(join(dist, 'api/v1', r.url), 'utf8');
     if (html.includes('<astro-island')) bad.push(`${r.url}: astro-island`);
     for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
-      if (!/^(\.\.\/)*assets\/site\.js$/.test(m[1]!)) bad.push(`${r.url}: script src=${m[1]}`);
+      if (!/^(\.\.\/)*assets\/(site|theme-init)\.js$/.test(m[1]!)) bad.push(`${r.url}: script src=${m[1]}`);
     }
     if (/_astro\/[^"']*\.js/.test(html)) bad.push(`${r.url}: references _astro js`);
     const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)].length;
-    if (inline !== 1) bad.push(`${r.url}: ${inline} inline scripts (expected only the theme init)`);
+    if (inline !== 0) bad.push(`${r.url}: ${inline} inline scripts (expected none: the theme init is an external script)`);
   }
   assert.deepEqual(bad.slice(0, 20), []);
 });

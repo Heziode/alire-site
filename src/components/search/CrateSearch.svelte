@@ -388,6 +388,7 @@
       id={listId}
       role="listbox"
       aria-label="Crate suggestions"
+      tabindex="-1"
       hidden={!showPanel}
       class="bg-card border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
     >
@@ -396,7 +397,7 @@
           id={optId(i)}
           role="option"
           aria-selected={i === active}
-          class="cursor-pointer px-3 py-2 text-sm {i === active
+          class="px-3 py-2 text-sm {i === active
             ? 'bg-code text-foreground shadow-[inset_4px_0_0_var(--primary)]'
             : ''}"
           onmousedown={(e) => e.preventDefault()}
@@ -463,10 +464,10 @@
                     type="button"
                     aria-pressed={on}
                     onclick={() => toggleFacet(g.key, f.value)}
-                    class="focus-visible:ring-ring rounded-full border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-2 {on
+                    class="focus-visible:ring-ring min-h-6 rounded-full border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-2 {on
                       ? 'border-primary bg-code text-foreground font-semibold'
                       : 'border-border text-muted-foreground hover:text-foreground'}"
-                    >{facetLabel(g.key, f.value)} <span class="font-mono">{f.count}<span class="sr-only"> crates</span></span></button
+                    >{facetLabel(g.key, f.value)} <span class="font-mono">{f.count}<span class="sr-only">{' '}crates</span></span></button
                   >
                 </li>
               {/each}
@@ -514,14 +515,14 @@
               {#each c.tags as t (t)}
                 <a
                   href={chip('#', t)}
-                  class="border-border text-muted-foreground focus-visible:ring-ring rounded-full border px-2 py-0.5 text-xs outline-none hover:underline focus-visible:ring-2"
+                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
                   >#{t}</a
                 >
               {/each}
               {#each c.logins as l (l)}
                 <a
                   href={chip('@', l)}
-                  class="border-border text-muted-foreground focus-visible:ring-ring rounded-full border px-2 py-0.5 text-xs outline-none hover:underline focus-visible:ring-2"
+                  class="pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
                   >@{l}</a
                 >
               {/each}

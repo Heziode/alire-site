@@ -39,13 +39,13 @@ test.describe('no JavaScript', () => {
     // figures vs an independent recount from facets.json
     // compact figure on the tile (StatsDisplay.vue rule), exact count in its tooltip
     const crateTile = stats.locator('li').first().locator('span').first();
-    expect(num((await crateTile.getAttribute('title'))!)).toBe(facets.total);
+    expect(num((await crateTile.getAttribute('title')) ?? (await crateTile.innerText()))).toBe(facets.total); // a tile that shows the exact count has no tooltip
     expect(await crateTile.innerText()).toBe(compactCount(facets.total));
     const pct = num(await stats.locator('[data-stat="spark"] span').first().innerText());
     expect(Math.abs(pct - (100 * spark()) / facets.total)).toBeLessThanOrEqual(0.05 + 1e-9);
     expect(await stats.locator('[data-stat="spark"]').innerText()).toContain(`(${spark().toLocaleString('en-US')})`);
     const embTile = stats.locator('[data-stat="embedded"] span').first();
-    expect(num((await embTile.getAttribute('title'))!)).toBe(flag('embedded'));
+    expect(num((await embTile.getAttribute('title')) ?? (await embTile.innerText()))).toBe(flag('embedded'));
     expect(await embTile.innerText()).toBe(compactCount(flag('embedded')));
     // "declared", never "proved"
     await expect(stats).toContainText('not a proof');

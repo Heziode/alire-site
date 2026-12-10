@@ -148,5 +148,8 @@ export function shikiCss(): string {
   rules.push('[data-theme="dark"] .shiki .sd-italic{font-style:italic}', '[data-theme="dark"] .shiki .sd-bold{font-weight:bold}', '[data-theme="dark"] .shiki .sd-underline{text-decoration:underline}');
   // the light block is white (contrast of the github-light palette, see CONTRAST_FIX); the dark block keeps the site's --code-bg
   rules.push('.prose-md pre.shiki{background:#fff}', '[data-theme="dark"] .prose-md pre.shiki{background:var(--code-bg)}');
+  // No JS = System: <html> has no data-theme, so the dark rules also apply under prefers-color-scheme: dark (assets/theme-init.js sets data-theme)
+  const dark = rules.filter((r) => r.startsWith('[data-theme="dark"] ')).map((r) => r.replace('[data-theme="dark"] ', ':root:not([data-theme]) '));
+  rules.push(`@media (prefers-color-scheme: dark){\n${dark.join('\n')}\n}`);
   return `${rules.join('\n')}\n`;
 }

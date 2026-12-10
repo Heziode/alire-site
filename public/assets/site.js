@@ -14,18 +14,40 @@
   window.addEventListener('scroll', fold, { passive: true });
   fold();
 
-  // ---- Theme toggle (light default; choice persisted) ----
-  function current() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
-  function paint(btn) { btn.setAttribute('aria-pressed', current() === 'dark' ? 'true' : 'false'); }
-  var toggles = document.querySelectorAll('[data-theme-toggle]');
-  toggles.forEach(function (btn) {
-    paint(btn);
-    btn.addEventListener('click', function () {
-      var next = current() === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      try { localStorage.setItem('alire-theme', next); } catch (e) { /* private mode: session-only */ }
-      toggles.forEach(paint);
+  // ---- Theme control: Light / Dark / System (default). assets/theme-init.js applied the stored choice before first paint ----
+  // The choice is persisted in localStorage 'alire-theme' ('light' | 'dark'; System removes the key). On System the theme in force follows
+  // prefers-color-scheme live, and a change made in another tab is picked up (storage event). The group is hidden without JS, where
+  // the site is on System by itself (CSS media query). Its accessible name states the state: "Theme: System (dark in use)".
+  var darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  var PREFS = ['light', 'dark', 'system'];
+  function pref() { var p = root.getAttribute('data-theme-pref'); return PREFS.indexOf(p) >= 0 ? p : 'system'; }
+  function apply(p) {
+    var dark = p === 'dark' || (p === 'system' && darkQuery && darkQuery.matches);
+    root.setAttribute('data-theme-pref', p);
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme-group]').forEach(function (g) {
+      g.setAttribute('aria-label', 'Theme: ' + p.charAt(0).toUpperCase() + p.slice(1) + (p === 'system' ? ' (' + (dark ? 'dark' : 'light') + ' in use)' : ''));
+      g.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-theme-choice') === p ? 'true' : 'false'); });
     });
+  }
+  function choose(p) {
+    try { if (p === 'system') localStorage.removeItem('alire-theme'); else localStorage.setItem('alire-theme', p); } catch (e) { /* private mode: session-only */ }
+    apply(p);
+  }
+  document.querySelectorAll('[data-theme-group]').forEach(function (g) {
+    g.hidden = false;
+    g.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-theme-choice')); }); });
+  });
+  apply(pref());
+  if (darkQuery) {
+    var follow = function () { if (pref() === 'system') apply('system'); };
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', follow); else if (darkQuery.addListener) darkQuery.addListener(follow);
+  }
+  window.addEventListener('storage', function (ev) {
+    if (ev.key !== 'alire-theme' && ev.key !== null) return;
+    var v = null;
+    try { v = localStorage.getItem('alire-theme'); } catch (e) { /* ignore */ }
+    apply(v === 'light' || v === 'dark' ? v : 'system');
   });
 
   // ---- Freshness (/status.html only, D-J45): "Built <rel>", "Index synced <rel>" + staleness banner ----
@@ -43,9 +65,11 @@
   function relText(ms) {
     if (ms < 0) return 'in the future';
     if (ms < 90000) return 'just now';
-    if (ms < HOUR) return Math.round(ms / 60000) + ' min ago';
-    if (ms < 2 * DAY) return Math.round(ms / HOUR) + ' h ago';
-    return Math.round(ms / DAY) + ' d ago';
+    // the long form, like every other relative date of the site (relPhrase below; UX audit T1)
+    function ago(n, unit) { return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago'; }
+    if (ms < HOUR) return ago(Math.round(ms / 60000), 'minute');
+    if (ms < 2 * DAY) return ago(Math.round(ms / HOUR), 'hour');
+    return ago(Math.round(ms / DAY), 'day');
   }
   var RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
   function stamp(v) { return typeof v === 'string' && RFC3339.test(v) && !isNaN(Date.parse(v)) ? Date.parse(v) : NaN; }
@@ -89,6 +113,12 @@
       var ms = instant(t.getAttribute('datetime'));
       if (isNaN(ms)) return;
       t.textContent = relPhrase(now - ms);
+      // The exact UTC day stays visible next to the relative phrase (owner decision 1; touch and keyboard users have no tooltip):
+      // "6 months ago (2026-06-08)". The <time> keeps its datetime and title; the day is a sibling, so it is not part of the <time> text.
+      var exact = document.createElement('span');
+      exact.className = 'exact-date text-muted-foreground';
+      exact.textContent = ' (' + new Date(ms).toISOString().slice(0, 10) + ')';
+      t.insertAdjacentElement('afterend', exact);
     });
   })();
   (function freshness() {

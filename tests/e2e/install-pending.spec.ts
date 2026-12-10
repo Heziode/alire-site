@@ -106,7 +106,7 @@ test('keyboard: Tab reaches the theme toggle and then a download link (install) 
       await page.keyboard.press('Tab');
       const info = await page.evaluate(() => {
         const e = document.activeElement as HTMLElement | null;
-        return { toggle: !!e?.hasAttribute('data-theme-toggle'), href: e?.getAttribute('href') ?? '' };
+        return { toggle: !!e?.hasAttribute('data-theme-choice'), href: e?.getAttribute('href') ?? '' };
       });
       seen.push(info.toggle ? 'toggle' : info.href);
       hit = probe(info.href);

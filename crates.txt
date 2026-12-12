@@ -132,6 +132,7 @@ bigints
 binary_trees
 bingada
 bit_sets
+bivouac_resample
 blake2b
 blake2s
 blake3
@@ -263,6 +264,7 @@ frostlake
 functional
 gade
 garlic
+gated_rrule
 geo_coords
 geo_mag
 geste
@@ -345,6 +347,7 @@ hp41cx_tools
 hungarian
 hybrid_app_ada
 hybrid_lib_ada
+iblt
 ieee_ethernet
 image_io
 image_random
@@ -390,6 +393,7 @@ lal_highlight
 lal_refactor
 langkit_support
 lea
+leap_grid
 learnadainy
 levenshtein_distance
 libadalang
@@ -502,6 +506,7 @@ lmdb_ada
 lml
 loadcpm
 loga
+lookahead_dither
 lsystem_editor
 ltp_305
 lvgl_ada
@@ -651,6 +656,7 @@ pla_util
 play_2048
 plplot
 png_embed
+polyline_settle
 portable_minimal_ada_rts
 postgresql
 powerjoular
@@ -692,6 +698,7 @@ redis
 rejuvenation
 remoteio
 resources
+retold_erasure
 rewriters
 ros2_foxy
 rp2040_hal
@@ -778,6 +785,7 @@ system_random
 tash
 task_coroutines
 tb6612_driver
+tempered_digest
 templates_parser
 termicap
 testlog

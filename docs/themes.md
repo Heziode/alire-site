@@ -5,7 +5,14 @@ variants the socle offers, and may fill three free zones. It never changes the c
 rendered by the socle (the shared code under `src/`), and a theme cannot remove it.
 
 Themes exist for the theme vote (ux-analysis `ARCHITECTURE-THEMES.md`, `CAHIER-DES-CHARGES.md`, "CDC" below). Production builds use
-the default theme `00-base`, which is the site exactly as it was before themes existed.
+the default theme `00-base`, which is the site exactly as it was before themes existed (plus the cards/table switch of the socle).
+
+Two kinds of theme build (owner decision 2026-12-14):
+
+- **Vote sub-sites are FULL builds**: `ALIRE_THEME=<id> npm run build`, every crate (about 12 000 files, one Cloudflare Pages
+  project per theme). No preview banner in this lot (lot B1).
+- **The demo mode (`ALIRE_DEMO=1`, 24 crates) is the fast dev loop** of theme coders and the build used for the vote screenshots.
+  It is not published for the vote.
 
 ## Commands
 
@@ -13,7 +20,9 @@ the default theme `00-base`, which is the site exactly as it was before themes e
 | --- | --- |
 | `npm run build` | Default theme `00-base` (production). |
 | `ALIRE_THEME=99-smoke npm run build` | The smoke theme (the test fixture of this mechanism). |
-| `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build` | A theme vote sub-site: demo mode, 24 crates rendered (see below). |
+| `ALIRE_THEME=<id> npm run build` | A theme vote sub-site: full build of that theme. |
+| `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build` | Dev loop and screenshots: demo mode, 24 crates rendered (see below). |
+| `npm run test:demo` | Demo gate (`scripts/check-demo.mjs`, part of `test:gates`): builds `99-smoke` in demo mode in a scratch clone; every local link resolves, nothing outside the demo set, banner on every page, cards/table switch and R18 event in a browser. `-- --dist <dir>` checks an existing demo build of `99-smoke`. |
 | `node tools/dist-diff.mjs <distA> <distB>` | Compares two builds, asset hashes normalised (see "Proving 00-base"). |
 
 | Variable | Effect |
@@ -121,14 +130,19 @@ Rules (CDC §0): real index data only, named in the theme README; never a health
 below the fold.
 
 `search.filters.free` gets its data from the socle: when that zone is filled, `/crates.html` dispatches on `document` an
-`alire:results` event, detail `{ query, names, count, view }`, once the list is adopted and again whenever the query, the filters,
-the sort or the view change (the last detail is also in `window.alireResults`). The zone's own `<script>` listens to it.
+`alire:results` event, detail `{ query, filters, sort, names, count, view }` (`filters` = the qualifier terms of the query: `#tag`,
+`-#tag`, `@login`, `is:`, `os:`, `target:`, `state:`, `depends:`), once the list is adopted and again whenever one of them changes,
+including a filter change that leaves the same rows (the last detail is also in `window.alireResults`). The zone's own `<script>`
+listens to it (`src/themes/99-smoke/zones/SearchFree.astro` is the example, checked by `npm run test:demo`).
 
 Links from a zone to a crate or a release go through `crateHref(base, name)` / `releaseHref(base, name, version)` of
 `src/lib/demo.ts`, followed by `{offDemo(name) && <DemoMark />}`: in demo mode they then point to the current site when the crate
 is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
 
-## Demo mode (vote sub-sites)
+## Demo mode (dev loop and screenshots)
+
+Not what the vote publishes (vote sub-sites are full builds, see the top of this page): a fast build for theme work and for the vote
+screenshots, whose output must still have no broken link (`npm run test:demo`).
 
 `ALIRE_DEMO=1` renders only the 24 crates of `data/demo-crates.toml` (frozen on `themes/base`; the build fails if a name is not a
 live crate):
@@ -140,11 +154,12 @@ live crate):
   lists, the search suggestions and rows built by the search island alike);
 - every page carries the banner of CDC G15: "Theme preview: only 24 sample crates are rendered in this theme. The full list is
   real; other crates open on the current Alire site. This is intentional.";
-- after the build, the per-crate JSON (`api/v1/crates/`, `api/v1/ci/`) and badges (`badges/`) outside the set are removed
-  (`src/integrations/theme-demo.mjs`).
+- after the build (`src/integrations/theme-demo.mjs`), the per-crate files outside the set are removed: JSON twins
+  (`api/v1/crates/`, `api/v1/ci/`), badges (`badges/`) and raw READMEs (`readme-md/`); the Atom feed (`feeds/releases.xml`) and
+  `api/v1/releases.json` keep every entry, but an entry of a crate outside the set links to the current site.
 
-Measured on 2026-12-14 (Apple Silicon Mac, full render, data step included): normal build about 50 s (7 128 pages, 12 006 files,
-232 MB); demo build about 25 s (1 492 pages, 2 177 files, 28 MB).
+Measured on 2026-12-14 (Apple Silicon Mac, full render, data step included): normal build about 40-55 s (7 128 pages, 12 008 files,
+232 MB); demo build about 25-35 s (1 492 pages, about 1 700 files).
 
 ## Proving 00-base
 

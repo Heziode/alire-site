@@ -11,6 +11,17 @@ import stats from '../generated/stats.json';
 import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../lib/demo';
 import { theme, heroComponent, slotComponent } from '../lib/theme';
 import { splitReleases } from '../lib/home-updates';
+import freshnessJson from '../generated/freshness.json';
+import ciMeta from '../generated/ci-meta.json';
+import type { Freshness } from '../lib/home-freshness';
+
+// B3-3: the data's freshness for the split hero's figures panel (components/home/HomeAside.astro): build time, index sync, CI copy.
+const freshness: Freshness = {
+  builtAt: freshnessJson.built_at,
+  indexSyncedAt: freshnessJson.index_synced_at ?? null,
+  ciSnapshotAt: ciMeta.snapshot_at ?? null,
+  ciSource: ciMeta.source as Freshness['ciSource'],
+};
 
 // Every figure below comes from src/generated/home.json (scripts/lib/home.mts): computed at build time from ONE index
 // commit, which the page prints. No figure is written by hand and none is undated (components/home/HomeStats.astro).
@@ -40,7 +51,7 @@ const Aside = slotComponent('HomeAside') ?? HomeAside;
       <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}crates.html`} {...demo} />
       <pre class={split ? 'mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm' : 'mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm'}><code class="prompt">alr init --bin my_project</code></pre>
     </div>
-    {split && <div class="min-w-0"><Aside home={home as HomeFacts} /></div>}
+    {split && <div class="min-w-0"><Aside home={home as HomeFacts} freshness={freshness} /></div>}
   </section>
 
   <HomeSections home={home as HomeFacts} sections={theme.layout.home.sections} columns={theme.layout.home.columns}

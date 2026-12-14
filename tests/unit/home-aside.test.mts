@@ -38,7 +38,7 @@ after(async () => {
   await server?.close();
 });
 
-const aside = async (facts: object) => container.renderToString((await server.ssrLoadModule(join(root, 'src/components/home/HomeAside.astro'))).default, { props: { home: facts } });
+const aside = async (facts: object, freshness?: object) => container.renderToString((await server.ssrLoadModule(join(root, 'src/components/home/HomeAside.astro'))).default, { props: { home: facts, ...(freshness ? { freshness } : {}) } });
 
 test('default figures panel: the five figures of the home facts, exact counts, the as-of line and the commit', async () => {
   const html = await aside(home);
@@ -57,4 +57,22 @@ test('default figures panel: the five figures of the home facts, exact counts, t
 test('default figures panel: the counts are exact (no compact form) above a thousand', async () => {
   const html = await aside({ ...home, crates: 123456 });
   assert.match(html, /<td[^>]*>123,456<\/td>/);
+});
+
+// B3-3: with the freshness of the data, a second table gives the index sync, the CI copy and the build, each with its status; the legend
+// lists only the statuses present. Without it (above), the panel has no such table.
+test('freshness (B3-3): three rows with their status, and a legend of the statuses present only', async () => {
+  const html = await aside(home, { builtAt: '2026-12-14T19:20:45Z', indexSyncedAt: '2026-12-06T17:51:59Z', ciSnapshotAt: null, ciSource: 'none' });
+  assert.match(html, /data-testid="home-aside-freshness"/);
+  assert.match(html, /data-status="synced"/);
+  assert.match(html, /data-status="no data"/);
+  assert.match(html, /data-status="built"/);
+  assert.doesNotMatch(html, /data-status="copied"/);
+  assert.doesNotMatch(html, /data-status="kept copy"/);
+  assert.match(html, /no CI results/);
+});
+
+test('freshness (B3-3): the panel has no freshness table when the data is not given', async () => {
+  const html = await aside(home);
+  assert.doesNotMatch(html, /home-aside-freshness/);
 });

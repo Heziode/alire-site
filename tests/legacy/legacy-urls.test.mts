@@ -274,7 +274,8 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
 
 test('crate list without JS: crates.html holds EVERY crate once, A-Z, no pagination; old crates/page-N.html are redirect stubs', async () => {
   const total = Math.ceil(names.length / 50);
-  const items = (html: string) => [...html.matchAll(/<li data-name="[a-z0-9_]+">\s*<div>\s*<a class="crate-name" href="(?:\.\/|\.\.\/)crates\/([a-z0-9_]+)\.html"/g)].map((m) => m[1]!);
+  // rows carry role="row" (R9, B1b-1): the first cell is the name cell
+  const items = (html: string) => [...html.matchAll(/<li role="row" data-name="[a-z0-9_]+">\s*<div role="cell">\s*<a class="crate-name" href="(?:\.\/|\.\.\/)crates\/([a-z0-9_]+)\.html"/g)].map((m) => m[1]!);
   const list = readFileSync(join(dist, 'crates.html'), 'utf8');
   const seen = items(list);
   assert.deepEqual(seen, [...names].sort(), 'every crate exactly once, A-Z');

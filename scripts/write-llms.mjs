@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crateMarkdown, llmsTxt } from './lib/llms.mjs';
+import { pinnedBases } from './lib/readme.mts';
 import { readDemoSet } from './lib/demo-set.mjs';
 import { demoEnabled } from './lib/theme-env.mjs';
 
@@ -24,7 +25,9 @@ export function writeLlms(dist, generatedDir, keep = null) {
     const commit = c.versions?.[0]?.origin?.commit;
     const raw = commit ? join(dist, 'readme-md', c.name, `${commit}.md`) : null;
     const readme = raw && existsSync(raw) ? readFileSync(raw, 'utf8') : null;
-    writeFileSync(join(dist, 'crates', `${c.name}.md`), crateMarkdown(c, { readme, asOf: home.as_of }));
+    // B1b-2: the README's relative links resolve against the release's own forge commit (the same pinned bases as the HTML page)
+    const pinned = pinnedBases(c.versions?.[0]?.origin);
+    writeFileSync(join(dist, 'crates', `${c.name}.md`), crateMarkdown(c, { readme, asOf: home.as_of, pinned }));
   }
   writeFileSync(join(dist, 'llms.txt'), llmsTxt(crates, { asOf: home.as_of }));
   return crates.map((c) => c.name);

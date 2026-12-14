@@ -24,7 +24,7 @@ test('the first release is the earliest one, whatever the input order', () => {
   assert.deepEqual(updates.map((c) => c.version), ['2.0.0']);
 });
 
-test('pre-releases, unavailable releases and releases without a valid date are left out', () => {
+test('display filters apply after the first release is known: unavailable and undated releases are never listed', () => {
   const { newCrates, updates } = splitReleases([
     r('alpha', '1.0.0-rc1', '2026-01-01', { prerelease: true }),
     r('alpha', '1.0.0', '2026-01-05'),
@@ -32,8 +32,29 @@ test('pre-releases, unavailable releases and releases without a valid date are l
     r('beta', '0.1.0', null),
     r('beta', '0.1.1', 'not a date'),
   ]);
-  assert.deepEqual(newCrates, [{ name: 'alpha', version: '1.0.0', date: '2026-01-05' }]);
-  assert.deepEqual(updates, []);
+  // alpha's first release is the prerelease: alpha is not new, its stable 1.0.0 is an update (B1b-3)
+  assert.deepEqual(newCrates, []);
+  assert.deepEqual(updates, [{ name: 'alpha', version: '1.0.0', date: '2026-01-05' }]);
+});
+
+test('B1b-3: an undated release in the history means the crate existed before its dated releases: no new crate, its releases are updates', () => {
+  const { newCrates, updates } = splitReleases([
+    r('alpha', '1.0.0', null),
+    r('alpha', '1.1.0', '2026-03-01'),
+    r('beta', '0.1.0', '2026-02-01'),
+  ]);
+  assert.deepEqual(newCrates, [{ name: 'beta', version: '0.1.0', date: '2026-02-01' }]);
+  assert.deepEqual(updates, [{ name: 'alpha', version: '1.1.0', date: '2026-03-01' }]);
+});
+
+test('B1b-3: a prerelease-first history: the prerelease is the first release, the stable one is an update', () => {
+  const { newCrates, updates } = splitReleases([
+    r('gamma', '2.0.0-beta1', '2026-04-01', { prerelease: true }),
+    r('gamma', '2.0.0', '2026-04-20'),
+    r('gamma', '2.0.1', '2026-05-01'),
+  ]);
+  assert.deepEqual(newCrates, []);
+  assert.deepEqual(updates.map((u) => u.version), ['2.0.1', '2.0.0']);
 });
 
 test('each list is capped to the limit, newest first', () => {

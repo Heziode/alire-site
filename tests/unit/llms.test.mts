@@ -1,7 +1,8 @@
 // CDC G14 (MAJ 2026-12-14): llms.txt and the per-crate Markdown twin (scripts/lib/llms.mjs), pure builders on fixture records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crateMarkdown, installCommands, llmsTxt } from '../../scripts/lib/llms.mjs';
+import { absolutizeReadme, crateMarkdown, installCommands, llmsTxt, mdText } from '../../scripts/lib/llms.mjs';
+import { pinnedBases } from '../../scripts/lib/readme.mts';
 
 const lib = {
   name: 'sparknacl',
@@ -46,6 +47,39 @@ test('a crate without a published README says so, and a missing facts list leave
   assert.ok(md.includes('No README copy is published for this release.'));
   assert.ok(!md.includes('- Released'));
   assert.ok(!md.includes('- Tags'));
+});
+
+test('B1b-4: a description is one line of inert Markdown: brackets, emphasis, code, newlines and HTML-like text are escaped', () => {
+  assert.equal(mdText('Use [x] *now*\r\nthen `code` & <b>R&amp;D</b>'), 'Use \\[x\\] \\*now\\* then \\`code\\` & \\<b\\>R\\&amp;D\\</b\\>');
+  assert.equal(mdText('# heading\n- item'), '\\# heading - item');
+  const md = crateMarkdown({ ...lib, description: 'a *b*\n\n# not a heading' }, {});
+  assert.ok(md.includes('\na \\*b\\* # not a heading\n'), md);
+  const txt = llmsTxt([{ name: 'x', description: 'two\nlines [link](u)' }]);
+  assert.ok(txt.includes('- [x](crates/x.md): two lines \\[link\\](u)\n'), txt);
+});
+
+test('B1b-2: relative links and images of the README resolve against the pinned commit; unsafe or outside references keep only the text', () => {
+  const pinned = pinnedBases({ kind: 'git', repository: 'https://github.com/o/r', commit: 'a'.repeat(40) });
+  assert.ok(pinned && pinned.base.startsWith('https://github.com/o/r/'), JSON.stringify(pinned));
+  const readme = [
+    '[guide](docs/guide.md)',
+    '![logo](img/logo.png)',
+    '[up](../../secret)',
+    '[abs](https://example.org/x)',
+    '[js](javascript:void)',
+    '<img src="pic/a.png" alt="a">',
+    '[ref]: notes.md',
+  ].join('\n');
+  const out = absolutizeReadme(readme, pinned);
+  assert.ok(out.includes(`[guide](${pinned.base}docs/guide.md)`), out);
+  assert.ok(out.includes(`![logo](${pinned.imageBase}img/logo.png)`), out);
+  assert.ok(out.includes('\nup\n'), out);
+  assert.ok(out.includes('[abs](https://example.org/x)'), out);
+  assert.ok(out.includes('\njs\n'), out);
+  assert.ok(out.includes(`<img src="${pinned.imageBase}pic/a.png" alt="a">`), out);
+  assert.ok(out.includes(`[ref]: ${pinned.base}notes.md`), out);
+  // no forge origin: relative links and images have nowhere to point, only their text stays
+  assert.equal(absolutizeReadme('[guide](docs/guide.md) and ![logo](img/logo.png)', null), 'guide and logo');
 });
 
 test('llms.txt lists the crates of the build, each with its Markdown twin, in the given order', () => {

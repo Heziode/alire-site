@@ -30,13 +30,17 @@ const view = theme.layout.searchDefault;
       <div class="crate-table-head" role="row"><span role="columnheader">Crate</span><span role="columnheader">Version</span><span role="columnheader">Description, tags and maintainers</span></div>
     </div>
   <ul class="crate-rows" role="rowgroup" data-testid="results">
+    {/* Exactly three cells per row, in the header's order (B1b-1): empty fields keep their cell. */}
     {crates.map((c) => (
       <li role="row" data-name={c.name}>
-        <div role="cell"><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a> <span>{c.version}</span></div>
-        {c.description && <p role="cell" data-user-content>{c.description}</p>}
-        {(c.tags.length > 0 || c.logins.length > 0) && (
-          <div class="chips" role="cell">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>
-        )}
+        <div role="cell"><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a></div>
+        <div role="cell">{c.version}</div>
+        <div role="cell">
+          {c.description && <p data-user-content>{c.description}</p>}
+          {(c.tags.length > 0 || c.logins.length > 0) && (
+            <div class="chips">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>
+          )}
+        </div>
       </li>
     ))}
   </ul>

@@ -9,7 +9,7 @@ const { name, toolchain, providedTo, hasReleases } = Astro.props;
 const n = providedTo.length;
 ---
 <section aria-labelledby="toolchain" class="mb-8" data-variant-section="toolchain">
-  <h2 id="toolchain" class="mb-2 text-xl font-bold">Toolchain</h2>
+  <h2 id="toolchain" class="mb-2 text-xl subheading-weight">Toolchain</h2>
   <p class="mb-3"><strong>TOOLCHAIN:</strong> provided to <strong data-provided-to>{n}</strong> {n === 1 ? 'crate' : 'crates'}, counting the latest releases that depend on {name}{toolchain.provides.length ? <> or on what it provides ({toolchain.provides.map((p, i) => <>{i > 0 && ', '}<code><Parts text={p} /></code></>)})</> : null}.</p>
   <dl class="card-frame mb-3 grid gap-x-6 gap-y-2 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-[max-content_1fr]">
     {toolchain.targets.length > 0 && <><dt class="text-muted-foreground">Targets</dt><dd class="font-mono"><Parts text={toolchain.targets.join(', ')} /></dd></>}

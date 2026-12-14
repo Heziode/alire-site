@@ -20,7 +20,7 @@ const tocLabel = page ? 'Contents of this page' : 'Documentation contents';
 ---
 <Base root={r} title={`${title} — Alire documentation`} description={page ? `Alire documentation: ${page.title}` : 'The Alire user documentation.'} wide>
   {page && <p class="mb-2 text-sm"><a class="underline" href={`${r}docs/`}>All documentation</a></p>}
-  {(!page || !page.has_h1) && <h1 class="mb-2 text-3xl font-extrabold tracking-tight">{title}</h1>}
+  {(!page || !page.has_h1) && <h1 class="mb-2 text-3xl heading-weight heading-tracking">{title}</h1>}
   {!page && (
     <p class="mb-6 text-sm text-muted-foreground">
       Maintained in the <ExternalLink class="underline" href="https://github.com/alire-project/alire/tree/master/doc">Alire GitHub repository</ExternalLink>{' '}

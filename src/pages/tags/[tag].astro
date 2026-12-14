@@ -25,7 +25,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
 ---
 <Base title={`Crates tagged #${group.slug} — Alire`} description={`${count} in the Alire index tagged #${group.slug}.`} wide>
   <p class="mb-2 text-sm"><a class={link} href={`${r}tags.html`}>All tags</a></p>
-  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Crates tagged <span class="font-mono">#{group.slug}</span></h1>
+  <h1 class="mb-2 text-3xl heading-weight heading-tracking">Crates tagged <span class="font-mono">#{group.slug}</span></h1>
   <p class="mb-6 text-muted-foreground" data-testid="tag-count">{count} · <a class={link} href={refineHref(r, group.slug)}>Refine this search</a></p>
   <ul class="divide-border divide-y" data-testid="tag-crates">
     {group.crates.map((c) => (

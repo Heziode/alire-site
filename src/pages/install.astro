@@ -17,7 +17,7 @@ const mb = (n: number | null) => (n === null ? '' : `${(n / 1048576).toFixed(1)}
 const [latest, ...older] = data.releases;
 ---
 <Base title="Install Alire — alr downloads" description="Download the latest stable release of alr, the Alire command-line tool.">
-  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Install Alire</h1>
+  <h1 class="mb-2 text-3xl heading-weight heading-tracking">Install Alire</h1>
   {data.status === 'unavailable' || !latest ? (
     <p data-testid="install-unavailable">The list of alr releases is unavailable. Checked {data.as_of ? <Time iso={data.as_of} text={data.as_of} /> : <span>(time unknown)</span>}. Download alr from the <ExternalLink class={link} href="https://github.com/alire-project/alire/releases">releases page on GitHub <span aria-hidden="true">↗</span></ExternalLink>.</p>
   ) : (
@@ -26,7 +26,7 @@ const [latest, ...older] = data.releases;
       <p class="mb-6">Latest stable release: <strong>alr {latest.version}</strong>, published <Time iso={latest.published_at} />.</p>
       {[latest, ...older].map((rel, i) => (
         <section class="mb-8" aria-labelledby={`rel-${i}`}>
-          <h2 id={`rel-${i}`} class="mb-2 text-xl font-bold">alr {rel.version}{i === 0 ? ' (latest)' : ''}</h2>
+          <h2 id={`rel-${i}`} class="mb-2 text-xl subheading-weight">alr {rel.version}{i === 0 ? ' (latest)' : ''}</h2>
           {i > 0 && <p class="mb-2 text-sm text-muted-foreground">Published <Time iso={rel.published_at} /></p>}
           <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label={`Downloads for alr ${rel.version}`}>
             <table class="w-full text-left text-sm">
@@ -56,7 +56,7 @@ const [latest, ...older] = data.releases;
       ))}
     </Fragment>
   )}
-  <h2 class="mb-2 mt-8 text-xl font-bold">First steps</h2>
+  <h2 class="mb-2 mt-8 text-xl subheading-weight">First steps</h2>
   <p class="mb-2">Unpack the archive, put <code class="font-mono">alr</code> on your <code class="font-mono">PATH</code>, then:</p>
   <pre class="rounded-md border border-border bg-code px-4 py-2 text-sm"><code class="prompt">alr --version</code></pre>
   <pre class="mt-2 rounded-md border border-border bg-code px-4 py-2 text-sm"><code class="prompt">alr search --crates</code></pre>

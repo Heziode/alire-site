@@ -38,11 +38,11 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
 <Base title="Status — Alire" description="How fresh the data on this site is: index, pending submissions, alr releases and crate-CI results." wide>
   <!-- Freshness banner: shown by assets/site.js (from the built time below) only when the build is >= 36 h (amber) / 7 d (red) old. No JS: hidden. -->
   <div id="freshness-banner" class="freshness-banner mb-6" role="status" hidden></div>
-  <h1 class="mb-2 text-3xl font-extrabold tracking-tight">Site status</h1>
+  <h1 class="mb-2 text-3xl heading-weight heading-tracking">Site status</h1>
   <p class="mb-6">How current the data on this site is. When this site was built and when the index was last synced are below and in <a class={link} href={`${r}api/v1/meta.json`}>meta.json</a>.</p>
 
   <section data-freshness aria-labelledby="st-build" class="mb-8">
-    <h2 id="st-build" class="mb-2 text-xl font-bold">This build</h2>
+    <h2 id="st-build" class="mb-2 text-xl subheading-weight">This build</h2>
     <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
       <dt class="font-semibold">Built</dt>
       <dd><time datetime={builtAt} data-volatile="built">{builtAt}</time></dd>
@@ -52,7 +52,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
   </section>
 
   <section aria-labelledby="st-index" class="mb-8">
-    <h2 id="st-index" class="mb-2 text-xl font-bold">Index</h2>
+    <h2 id="st-index" class="mb-2 text-xl subheading-weight">Index</h2>
     <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
       <dt class="font-semibold">Branch</dt>
       <dd>{index.index_branch}</dd>
@@ -66,7 +66,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
   </section>
 
   <section aria-labelledby="st-sources" class="mb-8">
-    <h2 id="st-sources" class="mb-2 text-xl font-bold">Data sources</h2>
+    <h2 id="st-sources" class="mb-2 text-xl subheading-weight">Data sources</h2>
     <p class="mb-2 text-sm">Age is how old the data was when this build fetched it. A source marked unavailable or last good keeps its own date; nothing here is the date of the build.</p>
     <div class="relative overflow-x-auto">
       <table class="w-full text-left text-sm">
@@ -95,7 +95,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
   </section>
 
   <section aria-labelledby="st-degraded" class="mb-8">
-    <h2 id="st-degraded" class="mb-2 text-xl font-bold">Degraded features</h2>
+    <h2 id="st-degraded" class="mb-2 text-xl subheading-weight">Degraded features</h2>
     {degraded.length === 0
       ? <p class="text-sm" data-testid="status-no-degraded">None: every feature used fresh data in the last build.</p>
       : (
@@ -106,7 +106,7 @@ const degraded = (degradedFile as { degraded: { feature: string; reason: string;
   </section>
 
   <section aria-labelledby="st-ops" class="mb-8">
-    <h2 id="st-ops" class="mb-2 text-xl font-bold">Operations</h2>
+    <h2 id="st-ops" class="mb-2 text-xl subheading-weight">Operations</h2>
     <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
       <dt class="font-semibold">Median age of open alerts</dt>
       <dd data-testid="status-alerts">Not available. Alerts are issues in the site's own repository; the build job has read access to the repository contents only and does not read its issues.</dd>

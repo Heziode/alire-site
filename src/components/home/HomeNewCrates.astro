@@ -13,7 +13,7 @@ const r = rootPrefix(Astro.url.pathname);
 const crateHref = (n: string) => demoCrateHref(r, n);
 ---
 <section aria-labelledby="recent">
-  <h2 id="recent" class="mb-3 text-lg font-bold">{isNew ? 'New crates' : 'Recently updated'}</h2>
+  <h2 id="recent" class="mb-3 text-lg subheading-weight">{isNew ? 'New crates' : 'Recently updated'}</h2>
   {recent.length === 0 ? (
     <p data-testid="home-recent-empty">No release with a known date yet.</p>
   ) : (

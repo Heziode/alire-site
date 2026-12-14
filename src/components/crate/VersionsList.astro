@@ -14,7 +14,7 @@ const LINK = 'link';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
 ---
 <section aria-labelledby={headingId} id={sectionId} data-registry="versions">
-  <h2 id={headingId} class="mb-3 text-xl font-bold">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
+  <h2 id={headingId} class="mb-3 text-xl subheading-weight">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
   {c.versions.length === 0 ? <p class="text-muted-foreground">{c.name} has no release in the index: Alire only detects an installation that is already on your system.</p> : (
     <Table.Root class="text-sm">
       <Table.Caption class="sr-only">Releases of {c.name}, newest first</Table.Caption>

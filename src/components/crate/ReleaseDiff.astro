@@ -11,7 +11,7 @@ const d = diff;
 const deps = d?.dependencies;
 ---
 <section aria-labelledby="changes" class="mb-8" data-section="changes">
-  <h2 id="changes" class="mb-2 text-lg font-bold">Changes since {prev ?? 'the previous release'}</h2>
+  <h2 id="changes" class="mb-2 text-lg subheading-weight">Changes since {prev ?? 'the previous release'}</h2>
   {prev !== null && <p class="mb-3 text-sm text-muted-foreground">Compared with {prev}, the previous version of this crate in the index when this site was built. A release published later does not change this comparison, but a release added in between would.</p>}
   {d === null || prev === null ? (
     <p class="text-muted-foreground" data-diff="first">This is the first release of the crate in the index: there is no earlier release to compare with.</p>

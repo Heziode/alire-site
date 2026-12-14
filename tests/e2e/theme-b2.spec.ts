@@ -68,7 +68,7 @@ test.describe('crate page: facts on top (B2-4)', () => {
 test.describe('header wordmark (B2-5)', () => {
   test('the visual is the theme\'s; the home link and its accessible name stay the socle\'s', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
-    const link = page.getByRole('link', { name: 'Alire home' });
+    const link = page.getByRole('link', { name: 'Alire home', exact: true });
     await expect(link).toHaveCount(1);
     await expect(link.locator('[data-theme-wordmark]')).toHaveCount(1);
   });
@@ -93,9 +93,15 @@ test.describe('tokens reach the socle (B2-1)', () => {
     });
     expect(tile.border).toBe('2px');
     expect(tile.shadow).toContain('4px 4px');
-    const h1 = await page.getByRole('heading', { level: 1 }).evaluate((e) => getComputedStyle(e).fontFamily);
-    expect(h1).toContain('Doto');
+    const h1 = await page.getByRole('heading', { level: 1 }).evaluate((e) => {
+      const cs = getComputedStyle(e);
+      return { family: cs.fontFamily, weight: cs.fontWeight };
+    });
+    expect(h1.family).toContain('Doto');
+    expect(h1.weight).toBe('900'); // --heading-weight of 99-smoke (00-base: 800)
     const h2 = await page.getByRole('heading', { level: 2 }).first().evaluate((e) => getComputedStyle(e).fontFamily);
     expect(h2).toContain('Doto');
+    // --subheading-weight (99-smoke: 500, 00-base: 700): an h2 that was font-bold takes it
+    expect(await page.locator('#smoke-aside-h').evaluate((e) => getComputedStyle(e).fontWeight)).toBe('500');
   });
 });

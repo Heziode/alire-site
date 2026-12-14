@@ -18,6 +18,9 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: "Doto", ui-monospace, monospace;
   --font-heading: var(--font-display);
+  --heading-weight: 900;
+  --heading-tracking: 0.02em;
+  --subheading-weight: 500;
   --measure: 68ch;
 }
 

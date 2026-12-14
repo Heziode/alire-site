@@ -14,7 +14,7 @@ const crateHref = (n: string) => demoCrateHref(r, n);
 ---
 {home.collections.length > 0 && (
   <section aria-labelledby="collections" data-testid="home-collections">
-    <h2 id="collections" class="mb-3 text-lg font-bold">Collections</h2>
+    <h2 id="collections" class="mb-3 text-lg subheading-weight">Collections</h2>
     <div class="grid gap-5">
       {home.collections.map((c) => (
         <section aria-labelledby={`collection-${c.id}`} data-collection={c.id}>

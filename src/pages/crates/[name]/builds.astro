@@ -22,7 +22,7 @@ const crateCiFile = Boolean(ctx.ci.crates[c.name]);
       jsonHref={crateCiFile ? `${r}api/v1/ci/${encodeURIComponent(c.name)}.json` : `${r}api/v1/ci.json`} />
   ) : (
     <section aria-labelledby="ci" data-registry="builds">
-      <h2 id="ci" class="mb-2 text-lg font-bold">Crate-CI results</h2>
+      <h2 id="ci" class="mb-2 text-lg subheading-weight">Crate-CI results</h2>
       <p class="text-muted-foreground">{c.name} has no release in the index, so there is no build matrix to show.</p>
     </section>
   )}

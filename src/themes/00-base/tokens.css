@@ -20,6 +20,9 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: var(--font-sans);
   --font-heading: var(--font-sans);
+  --heading-weight: 800; /* the h1 of the home and the crate pages (was font-extrabold) */
+  --heading-tracking: -0.025em; /* the same h1 (was tracking-tight) */
+  --subheading-weight: 700; /* the h2 that were font-bold (the h2 with font-semibold keep theirs) */
   --measure: 75ch;
 }
 

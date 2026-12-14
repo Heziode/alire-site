@@ -11,7 +11,7 @@ interface Props { updates: DatedRelease[]; asOf: string; base: string }
 const { updates, asOf, base } = Astro.props;
 ---
 <section aria-labelledby="latest-updates" class="my-8" data-testid="home-updates">
-  <h2 id="latest-updates" class="mb-3 text-lg font-bold">Latest updates</h2>
+  <h2 id="latest-updates" class="mb-3 text-lg subheading-weight">Latest updates</h2>
   {updates.length === 0 ? (
     <p data-testid="home-updates-empty">No update with a known date yet.</p>
   ) : (

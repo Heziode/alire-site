@@ -15,7 +15,7 @@ const condText = (x?: { on: string; is: string }[]) => (x && x.length ? x.map((y
 const PROVIDERS_SHOWN = 6;
 ---
 <section aria-labelledby="deps-h" id={sectionId} data-registry="dependencies">
-  <h2 id="deps-h" class="mb-3 text-xl font-bold">Dependencies <span class="font-normal text-muted-foreground">({c.dependencies.length})</span></h2>
+  <h2 id="deps-h" class="mb-3 text-xl subheading-weight">Dependencies <span class="font-normal text-muted-foreground">({c.dependencies.length})</span></h2>
   {c.versions.length > 0 && <p class="mb-3 text-sm text-muted-foreground">Of the latest release, {c.versions[0].version}. Each release page lists its own.</p>}
   {c.dependencies.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
     <ul class="divide-y divide-border border-y border-border">

@@ -208,7 +208,7 @@ Since lot B2, `layout.home` and `layout.crate` are objects and `search` is a req
 | Home blocks | `layout.home.sections` | ordered list of block ids; a block not in the list is not rendered. Ids: `stats`, `facets`, `newCrates`, `collections`, `latestUpdates` (also needs `optional.latestUpdates`), `free` (zone `home.free`), `mostUsedTags`, `mostUsedCrates`. **00-base**: `stats`, `facets`, `newCrates`, `collections`, `latestUpdates`, `free` |
 | Columns of list blocks | `layout.home.columns` | `1`, `2` or `3` from md. Consecutive list blocks (`newCrates`, `collections`, `mostUsedTags`, `mostUsedCrates`) share one grid. **00-base**: `2` |
 | Crate facts | `layout.crate.facts` | **`right`** (aside, from lg) · `top` (install block right under the title, facts as a band above the README; the DOM follows the reading order) |
-| Wordmark | file `zones/Wordmark.astro` | replaces the header visual; budget 10 KB (checked by `astro.config.mjs`). The home link and its accessible name "Alire home" stay the socle's |
+| Wordmark | file `zones/Wordmark.astro` | replaces the header visual. **Contract: inline markup only** (SVG text and shapes): no frontmatter `import`, no `src`/`href`/`srcset`/`data` attribute, no `url()`, no `@import`, no external URL, no image, script, link or event handler, so the component references no file. Budget 10 KB on its source. Checked by `astro.config.mjs` through `wordmarkErrors` (`src/lib/theme-schema.ts`), which lists each problem. The home link and its accessible name "Alire home" (exact) stay the socle's |
 | Card meta | `search.cardMeta` | **`[]`** · `['dependents']`: a `data-meta="dependents"` span with the direct dependents of each crate, on each card or row of `/crates.html` (the same count as the Dependents tab). A theme may style it in `tokens.css` (`[data-meta="dependents"]::before`) |
 
 The data the blocks read is `src/generated/home.json`: `most_used_tags` (tags on the most crates) and `most_used_crates` (direct
@@ -223,8 +223,12 @@ Tokens the socle consumes since lot B2 (declared with their 00-base values in `0
 - `--font-heading`: the font of h1 to h3. Without it (a theme that does not declare it) the headings take `--font-display`, the h1 font
   of before.
 
-Not done in lot B2: `--heading-weight` and `--heading-tracking`. The socle's heading classes (`font-extrabold`, `tracking-tight`) take
-precedence over a base-layer rule, so a theme could not set them without changing those classes.
+- `--heading-weight` (00-base: `800`) and `--heading-tracking` (00-base: `-0.025em`): the weight and letter spacing of the socle's h1 (the
+  home title, the crate title, the other page titles). They replace the classes `font-extrabold tracking-tight`, through the utilities
+  `heading-weight` and `heading-tracking` (`src/styles/global.css`); a utility rather than a base rule, so an h1 that never had these
+  classes keeps the weight it inherits.
+- `--subheading-weight` (00-base: `700`): the weight of the socle's h2 that were `font-bold` (utility `subheading-weight`). The h2 and h3
+  that are `font-semibold` keep Tailwind's class: they are not tokenised. The rendered weight of a theme that declares no token is 700.
 
 Rules: a component can be replaced only where the table above says so; a free zone stays one of the four `zones` keys; the mandatory
 elements (header, search, install block, facts, licence, footer) have no key. The `99-smoke` theme sets every hook, and

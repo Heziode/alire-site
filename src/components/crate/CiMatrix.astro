@@ -14,7 +14,7 @@ const summary = usable ? summarize(cells, snapshotAt) : null;
 const day = (iso: string) => iso.slice(0, 10);
 ---
 <section aria-labelledby={headingId} class="mb-8" data-ci data-ci-state={recent > 0 ? 'recent' : cells.length > 0 && usable ? 'stale' : 'none'}>
-  <h2 id={headingId} class="mb-2 text-lg font-bold">Crate-CI results</h2>
+  <h2 id={headingId} class="mb-2 text-lg subheading-weight">Crate-CI results</h2>
   {recent === 0 && <p class="mb-2" data-ci-empty>No recent CI data for {crate} {version}.{noRecentDetail(summary, 'below')}</p>}
   {summary && recent > 0 && <p class="mb-2" data-ci-summary>{summaryText(summary)}.</p>}
   <p class="mb-2 text-sm text-muted-foreground" data-ci-mention>{CI_MENTION} {usable ? <>Snapshot of <Time iso={snapshotAt} text={humanUtc(snapshotAt)} />. </> : ''}{CI_CAVEAT} <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={jsonHref} data-ci-json>{cells.length > 0 ? 'CI results JSON' : 'CI summary JSON'}</a></p>

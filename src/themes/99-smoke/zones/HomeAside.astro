@@ -6,7 +6,7 @@ interface Props { home: HomeFacts }
 const { home } = Astro.props;
 ---
 <section aria-labelledby="smoke-aside-h" class="min-w-0 border-2 border-foreground p-4" data-testid="smoke-aside">
-  <h2 id="smoke-aside-h" class="text-lg font-bold">Smoke figures</h2>
+  <h2 id="smoke-aside-h" class="text-lg subheading-weight">Smoke figures</h2>
   <p class="font-mono text-2xl">{home.crates} crates · {home.releases} releases</p>
   <p class="text-sm">As of {home.as_of} (index commit {home.index_commit.slice(0, 7)}).</p>
 </section>

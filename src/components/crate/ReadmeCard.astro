@@ -34,7 +34,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
 ---
 {view === 'none' ? (
   <section aria-labelledby="readme" class="mb-8" data-author-content="none">
-    <h2 id="readme" class="mb-2 text-xl font-bold">About</h2>
+    <h2 id="readme" class="mb-2 text-xl subheading-weight">About</h2>
     <p data-no-description>No description available: this crate has neither a long description nor a README.</p>
     <ul class="mt-3 grid min-w-0 gap-1 text-sm [overflow-wrap:anywhere]">
       {repoText && <li>Repository: {repoHref
@@ -50,7 +50,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
   <section aria-labelledby="readme" class="mb-8" data-author-content={view}>
     <Card class="gap-0 py-0 overflow-visible" data-readme={view === 'readme' ? '' : undefined} data-readme-kind={entry?.kind} data-readme-commit={entry?.commit}>
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 sm:px-6 rounded-t-xl" data-provenance>
-          <h2 id="readme" class="text-xl font-bold">{name}</h2>
+          <h2 id="readme" class="text-xl subheading-weight">{name}</h2>
           {view === 'readme' && entry ? (
             <p class="text-sm text-muted-foreground" data-readme-frame>README from {prov
               ? <><ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-provenance-tree href={prov.tree}>{prov.label}</ExternalLink> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code>{prov.blob && <> (<ExternalLink ugc class={LINK} data-provenance-file href={prov.blob}>{entry.file}</ExternalLink>)</>}</>

@@ -75,7 +75,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
       )}
       <header class="mb-6">
         <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: rel.crate, href: crateHref(rel.crate) }, { label: rel.version }]} />
-        <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl font-extrabold tracking-tight">
+        <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl heading-weight heading-tracking">
           <span class="min-w-0 [overflow-wrap:anywhere]">{rel.crate}</span>
           <span class="font-mono text-lg font-semibold text-foreground">{rel.version}</span>
           {rel.prerelease && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-prerelease>pre-release</span>}
@@ -92,7 +92,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
       </nav>
 
       <section aria-labelledby="get" class="mb-8">
-        <h2 id="get" class="mb-2 text-lg font-bold">Get this release</h2>
+        <h2 id="get" class="mb-2 text-lg subheading-weight">Get this release</h2>
         <div data-install class="flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3">
           <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">alr get {rel.crate}={rel.version}</code>
           <Button type="button" hidden variant="outline" size="sm" data-copy={`alr get ${rel.crate}=${rel.version}`}>Copy<span class="sr-only"> “alr get {rel.crate}={rel.version}”</span></Button>
@@ -103,7 +103,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
 
       {origin && (
         <section aria-labelledby="source" class="mb-8">
-          <h2 id="source" class="mb-2 text-lg font-bold">Source (pinned)</h2>
+          <h2 id="source" class="mb-2 text-lg subheading-weight">Source (pinned)</h2>
           <p>
             {origin.kind === 'git' && origin.commit
               ? <>Git commit <code class="font-mono"><Parts text={origin.commit.slice(0, 12)} /></code></>
@@ -118,7 +118,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
       )}
 
       <section aria-labelledby="deps" class="mb-8">
-        <h2 id="deps" class="mb-2 text-lg font-bold">Dependencies <span class="font-normal text-muted-foreground">({rel.dependencies.length})</span></h2>
+        <h2 id="deps" class="mb-2 text-lg subheading-weight">Dependencies <span class="font-normal text-muted-foreground">({rel.dependencies.length})</span></h2>
         {rel.dependencies.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
           <ul class="grid gap-1 sm:grid-cols-2">
             {rel.dependencies.map((d: any) => (

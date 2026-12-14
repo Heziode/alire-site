@@ -12,7 +12,7 @@ const search = (s: string) => searchHref(r, s);
 const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows', freebsd: 'FreeBSD', openbsd: 'OpenBSD' };
 ---
 <section aria-labelledby="facets" class="my-8">
-  <h2 id="facets" class="mb-3 text-lg font-bold">Search by facet</h2>
+  <h2 id="facets" class="mb-3 text-lg subheading-weight">Search by facet</h2>
   <ul class="flex flex-wrap gap-2" data-testid="home-facets">
     <li><a class="tag-chip pill pill-link bg-code" href={search('#spark')}>#spark <span>{fmt(home.spark)}</span></a></li>
     <li><a class="tag-chip pill pill-link bg-code" href={search('is:embedded')}>Embedded <span>{fmt(home.embedded)}</span></a></li>

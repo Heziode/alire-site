@@ -11,7 +11,7 @@ const r = rootPrefix(Astro.url.pathname);
 ---
 {home.most_used_tags.length > 0 && (
   <section aria-labelledby="most-used-tags" data-testid="home-most-tags">
-    <h2 id="most-used-tags" class="mb-3 text-lg font-bold">Most used tags</h2>
+    <h2 id="most-used-tags" class="mb-3 text-lg subheading-weight">Most used tags</h2>
     <ul class="flex flex-wrap gap-2">
       {home.most_used_tags.map((t) => (
         <li><a class="tag-chip pill pill-link bg-code" href={searchHref(r, `#${t.tag}`)}>#{t.tag} <span>{fmt(t.count)}</span></a></li>

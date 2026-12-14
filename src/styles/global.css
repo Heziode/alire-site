@@ -123,6 +123,10 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .crate-rows > li > div:nth-child(3) { @apply w-full min-w-0; }
   /* B3-2 (search.cardMeta dependents): its own cell, right-aligned in the cards (a sibling of the link, outside it). */
   .crate-rows > li > [data-meta="dependents"] { @apply ml-auto text-right text-sm text-muted-foreground; }
+  /* The cards view labels the count from CSS (zero bytes per row; generated content is exposed to assistive tech). The table view
+     needs no label: its column header is "Direct dependents". data-one marks a count of 1 (singular). */
+  .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"]::after { content: " direct dependents"; }
+  .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"][data-one]::after { content: " direct dependent"; }
   .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2; }
   .crate-rows > li > div:nth-child(3) > p { @apply text-foreground text-sm; }
   .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }

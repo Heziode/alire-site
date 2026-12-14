@@ -47,7 +47,7 @@ test.describe('home title (B3-5, layout.home.title)', () => {
 });
 
 test.describe('card meta: dependents (B3-2, search.cardMeta)', () => {
-  test('the count is its own cell: never in the link name, labelled "N direct dependents"; 00-base shows none', async ({ page }) => {
+  test('the count is its own cell: never in the link name; the cell holds the number, the cards view labels it from CSS; 00-base shows none', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
     const meta = page.locator('[data-meta="dependents"]');
     if (THEME !== '99-smoke') {
@@ -55,7 +55,12 @@ test.describe('card meta: dependents (B3-2, search.cardMeta)', () => {
       return;
     }
     const first = meta.first();
-    await expect(first).toHaveText(/^\d+ direct dependents?$/);
+    // B3-2 lean cell (budget): the table cell is the number alone (the column header says "Direct dependents"); the cards view adds
+    // the label with a CSS ::after (zero bytes per row). A count of 1 carries data-one (singular label).
+    await expect(first).toHaveText(/^\d+$/);
+    await page.locator('input[name="crates-view"][value="cards"]').evaluate((el) => (el as HTMLInputElement).click());
+    const label = await first.evaluate((e) => getComputedStyle(e, '::after').content);
+    expect(label).toMatch(/direct dependents?/);
     const cell = await first.evaluate((e) => e.getAttribute('role') === 'cell' || e.parentElement?.getAttribute('role') === 'cell' || e.classList.contains('crate-meta'));
     expect(cell).toBe(true);
     const row = first.locator('xpath=ancestor::li[1]');

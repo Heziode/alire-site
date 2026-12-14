@@ -332,7 +332,7 @@
     if (cardMeta.includes('dependents')) {
       cells.push(n === undefined
         ? el('div', null, { role: 'cell' })
-        : el('div', `${n} ${n === 1 ? 'direct dependent' : 'direct dependents'}`, { role: 'cell', 'data-meta': 'dependents' }));
+        : el('div', `${n}`, { role: 'cell', 'data-meta': 'dependents', ...(n === 1 ? { 'data-one': '' } : {}) }));
     }
     li.append(...cells);
     rows!.set(c.name, li);

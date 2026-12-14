@@ -39,7 +39,7 @@ const description = c.description ?? `The ${c.name} crate in the Alire index`;
 const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, href: tabHref(r, c.name, 'readme') }, ...(tab === 'readme' ? [] : [{ label: LABELS[tab] }])];
 ---
 <Base title={title} description={description} wide>
-  <article class="grid gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]" data-variant={variant} data-tab={tab}>
+  <article class="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]" data-variant={variant} data-tab={tab}>
     <header class="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1" data-crate-header>
       <Breadcrumb items={crumbs} />
       <h1 class="mt-1 text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">{c.name}</h1>

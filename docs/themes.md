@@ -209,7 +209,7 @@ Since lot B2, `layout.home` and `layout.crate` are objects and `search` is a req
 | Columns of list blocks | `layout.home.columns` | `1`, `2` or `3` from md. Consecutive list blocks (`newCrates`, `collections`, `mostUsedTags`, `mostUsedCrates`) share one grid. **00-base**: `2` |
 | Crate facts | `layout.crate.facts` | **`right`** (aside, from lg) · `top` (install block right under the title, facts as a band above the README; the DOM follows the reading order) |
 | Wordmark | file `zones/Wordmark.astro` | replaces the header visual. **Contract: inline markup only** (SVG text and shapes): no frontmatter `import`, no `src`/`href`/`srcset`/`data` attribute, no `url()`, no `@import`, no external URL, no image, script, link or event handler, so the component references no file. Budget 10 KB on its source. Checked by `astro.config.mjs` through `wordmarkErrors` (`src/lib/theme-schema.ts`), which lists each problem. The home link and its accessible name "Alire home" (exact) stay the socle's |
-| Card meta | `search.cardMeta` | **`[]`** · `['dependents']`: a `data-meta="dependents"` span with the direct dependents of each crate, on each card or row of `/crates.html` (the same count as the Dependents tab). A theme may style it in `tokens.css` (`[data-meta="dependents"]::before`) |
+| Card meta | `search.cardMeta` | **`[]`** · `['dependents']`: a `data-meta="dependents"` cell with the number of direct dependents of each crate (the number only; the table view's column header gives the label, the cards view labels it from CSS, and `data-one` marks a count of 1), on each card or row of `/crates.html` (the same count as the Dependents tab). A theme may style it in `tokens.css` (`[data-meta="dependents"]::before`) |
 
 The data the blocks read is `src/generated/home.json`: `most_used_tags` (tags on the most crates) and `most_used_crates` (direct
 dependents of the latest release, the count of `dependents.json`), both computed by `scripts/lib/home.mts`, eight entries each.
@@ -248,3 +248,40 @@ elements (header, search, install block, facts, licence, footer) have no key. Th
   writes `llms.txt` and `crates/<name>.md` (name, facts, install commands, README copy when one is published). A demo build writes
   only the demo set, so nothing needs pruning afterwards.
 - The contract test `tests/e2e/theme-contract.spec.ts` (ARCHITECTURE-THEMES §3) runs against each theme build.
+
+## Lot B3 options (suite par thème, manques du socle)
+
+Every option below is a key of the manifest (`src/lib/theme-schema.ts`, validated, enumerated) or a token. The default is the value of
+`00-base`, the site as it was: a theme that sets nothing gets nothing new.
+
+| Key or token | Values (00-base in bold) | Where it shows |
+| --- | --- | --- |
+| `layout.home.title` | **`wordmark`** ("alire", the h1 as before) · `tagline` ("The registry of Ada and SPARK crates", the socle's English tagline, h1 at a smaller size) | the home h1 |
+| `layout.home.latestUpdates` | **`block`** (full width, after the list grid) · `grid` (one compact cell of the list grid next to newCrates / collections) | home blocks (`src/lib/home-blocks.ts`) |
+| `layout.home.blockStyle` | **`plain`** · `panel` (newCrates, mostUsedTags, mostUsedCrates, latestUpdates and free each in a bordered panel: tinted head `--panel-head-bg`, ruled rows, values on the right) | home blocks (CSS `.home-panel`, the markup is unchanged) |
+| `layout.crate.facts` | **`right`** · `top` (the facts as a bordered grid of 16 rem cells: 2 to 4 columns on a wide page, no card; the reading order is the same) | crate pages (`FactsCard layout`) |
+| `layout.crate.install` | **`plain`** · `band` (the install block as a full band: `--primary` background, `--primary-foreground` text, AA) | crate pages (`InstallCard band`) |
+| `search.cardMeta` `dependents` | none (00-base) · `dependents` (a fourth cell per row: the count alone, empty when the crate has none; a fourth column in the table view; the cards view labels the count from CSS) | `/crates.html` (`StaticList.astro`, the island builds the same cell) |
+| `--rule-header`, `--rule-footer` | the 00-base line (`var(--border-w) solid var(--border)`) | any CSS `border` value (`3px double currentColor`) |
+| `--shadow-card-interactive` | none (00-base) | the cards that are links (`card-link`, the home stat tiles); panels keep `--shadow-card` |
+| `--nav-item-border` | `none` (00-base) | each link of the header nav (`.nav-item`); `--nav-item-pad-x` sets its side padding |
+| `--panel-head-bg` | unset: falls back to `--code-bg` | the head of a home panel (`layout.home.blockStyle: panel`) |
+
+The freshness of the data (B3-3) is an input of the socle's figures panel (`components/home/HomeAside.astro`, `split` hero):
+`freshness` (index sync, CI copy with its source, site build, each with a status; the legend lists only the statuses shown). A theme
+that replaces the panel with `zones/HomeAside.astro` gets the same data only if it reads it itself.
+
+Checks: `tests/unit/theme-b3.test.mts` (the keys and the grouping), `tests/unit/home-freshness.test.mts`,
+`tests/unit/home-aside.test.mts`, `tests/e2e/theme-b3.spec.ts` (one block per option, on the build that sets it and on 00-base). The
+theme suite (`tests/e2e/*.spec.ts`) skips what a theme switches off with `test.skip(cond, 'theme: …')`, reading the manifest through
+`tests/e2e/theme.ts`; the skipped checks have an equivalent in `theme-b3.spec.ts`.
+
+### Expected differences of 00-base after lot B3
+
+The markup is not byte-identical to lot B2, and this is what changed (checked with `tools/dist-diff.mjs` against the B2 build):
+the header, footer and nav links carry the classes `site-header`, `site-footer` and `nav-item` (their rules reproduce the 00-base
+borders, padding and shadows: header and footer rules come from `--rule-header` / `--rule-footer` with the 00-base values, the nav
+border is `--nav-item-border: none`); the home stat tiles that are links carry `card-link` (same shadow, 00-base has none); the CSS bundle
+hash changes with the new rules and tokens, declared with their 00-base values. The crate list rows of `/crates.html` are unchanged
+without `cardMeta`, and the crate pages differ only in the classes above. The rendering claim (no visual change) rests on the 00-base
+e2e suite (564 pass, 9 skipped by reasoned skips), not on a computed-style diff of every element.

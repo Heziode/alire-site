@@ -10,6 +10,7 @@ test('header and nav', async ({ page }) => {
 });
 
 test('home stats', async ({ page }) => {
+  test.skip(!homeHas('stats'), 'theme: layout.home.sections has no stats');
   await page.goto(SUB);
   await expect(page.getByRole('region', { name: 'Index statistics' })).toMatchAriaSnapshot({ name: 'home-stats.aria.yml' });
 });

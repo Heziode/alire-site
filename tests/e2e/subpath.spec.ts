@@ -1,5 +1,6 @@
 import { test, expect } from './base';
 import { SUB, ROOT, watch, hydrated, sparkEmbeddedCount, onSite } from './helpers';
+import { homeHas } from './theme';
 
 for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROOT]] as const) {
   test.describe(label, () => {
@@ -24,16 +25,21 @@ for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROO
       w.assertClean();
     });
 
-    test('island hydrates; typing shows option; tag query matches home stat', async ({ page }) => {
+    test('island hydrates; typing shows option', async ({ page }) => {
       const w = watch(page, base);
-      const expected = await sparkEmbeddedCount(page, base);
-      expect(expected).toBeGreaterThan(0);
       await page.goto(base); // the home box keeps the suggestion dropdown (the crates page has none)
       const box = page.getByRole('combobox', { name: 'Search crates' });
       await expect(box).toBeVisible();
       await box.fill('hal');
       await expect(page.getByRole('option', { name: /^hal\b/ }).first()).toBeVisible();
+      w.assertClean();
+    });
 
+    test('tag query matches home stat', async ({ page }) => {
+      test.skip(!homeHas('stats'), 'theme: layout.home.sections has no stats');
+      const w = watch(page, base);
+      const expected = await sparkEmbeddedCount(page, base);
+      expect(expected).toBeGreaterThan(0);
       await page.goto(base + 'crates.html?q=%23spark%20%23embedded');
       await hydrated(page);
       await expect(page.getByTestId('result-count')).toHaveText(new RegExp(`^${expected} crates?$`));

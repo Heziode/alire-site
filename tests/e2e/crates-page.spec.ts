@@ -4,6 +4,7 @@ import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
 import { gzipSync } from 'node:zlib';
 import { SUB, ROOT, hydrated, sparkEmbeddedCount, watch } from './helpers';
+import { homeHas } from './theme';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // Expected counts come from the build's own JSON (api/v1), never from literals: the site is built from whatever index
@@ -73,7 +74,12 @@ test('crates.html hydrates with facets; counts match the query; q round-trips', 
   await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('#spark');
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'spark')));
   await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
-  // counts follow the query: #embedded within #spark = the home-stat intersection
+  w.assertClean();
+});
+
+test('counts follow the query: #embedded within #spark equals the home-stat intersection', async ({ page }) => {
+  test.skip(!homeHas('stats'), 'theme: layout.home.sections has no stats (the home stat tiles are what this compares to)');
+  const d = await data(page);
   const expectedBoth = await sparkEmbeddedCount(page, SUB);
   await page.goto(SUB + 'crates.html?q=%23spark');
   await hydrated(page);
@@ -88,10 +94,10 @@ test('crates.html hydrates with facets; counts match the query; q round-trips', 
   await facet(page, /^#spark /).click();
   await expect(page).toHaveURL(SUB + 'crates.html?q=%23embedded');
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'embedded')));
-  w.assertClean();
 });
 
 test('#spark #embedded on the page equals the home stat (grammar ratified)', async ({ page }) => {
+  test.skip(!homeHas('stats'), 'theme: layout.home.sections has no stats');
   const expected = await sparkEmbeddedCount(page, SUB);
   await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
   await hydrated(page);
@@ -132,10 +138,10 @@ test('extended grammar through ?q= (shared link): every qualifier, exact counts'
 
 test('legacy /crates.html?q= links keep working, and understand the extended grammar', async ({ page }) => {
   const d = await data(page);
-  const both = await sparkEmbeddedCount(page, SUB);
+  // the extended grammar parses (the exact intersection count is checked where the home stat exists)
   await page.goto(SUB + 'crates.html?q=%23spark%20%23embedded');
   await hydrated(page);
-  await expect(page.getByTestId('result-count')).toHaveText(crates(both));
+  await expect(page.getByTestId('result-count')).toHaveText(/^\d[\d,\s.]* crates?$/);
   await page.goto(SUB + 'crates.html?s=hal');
   await hydrated(page);
   await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('hal'); // legacy ?s= alias, read into the box

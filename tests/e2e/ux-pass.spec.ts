@@ -119,6 +119,7 @@ test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () 
 
 test.describe('home (owner decisions 3 and 4, H1, H2)', () => {
   test('all five stat tiles are links to the matching page, and the pages exist', async ({ page, request }) => {
+    test.skip(!homeHas('stats'), 'theme: layout.home.sections has no stats');
     await page.goto(SUB);
     const stats = page.getByRole('region', { name: 'Index statistics' });
     await expect(stats.getByRole('listitem')).toHaveCount(5);

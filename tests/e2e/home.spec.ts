@@ -94,6 +94,7 @@ test.describe('no JavaScript', () => {
 
   test('home: new crates (A8, the default theme takes latestUpdates) are first releases, newest first, each linking to an existing crate page', async ({ page }) => {
   test.skip(!manifest.optional.latestUpdates, 'theme: optional.latestUpdates off: the list is Recently updated, not the A8 list');
+  test.skip(!homeHas('newCrates'), 'theme: layout.home.sections has no newCrates');
     await page.goto(SUB);
     const expected = splitReleases(RELEASES).newCrates;
     if (expected.length === 0) {

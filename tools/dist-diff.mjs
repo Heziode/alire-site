@@ -21,7 +21,11 @@ function walk(root) {
     for (const e of readdirSync(d)) {
       const p = join(d, e);
       if (statSync(p).isDirectory()) rec(p);
-      else out.set(norm(relative(root, p)), p);
+      else {
+        // several hashed files can share one normalised name (e.g. a chunk and its re-export stub): keep them all
+        const k = norm(relative(root, p));
+        out.set(k, [...(out.get(k) ?? []), p]);
+      }
     }
   };
   rec(root);
@@ -34,13 +38,14 @@ const onlyA = [...A.keys()].filter((k) => !B.has(k)).sort();
 const onlyB = [...B.keys()].filter((k) => !A.has(k)).sort();
 const differ = [];
 const TEXT = /\.(html|css|js|json|xml|txt|svg|md)$/;
+// the normalised contents of every file under one name, sorted (order of same-named files is irrelevant)
+const contents = (k, paths) => paths.map((p) => (TEXT.test(k) ? norm(readFileSync(p, 'utf8')) : readFileSync(p).toString('base64'))).sort();
 for (const [k, pa] of A) {
   const pb = B.get(k);
   if (!pb) continue;
-  const ba = readFileSync(pa);
-  const bb = readFileSync(pb);
-  if (ba.equals(bb)) continue;
-  if (TEXT.test(k) && norm(ba.toString('utf8')) === norm(bb.toString('utf8'))) continue;
+  const ca = contents(k, pa);
+  const cb = contents(k, pb);
+  if (ca.length === cb.length && ca.every((c, i) => c === cb[i])) continue;
   differ.push(k);
 }
 differ.sort();
@@ -52,15 +57,15 @@ const group = (list) => {
   }
   return [...g].map(([t, n]) => `${t} ${n}`).join(', ');
 };
-console.log(`files: A ${A.size}, B ${B.size}`);
+const count = (m) => [...m.values()].reduce((n, l) => n + l.length, 0);
+console.log(`files: A ${count(A)}, B ${count(B)} (${A.size} / ${B.size} distinct names after normalisation)`);
 console.log(`only in A: ${onlyA.length}${onlyA.length ? ` (${group(onlyA)})` : ''}`);
 for (const k of onlyA.slice(0, show)) console.log(`  - ${k}`);
 console.log(`only in B: ${onlyB.length}${onlyB.length ? ` (${group(onlyB)})` : ''}`);
 for (const k of onlyB.slice(0, show)) console.log(`  + ${k}`);
 console.log(`differ (after hash normalisation): ${differ.length}${differ.length ? ` (${group(differ)})` : ''}`);
 for (const k of differ.slice(0, show)) {
-  const sa = norm(readFileSync(A.get(k), 'utf8'));
-  const sb = norm(readFileSync(B.get(k), 'utf8'));
+  const [sa, sb] = [contents(k, A.get(k)).join('\n'), contents(k, B.get(k)).join('\n')];
   let i = 0;
   while (i < sa.length && sa[i] === sb[i]) i++;
   console.log(`  ~ ${k} @${i}\n      A: ${JSON.stringify(sa.slice(Math.max(0, i - 60), i + 140))}\n      B: ${JSON.stringify(sb.slice(Math.max(0, i - 60), i + 140))}`);

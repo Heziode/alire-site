@@ -6,11 +6,11 @@ const manifest: ThemeManifest = {
   id: '99-smoke',
   name: 'Smoke test (not for the vote)',
   layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'table' },
-  hero: 'none',
+  hero: 'light',
   crateName: 'text',
   readme: 'card',
   inlineOnReadme: { versions: false, dependencies: false, dependents: false },
-  optional: {},
+  optional: { latestUpdates: false },
   zones: { 'home.free': 'HomeFree', 'search.filters.free': 'SearchFree', 'crate.versions.free': null, 'crate.readme.after': null },
 };
 export default manifest;

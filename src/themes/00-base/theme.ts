@@ -9,7 +9,7 @@ const manifest: ThemeManifest = {
   crateName: 'text',
   readme: 'card',
   inlineOnReadme: { versions: false, dependencies: false, dependents: false },
-  optional: {},
+  optional: { latestUpdates: true },
   zones: { 'home.free': null, 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
 };
 export default manifest;

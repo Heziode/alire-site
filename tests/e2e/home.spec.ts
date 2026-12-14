@@ -7,6 +7,7 @@ import { test, expect } from './base';
 import { existsSync, readFileSync } from 'node:fs';
 import { SUB, hydrated, onSite, watch } from './helpers';
 import { createIndex } from '../../src/lib/search/grammar.ts';
+import { splitReleases, type ReleaseLite } from '../../src/lib/home-updates.ts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 
 type Facet = { value: string; count: number };
@@ -18,6 +19,8 @@ const home = JSON.parse(readFileSync('src/generated/home.json', 'utf8')) as {
   collections: { id: string; title: string; crates: { name: string }[] }[];
   recent: { name: string; version: string; date: string }[];
 };
+// The home lists of the theme take their data from releases.json (src/lib/home-updates.ts, CDC A8 / A15); 00-base takes latestUpdates.
+const RELEASES = JSON.parse(readFileSync('src/generated/releases.json', 'utf8')) as ReleaseLite[];
 const flag = (v: string) => facets.is.find((f) => f.value === v)?.count ?? 0;
 // SPARK is not a flag: it is the `spark` tag.
 const spark = () => facets.tags.find((f) => f.value === 'spark')?.count ?? 0;
@@ -86,9 +89,10 @@ test.describe('no JavaScript', () => {
     }
   });
 
-  test('home: recently updated lists dated releases, newest first, each linking to an existing crate page', async ({ page }) => {
+  test('home: new crates (A8, the default theme takes latestUpdates) are first releases, newest first, each linking to an existing crate page', async ({ page }) => {
     await page.goto(SUB);
-    if (home.recent.length === 0) {
+    const expected = splitReleases(RELEASES).newCrates;
+    if (expected.length === 0) {
       // valid live state (no release with a real, post-migration date): an honest note, no list. Both states are also
       // rendered from synthetic facts, whatever the live index holds, by tests/e2e/home-render.spec.ts
       await expect(page.getByTestId('home-recent')).toHaveCount(0);
@@ -97,13 +101,28 @@ test.describe('no JavaScript', () => {
     }
     await expect(page.getByTestId('home-recent-empty')).toHaveCount(0);
     const items = page.getByTestId('home-recent').getByRole('listitem');
-    await expect(items).toHaveCount(home.recent.length);
+    await expect(items).toHaveCount(expected.length);
     const dates = await items.locator('time').evaluateAll((ts) => ts.map((t) => t.getAttribute('datetime')));
     expect(dates).toEqual([...dates].sort().reverse());
-    for (const [i, r] of home.recent.entries()) {
-      await expect(items.nth(i).locator('time')).toHaveText(r.date);
+    for (const [i, r] of expected.entries()) {
+      await expect(items.nth(i).locator('time')).toHaveAttribute('datetime', r.date);
       await expect(items.nth(i).getByRole('link')).toHaveAttribute('href', `./crates/${r.name}.html`);
       expect(existsSync(`dist/crates/${r.name}.html`), r.name).toBe(true);
+    }
+  });
+
+  test('home: latest updates (A15) are releases of crates already in the index, each linking to its release page', async ({ page }) => {
+    await page.goto(SUB);
+    const expected = splitReleases(RELEASES).updates;
+    const section = page.getByTestId('home-updates');
+    await expect(section).toHaveCount(1);
+    await expect(section.getByRole('heading', { level: 2, name: 'Latest updates' })).toBeVisible();
+    const items = section.getByRole('listitem');
+    await expect(items).toHaveCount(expected.length);
+    for (const [i, r] of expected.entries()) {
+      await expect(items.nth(i).locator('time')).toHaveAttribute('datetime', r.date);
+      await expect(items.nth(i).getByRole('link')).toHaveAttribute('href', `./crates/${r.name}/${r.version}.html`);
+      expect(existsSync(`dist/crates/${r.name}/${r.version}.html`), `${r.name} ${r.version}`).toBe(true);
     }
   });
 

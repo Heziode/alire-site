@@ -16,3 +16,8 @@ export function zone(key: ZoneKey): any {
   const name = theme.zones[key];
   return name ? zoneByName.get(name) ?? null : null;
 }
+
+/** The light hero of the theme (CDC A16, `hero: 'light'`: zones/Hero.astro), or null: a theme without a hero renders nothing. */
+export function heroComponent(): any {
+  return theme.hero === 'light' ? zoneByName.get('Hero') ?? null : null;
+}

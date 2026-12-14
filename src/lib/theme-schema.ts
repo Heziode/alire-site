@@ -11,7 +11,7 @@ export const MANIFEST_ENUMS = {
   'layout.home': ['hero-search'],
   'layout.crate': ['facts-right'],
   'layout.searchDefault': ['cards', 'table'],
-  hero: ['none'],
+  hero: ['none', 'light'],
   crateName: ['text'],
   readme: ['card'],
 } as const;
@@ -38,8 +38,9 @@ export interface ThemeManifest {
   readme: (typeof MANIFEST_ENUMS)['readme'][number];
   /** The full list shown on the README page itself (CDC C23-C25). Only `false` is rendered by the socle so far (lot B1). */
   inlineOnReadme: { versions: false; dependencies: false; dependents: false };
-  /** OPTIONNEL elements of the CDC the theme takes or leaves. None is wired yet (lot B1): must be an empty object. */
-  optional: Record<string, never>;
+  /** OPTIONNEL elements of the CDC the theme takes or leaves (exactly these keys, booleans). `latestUpdates`: the A15 block on the
+   * home page; when on, the A8 list shows the new crates only (CDC A8). */
+  optional: { latestUpdates: boolean };
   /** Exactly the four keys; null = empty zone. */
   zones: Record<ZoneKey, ZoneRef>;
 }
@@ -47,6 +48,9 @@ export interface ThemeManifest {
 const TOP_KEYS = ['id', 'name', 'layout', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
 const INLINE_KEYS = ['versions', 'dependencies', 'dependents'];
+const OPTIONAL_KEYS = ['latestUpdates'];
+/** The component of `hero: 'light'` (src/themes/<id>/zones/Hero.astro): zones/ holds the free zones and this one. */
+const HERO_FILE = 'Hero';
 const ID_RE = /^\d\d-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ZONE_RE = /^[A-Z][A-Za-z0-9]*$/;
 
@@ -79,6 +83,7 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
     for (const k of LAYOUT_KEYS) if (k in m.layout) oneOf(`layout.${k}`, m.layout[k], MANIFEST_ENUMS[`layout.${k}` as keyof typeof MANIFEST_ENUMS], errors);
   }
   for (const k of ['hero', 'crateName', 'readme'] as const) if (k in m) oneOf(k, m[k], MANIFEST_ENUMS[k], errors);
+  if (m.hero === 'light' && zoneFiles && !zoneFiles.includes(HERO_FILE)) errors.push(`hero: "light" needs src/themes/${dirId}/zones/${HERO_FILE}.astro`);
   if (keys('inlineOnReadme', m.inlineOnReadme, INLINE_KEYS, errors)) {
     for (const k of INLINE_KEYS) {
       const v = m.inlineOnReadme[k];
@@ -86,8 +91,9 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
       else if (v) errors.push(`inlineOnReadme.${k}: true is not rendered by the socle yet (lot B1); use false`);
     }
   }
-  if (!isObj(m.optional)) errors.push('optional: must be an object');
-  else for (const k of Object.keys(m.optional)) errors.push(`optional: unknown key "${k}" (no optional element is wired yet)`);
+  if (keys('optional', m.optional, OPTIONAL_KEYS, errors)) {
+    for (const k of OPTIONAL_KEYS) if (k in m.optional && typeof m.optional[k] !== 'boolean') errors.push(`optional.${k}: must be a boolean`);
+  }
   if (keys('zones', m.zones, [...ZONE_KEYS], errors)) {
     for (const k of ZONE_KEYS) {
       const v = m.zones[k];

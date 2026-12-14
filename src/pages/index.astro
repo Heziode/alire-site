@@ -9,14 +9,23 @@ import Zone from '../components/theme/Zone.astro';
 import releases from '../generated/releases.json';
 import stats from '../generated/stats.json';
 import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../lib/demo';
+import { theme, heroComponent } from '../lib/theme';
+import { splitReleases } from '../lib/home-updates';
+import LatestUpdates from '../components/home/LatestUpdates.astro';
 
 // Every figure below comes from src/generated/home.json (scripts/lib/home.mts): computed at build time from ONE index
 // commit, which the page prints. No figure is written by hand and none is undated (components/home/HomeData.astro).
 const r = rootPrefix(Astro.url.pathname);
 // demo mode only (src/lib/demo.ts): suggestions outside the demo set open on the current site
 const demo = DEMO ? { demo: { names: DEMO_NAMES, site: CURRENT_SITE } } : {};
+// CDC A8 / A15 (optional per theme, docs/themes.md): when the theme takes latestUpdates, A8 lists the new crates and A15 the updates.
+const latestUpdates = theme.optional.latestUpdates;
+const { newCrates, updates } = splitReleases(releases);
+// CDC A16 (optional per theme): a light hero from the theme's zones/Hero.astro, or nothing.
+const Hero = heroComponent();
 ---
 <Base title="Alire — the Ada & SPARK package registry" description="Browse Ada and SPARK crates in the Alire index." wide showHeaderSearch={false}>
+  {Hero && <div class="mt-6"><Hero /></div>}
   <section aria-labelledby="hero-title" class="py-8 text-center sm:py-14">
     <h1 id="hero-title" class="text-7xl font-extrabold tracking-tight text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>
     <p class="mx-auto mt-8 max-w-2xl text-xl">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
@@ -24,7 +33,8 @@ const demo = DEMO ? { demo: { names: DEMO_NAMES, site: CURRENT_SITE } } : {};
     <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr init --bin my_project</code></pre>
   </section>
 
-  <HomeData home={home as HomeFacts} />
+  <HomeData home={home as HomeFacts} newCrates={latestUpdates ? newCrates : undefined} />
+  {latestUpdates && <LatestUpdates updates={updates} asOf={home.as_of} base={r} />}
   {/* Free zone A14 (CDC §0): below the search and the figures, never above them. Empty in 00-base: nothing rendered. */}
   <Zone name="home.free" class="my-8" data={{ home, releases, stats, base: r }} />
 </Base>

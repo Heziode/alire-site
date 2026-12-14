@@ -13,6 +13,8 @@ export type HomeBlock = (typeof HOME_BLOCKS)[number];
 /** Every accepted value of every enumerated key. Values the socle does not render are refused (they would be silently ignored). */
 export const MANIFEST_ENUMS = {
   'layout.home.hero': ['centered', 'split'],
+  /** B3-5: the h1 of the home page. 'wordmark' = "alire" (the site as it was); 'tagline' = "The registry of Ada and SPARK crates". */
+  'layout.home.title': ['wordmark', 'tagline'],
   'layout.crate.facts': ['right', 'top'],
   'layout.searchDefault': ['cards', 'table'],
   'search.cardMeta': ['dependents'],
@@ -70,6 +72,9 @@ export interface ThemeManifest {
       sections: HomeBlock[];
       /** Columns of the grid of the list blocks (newCrates, collections, mostUsedTags, mostUsedCrates): 1 to 3. */
       columns: 1 | 2 | 3;
+      /** The h1 of the home page (B3-5): 'wordmark' = "alire" with the accessible name of the site (the site as it was); 'tagline' = the
+       * socle's English tagline "The registry of Ada and SPARK crates". The text is the socle's: a theme only picks one of the two. */
+      title: (typeof MANIFEST_ENUMS)['layout.home.title'][number];
     };
     crate: {
       /** 'right': the facts aside on the right from lg (the site as it was). 'top': facts as a band above the README, the install block
@@ -97,7 +102,7 @@ export interface ThemeManifest {
 
 const TOP_KEYS = ['id', 'name', 'layout', 'search', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
-const HOME_KEYS = ['hero', 'sections', 'columns'];
+const HOME_KEYS = ['hero', 'sections', 'columns', 'title'];
 const CRATE_KEYS = ['facts'];
 const SEARCH_KEYS = ['cardMeta'];
 const INLINE_KEYS = ['versions', 'dependencies', 'dependents'];
@@ -146,6 +151,7 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
         }
       }
       oneOf('layout.home.columns', l.home.columns, [1, 2, 3], errors);
+      oneOf('layout.home.title', l.home.title, MANIFEST_ENUMS['layout.home.title'], errors);
     }
     if (keys('layout.crate', l.crate, CRATE_KEYS, errors)) oneOf('layout.crate.facts', l.crate.facts, MANIFEST_ENUMS['layout.crate.facts'], errors);
     oneOf('layout.searchDefault', l.searchDefault, MANIFEST_ENUMS['layout.searchDefault'], errors);

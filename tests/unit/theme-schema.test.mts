@@ -39,7 +39,7 @@ test('00-base: every zone empty, cards first (the site as it was)', async () => 
 
 test('00-base keeps the site as it was: home order, 2 columns, facts on the right, no card meta (B2-2..B2-6 defaults)', async () => {
   const m = await base();
-  assert.deepEqual(m.layout.home, { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2 });
+  assert.deepEqual(m.layout.home, { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2, title: 'wordmark' });
   assert.deepEqual(m.layout.crate, { facts: 'right' });
   assert.deepEqual(m.search, { cardMeta: [] });
 });

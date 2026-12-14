@@ -35,3 +35,13 @@ test.describe('shadow of a card that is a link (B3-7, --shadow-card-interactive)
     else expect(shadow).not.toContain('3px');
   });
 });
+
+test.describe('home title (B3-5, layout.home.title)', () => {
+  test("the h1 is 'alire' (wordmark, 00-base) or the socle's tagline (99-smoke)", async ({ page }) => {
+    await page.goto(SUB);
+    const h1 = page.locator('#hero-title');
+    await expect(h1).toHaveCount(1);
+    if (THEME === '99-smoke') await expect(h1).toHaveText('The registry of Ada and SPARK crates');
+    else await expect(h1).toHaveAccessibleName(/^alire\s*,\s*the Ada and SPARK package registry$/);
+  });
+});

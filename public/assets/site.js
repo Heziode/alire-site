@@ -34,6 +34,8 @@
     try { if (p === 'system') localStorage.removeItem('alire-theme'); else localStorage.setItem('alire-theme', p); } catch (e) { /* private mode: session-only */ }
     apply(p);
   }
+  // Without JS the header says what the site does (follows the system); with JS the three-way control replaces that sentence.
+  document.querySelectorAll('[data-theme-note]').forEach(function (n) { n.hidden = true; });
   document.querySelectorAll('[data-theme-group]').forEach(function (g) {
     g.hidden = false;
     g.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-theme-choice')); }); });
@@ -200,9 +202,11 @@
   // Feedback goes to the adjacent role=status (aria-live polite): success and failure are both announced.
   document.querySelectorAll('button[data-copy-md]').forEach(function (btn) {
     var status = btn.parentNode.querySelector('[data-copy-md-status]');
+    var raw = btn.parentNode.querySelector('[data-copy-md-raw]');
     function say(msg) { if (status) status.textContent = msg; }
     if (!navigator.clipboard || !navigator.clipboard.writeText) return; // no Clipboard API (insecure context): the button stays hidden
     btn.hidden = false;
+    if (raw) raw.hidden = true; // the plain link to the Markdown is the no-JS fallback of the button
     btn.addEventListener('click', function () {
       say('');
       fetch(btn.getAttribute('data-copy-md'))
@@ -216,25 +220,27 @@
   // ---- Copy buttons of the install commands (crate pages, InstallCard.astro): hidden without JS or without the Clipboard API ----
   // The command is in data-copy (the same text as the <code> next to it). Feedback: the button reads "Copied" for 2 s and the card's
   // role=status region announces the result (success and failure).
+  // Also the badge Markdown buttons of the crate facts (FactsCard.astro, data-copy-scope): same feedback, the scope holds the status region.
   document.querySelectorAll('button[data-copy]').forEach(function (btn) {
     if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-    // the visible "Copy" text node (server-rendered markup may hold comment nodes around it); the sr-only span with the command stays
+    // the visible text node (server-rendered markup may hold comment nodes around it); the sr-only span with the command stays
     var label = Array.prototype.filter.call(btn.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim() !== ''; })[0];
-    var card = btn.closest('[data-install]');
+    var original = label ? label.nodeValue : 'Copy';
+    var card = btn.closest('[data-install], [data-copy-scope]');
     var status = card && card.querySelector('[data-copy-status]');
     var timer = null;
     function done(text, msg) {
       if (label && label.nodeType === 3) label.nodeValue = text;
       if (status) status.textContent = msg;
       clearTimeout(timer);
-      timer = setTimeout(function () { if (label && label.nodeType === 3) label.nodeValue = 'Copy'; }, 2000);
+      timer = setTimeout(function () { if (label && label.nodeType === 3) label.nodeValue = original; }, 2000);
     }
     btn.hidden = false;
     btn.addEventListener('click', function () {
       var cmd = btn.getAttribute('data-copy') || '';
       navigator.clipboard.writeText(cmd).then(
         function () { done('Copied', 'Copied: ' + cmd); },
-        function () { done('Copy', 'Could not copy the command.'); });
+        function () { done(original, 'Could not copy the command.'); });
     });
   });
 

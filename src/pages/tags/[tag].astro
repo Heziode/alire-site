@@ -7,6 +7,8 @@ import crates from '../../generated/crates.json';
 import { rootPrefix } from '../../lib/paths';
 import { groupByTag, refineHref, warnSkipped } from '../../lib/tags';
 import { pageKey } from '../../lib/page-key';
+import { crateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../../components/theme/DemoMark.astro';
 
 export function getStaticPaths() {
   const { tags, skipped } = groupByTag(crates as any[]);
@@ -28,7 +30,7 @@ const link = 'underline hover:underline hover:decoration-primary hover:decoratio
   <ul class="divide-border divide-y" data-testid="tag-crates">
     {group.crates.map((c) => (
       <li class="py-2">
-        <a class="font-semibold underline dark:text-primary" href={`${r}crates/${encodeURIComponent(c.name)}.html`}>{c.name}</a>
+        <a class="font-semibold underline dark:text-primary" href={crateHref(r, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a>
         {c.description && <span class="text-muted-foreground"> — <span data-user-content><Parts text={c.description} /></span></span>}
       </li>
     ))}

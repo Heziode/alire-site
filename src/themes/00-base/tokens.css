@@ -1,0 +1,65 @@
+/* Theme 00-base: the tokens of the site before themes existed (BRAND-TOKENS.md, owner-sealed). Imported by src/styles/global.css
+   through the $theme alias (astro.config.mjs); a theme overrides THESE names only (docs/themes.md). Terminal Light is the DEFAULT. */
+@import "@fontsource/schibsted-grotesk/400.css";
+@import "@fontsource/schibsted-grotesk/500.css";
+@import "@fontsource/schibsted-grotesk/700.css";
+@import "@fontsource/schibsted-grotesk/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+/* Shape and type tokens (same in light and dark). Consumed by the socle (src/styles/global.css): --radius (every `rounded-md`),
+   --radius-pill (tag pills), --font-sans (body), --font-mono (code, `font-mono`), --font-display (h1), --measure (README text).
+   --shadow-card and --border-w are declared for the layout variants of lot B1 and not consumed yet. */
+:root {
+  --radius: 0.375rem;
+  --radius-pill: 9999px;
+  --shadow-card: none;
+  --border-w: 1px;
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-sans);
+  --measure: 75ch;
+}
+
+:root {
+  color-scheme: light;
+  --background: #FBFAF7;
+  --card: #FFFFFF;
+  --foreground: #1A1C1B;
+  --muted-foreground: #6E7370;
+  --border: #E2E1DB;
+  --primary: #9A5E00;
+  --primary-foreground: #FFFFFF;
+  --ring: #9A5E00;
+  --code-bg: #F3F1EA;
+}
+
+/* Terminal Dark (owner palette). */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0D0F0E;
+  --card: #161A18;
+  --foreground: #E6E3D8;
+  --muted-foreground: #9A9C94;
+  --border: #2A2F2C;
+  --primary: #FFB224;
+  --primary-foreground: #0D0F0E;
+  --ring: #FFB224;
+  --code-bg: #161A18;
+}
+
+/* No JS = System: the same dark tokens when the OS prefers dark and no theme was resolved (assets/theme-init.js sets data-theme). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #0D0F0E;
+    --card: #161A18;
+    --foreground: #E6E3D8;
+    --muted-foreground: #9A9C94;
+    --border: #2A2F2C;
+    --primary: #FFB224;
+    --primary-foreground: #0D0F0E;
+    --ring: #FFB224;
+    --code-bg: #161A18;
+  }
+}

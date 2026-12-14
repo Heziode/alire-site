@@ -1,0 +1,19 @@
+# Demo set of the theme vote sub-sites (ALIRE_DEMO=1, docs/themes.md; ux-analysis ARCHITECTURE-THEMES §4, owner-approved 2026-12-14).
+# Only these crates get pages (README tab, sub-tabs, release pages) in a demo build; every other crate stays in the lists and the search
+# and links to the current site, marked "→ current site". Frozen on themes/base: a theme branch does not edit this file.
+# Every name must be a live crate of the index: the build fails otherwise.
+
+# Worst cases of the preflight
+worst = ["zipdcf", "cre8or_generic_image_handling_example", "gid", "gnoga_demo", "vss_text", "termicap", "gnat_arm_elf", "dynamo", "a0b_armv7m", "aunit"]
+# Typical
+typical = ["hal", "simple_logging", "sparknacl", "gnatcoll", "libadalang", "aws"]
+# Binaries (second install line)
+binaries = ["septum", "aflex"]
+# External / system
+external = ["curl", "gnat_native"]
+# No tags nor long-description
+bare = ["ada_fuse"]
+# Empty description
+empty_description = ["pkg_config"]
+# Many versions
+many_versions = ["adacl", "libsimpleio"]

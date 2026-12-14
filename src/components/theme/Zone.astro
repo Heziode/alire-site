@@ -1,0 +1,13 @@
+---
+// A free zone of the theme (CDC §0: A14 home.free, R18 search.filters.free, C28 crate.versions.free | crate.readme.after).
+// Empty zone (manifest null, every zone of 00-base): NOTHING is rendered, not even this wrapper, so the page is the socle's alone.
+// Filled: the theme's component (src/themes/<id>/zones/<Name>.astro) inside a marked wrapper, with the zone's read-only data as props.
+// Zones are static by contract: no client:* island inside (tools/lint-dist.mjs refuses an island in crates/*.html).
+import { zone } from '../../lib/theme';
+import type { ZoneKey } from '../../lib/theme-schema';
+
+interface Props { name: ZoneKey; data?: Record<string, unknown>; class?: string; needsJs?: boolean }
+const { name, data = {}, class: cls, needsJs = false } = Astro.props;
+const Comp = zone(name);
+---
+{Comp && <div class={cls} data-zone={name} data-needs-js={needsJs ? '' : undefined}><Comp {...data} /></div>}

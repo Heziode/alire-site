@@ -19,6 +19,8 @@ import ciData from '../../../generated/ci.json';
 import CiMatrix from '../../../components/crate/CiMatrix.astro';
 import { pageKey } from '../../../lib/page-key';
 import { Button } from '../../../lib/components/ui/button/index.ts';
+import { crateHref as demoCrateHref, offDemo, demoPaths } from '../../../lib/demo';
+import DemoMark from '../../../components/theme/DemoMark.astro';
 
 // cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
 // generated files: crate names (dependency links), tag pages (chips), crate-CI cells and snapshot. The README is NOT on this page
@@ -28,7 +30,8 @@ export function getStaticPaths() {
   const known = new Set((crates as any[]).map((c) => c.name));
   const pages = tagPageSet(crates as any[]);
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
-  return (releases as any[]).map((r) => {
+  // demo mode: only the releases of the demo crates (src/lib/demo.ts); off, every release
+  return demoPaths(releases as any[], (r) => r.crate).map((r) => {
     const cacheKey = pageKey({
       release: r,
       deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
@@ -48,7 +51,8 @@ const { release: rel, tagPages } = Astro.props as { release: any; tagPages?: Set
 const r = rootPrefix(Astro.url.pathname);
 const pages = tagPages ?? tagPageSet(crates as any[]);
 const known = new Set((crates as any[]).map((c) => c.name));
-const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
+// Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked; off, the same href as ever.
+const crateHref = (n: string) => demoCrateHref(r, n);
 const releaseHref = (v: string) => `${r}crates/${encodeURIComponent(rel.crate)}/${v}.html`;
 // Manifest strings: text through <Parts text> (shared detector, addresses -> click-to-reveal), attributes masked (Base.astro
 // masks <title>/<meta>), and a URL holding an address is not linked (its text is shown through Parts instead).
@@ -119,7 +123,7 @@ const description = `${rel.crate} ${rel.version}${rel.description ? `: ${rel.des
           <ul class="grid gap-1 sm:grid-cols-2">
             {rel.dependencies.map((d: any) => (
               <li class="font-mono text-sm">
-                {known.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <span><Parts text={d.name} /></span>}
+                {known.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}{offDemo(d.name) && <DemoMark />}</a> : <span><Parts text={d.name} /></span>}
                 {d.constraint.length > 0 && <span class="text-muted-foreground break-words"> <Parts parts={d.constraint} /></span>}
                 {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when <Parts text={condText(d.condition)} />)</span>}
               </li>

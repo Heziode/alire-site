@@ -4,15 +4,29 @@
 // list of its own, so a focused link and the reader's scroll position survive the moment the search index loads (nothing is swapped).
 // The rows carry no utility classes: 870 rows of them tripled the page weight, so `.crate-rows` (src/styles/global.css) styles them, each row
 // content-visibility: auto so the browser skips layout and paint of the rows off screen.
+// Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked (DemoMark); off, the same href as ever.
+import { crateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../theme/DemoMark.astro';
+// Cards / table (CDC R9, socle: every theme has it, the manifest only picks the view shown first, `layout.searchDefault`): two radios
+// and CSS (`.crate-results:has(...)`, src/styles/global.css) on the SAME rows, so a switch keeps the query, the filters, the counts and
+// the island's adopted nodes, and works without JS. The radios are outside the search form: they are never submitted.
+import { theme } from '../../lib/theme';
 interface Props { crates: { name: string; version: string; description: string | null; tags: string[]; logins: string[] }[]; rel: string; id: string }
 const { crates, rel, id } = Astro.props;
 const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
+const view = theme.layout.searchDefault;
 ---
-<div id={id} role="group" aria-label="Results" tabindex="-1" data-testid="results-region" class="outline-none md:group-has-[[data-facets]]/crates:col-start-2">
+<div id={id} role="group" aria-label="Results" tabindex="-1" data-testid="results-region" class="crate-results outline-none md:group-has-[[data-facets]]/crates:col-start-2">
+  <fieldset class="view-switch" data-req="R9" data-testid="view-switch">
+    <legend>View</legend>
+    <label><input type="radio" name="crates-view" value="cards" checked={view === 'cards'} /> Cards</label>
+    <label><input type="radio" name="crates-view" value="table" checked={view === 'table'} /> Table</label>
+  </fieldset>
+  <div class="crate-table-head" aria-hidden="true"><span>Crate</span><span>Version</span><span>Description, tags and maintainers</span></div>
   <ul class="crate-rows" data-testid="results">
     {crates.map((c) => (
       <li data-name={c.name}>
-        <div><a class="crate-name" href={`${rel}crates/${c.name}.html`}>{c.name}</a> <span>{c.version}</span></div>
+        <div><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a> <span>{c.version}</span></div>
         {c.description && <p data-user-content>{c.description}</p>}
         {(c.tags.length > 0 || c.logins.length > 0) && (
           <div class="chips">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>

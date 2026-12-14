@@ -1,0 +1,31 @@
+---
+// Socle helper of the free zone R18 (search.filters.free, CDC §0), rendered by src/pages/crates/index.astro ONLY when the theme fills
+// that zone (00-base: never, so its page carries no extra script). Contract for the zone's own script: an `alire:results` event on
+// `document`, detail { query, names, count, view }, sent once the search island has adopted the list and again whenever the query, the
+// filters, the sort or the view (cards/table) change; the last detail is also kept in `window.alireResults` for a late listener.
+// Without JS nothing runs and the zone is hidden (its wrapper is data-needs-js).
+---
+<script>
+  type Detail = { query: string; names: string[]; count: number; view: 'cards' | 'table' };
+  const region = document.getElementById('crates-static');
+  const list = region?.querySelector('ul');
+  if (region && list) {
+    let last = '';
+    const send = () => {
+      const names = [...list.children].map((li) => (li as HTMLElement).dataset.name ?? '');
+      const query = document.querySelector<HTMLInputElement>('form input[name="q"]')?.value ?? '';
+      const view = region.querySelector<HTMLInputElement>('input[name="crates-view"]:checked')?.value === 'table' ? 'table' : 'cards';
+      const detail: Detail = { query, names: region.hidden ? [] : names, count: region.hidden ? 0 : names.length, view };
+      const key = JSON.stringify(detail);
+      if (key === last) return;
+      last = key;
+      (window as any).alireResults = detail;
+      document.dispatchEvent(new CustomEvent('alire:results', { detail }));
+    };
+    new MutationObserver(send).observe(list, { childList: true });
+    new MutationObserver(send).observe(region, { attributes: true, attributeFilter: ['hidden'] });
+    region.addEventListener('change', send);
+    document.addEventListener('input', send);
+    send();
+  }
+</script>

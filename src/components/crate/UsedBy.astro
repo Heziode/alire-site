@@ -1,10 +1,13 @@
 ---
 // "Used by": direct + transitive dependents (scripts/lib/dependents.mts). No JS: long lists are cut at CAP and the rest sits in a
 // <details>; the heading and the summary always carry the full count, nothing is dropped.
+import { crateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../theme/DemoMark.astro';
 interface Props { name: string; direct: string[]; transitive: string[]; method: string; rel: string; }
 const { name, direct, transitive, method, rel } = Astro.props;
 const CAP = 40;
-const href = (n: string) => `${rel}crates/${encodeURIComponent(n)}.html`;
+// Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked; off, the same href as ever.
+const href = (n: string) => crateHref(rel, n);
 const LINK = 'link';
 const directSet = new Set(direct);
 const indirect = transitive.filter((n) => !directSet.has(n));
@@ -24,13 +27,13 @@ const lists = [
       {l.items.length === 0 ? <p class="text-muted-foreground">{l.empty}</p> : (
         <>
           <ul class="flex flex-wrap gap-2" aria-labelledby={l.id}>
-            {l.items.slice(0, CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}</a></li>)}
+            {l.items.slice(0, CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}{offDemo(n) && <DemoMark />}</a></li>)}
           </ul>
           {l.items.length > CAP && (
             <details class="mt-2">
               <summary class="text-sm">Show the other {l.items.length - CAP} of {l.items.length}</summary>
               <ul class="mt-2 flex flex-wrap gap-2" aria-labelledby={l.id}>
-                {l.items.slice(CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}</a></li>)}
+                {l.items.slice(CAP).map((n) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}{offDemo(n) && <DemoMark />}</a></li>)}
               </ul>
             </details>
           )}

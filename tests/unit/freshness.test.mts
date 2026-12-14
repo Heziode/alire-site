@@ -161,8 +161,9 @@ test('scripts/sync-index.sh: full-history clone then fetch write the marker; a f
 });
 
 test('light theme --primary #9A5E00: WCAG contrast >= 4.5:1 on every light surface and under --primary-foreground (measured, not asserted by hand)', () => {
-  const css = readFileSync(join(root, 'src/styles/global.css'), 'utf8');
-  const light = /:root\s*\{([^}]*)\}/.exec(css)![1];
+  // the colour tokens are the default theme's (docs/themes.md): its light :root block is the one declaring color-scheme: light
+  const css = readFileSync(join(root, 'src/themes/00-base/tokens.css'), 'utf8');
+  const light = /:root\s*\{([^}]*color-scheme:\s*light[^}]*)\}/.exec(css)![1];
   const tok = (name: string) => new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(light)![1];
   const lum = (h: string) => {
     const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

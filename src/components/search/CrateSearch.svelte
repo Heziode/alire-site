@@ -28,6 +28,7 @@
     initialQuery = '',
     autofocus = false,
     initialSelection = undefined,
+    demo = undefined,
   }: {
     indexUrl: string;
     base?: string;
@@ -39,6 +40,8 @@
     initialQuery?: string;
     autofocus?: boolean;
     initialSelection?: [number, number];
+    /** Demo mode only (src/lib/demo.ts): the crates this build renders and the current site's URL, where every other crate opens. */
+    demo?: { names: string[]; site: string };
   } = $props();
   // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a plain
   // search field (role searchbox, no suggestion dropdown, the results are listed right below it), every match is on ONE page (no
@@ -151,7 +154,8 @@
     commit();
   }
 
-  const href = (name: string) => `${base}crates/${name}.html`;
+  const offDemo = (name: string) => !!demo && !demo.names.includes(name);
+  const href = (name: string) => `${offDemo(name) ? demo!.site : base}crates/${name}.html`;
 
   /**
    * URL <-> state. History policy:
@@ -304,7 +308,9 @@
     };
     const li = el('li', null, { 'data-name': c.name });
     const head = el('div', null);
-    head.append(el('a', c.name, { class: 'crate-name', href: href(c.name) }), ' ', el('span', c.version));
+    const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
+    if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
+    head.append(link, ' ', el('span', c.version));
     li.append(head);
     if (c.description) li.append(el('p', c.description, { 'data-user-content': '' }));
     if (c.tags.length || c.logins.length) {
@@ -484,7 +490,7 @@
           onmousemove={() => (active = i)}
         >
           <div class="flex items-baseline justify-between gap-3">
-            <span class="font-medium">{c.name}</span>
+            <span class="font-medium">{c.name}{#if offDemo(c.name)}<span class="demo-ext"> → current site</span>{/if}</span>
             <span class="font-mono text-xs opacity-80">{c.version}</span>
           </div>
           {#if c.description}<p class="truncate text-xs opacity-80" data-user-content>{c.description}</p>{/if}

@@ -10,6 +10,7 @@ import { rootPrefix } from '../../../lib/paths';
 import { releaseDate } from '../../../lib/dates';
 import { hasEmail } from '../../../../scripts/lib/diff-view.mts';
 import { subTabPaths } from '../../../lib/crate-view';
+import Zone from '../../../components/theme/Zone.astro';
 
 export function getStaticPaths() { return subTabPaths('versions'); }
 
@@ -46,4 +47,6 @@ const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail
       </Table.Root>
     )}
   </section>
+  {/* Free zone C28, Versions position (CDC §0): after the version list. Static. Empty in 00-base. */}
+  <Zone name="crate.versions.free" class="mt-8" data={{ crate: c, base: r }} />
 </CrateLayout>

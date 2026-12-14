@@ -4,6 +4,8 @@ import Wordmark from '../components/Wordmark.astro';
 import ExternalLink from '../components/ExternalLink.astro';
 import { rootPrefix } from '../lib/paths';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
+import DemoBanner from '../components/theme/DemoBanner.astro';
+import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../lib/demo';
 
 interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
 const { root, wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
@@ -45,7 +47,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     <script is:inline src={`${r}assets/site.js`} defer></script>{PREVIEW && <link rel="stylesheet" href={`${r}assets/palettes.css`} />}{PREVIEW && <script is:inline src={`${r}assets/palette-preview.js`}></script>}
   </head>
   <body class="bg-background text-foreground antialiased">
-    <a class="skip-link" href="#main">Skip to content</a>
+    <a class="skip-link" href="#main">Skip to content</a>{DEMO && <DemoBanner />}
     <header class="sticky top-0 z-40 border-b border-border bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
@@ -64,7 +66,8 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
         <div class:list={['flex items-center gap-3', showHeaderSearch ? 'w-full sm:ml-auto sm:w-auto' : 'ml-auto']}>
           {showHeaderSearch && (
             <form role="search" method="get" action={`${r}crates.html`} class="flex min-w-0 flex-1 sm:flex-none"
-                  data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__">
+                  data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__"
+                  data-demo-names={DEMO_NAMES?.join(' ')} data-demo-site={DEMO ? CURRENT_SITE : undefined}>
               <label for="site-search" class="sr-only">Search crates</label>
               <input id="site-search" name="q" type="search" placeholder="Search crates ( / )"
                      data-site-search

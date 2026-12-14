@@ -19,6 +19,8 @@ export function upgrade(form: HTMLFormElement): void {
     initialQuery: input.value,
     initialSelection: [input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length] as [number, number],
     autofocus: document.activeElement === input,
+    // demo mode only (src/lib/demo.ts, Base.astro): suggestions outside the demo set open on the current site
+    ...(form.dataset.demoSite ? { demo: { names: (form.dataset.demoNames ?? '').split(' '), site: form.dataset.demoSite } } : {}),
   };
   form.replaceWith(target);
   mount(CrateSearch, { target, props });

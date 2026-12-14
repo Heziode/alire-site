@@ -1,10 +1,7 @@
 @import "tailwindcss";
-@import "@fontsource/schibsted-grotesk/400.css";
-@import "@fontsource/schibsted-grotesk/500.css";
-@import "@fontsource/schibsted-grotesk/700.css";
-@import "@fontsource/schibsted-grotesk/800.css";
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/600.css";
+/* Theme tokens (docs/themes.md): src/themes/<ALIRE_THEME>/tokens.css, default src/themes/00-base/tokens.css (alias in astro.config.mjs).
+   Colours light/dark, fonts and shape tokens; everything else in this file is the socle, shared by every theme. */
+@import "$theme/tokens.css";
 @import "./shiki.css"; /* build-time syntax highlighting (src/lib/highlight.ts): token colours */
 
 /* Dark variant is driven by [data-theme="dark"] on <html> (set by the no-flash script assets/theme-init.js). Without JS <html> has no
@@ -14,50 +11,7 @@
   @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme]), :root:not([data-theme]) *) { @slot; } }
 }
 
-/* Brand tokens — BRAND-TOKENS.md (owner-sealed). Terminal Light is the DEFAULT. */
-:root {
-  color-scheme: light;
-  --background: #FBFAF7;
-  --card: #FFFFFF;
-  --foreground: #1A1C1B;
-  --muted-foreground: #6E7370;
-  --border: #E2E1DB;
-  --primary: #9A5E00;
-  --primary-foreground: #FFFFFF;
-  --ring: #9A5E00;
-  --code-bg: #F3F1EA;
-}
-
-/* Terminal Dark (owner palette). */
-[data-theme="dark"] {
-  color-scheme: dark;
-  --background: #0D0F0E;
-  --card: #161A18;
-  --foreground: #E6E3D8;
-  --muted-foreground: #9A9C94;
-  --border: #2A2F2C;
-  --primary: #FFB224;
-  --primary-foreground: #0D0F0E;
-  --ring: #FFB224;
-  --code-bg: #161A18;
-}
-
-/* No JS = System: the same dark tokens when the OS prefers dark and no theme was resolved (assets/theme-init.js sets data-theme). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --background: #0D0F0E;
-    --card: #161A18;
-    --foreground: #E6E3D8;
-    --muted-foreground: #9A9C94;
-    --border: #2A2F2C;
-    --primary: #FFB224;
-    --primary-foreground: #0D0F0E;
-    --ring: #FFB224;
-    --code-bg: #161A18;
-  }
-}
-
+/* The colour tokens (--background … --code-bg, light, dark and no-JS dark) are in the theme's tokens.css (00-base: BRAND-TOKENS.md). */
 @theme inline {
   --color-background: var(--background);
   --color-card: var(--card);
@@ -75,8 +29,9 @@
   --color-secondary-foreground: var(--foreground);
   --color-accent: var(--code-bg);
   --color-input: var(--border);
-  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Fonts: --font-sans and --font-mono are the theme's (tokens.css :root, which wins over Tailwind's defaults), so the base font and
+     `font-mono` follow the theme. Shape: the `rounded-md` of every component is the theme's --radius. */
+  --radius-md: var(--radius);
 }
 
 @layer base {
@@ -87,6 +42,7 @@
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
   code, kbd, pre, samp { font-family: var(--font-mono); }
+  h1 { font-family: var(--font-display); } /* theme token; 00-base: the body font */
   /* Tailwind's preflight resets button { cursor: default }: every interactive control gets the hand again (UX audit G1). */
   a[href], button:not(:disabled), [role="button"], [role="option"], [role="tab"], summary, select, label[for],
   input[type="checkbox"], input[type="radio"] { cursor: pointer; }
@@ -106,7 +62,7 @@
   &:hover { text-decoration-color: var(--primary); text-decoration-thickness: 2px; }
 }
 @utility pill {
-  display: inline-flex; align-items: center; gap: .375rem; min-height: 1.5rem; border-radius: 9999px; padding: .125rem .5rem; /* gap: a flex container drops the space between a label and its count (UX review H4) */
+  display: inline-flex; align-items: center; gap: .375rem; min-height: 1.5rem; border-radius: var(--radius-pill); padding: .125rem .5rem; /* gap: a flex container drops the space between a label and its count (UX review H4) */
   font-family: var(--font-mono); font-size: .75rem; line-height: 1rem;
 }
 @utility pill-link {
@@ -128,7 +84,30 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .crate-rows > li > p { @apply text-foreground text-sm; }
   .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }
   .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2; }
+  /* Cards / table switch (CDC R9, StaticList.astro): radios + :has() on the same rows, no JS. Cards = the rows above; table = one line per
+     crate in columns under a visual header (name | version | description, then tags and maintainers). */
+  .view-switch { @apply mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm; }
+  .view-switch legend { @apply text-muted-foreground float-left mr-1; }
+  .view-switch label { @apply inline-flex min-h-6 items-center gap-1.5; }
+  .view-switch input { accent-color: var(--primary); }
+  .crate-table-head { display: none; }
+  .crate-results:has(input[value="table"]:checked) .crate-table-head {
+    @apply border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
+  }
+  .crate-results:has(input[value="table"]:checked) .crate-rows > li {
+    @apply grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];
+  }
+  .crate-results:has(input[value="table"]:checked) .crate-rows > li > * { margin: 0; }
+  .crate-results:has(input[value="table"]:checked) .crate-rows > li > div:first-child { display: contents; }
+  .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { @apply text-base; }
+  .crate-results:has(input[value="table"]:checked) .crate-rows > li > p,
+  .crate-results:has(input[value="table"]:checked) .crate-rows .chips { grid-column: 3; }
+  .crate-results:has(input[value="table"]:checked) .crate-rows .chips { @apply pt-0; }
 }
+
+/* Demo mode only (ALIRE_DEMO=1, CDC G15): the permanent banner and the "→ current site" mark of links to crates the demo does not render. */
+.demo-banner { background: var(--code-bg); color: var(--foreground); border-bottom: 1px solid var(--border); padding: .5rem 1rem; font-size: .875rem; text-align: center; }
+.demo-ext { font-weight: 400; white-space: nowrap; }
 
 /* The `$` prompt motif — accent signature for install commands and code blocks. */
 .prompt::before { content: "$ "; color: var(--primary); font-weight: 600; user-select: none; }
@@ -190,7 +169,7 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
 .prose-author h5, .prose-author h6 { font-size: .9375rem; font-weight: 600; }
 .prose-author > :first-child { margin-top: 0; }
 .prose-author > :last-child { margin-bottom: 0; }
-.prose-author p, .prose-author ul, .prose-author ol, .prose-author blockquote { max-width: 75ch; }
+.prose-author p, .prose-author ul, .prose-author ol, .prose-author blockquote { max-width: var(--measure); }
 @media (min-width: 60em) {
   .docs-layout { display: flex; gap: 1.5rem; align-items: flex-start; }
   .docs-toc-disclosure { display: none; }

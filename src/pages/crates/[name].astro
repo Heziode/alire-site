@@ -22,11 +22,14 @@ import readmeMd from '../../generated/readme-md.json';
 import { pageKey } from '../../lib/page-key';
 import { sectionsOf } from '../../lib/sections';
 import { ctx, crateKeyInputs } from '../../lib/crate-view';
+import { demoPaths } from '../../lib/demo';
+import Zone from '../../components/theme/Zone.astro';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
 // cacheKey (D-J44, src/lib/page-key.ts): the inputs shared by every crate tab (src/lib/crate-view.ts) + the README of this tab.
 export async function getStaticPaths() {
-  const live = await Promise.all(ctx.all.map(async (c) => {
+  // demo mode: only the demo crates (src/lib/demo.ts); off, every crate
+  const live = await Promise.all(demoPaths(ctx.all, (c) => c.name).map(async (c) => {
     const latest = c.versions?.[0] ?? null;
     const readme = await pinnedReadme(readmeFiles, README_DIR, c.name, latest?.origin?.commit);
     const cacheKey = pageKey({
@@ -37,7 +40,7 @@ export async function getStaticPaths() {
   }));
   return [
     ...live,
-    ...tombstones.tombstones.map((t) => ({ params: { name: t.name }, props: { crate: null, tombstone: t }, cacheKey: pageKey({ tombstone: t, incidentsUrl: tombstones.incidents_url }) })),
+    ...demoPaths(tombstones.tombstones, (t) => t.name).map((t) => ({ params: { name: t.name }, props: { crate: null, tombstone: t }, cacheKey: pageKey({ tombstone: t, incidentsUrl: tombstones.incidents_url }) })),
   ];
 }
 
@@ -72,5 +75,7 @@ const title = tombstone ? `${tombstone.name} (removed) — Alire` : '';
     <ReadmeCard view={aboutView} entry={aboutView === 'readme' ? readme : null} longHtml={longHtml} rawHref={rawHref}
       readmeHref={readmeHref} readmeLinkable={!!readmeHref && !hasEmail(readmeHref)} sections={sections} />
     {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
+    {/* Free zone C28, README position (CDC §0): after the README, never between the header and it. Static. Empty in 00-base. */}
+    <Zone name="crate.readme.after" class="mt-8" data={{ crate: c, base: r }} />
   </CrateLayout>
 )}

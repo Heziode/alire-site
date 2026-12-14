@@ -1,0 +1,15 @@
+// Default theme: the site exactly as it was before themes existed (docs/themes.md). A build without ALIRE_THEME uses it.
+import type { ThemeManifest } from '../../lib/theme-schema.ts';
+
+const manifest: ThemeManifest = {
+  id: '00-base',
+  name: 'Base (current site)',
+  layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'cards' },
+  hero: 'none',
+  crateName: 'text',
+  readme: 'card',
+  inlineOnReadme: { versions: false, dependencies: false, dependents: false },
+  optional: {},
+  zones: { 'home.free': null, 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
+};
+export default manifest;

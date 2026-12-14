@@ -6,13 +6,16 @@ import Parts from '../../../components/crate/Parts.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
 import { rootPrefix } from '../../../lib/paths';
 import { crateSummary, depStatus, subTabPaths } from '../../../lib/crate-view';
+import { crateHref as demoCrateHref, offDemo } from '../../../lib/demo';
+import DemoMark from '../../../components/theme/DemoMark.astro';
 
 export function getStaticPaths() { return subTabPaths('dependencies'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
 const LINK = 'link';
-const crateHref = (n: string) => `${r}crates/${encodeURIComponent(n)}.html`;
+// Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked; off, the same href as ever.
+const crateHref = (n: string) => demoCrateHref(r, n);
 const condText = (x?: { on: string; is: string }[]) => (x && x.length ? x.map((y) => `${y.on} = ${y.is}`).join(' and ') : null);
 const PROVIDERS_SHOWN = 6;
 ---
@@ -29,11 +32,11 @@ const PROVIDERS_SHOWN = 6;
           return (
             <li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6" data-dep={d.name} data-dep-kind={st.kind}>
               <div class="min-w-0">
-                <span class="font-mono font-semibold">{st.kind === 'crate' || st.kind === 'removed' ? <a class={LINK} href={crateHref(d.name)}>{d.name}</a> : <Parts text={d.name} />}</span>
+                <span class="font-mono font-semibold">{st.kind === 'crate' || st.kind === 'removed' ? <a class={LINK} href={crateHref(d.name)}>{d.name}{offDemo(d.name) && <DemoMark />}</a> : <Parts text={d.name} />}</span>
                 {st.kind === 'removed' && <span class="text-xs text-muted-foreground"> (removed)</span>}
                 {info?.description && <p class="text-sm text-muted-foreground" data-user-content><Parts text={info.description} /></p>}
                 {st.kind === 'virtual' && (
-                  <p class="text-sm text-muted-foreground" data-dep-providers>Provided by {st.providers.slice(0, PROVIDERS_SHOWN).map((p, i) => <>{i > 0 && ', '}<a class={`font-mono ${LINK}`} href={crateHref(p)}>{p}</a></>)}{st.providers.length > PROVIDERS_SHOWN && <> and {st.providers.length - PROVIDERS_SHOWN} more</>}</p>
+                  <p class="text-sm text-muted-foreground" data-dep-providers>Provided by {st.providers.slice(0, PROVIDERS_SHOWN).map((p, i) => <>{i > 0 && ', '}<a class={`font-mono ${LINK}`} href={crateHref(p)}>{p}{offDemo(p) && <DemoMark />}</a></>)}{st.providers.length > PROVIDERS_SHOWN && <> and {st.providers.length - PROVIDERS_SHOWN} more</>}</p>
                 )}
                 {cond && <p class="text-xs text-muted-foreground">When <Parts text={cond} /></p>}
               </div>

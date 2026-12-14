@@ -8,6 +8,7 @@ import ciData from '../generated/ci.json';
 import { chipHref, tagPageSet } from './tags';
 import { pageKey } from './page-key';
 import { providersOf } from './providers';
+import { demoPaths } from './demo';
 
 export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents';
 export const SUB_TABS = ['versions', 'dependencies', 'dependents'] as const;
@@ -69,7 +70,7 @@ export function crateSummary(name: string): { description: string | null; versio
  * the tab prints from OTHER crates: the Dependencies tab shows each dependency's description and version, so editing a dependency
  * re-renders its dependents' Dependencies tabs; the Dependents tab prints names only (dependents.json, already in the shared key). */
 export function subTabPaths(tab: (typeof SUB_TABS)[number]) {
-  return ctx.all.map((c) => {
+  return demoPaths(ctx.all, (c) => c.name).map((c) => { // demo mode: the demo crates only (src/lib/demo.ts)
     const related = tab === 'dependencies' ? c.dependencies.map((d: any) => [d.name, crateSummary(d.name)]) : null;
     return { params: { name: c.name }, props: { crate: c }, cacheKey: pageKey({ tab, ...crateKeyInputs(c), related }) };
   });

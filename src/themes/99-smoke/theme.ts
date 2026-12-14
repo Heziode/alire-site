@@ -5,7 +5,12 @@ import type { ThemeManifest } from '../../lib/theme-schema.ts';
 const manifest: ThemeManifest = {
   id: '99-smoke',
   name: 'Smoke test (not for the vote)',
-  layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'table' },
+  layout: {
+    home: { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2 },
+    crate: { facts: 'right' },
+    searchDefault: 'table',
+  },
+  search: { cardMeta: [] },
   hero: 'light',
   crateName: 'text',
   readme: 'card',

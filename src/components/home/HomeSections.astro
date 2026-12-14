@@ -1,0 +1,40 @@
+---
+// The blocks of the home page after the hero, in the order of layout.home.sections (B2-3). Consecutive list blocks (newCrates,
+// collections, mostUsedTags, mostUsedCrates) share one grid of layout.home.columns columns from md; the other blocks are full width.
+// The 00-base order is stats, facets, [newCrates, collections] in a 2-column grid, latestUpdates, free: the site as it was.
+import HomeBlock from './HomeBlock.astro';
+import type { HomeFacts } from '../../../scripts/lib/home.mts';
+import type { HomeBlock as BlockId } from '../../lib/theme-schema.ts';
+import type { DatedRelease } from '../../lib/home-updates';
+
+interface Props {
+  home: HomeFacts;
+  sections: BlockId[];
+  columns: 1 | 2 | 3;
+  /** The new crates (CDC A8) when the theme takes optional.latestUpdates; absent: home.recent ("Recently updated"). */
+  newCrates?: { name: string; version: string; date: string }[];
+  latestUpdates: boolean;
+  updates: DatedRelease[];
+  releases: unknown;
+  stats: unknown;
+  base: string;
+}
+const { home, sections, columns, newCrates, latestUpdates, updates, releases, stats, base } = Astro.props;
+
+const LIST_BLOCKS: BlockId[] = ['newCrates', 'collections', 'mostUsedTags', 'mostUsedCrates'];
+const runs: { grid: boolean; ids: BlockId[] }[] = [];
+for (const id of sections) {
+  const grid = LIST_BLOCKS.includes(id);
+  const last = runs.at(-1);
+  if (grid && last?.grid) last.ids.push(id);
+  else runs.push({ grid, ids: [id] });
+}
+// Static class names (Tailwind reads them from this file).
+const gridClass = columns === 1 ? 'grid gap-8' : columns === 3 ? 'grid gap-8 md:grid-cols-3' : 'grid gap-8 md:grid-cols-2';
+const shared = { home, recent: newCrates ?? home.recent, isNew: newCrates !== undefined, latestUpdates, updates, releases, stats, base };
+---
+{runs.map((run) => (run.grid ? (
+  <div class={gridClass}>{run.ids.map((id) => <HomeBlock id={id} {...shared} />)}</div>
+) : (
+  run.ids.map((id) => <HomeBlock id={id} {...shared} />)
+)))}

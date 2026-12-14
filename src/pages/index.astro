@@ -1,20 +1,19 @@
 ---
 import Base from '../layouts/Base.astro';
 import CrateSearch from '../components/search/CrateSearch.svelte';
-import HomeData from '../components/home/HomeData.astro';
+import HomeSections from '../components/home/HomeSections.astro';
+import HomeAside from '../components/home/HomeAside.astro';
 import home from '../generated/home.json';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
 import { rootPrefix } from '../lib/paths';
-import Zone from '../components/theme/Zone.astro';
 import releases from '../generated/releases.json';
 import stats from '../generated/stats.json';
 import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../lib/demo';
-import { theme, heroComponent } from '../lib/theme';
+import { theme, heroComponent, slotComponent } from '../lib/theme';
 import { splitReleases } from '../lib/home-updates';
-import LatestUpdates from '../components/home/LatestUpdates.astro';
 
 // Every figure below comes from src/generated/home.json (scripts/lib/home.mts): computed at build time from ONE index
-// commit, which the page prints. No figure is written by hand and none is undated (components/home/HomeData.astro).
+// commit, which the page prints. No figure is written by hand and none is undated (components/home/HomeStats.astro).
 const r = rootPrefix(Astro.url.pathname);
 // demo mode only (src/lib/demo.ts): suggestions outside the demo set open on the current site
 const demo = DEMO ? { demo: { names: DEMO_NAMES, site: CURRENT_SITE } } : {};
@@ -23,18 +22,23 @@ const latestUpdates = theme.optional.latestUpdates;
 const { newCrates, updates } = splitReleases(releases);
 // CDC A16 (optional per theme): a light hero from the theme's zones/Hero.astro, or nothing.
 const Hero = heroComponent();
+// B2-2 (layout.home.hero): 'split' = title, text and search on the left, the figures panel on the right. The panel is the socle's
+// HomeAside unless the theme has zones/HomeAside.astro.
+const split = theme.layout.home.hero === 'split';
+const Aside = slotComponent('HomeAside') ?? HomeAside;
 ---
 <Base title="Alire — the Ada & SPARK package registry" description="Browse Ada and SPARK crates in the Alire index." wide showHeaderSearch={false}>
   {Hero && <div class="mt-6"><Hero /></div>}
-  <section aria-labelledby="hero-title" class="py-8 text-center sm:py-14">
-    <h1 id="hero-title" class="text-7xl font-extrabold tracking-tight text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>
-    <p class="mx-auto mt-8 max-w-2xl text-xl">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
-    <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}crates.html`} {...demo} />
-    <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr init --bin my_project</code></pre>
+  <section aria-labelledby="hero-title" class={split ? 'grid items-center gap-8 py-8 text-left sm:py-14 md:grid-cols-2' : 'py-8 text-center sm:py-14'}>
+    <div class={split ? 'min-w-0' : 'contents'}>
+      <h1 id="hero-title" class="text-7xl font-extrabold tracking-tight text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>
+      <p class={split ? 'mt-8 text-xl' : 'mx-auto mt-8 max-w-2xl text-xl'}>The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
+      <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}crates.html`} {...demo} />
+      <pre class={split ? 'mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm' : 'mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm'}><code class="prompt">alr init --bin my_project</code></pre>
+    </div>
+    {split && <div class="min-w-0"><Aside home={home as HomeFacts} /></div>}
   </section>
 
-  <HomeData home={home as HomeFacts} newCrates={latestUpdates ? newCrates : undefined} />
-  {latestUpdates && <LatestUpdates updates={updates} asOf={home.as_of} base={r} />}
-  {/* Free zone A14 (CDC §0): below the search and the figures, never above them. Empty in 00-base: nothing rendered. */}
-  <Zone name="home.free" class="my-8" data={{ home, releases, stats, base: r }} />
+  <HomeSections home={home as HomeFacts} sections={theme.layout.home.sections} columns={theme.layout.home.columns}
+    newCrates={latestUpdates ? newCrates : undefined} latestUpdates={latestUpdates} updates={updates} releases={releases} stats={stats} base={r} />
 </Base>

@@ -17,8 +17,12 @@
   --font-sans: Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: "Doto", ui-monospace, monospace;
+  --font-heading: var(--font-display);
   --measure: 68ch;
 }
+
+/* A socle hook styled by the theme (docs/themes.md, "card meta"): the number of dependents of a card (search.cardMeta). */
+[data-meta="dependents"]::before { content: "◆ "; color: var(--primary); }
 
 :root {
   color-scheme: light;

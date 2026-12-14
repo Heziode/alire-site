@@ -37,12 +37,36 @@ test('00-base: every zone empty, cards first (the site as it was)', async () => 
   assert.equal(m.layout.searchDefault, 'cards');
 });
 
+test('00-base keeps the site as it was: home order, 2 columns, facts on the right, no card meta (B2-2..B2-6 defaults)', async () => {
+  const m = await base();
+  assert.deepEqual(m.layout.home, { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2 });
+  assert.deepEqual(m.layout.crate, { facts: 'right' });
+  assert.deepEqual(m.search, { cardMeta: [] });
+});
+
+test('every home block of the spec is a known id (B2-3), and a block may be left out', async () => {
+  const { HOME_BLOCKS } = await import('../../src/lib/theme-schema.ts');
+  assert.deepEqual([...HOME_BLOCKS].sort(), ['collections', 'facets', 'free', 'latestUpdates', 'mostUsedCrates', 'mostUsedTags', 'newCrates', 'stats']);
+  const m = await base();
+  m.layout.home.sections = ['free'];
+  assert.deepEqual(manifestErrors(m, '00-base', []), []);
+});
+
 test('invalid manifests fail with an explicit message per problem', async () => {
   const cases: [string, (m: any) => void, RegExp][] = [
     ['unknown top key', (m) => { m.colour = 'red'; }, /manifest: unknown key "colour"/],
     ['missing searchDefault (the switch default is mandatory)', (m) => { delete m.layout.searchDefault; }, /layout: missing key "searchDefault"/],
     ['value outside the list', (m) => { m.layout.searchDefault = 'list'; }, /layout\.searchDefault: "list" is not one of "cards" \| "table"/],
-    ['a variant the socle does not render', (m) => { m.layout.home = 'split'; }, /layout\.home: "split" is not one of "hero-search"/],
+    ['a home hero the socle does not render', (m) => { m.layout.home.hero = 'diagonal'; }, /layout\.home\.hero: "diagonal" is not one of "centered" \| "split"/],
+    ['an unknown home block', (m) => { m.layout.home.sections = ['stats', 'weather']; }, /layout\.home\.sections\[\]: "weather" is not one of "stats" \| "facets"/],
+    ['a block listed twice', (m) => { m.layout.home.sections = ['stats', 'stats']; }, /layout\.home\.sections: "stats" listed twice/],
+    ['sections not a list', (m) => { m.layout.home.sections = 'stats'; }, /layout\.home\.sections: must be a list of block ids/],
+    ['four columns', (m) => { m.layout.home.columns = 4; }, /layout\.home\.columns: 4 is not one of 1 \| 2 \| 3/],
+    ['a home key the socle lacks', (m) => { m.layout.home.aside = true; }, /layout\.home: unknown key "aside"/],
+    ['crate facts outside the list', (m) => { m.layout.crate.facts = 'left'; }, /layout\.crate\.facts: "left" is not one of "right" \| "top"/],
+    ['a crate key of the old string form', (m) => { m.layout.crate = 'facts-right'; }, /layout\.crate: must be an object/],
+    ['card meta outside the list', (m) => { m.search.cardMeta = ['stars']; }, /search\.cardMeta\[\]: "stars" is not one of "dependents"/],
+    ['no search key', (m) => { delete m.search; }, /manifest: missing key "search"/],
     ['a fourth zone (the aside)', (m) => { m.zones['crate.aside.free'] = null; }, /zones: unknown key "crate\.aside\.free"/],
     ['a missing zone key', (m) => { delete m.zones['home.free']; }, /zones: missing key "home\.free"/],
     ['C28 filled twice', (m) => { m.zones['crate.versions.free'] = 'A'; m.zones['crate.readme.after'] = 'B'; }, /C28 is ONE zone/],

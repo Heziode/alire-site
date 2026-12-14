@@ -2,6 +2,9 @@
 import '../styles/global.css';
 import Wordmark from '../components/Wordmark.astro';
 import ExternalLink from '../components/ExternalLink.astro';
+import { slotComponent } from '../lib/theme';
+// B2-5: the theme's visual of the wordmark (zones/Wordmark.astro) or the socle's. The home link and its name stay in this layout.
+const Mark = slotComponent('Wordmark') ?? Wordmark;
 import { rootPrefix } from '../lib/paths';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 import DemoBanner from '../components/theme/DemoBanner.astro';
@@ -55,7 +58,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     <header class="sticky top-0 z-40 border-b border-border bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
-          <Wordmark class="h-6 w-auto" />
+          <Mark class="h-6 w-auto" />
         </a>
         <nav aria-label="Main">
           <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">

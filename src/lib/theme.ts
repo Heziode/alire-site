@@ -2,7 +2,7 @@
 // 00-base. The manifest was already validated before the build started (astro.config.mjs); it is validated again here, where it is
 // read, so a page can never see an unchecked one. Zones: the components of src/themes/<id>/zones/, looked up by the manifest's names.
 import raw from '$theme/theme.ts';
-import { validateManifest, type ZoneKey } from './theme-schema.ts';
+import { SLOT_FILES, validateManifest, type ZoneKey } from './theme-schema.ts';
 import { themeId } from '../../scripts/lib/theme-env.mjs';
 
 const zoneModules = import.meta.glob<{ default: unknown }>('$theme/zones/*.astro', { eager: true });
@@ -20,4 +20,9 @@ export function zone(key: ZoneKey): any {
 /** The light hero of the theme (CDC A16, `hero: 'light'`: zones/Hero.astro), or null: a theme without a hero renders nothing. */
 export function heroComponent(): any {
   return theme.hero === 'light' ? zoneByName.get('Hero') ?? null : null;
+}
+
+/** A socle slot the theme replaces by a file of zones/ (SLOT_FILES: `HomeAside`, `Wordmark`), or null: the socle's own renders. */
+export function slotComponent(name: (typeof SLOT_FILES)[number]): any {
+  return zoneByName.get(name) ?? null;
 }

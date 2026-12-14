@@ -4,6 +4,7 @@
 import { parse as parseToml } from 'smol-toml';
 import type { CrateRecord } from './model.mts';
 import { hasEmail } from './diff-view.mts';
+import { buildDependents } from './dependents.mts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 import { computeFacets, type Facet } from '../../src/lib/search/facets.ts';
 import { releaseDate } from '../../src/lib/dates.ts';
@@ -81,7 +82,13 @@ export interface HomeFacts {
   /** Latest release date per crate, newest first (releases with a real, post-migration date only). */
   recent: { name: string; version: string; date: string }[];
   collections: Collection[];
+  /** Tags on the most crates (B2-3, block `mostUsedTags`): crates carrying the tag, most first, then by name. */
+  most_used_tags: { tag: string; count: number }[];
+  /** Crates with the most direct dependents (B2-3, block `mostUsedCrates`): the count of dependents.json `direct`, most first. */
+  most_used_crates: { name: string; version: string | null; dependents: number }[];
 }
+
+export const MOST_USED_LIMIT = 8;
 
 export function homeFacts(crates: CrateRecord[], git: { commit: string; committed_at: string }, collections: Collection[]): HomeFacts {
   const docs = crates.map(deriveSearchDoc);
@@ -89,6 +96,19 @@ export function homeFacts(crates: CrateRecord[], git: { commit: string; committe
   const count = (v: string) => facets.is.find((f) => f.value === v)?.count ?? 0;
   const hasTag = (d: { tags: string[] }, t: string) => d.tags.some((x) => x.toLowerCase() === t);
   const spark = docs.filter((d) => hasTag(d, 'spark')).length;
+  const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const tagCounts = new Map<string, number>();
+  for (const d of docs) for (const t of new Set(d.tags)) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+  const most_used_tags = [...tagCounts]
+    .map(([tag, n]) => ({ tag, count: n }))
+    .sort((a, b) => b.count - a.count || byName(a.tag, b.tag))
+    .slice(0, MOST_USED_LIMIT);
+  const dependents = buildDependents(crates);
+  const most_used_crates = crates
+    .map((c) => ({ name: c.name, version: c.versions[0]?.version ?? null, dependents: dependents.get(c.name)?.direct.length ?? 0 }))
+    .filter((c) => c.dependents > 0)
+    .sort((a, b) => b.dependents - a.dependents || byName(a.name, b.name))
+    .slice(0, MOST_USED_LIMIT);
   const recent = crates
     .flatMap((c) => {
       const v = c.versions[0];
@@ -111,5 +131,7 @@ export function homeFacts(crates: CrateRecord[], git: { commit: string; committe
     os: facets.os,
     recent,
     collections,
+    most_used_tags,
+    most_used_crates,
   };
 }

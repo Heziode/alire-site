@@ -230,6 +230,21 @@ test('homeFacts: percentage rounds to one decimal; recent is capped and ties are
   assert.deepEqual(h.recent.map((r) => r.name), crates.slice(0, RECENT_LIMIT).map((c) => c.name));
 });
 
+// B2-3: the two most-used blocks. Counts are the socle's (most first, ties A-Z), capped at MOST_USED_LIMIT; dependents = direct only.
+test('homeFacts: most_used_tags and most_used_crates (direct dependents of the latest release), most first, ties A-Z', () => {
+  const ms = [
+    parseManifest('lib', 'lib', '1.0.0', 'name="lib"\nversion="1.0.0"\ntags=["spark","io"]\n'),
+    parseManifest('u1', 'u1', '1.0.0', 'name="u1"\nversion="1.0.0"\ntags=["io"]\n[[depends-on]]\nlib="*"\n'),
+    parseManifest('u2', 'u2', '1.0.0', 'name="u2"\nversion="1.0.0"\ntags=["io"]\n[[depends-on]]\nlib="*"\n'),
+    parseManifest('top', 'top', '1.0.0', 'name="top"\nversion="1.0.0"\n[[depends-on]]\nu1="*"\n'),
+  ];
+  const h = homeFacts(buildCrates(ms), { commit: 'c', committed_at: '2026-06-02T00:00:00Z' }, []);
+  assert.deepEqual(h.most_used_tags, [{ tag: 'io', count: 3 }, { tag: 'spark', count: 1 }]);
+  // lib: u1 and u2 depend on it directly; u1: top depends on it directly; top: nothing depends on it
+  assert.deepEqual(h.most_used_crates, [{ name: 'lib', version: '1.0.0', dependents: 2 }, { name: 'u1', version: '1.0.0', dependents: 1 }]);
+  assert.equal(homeFacts([], { commit: 'x', committed_at: '2026-01-01T00:00:00Z' }, []).most_used_crates.length, 0);
+});
+
 // ---- live index: invariants and independent oracles ----
 const api = (f: string) => JSON.parse(readFileSync(resolve(root, 'public/api/v1', f), 'utf8'));
 

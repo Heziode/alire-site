@@ -4,7 +4,12 @@ import type { ThemeManifest } from '../../lib/theme-schema.ts';
 const manifest: ThemeManifest = {
   id: '00-base',
   name: 'Base (current site)',
-  layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'cards' },
+  layout: {
+    home: { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2 },
+    crate: { facts: 'right' },
+    searchDefault: 'cards',
+  },
+  search: { cardMeta: [] },
   hero: 'none',
   crateName: 'text',
   readme: 'card',

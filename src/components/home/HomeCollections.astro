@@ -1,0 +1,36 @@
+---
+// Block `collections` of the home page (layout.home.sections, a list block): the editorial collections of data/collections.toml. Empty when
+// there is none (the block then renders nothing). Demo mode: crateHref (src/lib/demo.ts).
+import Parts from '../crate/Parts.astro';
+import DemoMark from '../theme/DemoMark.astro';
+import type { HomeFacts } from '../../../scripts/lib/home.mts';
+import { rootPrefix } from '../../lib/paths';
+import { crateHref as demoCrateHref, offDemo } from '../../lib/demo';
+
+interface Props { home: HomeFacts }
+const { home } = Astro.props;
+const r = rootPrefix(Astro.url.pathname);
+const crateHref = (n: string) => demoCrateHref(r, n);
+---
+{home.collections.length > 0 && (
+  <section aria-labelledby="collections" data-testid="home-collections">
+    <h2 id="collections" class="mb-3 text-lg font-bold">Collections</h2>
+    <div class="grid gap-5">
+      {home.collections.map((c) => (
+        <section aria-labelledby={`collection-${c.id}`} data-collection={c.id}>
+          <h3 id={`collection-${c.id}`} class="font-semibold">{c.title}</h3>
+          {c.description && <p class="text-sm text-muted-foreground">{c.description}</p>}
+          <ul class="mt-1 grid gap-1">
+            {c.crates.map((k) => (
+              <li>
+                <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(k.name)}>{k.name}{offDemo(k.name) && <DemoMark />}</a>
+                {k.description && <span class="text-sm text-muted-foreground"> — <span data-user-content><Parts text={k.description} /></span></span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+    <p class="mt-3 text-sm text-muted-foreground">Editorial picks from a file kept in the repository, not a ranking.</p>
+  </section>
+)}

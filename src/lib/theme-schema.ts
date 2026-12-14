@@ -6,11 +6,16 @@
 // (`searchDefault` only picks the view shown first), add a free zone other than the three of the CDC (A14 home, R18 search, C28 crate),
 // or disable a mandatory element: the mandatory elements are rendered by the socle and have no key here at all.
 
-/** Every accepted value of every enumerated key. Values the socle does not render yet are refused (they would be silently ignored). */
+/** The blocks of the home page a theme can order and drop (`layout.home.sections`). `free` is the A14 zone `home.free`. */
+export const HOME_BLOCKS = ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free', 'mostUsedTags', 'mostUsedCrates'] as const;
+export type HomeBlock = (typeof HOME_BLOCKS)[number];
+
+/** Every accepted value of every enumerated key. Values the socle does not render are refused (they would be silently ignored). */
 export const MANIFEST_ENUMS = {
-  'layout.home': ['hero-search'],
-  'layout.crate': ['facts-right'],
+  'layout.home.hero': ['centered', 'split'],
+  'layout.crate.facts': ['right', 'top'],
   'layout.searchDefault': ['cards', 'table'],
+  'search.cardMeta': ['dependents'],
   hero: ['none', 'light'],
   crateName: ['text'],
   readme: ['card'],
@@ -22,16 +27,38 @@ export type ZoneKey = (typeof ZONE_KEYS)[number];
 /** A zone value: the base name of a component in src/themes/<id>/zones/ (`'HomeFree'` = zones/HomeFree.astro), or null (empty). */
 export type ZoneRef = string | null;
 
+/** Components of src/themes/<id>/zones/ that REPLACE a socle component (they are not free zones and have no manifest key): `HomeAside`
+ * (the figures panel of `layout.home.hero: 'split'`), `Wordmark` (the header visual; the home link and its name stay in the socle). */
+export const SLOT_FILES = ['HomeAside', 'Wordmark'] as const;
+/** Budget of zones/Wordmark.astro (B2-5): the wordmark is a header graphic, not a page. */
+export const WORDMARK_MAX_BYTES = 10 * 1024;
+
 export interface ThemeManifest {
   /** Must equal the theme's directory name, e.g. '00-base'. */
   id: string;
   /** Human name, shown nowhere on the site; used by the vote tooling. */
   name: string;
   layout: {
-    home: (typeof MANIFEST_ENUMS)['layout.home'][number];
-    crate: (typeof MANIFEST_ENUMS)['layout.crate'][number];
+    home: {
+      /** 'centered': title, search and install line in the middle (the site as it was). 'split': the same on the left, the figures panel
+       * (zones/HomeAside.astro, or the socle's default table) on the right. */
+      hero: (typeof MANIFEST_ENUMS)['layout.home.hero'][number];
+      /** The blocks after the hero, in this order; a block absent from the list is not rendered. */
+      sections: HomeBlock[];
+      /** Columns of the grid of the list blocks (newCrates, collections, mostUsedTags, mostUsedCrates): 1 to 3. */
+      columns: 1 | 2 | 3;
+    };
+    crate: {
+      /** 'right': the facts aside on the right from lg (the site as it was). 'top': facts as a band above the README, the install block
+       * directly under the title. */
+      facts: (typeof MANIFEST_ENUMS)['layout.crate.facts'][number];
+    };
     /** View shown first on /crates.html. The cards/table switch itself is always rendered by the socle (CDC R9). */
     searchDefault: (typeof MANIFEST_ENUMS)['layout.searchDefault'][number];
+  };
+  search: {
+    /** Extra data on each card or row of /crates.html (none by default): `dependents` = the number of direct dependents, as `data-meta`. */
+    cardMeta: (typeof MANIFEST_ENUMS)['search.cardMeta'][number][];
   };
   hero: (typeof MANIFEST_ENUMS)['hero'][number];
   crateName: (typeof MANIFEST_ENUMS)['crateName'][number];
@@ -45,8 +72,11 @@ export interface ThemeManifest {
   zones: Record<ZoneKey, ZoneRef>;
 }
 
-const TOP_KEYS = ['id', 'name', 'layout', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
+const TOP_KEYS = ['id', 'name', 'layout', 'search', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
+const HOME_KEYS = ['hero', 'sections', 'columns'];
+const CRATE_KEYS = ['facts'];
+const SEARCH_KEYS = ['cardMeta'];
 const INLINE_KEYS = ['versions', 'dependencies', 'dependents'];
 const OPTIONAL_KEYS = ['latestUpdates'];
 /** The component of `hero: 'light'` (src/themes/<id>/zones/Hero.astro): zones/ holds the free zones and this one. */
@@ -56,7 +86,7 @@ const ZONE_RE = /^[A-Z][A-Za-z0-9]*$/;
 
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function keys(where: string, v: unknown, expected: string[], errors: string[]): v is Record<string, any> {
+function keys(where: string, v: unknown, expected: readonly string[], errors: string[]): v is Record<string, any> {
   if (!isObj(v)) {
     errors.push(`${where}: must be an object`);
     return false;
@@ -66,8 +96,8 @@ function keys(where: string, v: unknown, expected: string[], errors: string[]): 
   return true;
 }
 
-function oneOf(where: string, v: unknown, allowed: readonly string[], errors: string[]) {
-  if (!allowed.includes(v as string)) errors.push(`${where}: ${JSON.stringify(v)} is not one of ${allowed.map((a) => JSON.stringify(a)).join(' | ')}`);
+function oneOf(where: string, v: unknown, allowed: readonly unknown[], errors: string[]) {
+  if (!allowed.includes(v)) errors.push(`${where}: ${JSON.stringify(v)} is not one of ${allowed.map((a) => JSON.stringify(a)).join(' | ')}`);
 }
 
 /** Every problem of `raw` as a manifest for the theme directory `dirId`; empty = valid. `zoneFiles`: the component base names
@@ -80,7 +110,26 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
   else if (m.id !== dirId) errors.push(`id: "${m.id}" differs from the theme directory "${dirId}"`);
   if (typeof m.name !== 'string' || m.name.trim() === '') errors.push('name: must be a non-empty string');
   if (keys('layout', m.layout, LAYOUT_KEYS, errors)) {
-    for (const k of LAYOUT_KEYS) if (k in m.layout) oneOf(`layout.${k}`, m.layout[k], MANIFEST_ENUMS[`layout.${k}` as keyof typeof MANIFEST_ENUMS], errors);
+    const l = m.layout;
+    if (keys('layout.home', l.home, HOME_KEYS, errors)) {
+      oneOf('layout.home.hero', l.home.hero, MANIFEST_ENUMS['layout.home.hero'], errors);
+      if (!Array.isArray(l.home.sections)) errors.push('layout.home.sections: must be a list of block ids');
+      else {
+        for (const s of l.home.sections) oneOf('layout.home.sections[]', s, HOME_BLOCKS, errors);
+        const seen = new Set<unknown>();
+        for (const s of l.home.sections) {
+          if (seen.has(s)) errors.push(`layout.home.sections: "${String(s)}" listed twice`);
+          seen.add(s);
+        }
+      }
+      oneOf('layout.home.columns', l.home.columns, [1, 2, 3], errors);
+    }
+    if (keys('layout.crate', l.crate, CRATE_KEYS, errors)) oneOf('layout.crate.facts', l.crate.facts, MANIFEST_ENUMS['layout.crate.facts'], errors);
+    oneOf('layout.searchDefault', l.searchDefault, MANIFEST_ENUMS['layout.searchDefault'], errors);
+  }
+  if (keys('search', m.search, SEARCH_KEYS, errors)) {
+    if (!Array.isArray(m.search.cardMeta)) errors.push('search.cardMeta: must be a list (empty = none)');
+    else for (const v of m.search.cardMeta) oneOf('search.cardMeta[]', v, MANIFEST_ENUMS['search.cardMeta'], errors);
   }
   for (const k of ['hero', 'crateName', 'readme'] as const) if (k in m) oneOf(k, m[k], MANIFEST_ENUMS[k], errors);
   if (m.hero === 'light' && zoneFiles && !zoneFiles.includes(HERO_FILE)) errors.push(`hero: "light" needs src/themes/${dirId}/zones/${HERO_FILE}.astro`);

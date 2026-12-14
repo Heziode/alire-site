@@ -1,0 +1,31 @@
+---
+// The figures panel of `layout.home.hero: 'split'` (B2-2): the index figures as a table of exact counts, on the right of the hero. The
+// socle's default; a theme replaces it with zones/HomeAside.astro (SLOT_FILES, src/lib/theme.ts). Read-only figures of home.json.
+import Time from '../Time.astro';
+import type { HomeFacts } from '../../../scripts/lib/home.mts';
+import { fmt } from '../../lib/home-figures';
+
+interface Props { home: HomeFacts }
+const { home } = Astro.props;
+const rows: [string, string][] = [
+  ['Crates', fmt(home.crates)],
+  ['Releases', fmt(home.releases)],
+  ['Crates tagged #spark', `${fmt(home.spark)} (${home.spark_pct.toFixed(1)}%)`],
+  ['Embedded crates', fmt(home.embedded)],
+  ['SPARK + Embedded crates', fmt(home.spark_embedded)],
+];
+---
+<section aria-labelledby="home-aside-title" class="card-frame min-w-0 rounded-lg border border-border bg-card p-4" data-testid="home-aside">
+  <table class="w-full text-sm">
+    <caption id="home-aside-title" class="mb-2 text-left text-base font-bold">The index in figures</caption>
+    <tbody>
+      {rows.map(([label, value]) => (
+        <tr class="border-b border-border last:border-b-0">
+          <th scope="row" class="py-1.5 pr-3 text-left font-normal">{label}</th>
+          <td class="py-1.5 text-right font-mono font-semibold">{value}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="mt-3 text-xs text-muted-foreground">As of <Time iso={home.as_of} text={home.as_of} />, index commit <code>{home.index_commit.slice(0, 7)}</code>.</p>
+</section>

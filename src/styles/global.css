@@ -42,7 +42,8 @@
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
   code, kbd, pre, samp { font-family: var(--font-mono); }
-  h1 { font-family: var(--font-display); } /* theme token; 00-base: the body font */
+  /* Headings take --font-heading (theme token; 00-base: the body font). A theme without it keeps the h1 font of before, --font-display. */
+  h1, h2, h3 { font-family: var(--font-heading, var(--font-display)); }
   /* Tailwind's preflight resets button { cursor: default }: every interactive control gets the hand again (UX audit G1). */
   a[href], button:not(:disabled), [role="button"], [role="option"], [role="tab"], summary, select, label[for],
   input[type="checkbox"], input[type="radio"] { cursor: pointer; }
@@ -66,8 +67,23 @@
   font-family: var(--font-mono); font-size: .75rem; line-height: 1rem;
 }
 @utility pill-link {
-  border: 1px solid var(--border);
+  border: var(--border-w, 1px) solid var(--border);
   &:hover { border-color: var(--primary); }
+}
+/* Theme shape (docs/themes.md, "Tokens"): a card or a panel takes the theme's shadow; the default is none, as before. */
+@utility card-frame {
+  box-shadow: var(--shadow-card, none);
+}
+/* Borders of the socle take the theme's width (--border-w; 00-base: 1px, as Tailwind's utilities, which hard-code 1px). They come after
+   Tailwind's utilities in the same layer, so they win; the sides match the class (border-x = left and right only). */
+@layer utilities {
+  .border { border-width: var(--border-w, 1px); }
+  .border-t { border-top-width: var(--border-w, 1px); }
+  .border-b { border-bottom-width: var(--border-w, 1px); }
+  .border-l { border-left-width: var(--border-w, 1px); }
+  .border-r { border-right-width: var(--border-w, 1px); }
+  .border-x { border-left-width: var(--border-w, 1px); border-right-width: var(--border-w, 1px); }
+  .border-y { border-top-width: var(--border-w, 1px); border-bottom-width: var(--border-w, 1px); }
 }
 
 /* `js` on <html> is set before the first paint by assets/theme-init.js: what only works with JS is hidden without it, and the reverse. */

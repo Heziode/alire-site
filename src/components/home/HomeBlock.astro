@@ -1,0 +1,39 @@
+---
+// One block of layout.home.sections (B2-3), by its id. The order and the grid live in HomeSections.astro. Blocks that are not in the
+// theme's list are not rendered at all; `latestUpdates` also needs optional.latestUpdates (the CDC A15 block), as before.
+import Zone from '../theme/Zone.astro';
+import type { HomeFacts } from '../../../scripts/lib/home.mts';
+import type { HomeBlock as BlockId } from '../../lib/theme-schema.ts';
+import type { DatedRelease } from '../../lib/home-updates';
+import HomeStats from './HomeStats.astro';
+import HomeFacetsBlock from './HomeFacets.astro';
+import HomeNewCrates from './HomeNewCrates.astro';
+import HomeCollections from './HomeCollections.astro';
+import LatestUpdates from './LatestUpdates.astro';
+import HomeMostUsedTags from './HomeMostUsedTags.astro';
+import HomeMostUsedCrates from './HomeMostUsedCrates.astro';
+
+interface Props {
+  id: BlockId;
+  home: HomeFacts;
+  /** The list of the newCrates block: the new crates (A8) or the recently updated ones. */
+  recent: { name: string; version: string; date: string }[];
+  isNew: boolean;
+  /** optional.latestUpdates of the theme (CDC A15): the latestUpdates block renders only when on. */
+  latestUpdates: boolean;
+  updates: DatedRelease[];
+  releases: unknown;
+  stats: unknown;
+  base: string;
+}
+const { id, home, recent, isNew, latestUpdates, updates, releases, stats, base } = Astro.props;
+---
+{id === 'stats' && <HomeStats home={home} />}
+{id === 'facets' && <HomeFacetsBlock home={home} />}
+{id === 'newCrates' && <HomeNewCrates home={home} recent={recent} isNew={isNew} />}
+{id === 'collections' && <HomeCollections home={home} />}
+{id === 'latestUpdates' && latestUpdates && <LatestUpdates updates={updates} asOf={home.as_of} base={base} />}
+{/* Free zone A14 (CDC §0): in the order of the theme's list. Empty in 00-base: nothing rendered. */}
+{id === 'free' && <Zone name="home.free" class="my-8" data={{ home, releases, stats, base }} />}
+{id === 'mostUsedTags' && <HomeMostUsedTags home={home} />}
+{id === 'mostUsedCrates' && <HomeMostUsedCrates home={home} />}

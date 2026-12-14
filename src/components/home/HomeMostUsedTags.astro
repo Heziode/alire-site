@@ -1,0 +1,22 @@
+---
+// Block `mostUsedTags` (B2-3, layout.home.sections, a list block): the tags carried by the most crates, from home.json `most_used_tags`.
+// Each chip is a search link (`#tag`), as the facet chips of the `facets` block.
+import type { HomeFacts } from '../../../scripts/lib/home.mts';
+import { rootPrefix } from '../../lib/paths';
+import { fmt, searchHref } from '../../lib/home-figures';
+
+interface Props { home: HomeFacts }
+const { home } = Astro.props;
+const r = rootPrefix(Astro.url.pathname);
+---
+{home.most_used_tags.length > 0 && (
+  <section aria-labelledby="most-used-tags" data-testid="home-most-tags">
+    <h2 id="most-used-tags" class="mb-3 text-lg font-bold">Most used tags</h2>
+    <ul class="flex flex-wrap gap-2">
+      {home.most_used_tags.map((t) => (
+        <li><a class="tag-chip pill pill-link bg-code" href={searchHref(r, `#${t.tag}`)}>#{t.tag} <span>{fmt(t.count)}</span></a></li>
+      ))}
+    </ul>
+    <p class="mt-3 text-sm text-muted-foreground">Number of crates carrying each tag, most first.</p>
+  </section>
+)}

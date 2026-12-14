@@ -8,9 +8,9 @@ import headerSearch from './src/integrations/header-search.mjs';
 import incrementalData from './src/integrations/incremental-data.mjs';
 import palettePreview, { PALETTE_PREVIEW } from './src/integrations/palette-preview.mjs';
 import { astroCacheDir, variantSuffix } from './scripts/lib/astro-cache-dir.mjs';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { themeId, demoEnabled } from './scripts/lib/theme-env.mjs';
-import { validateManifest } from './src/lib/theme-schema.ts';
+import { validateManifest, WORDMARK_MAX_BYTES } from './src/lib/theme-schema.ts';
 import themeDemo from './src/integrations/theme-demo.mjs';
 
 // Theme (docs/themes.md): ALIRE_THEME=<id> (default 00-base) points the alias $theme at src/themes/<id>/ and its manifest is validated
@@ -23,6 +23,11 @@ if (!existsSync(`${themeDir}theme.ts`) || !existsSync(`${themeDir}tokens.css`)) 
 }
 const zoneFiles = existsSync(`${themeDir}zones`) ? readdirSync(`${themeDir}zones`).filter((f) => f.endsWith('.astro')).map((f) => f.slice(0, -6)) : [];
 validateManifest((await import(`./src/themes/${THEME}/theme.ts`)).default, THEME, zoneFiles);
+// B2-5: the theme's wordmark is a header graphic, budget 10 KB (docs/themes.md, "Wordmark").
+const wordmarkFile = `${themeDir}zones/Wordmark.astro`;
+if (existsSync(wordmarkFile) && statSync(wordmarkFile).size > WORDMARK_MAX_BYTES) {
+  throw new Error(`[theme] ${THEME}: zones/Wordmark.astro is ${statSync(wordmarkFile).size} bytes, over the ${WORDMARK_MAX_BYTES}-byte budget`);
+}
 const DEMO = demoEnabled();
 
 // Static output; legacy URL contract: /crates/<name>.html (build.format 'file').

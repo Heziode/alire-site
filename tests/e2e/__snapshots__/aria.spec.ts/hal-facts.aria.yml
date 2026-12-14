@@ -19,7 +19,7 @@
       - link "1.0.0":
         - /url: ../crates/hal/1.0.0.html
       - text: ·
-      - time: 2 years ago
+      - time: /\d+ (minute|hour|day|month|year)s? ago/
       - text: /\(\d+-\d+-\d+\)/
     - term: Used by
     - definition:
@@ -31,11 +31,11 @@
         - /url: ../crates/hal/dependencies.html
     - term: Last updated
     - definition:
-      - time: 2 years ago
+      - time: /\d+ (minute|hour|day|month|year)s? ago/
       - text: /\(\d+-\d+-\d+\)/
     - term: Indexed since
     - definition:
-      - time: 6 years ago
+      - time: /\d+ (minute|hour|day|month|year)s? ago/
       - text: /\(\d+-\d+-\d+\)/
     - term: Repository
     - definition:

@@ -106,7 +106,8 @@ Every key is required. An unknown key, a missing key or a value outside its list
 
 The lists (`MANIFEST_ENUMS` in `src/lib/theme-schema.ts`) hold only what the socle renders today. The other variants of the
 architecture document (`home: 'split'`, `crate: 'facts-top'`, `hero: 'light'`, `crateName: 'dot-svg'`, `readme: 'bare'`,
-`inlineOnReadme: true`, `optional` elements) are added to the list together with their rendering, in lot B1.
+`optional` elements) are added to the list together with their rendering, in lot B1. `inlineOnReadme` is rendered (CDC C23-C25): a
+`true` shows that list in full on the README page, and its tab and sub-page do not exist (`isInline`, `src/lib/crate-view.ts`).
 
 What the manifest can not do:
 

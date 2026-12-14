@@ -23,6 +23,14 @@ test('every theme of src/themes/ has a valid manifest, tokens.css, and an id equ
   }
 });
 
+test('inlineOnReadme: true is accepted for each of the three lists (CDC C23-C25)', async () => {
+  for (const k of ['versions', 'dependencies', 'dependents']) {
+    const m = await base();
+    m.inlineOnReadme[k] = true;
+    assert.deepEqual(manifestErrors(m, '00-base', []), [], k);
+  }
+});
+
 test('00-base: every zone empty, cards first (the site as it was)', async () => {
   const m = await base();
   assert.deepEqual(Object.values(m.zones), [null, null, null, null]);
@@ -41,7 +49,8 @@ test('invalid manifests fail with an explicit message per problem', async () => 
     ['zone component missing', (m) => { m.zones['home.free'] = 'Nope'; }, /zones\/Nope\.astro does not exist/],
     ['id differs from the directory', (m) => { m.id = '01-other'; }, /id: "01-other" differs from the theme directory "00-base"/],
     ['an optional element (none wired yet)', (m) => { m.optional = { logoAnimated: true }; }, /optional: unknown key "logoAnimated"/],
-    ['inlineOnReadme true (lot B1)', (m) => { m.inlineOnReadme.versions = true; }, /inlineOnReadme\.versions: true is not rendered/],
+    ['inlineOnReadme must be a boolean', (m) => { m.inlineOnReadme.versions = 'yes'; }, /inlineOnReadme\.versions: must be a boolean/],
+    ['an unknown inlineOnReadme key', (m) => { m.inlineOnReadme.builds = true; }, /inlineOnReadme: unknown key "builds"/],
   ];
   for (const [what, edit, re] of cases) {
     const m = await base();

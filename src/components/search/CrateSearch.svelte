@@ -490,7 +490,7 @@
           onmousemove={() => (active = i)}
         >
           <div class="flex items-baseline justify-between gap-3">
-            <span class="font-medium">{c.name}{#if offDemo(c.name)}<span class="demo-ext"> → current site</span>{/if}</span>
+            <span class="font-medium">{c.name}{#if offDemo(c.name)}<span class="demo-ext">{' → current site'}</span>{/if}</span>
             <span class="font-mono text-xs opacity-80">{c.version}</span>
           </div>
           {#if c.description}<p class="truncate text-xs opacity-80" data-user-content>{c.description}</p>{/if}

@@ -12,29 +12,25 @@ const crate = readmeCrateName('not_found');
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const shields = (json: string) => `https://img.shields.io/endpoint?url=${encodeURIComponent(`${FIXTURE_SITE_URL}${json}`)}`;
 
-test('badge images: exact src, alt, lazy/async/no-referrer, loaded and visible; the JSON links are unchanged; the snippet is the Markdown to paste', async ({ page }) => {
+test('badges (CDC C14): no badge image on the page; each badge Markdown is visible and selectable, with its own copy button; the JSON links are unchanged', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (r) => requests.push(r.url()));
   const w = watch(page, FIX);
   await page.goto(`${FIX}crates/${crate}.html`, { waitUntil: 'networkidle' });
-  const imgs = page.locator('[data-badges] img');
-  await expect(imgs).toHaveCount(2);
-  const facts = await imgs.evaluateAll((els) => (els as HTMLImageElement[]).map((i) => ({
-    src: i.getAttribute('src'), alt: i.alt, loading: i.loading, decoding: i.decoding, policy: i.referrerPolicy,
-    visible: i.getBoundingClientRect().width > 0 && i.getBoundingClientRect().height > 0, loaded: i.complete && i.naturalWidth > 0,
-  })));
-  expect(facts).toEqual([
-    { src: shields(`badges/${crate}.json`), alt: `${crate} latest version badge`, loading: 'lazy', decoding: 'async', policy: 'no-referrer', visible: true, loaded: true },
-    { src: shields(`badges/${crate}/state.json`), alt: `${crate} state badge`, loading: 'lazy', decoding: 'async', policy: 'no-referrer', visible: true, loaded: true },
-  ]);
-  expect(requests.filter((u) => u.startsWith('https://img.shields.io/'))).toEqual(facts.map((f) => f.src));
+  // no badge image is loaded any more: the Markdown is what the reader needs
+  await expect(page.locator('[data-badges] img')).toHaveCount(0);
+  expect(requests.filter((u) => u.startsWith('https://img.shields.io/'))).toEqual([]);
+  const blocks = page.locator('[data-badges] [data-copy-scope]');
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.nth(0).getByRole('button', { name: 'Copy badge Markdown' })).toHaveCount(1);
+  await expect(blocks.nth(1).getByRole('button', { name: 'Copy state badge Markdown' })).toHaveCount(1);
   // the endpoints themselves are what they were
   await expect(page.getByRole('link', { name: 'badge', exact: true })).toHaveAttribute('href', `../badges/${crate}.json`);
   await expect(page.getByRole('link', { name: 'state badge' })).toHaveAttribute('href', `../badges/${crate}/state.json`);
   expect((await page.request.get(`${FIX}badges/${crate}.json`)).status()).toBe(200);
-  // the snippet
-  const md = await page.locator('[data-badge-markdown]').innerText();
-  expect(md.split('\n')).toEqual([
+  // the Markdown to paste, one block per badge
+  const md = await page.locator('[data-badge-markdown]').allInnerTexts();
+  expect(md).toEqual([
     `[![${crate} latest version badge](${shields(`badges/${crate}.json`)})](${FIXTURE_SITE_URL}crates/${crate}.html)`,
     `[![${crate} state badge](${shields(`badges/${crate}/state.json`)})](${FIXTURE_SITE_URL}crates/${crate}.html)`,
   ]);
@@ -53,7 +49,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.addInitScript((s) => localStorage.setItem('alire-theme', s), scheme);
       await page.goto(`${FIX}crates/${crate}.html`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-      await expect(page.locator('[data-badges] img')).toHaveCount(2);
+      await expect(page.locator('[data-badge-markdown]')).toHaveCount(2);
       const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       const summary = res.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' ;; ')}`);
       expect(summary, summary.join('\n')).toEqual([]);

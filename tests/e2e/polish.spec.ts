@@ -73,7 +73,7 @@ async function assertTimes(page: Page, url: string): Promise<number> {
   return rows.length;
 }
 for (const [label, path] of [
-  ['home', ''], ['crate page', `crates/${benign}.html`], ['release page', `crates/${benign}/${latest(benign)}.html`], ['status', 'status.html'],
+  ['home', ''], ['crate builds page', `crates/${benign}/builds.html`], ['release page', `crates/${benign}/${latest(benign)}.html`], ['status', 'status.html'],
   ['removed crate', 'crates/fixture_removed_crate.html'],
 ] as const) {
   test(`P2 ${label}: every <time> in the content carries an absolute UTC title consistent with its datetime`, async ({ page }) => {

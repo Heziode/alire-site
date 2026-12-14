@@ -4,17 +4,17 @@
 import { test, expect } from './base';
 import { SUB, watch } from './helpers';
 
-const TABS = ['README', 'Versions', 'Dependencies', 'Dependents'];
+const TABS = ['README', 'Versions', 'Dependencies', 'Dependents', 'Builds'];
 
 test('tabs are plain links with aria-current; each sub-page has its own URL, the same h1 and frame, zero framework JS', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'crates/hal.html');
   const nav = page.getByRole('navigation', { name: 'Crate pages' });
   const links = nav.getByRole('link');
-  await expect(links).toHaveCount(4);
+  await expect(links).toHaveCount(5);
   for (const [i, t] of TABS.entries()) await expect(links.nth(i)).toContainText(t);
   await expect(nav.locator('a[aria-current="page"]')).toHaveText('README');
-  for (const [label, path, heading] of [['Versions', 'versions', /^Releases/], ['Dependencies', 'dependencies', /^Dependencies/], ['Dependents', 'dependents', /^Used by/]] as const) {
+  for (const [label, path, heading] of [['Versions', 'versions', /^Releases/], ['Dependencies', 'dependencies', /^Dependencies/], ['Dependents', 'dependents', /^Used by/], ['Builds', 'builds', /^Crate-CI results/]] as const) {
     await page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
     await expect(page).toHaveURL(new RegExp(`/crates/hal/${path}\\.html$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('hal');
@@ -98,7 +98,8 @@ test.describe('mobile order (360 px, owner decision 2): header, tabs, install, R
   test('vertical order and no horizontal overflow', async ({ page }) => {
     await page.goto(SUB + 'crates/functional.html');
     const top = async (s: string) => (await page.locator(s).first().boundingBox())!.y;
-    const ys = [await top('h1'), await top('[data-crate-tabs]'), await top('[data-install]'), await top('[data-author-content]'), await top('[data-facts]')];
+    // CDC §4 order 2: the key facts come before the README
+    const ys = [await top('h1'), await top('[data-crate-tabs]'), await top('[data-install]'), await top('[data-facts]'), await top('[data-author-content]')];
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });

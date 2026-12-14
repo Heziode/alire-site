@@ -25,6 +25,8 @@
   /* Rules of the header and the footer (B3-4): any CSS border value; currentColor keeps them readable in the dark palette. */
   --rule-header: 3px double currentColor;
   --rule-footer: 1px dashed currentColor;
+  /* B3-7: a card that is a link (card-link) takes this shadow; panels keep --shadow-card. */
+  --shadow-card-interactive: 3px 3px 0 currentColor;
 }
 
 /* A socle hook styled by the theme (docs/themes.md, "card meta"): the number of dependents of a card (search.cardMeta). */

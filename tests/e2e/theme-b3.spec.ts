@@ -26,3 +26,12 @@ test.describe('header and footer rules (B3-4, --rule-header / --rule-footer)', (
     else expect(rule).toEqual({ width: '1px', style: 'solid' });
   });
 });
+
+test.describe('shadow of a card that is a link (B3-7, --shadow-card-interactive)', () => {
+  test('a linked stat tile takes the interactive shadow; 00-base has none', async ({ page }) => {
+    await page.goto(SUB);
+    const shadow = await page.locator('[data-stat]').first().evaluate((e) => getComputedStyle(e).boxShadow);
+    if (THEME === '99-smoke') expect(shadow).toContain('3px 3px');
+    else expect(shadow).not.toContain('3px');
+  });
+});

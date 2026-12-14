@@ -73,8 +73,12 @@
 /* Theme shape (docs/themes.md, "Tokens"): a card or a panel takes the theme's shadow (--shadow-card; 00-base: 0 0 #0000, invisible).
    The box-shadow list is Tailwind's own (ring, inset, offset, then the shadow), so a card that also has a ring keeps it (shadcn Card). */
 @utility card-frame {
-  --tw-shadow: var(--shadow-card, 0 0 #0000);
+  --tw-shadow: var(--card-shadow, var(--shadow-card, 0 0 #0000));
   box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+/* B3-7: a card that is a link takes --shadow-card-interactive instead of --shadow-card (panels keep --shadow-card). Used with card-frame. */
+@utility card-link {
+  --card-shadow: var(--shadow-card-interactive, var(--shadow-card, 0 0 #0000));
 }
 /* Title weight and tracking of the socle's h1 (B2, --heading-weight / --heading-tracking; 00-base: 800 and -0.025em, the classes they
  * replace: font-extrabold tracking-tight). A utility, not a base rule: an h1 without it keeps the weight it inherits, as before. */

@@ -256,6 +256,9 @@ for (const th of themes) {
     await box.fill('');
     await page.getByRole('button', { name: /^Show all \d+ tags$/ }).click();
     await expect(page.getByRole('button', { name: /^Show fewer tags$/ })).toHaveAttribute('aria-expanded', 'true');
+    // target-size (tags): the rows are content-visibility:auto, so a row outside the viewport is not rendered and its chips cannot be
+    // clicked by a user. Bring the controlled row into view before the scan; 'center' keeps the sticky header from covering it.
+    await page.locator('li[data-name="pico_xbsp"]').evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await audit(page, 'tags expanded');
     await box.fill('depends:no_such_crate');
     await expect(page.getByText(/No crates found/)).toBeVisible();

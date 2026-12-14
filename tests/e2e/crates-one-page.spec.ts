@@ -4,6 +4,7 @@
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { SUB, FIX, hydrated, onSite, watch } from './helpers';
+import { THEME } from './theme';
 import { INSTALL_SHA256 } from '../fixtures/external/routes.mts';
 
 const names = async (page: Page) => (await page.locator('[data-testid="results"] > li a.crate-name').allTextContents()).map((t) => t.trim());

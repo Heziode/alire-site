@@ -121,6 +121,8 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .crate-rows > li > div:nth-child(2) { @apply text-muted-foreground font-mono text-sm; }
   .crate-rows > li > div:nth-child(1) { @apply min-w-0; } /* the name cell may shrink below an unbroken name (B1b-r2-3) */
   .crate-rows > li > div:nth-child(3) { @apply w-full min-w-0; }
+  /* B3-2 (search.cardMeta dependents): its own cell, right-aligned in the cards (a sibling of the link, outside it). */
+  .crate-rows > li > [data-meta="dependents"] { @apply ml-auto text-right text-sm text-muted-foreground; }
   .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2; }
   .crate-rows > li > div:nth-child(3) > p { @apply text-foreground text-sm; }
   .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }
@@ -145,6 +147,12 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
     .crate-results:has(input[value="table"]:checked) .crate-rows > li > * { margin: 0; }
     .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { @apply text-base; }
     .crate-results:has(input[value="table"]:checked) .crate-rows .chips { @apply pt-0; }
+    /* B3-2: with the dependents column, a fourth track (auto) on the header and on the rows that have it. */
+    .crate-results:has(input[value="table"]:checked) .crate-table-head:has([data-meta-head]),
+    .crate-results:has(input[value="table"]:checked) .crate-rows:has([data-meta="dependents"]) > li {
+      grid-template-columns: minmax(8rem,16rem) 7rem minmax(0,1fr) auto;
+    }
+    .crate-results:has(input[value="table"]:checked) .crate-rows > li > [data-meta="dependents"] { @apply whitespace-nowrap ml-0; }
   }
 }
 

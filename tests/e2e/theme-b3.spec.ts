@@ -45,3 +45,21 @@ test.describe('home title (B3-5, layout.home.title)', () => {
     else await expect(h1).toHaveAccessibleName(/^alire\s*,\s*the Ada and SPARK package registry$/);
   });
 });
+
+test.describe('card meta: dependents (B3-2, search.cardMeta)', () => {
+  test('the count is its own cell: never in the link name, labelled "N direct dependents"; 00-base shows none', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const meta = page.locator('[data-meta="dependents"]');
+    if (THEME !== '99-smoke') {
+      await expect(meta).toHaveCount(0);
+      return;
+    }
+    const first = meta.first();
+    await expect(first).toHaveText(/^\d+ direct dependents?$/);
+    const cell = await first.evaluate((e) => e.getAttribute('role') === 'cell' || e.parentElement?.getAttribute('role') === 'cell' || e.classList.contains('crate-meta'));
+    expect(cell).toBe(true);
+    const row = first.locator('xpath=ancestor::li[1]');
+    const linkName = await row.locator('a.crate-name').first().evaluate((a) => (a as HTMLElement).innerText.trim());
+    expect(linkName).not.toMatch(/direct dependent/);
+  });
+});

@@ -317,11 +317,6 @@
     const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
     if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
     name.append(link);
-    // B2-6: the same metadata as StaticList.astro (`data-meta="dependents"`), only when the theme asks for it.
-    if (cardMeta.includes('dependents') && dependents[c.name] !== undefined) {
-      const n = dependents[c.name];
-      name.append(el('span', `${n} ${n === 1 ? 'direct dependent' : 'direct dependents'}`, { class: 'text-muted-foreground text-sm', 'data-meta': 'dependents' }));
-    }
     const version = el('div', c.version, { role: 'cell' });
     const info = el('div', null, { role: 'cell' });
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));
@@ -331,7 +326,13 @@
       for (const l of c.logins) chips.append(el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` }));
       info.append(chips);
     }
-    li.append(name, version, info);
+    // B2-6 / B3-2: the same metadata as StaticList.astro: its own cell after the description, empty when the crate has no count.
+    const cells = [name, version, info];
+    const n = dependents[c.name];
+    if (cardMeta.includes('dependents') && n !== undefined) {
+      cells.push(el('div', `${n} ${n === 1 ? 'direct dependent' : 'direct dependents'}`, { role: 'cell', 'data-meta': 'dependents' }));
+    }
+    li.append(...cells);
     rows!.set(c.name, li);
     return li;
   }

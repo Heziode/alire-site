@@ -36,8 +36,8 @@ export interface ThemeManifest {
   hero: (typeof MANIFEST_ENUMS)['hero'][number];
   crateName: (typeof MANIFEST_ENUMS)['crateName'][number];
   readme: (typeof MANIFEST_ENUMS)['readme'][number];
-  /** The full list shown on the README page itself (CDC C23-C25). Only `false` is rendered by the socle so far (lot B1). */
-  inlineOnReadme: { versions: false; dependencies: false; dependents: false };
+  /** true = the full list is shown on the README page itself and its sub-page does not exist (CDC C23-C25). */
+  inlineOnReadme: { versions: boolean; dependencies: boolean; dependents: boolean };
   /** OPTIONNEL elements of the CDC the theme takes or leaves (exactly these keys, booleans). `latestUpdates`: the A15 block on the
    * home page; when on, the A8 list shows the new crates only (CDC A8). */
   optional: { latestUpdates: boolean };
@@ -88,7 +88,6 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
     for (const k of INLINE_KEYS) {
       const v = m.inlineOnReadme[k];
       if (typeof v !== 'boolean') errors.push(`inlineOnReadme.${k}: must be a boolean`);
-      else if (v) errors.push(`inlineOnReadme.${k}: true is not rendered by the socle yet (lot B1); use false`);
     }
   }
   if (keys('optional', m.optional, OPTIONAL_KEYS, errors)) {

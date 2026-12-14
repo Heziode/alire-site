@@ -92,8 +92,12 @@ test('badges: SITE_URL unset -> links only; set -> two images and the snippet', 
     assert.ok(off.includes('>badge</a>') && off.includes('>state badge</a>'));
     process.env.SITE_URL = 'https://example.github.io/alire/';
     const on = plain(await page(crate(), null));
-    assert.equal((on.match(/<img data-badge-img /g) ?? []).length, 2);
-    assert.ok(on.includes('data-badge-markdown') && on.includes('https://img.shields.io/endpoint?url=https%3A%2F%2Fexample.github.io%2Falire%2Fbadges%2F'));
+    // CDC C14: no badge image on the page; the Markdown of each badge is visible (selectable) with its own copy button
+    assert.equal((on.match(/<img data-badge-img /g) ?? []).length, 0);
+    assert.equal((on.match(/data-badge-markdown="(version|state)"/g) ?? []).length, 2);
+    assert.equal((on.match(/<button [^>]*data-copy="\[!\[/g) ?? []).length, 2);
+    assert.ok(on.includes('Copy badge Markdown') && on.includes('Copy state badge Markdown'));
+    assert.ok(on.includes('https://img.shields.io/endpoint?url=https%3A%2F%2Fexample.github.io%2Falire%2Fbadges%2F'));
     assert.ok(on.includes('>badge</a>') && on.includes('>state badge</a>'));
   } finally { if (saved === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved; }
 });
@@ -127,9 +131,11 @@ test('chain 2: no README -> the long description under "About"; the link stays',
 
 test('chain 3: neither -> the plain notice and the link', async () => {
   const s = section(await page(crate(), null));
-  assert.ok(s.includes('This crate has no long description.'));
+  // CDC C17 case 3: the explicit message (never an empty block), the repository link, the pinned-commit link
+  assert.ok(s.includes('No description available: this crate has neither a long description nor a README.'));
   assert.ok(!s.includes('data-readme'));
   assert.ok(s.includes(LINK) && s.includes('README at pinned commit'));
+  assert.ok(s.includes('data-no-description') && s.includes(REPO));
 });
 
 test('a hostile README page: nothing active in the section, ids prefixed, frame present', async () => {

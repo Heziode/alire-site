@@ -111,12 +111,95 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   // the address is never text
   expect(await page.content()).not.toContain('acme-widgets');
   await expect(readme.getByRole('button', { name: 'Show email' })).toHaveCount(1);
-  // an in-page link lands on the prefixed id
+  // an in-page link is a real mouse click (hit-tested): it lands on the prefixed id, visible below the sticky Sections bar
   await readme.getByRole('link', { name: 'anchor link' }).click();
   await expect(page).toHaveURL(/#user-content-usage$/);
   await expect(page.locator('#user-content-usage')).toHaveCount(1);
   w.assertClean();
 });
+
+// WCAG 2.4.11 (Focus Not Obscured) for a pointer user: after a mouse click on an in-page README link, the target heading is fully visible
+// and not covered by the sticky Sections bar, at a phone and at a desktop width. The click itself must not be intercepted.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test.describe(`${viewport.width}px`, () => {
+    test.use({ viewport });
+    test(`in-page README link: the target is fully visible below the sticky Sections bar`, async ({ page }) => {
+      const w = watch(page, FIX);
+      await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+      const readme = page.locator('[data-readme]');
+      const bar = readme.locator('[data-sticky-head]');
+      await expect(bar).toHaveCount(1);
+      await readme.getByRole('link', { name: 'anchor link' }).click();
+      await expect(page).toHaveURL(/#user-content-usage$/);
+      await page.waitForTimeout(400); // let a smooth scroll settle before measuring
+      const { target, barBottom, hit, vh } = await page.evaluate(() => {
+        const t = document.querySelector('#user-content-usage')!;
+        const r = t.getBoundingClientRect();
+        const b = document.querySelector('[data-readme] [data-sticky-head]')!.getBoundingClientRect();
+        const h = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2);
+        return { target: { top: r.top, bottom: r.bottom }, barBottom: b.bottom, hit: !!h && (t === h || t.contains(h)), vh: innerHeight };
+      });
+      expect(target.top, 'target below the sticky bar').toBeGreaterThanOrEqual(barBottom);
+      expect(target.bottom, 'target inside the viewport').toBeLessThanOrEqual(vh);
+      expect(hit, 'target is not covered at its centre').toBe(true);
+      w.assertClean();
+    });
+
+    // Behaviour, not a CSS property: once the page has scrolled past the bar's place, the bar stays pinned at its top offset (top-20 = 5rem).
+    test('the Sections bar stays pinned at the top while the page scrolls', async ({ page }) => {
+      // a shorter window gives the fixture page enough scroll range to pass the bar's natural place (at 1440x900 the page is too short)
+      await page.setViewportSize({ width: viewport.width, height: 500 });
+      await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+      const bar = page.locator('[data-readme] [data-sticky-head]');
+      const natural = await bar.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      const target = Math.min(natural + 120, maxScroll);
+      await page.evaluate((y) => window.scrollTo(0, y), target);
+      await page.waitForTimeout(100);
+      const top = await bar.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(natural - 80);
+      // the bar sits under the site header, whose real height varies with the width (it wraps on phones): pinned means its top is the header's bottom edge
+      const headerBottom = await page.evaluate(() => Math.round(document.querySelector('header')!.getBoundingClientRect().bottom));
+      expect(Math.abs(top - headerBottom), `bar top ${top}px, expected the header bottom ${headerBottom}px`).toBeLessThanOrEqual(2);
+    });
+
+    // r2 #4: the bar is pushed up near the card's bottom edge; an open Sections menu must still be whole and visible, not cut by the card.
+    test('open Sections menu near the card bottom: the whole menu is in the viewport and not clipped', async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: 420 });
+      await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+      // a long README: the fixture has three sections, so 40 more entries make the menu reach its height cap (the case that matters)
+      await page.evaluate(() => {
+        const ol = document.querySelector('[data-sections] ol')!;
+        for (let i = 0; i < 40; i++) { const li = document.createElement('li'); li.innerHTML = `<a class="block" href="#extra-${i}">Extra section ${i}</a>`; ol.appendChild(li); }
+      });
+      // pin the bar (scroll past its natural place), as a reader scrolling down would, then open the menu near the card's end
+      const natural = await page.locator('[data-sticky-head]').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      await page.evaluate((y) => window.scrollTo(0, y), Math.min(natural + 120, maxScroll));
+      await page.waitForTimeout(100);
+      // a real pointer click at the summary's pinned place; Locator.click() would first scroll the summary into the centre, which is not a reader's gesture
+      const summary = await page.locator('[data-sections] summary').boundingBox();
+      // the summary must be what a pointer reaches at its centre (the site header must not cover the bar)
+      const onSummary = await page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return !!e && !!e.closest('[data-sections] summary'); }, { x: summary!.x + summary!.width / 2, y: summary!.y + summary!.height / 2 });
+      expect(onSummary, 'the Sections summary is reachable by a pointer (not under the site header)').toBe(true);
+      await page.mouse.click(summary!.x + summary!.width / 2, summary!.y + summary!.height / 2);
+      const nav = page.locator('[data-sections] nav');
+      await expect(nav).toBeVisible();
+      const box = await nav.boundingBox();
+      const vh = await page.evaluate(() => innerHeight);
+      expect(box!.y, 'menu top inside the viewport').toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height, `menu bottom ${Math.round(box!.y + box!.height)}px within the ${vh}px viewport`).toBeLessThanOrEqual(vh);
+      // not clipped: the menu's bottom edge is hit-testable (a clipped part is not painted, so it cannot be hit)
+      const hitInside = await page.evaluate(() => {
+        const nav = document.querySelector('[data-sections] nav')!;
+        const r = nav.getBoundingClientRect();
+        const el = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+        return !!el && (nav === el || nav.contains(el));
+      });
+      expect(hitInside, 'the menu bottom edge is painted, not clipped').toBe(true);
+    });
+  });
+}
 
 // Lot 4A: the ```ada block is highlighted at build time. Token colours come from classes + CSS keyed on the site's own [data-theme], so
 // the theme toggle recolours without a re-render; no style attribute (the CSP forbids them) and no script beyond the site's own.
@@ -261,8 +344,9 @@ test('hostile README in a real browser: nothing runs, nothing but the forge imag
       imgSrcs: [...r.querySelectorAll('img')].map((i) => i.getAttribute('src')!),
       // the card's own heading (#readme, the page's h2) is the only id that is not the README's
       unprefixed: [...r.querySelectorAll('[id]')].map((e) => e.id).filter((id) => !id.startsWith('user-content-') && id !== 'readme'),
-      hrefs: [...r.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!),
-      noRel: [...r.querySelectorAll('a[href]')].filter((a) => a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
+      hrefs: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head], [data-copy-md-wrap]')).map((a) => a.getAttribute('href')!),
+      // the links of the card's own head (Sections jump menu, plain Markdown link) are the site's, not the author's
+      noRel: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head], [data-copy-md-wrap]') && a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
       dupes: ids.filter((id, i) => ids.indexOf(id) !== i),
       banners: document.querySelectorAll('#freshness-banner').length,
       readmeIds: document.querySelectorAll('#readme').length,

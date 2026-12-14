@@ -1,0 +1,47 @@
+---
+// Summary on the README page (CDC C29): the first 5 dependencies and the first 5 dependents, each with an "All N →" link to the complete
+// list (the sub-page, or the same list further down the README page when the theme inlines it). Static links, no JS. A list the theme
+// shows in full on this page is left out here.
+import { depStatus, isInline, tabHref } from '../../lib/crate-view';
+import { crateHref as demoCrateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../theme/DemoMark.astro';
+import Parts from './Parts.astro';
+interface Props { crate: any; r: string; direct: string[] }
+const { crate: c, r, direct } = Astro.props;
+const SHOWN = 5;
+const LINK = 'link';
+const crateHref = (n: string) => demoCrateHref(r, n);
+const deps: string[] = c.dependencies.map((d: any) => d.name);
+const showDeps = !isInline('dependencies');
+const showRdeps = !isInline('dependents');
+---
+{(showDeps || showRdeps) && (
+  <section aria-labelledby="relations-h" class="mb-6 grid gap-6 text-sm sm:grid-cols-2" data-relations>
+    <h2 id="relations-h" class="sr-only">Dependencies and dependents</h2>
+    {showDeps && (
+      <div data-relations-deps class="min-w-0">
+        <h3 id="relations-deps" class="mb-1 font-semibold">Depends on <span class="font-normal text-muted-foreground">({deps.length})</span></h3>
+        {deps.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
+          <ul class="grid gap-0.5" aria-labelledby="relations-deps">
+            {deps.slice(0, SHOWN).map((n) => {
+              const st = depStatus(n);
+              return <li>{st.kind === 'crate' ? <a class={`inline-flex min-h-6 min-w-0 items-center font-mono [overflow-wrap:anywhere] ${LINK}`} href={crateHref(n)}>{n}{offDemo(n) && <DemoMark />}</a> : <span class="inline-flex min-h-6 min-w-0 items-center font-mono [overflow-wrap:anywhere]"><Parts text={n} /></span>}</li>;
+            })}
+          </ul>
+        )}
+        {deps.length > 0 && <p class="mt-1"><a class={LINK} href={tabHref(r, c.name, 'dependencies')}>All {deps.length} →</a></p>}
+      </div>
+    )}
+    {showRdeps && (
+      <div data-relations-rdeps class="min-w-0">
+        <h3 id="relations-rdeps" class="mb-1 font-semibold">Used by <span class="font-normal text-muted-foreground">({direct.length})</span></h3>
+        {direct.length === 0 ? <p class="text-muted-foreground">No crate in the index depends directly on {c.name}.</p> : (
+          <ul class="grid gap-0.5" aria-labelledby="relations-rdeps">
+            {direct.slice(0, SHOWN).map((n) => <li><a class={`inline-flex min-h-6 min-w-0 items-center font-mono [overflow-wrap:anywhere] ${LINK}`} href={crateHref(n)}>{n}{offDemo(n) && <DemoMark />}</a></li>)}
+          </ul>
+        )}
+        {direct.length > 0 && <p class="mt-1"><a class={LINK} href={tabHref(r, c.name, 'dependents')}>All {direct.length} →</a></p>}
+      </div>
+    )}
+  </section>
+)}

@@ -57,7 +57,8 @@ test('banner "Not the latest version" with the latest link on an older release; 
 
 test('crate Versions tab links its releases; release page links back', async ({ page }) => {
   await page.goto(SUB + 'crates/hal/versions.html');
-  await page.getByRole('link', { name: '1.0.0', exact: true }).click();
+  // the version now also links from the crate header and the facts (CDC C8): the release row of the table is the one to follow
+  await page.locator('tr[data-release="1.0.0"] a').first().click();
   await page.waitForURL(PAGE);
   await page.getByRole('link', { name: /All releases and the latest version of hal/ }).click();
   await page.waitForURL(SUB + 'crates/hal.html');

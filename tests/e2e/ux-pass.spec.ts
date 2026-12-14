@@ -143,12 +143,12 @@ test.describe('top menu and footer Docs link (D1, owner item 11)', () => {
 });
 
 test.describe('mobile crate page order (owner decision 2, C1)', () => {
-  test('360 px: tabs under the header, then Install, then the content, then the facts', async ({ page }) => {
+  test('360 px: tabs under the header, then Install, then the facts, then the content (CDC §4)', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(SUB + 'crates/hal.html');
     const y = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y;
-    const ys = [await y('[data-crate-header]'), await y('nav[aria-label="Crate pages"]'), await y('[data-install]'), await y('article[data-tab] > div:last-child'), await y('[data-facts]')];
-    expect(ys, 'header < tabs < install < content < facts').toEqual([...ys].sort((a, b) => a - b));
+    const ys = [await y('[data-crate-header]'), await y('nav[aria-label="Crate pages"]'), await y('[data-install]'), await y('[data-facts]'), await y('article[data-tab] > div:last-child')];
+    expect(ys, 'header < tabs < install < facts < content').toEqual([...ys].sort((a, b) => a - b));
     expect(new Set(ys).size).toBe(5);
     expect(ys[1], 'the tab bar is on the first screen').toBeLessThan(500);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

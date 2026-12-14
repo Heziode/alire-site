@@ -9,9 +9,19 @@ import { chipHref, tagPageSet } from './tags';
 import { pageKey } from './page-key';
 import { providersOf } from './providers';
 import { demoPaths } from './demo';
+import { theme } from './theme';
 
-export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents';
-export const SUB_TABS = ['versions', 'dependencies', 'dependents'] as const;
+export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds';
+export const SUB_TABS = ['versions', 'dependencies', 'dependents', 'builds'] as const;
+/** The tabs the theme may show in full on the README page (manifest `inlineOnReadme`, CDC C23-C25). */
+export type InlineTab = 'versions' | 'dependencies' | 'dependents';
+/** In-page anchor of an inline list on the README page (also the anchor the tab links used to carry). */
+const INLINE_ANCHOR: Record<InlineTab, string> = { versions: 'versions', dependencies: 'deps', dependents: 'rdeps' };
+
+/** True when the theme shows this tab's full list on the README page: then the tab and its sub-page do not exist. */
+export function isInline(tab: Tab): tab is InlineTab {
+  return (tab === 'versions' || tab === 'dependencies' || tab === 'dependents') && theme.inlineOnReadme[tab];
+}
 export interface Used { direct: string[]; transitive: string[] }
 export type Ci = { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
 
@@ -70,6 +80,7 @@ export function crateSummary(name: string): { description: string | null; versio
  * the tab prints from OTHER crates: the Dependencies tab shows each dependency's description and version, so editing a dependency
  * re-renders its dependents' Dependencies tabs; the Dependents tab prints names only (dependents.json, already in the shared key). */
 export function subTabPaths(tab: (typeof SUB_TABS)[number]) {
+  if (isInline(tab)) return []; // the theme shows this list on the README page: no sub-page
   return demoPaths(ctx.all, (c) => c.name).map((c) => { // demo mode: the demo crates only (src/lib/demo.ts)
     const related = tab === 'dependencies' ? c.dependencies.map((d: any) => [d.name, crateSummary(d.name)]) : null;
     return { params: { name: c.name }, props: { crate: c }, cacheKey: pageKey({ tab, ...crateKeyInputs(c), related }) };
@@ -79,5 +90,10 @@ export function subTabPaths(tab: (typeof SUB_TABS)[number]) {
 /** Href of a crate tab, from the root prefix `r`. */
 export function tabHref(r: string, name: string, tab: Tab): string {
   const n = encodeURIComponent(name);
-  return tab === 'readme' ? `${r}crates/${n}.html` : `${r}crates/${n}/${tab}.html`;
+  if (tab === 'readme') return `${r}crates/${n}.html`;
+  if (isInline(tab)) return `${r}crates/${n}.html#${INLINE_ANCHOR[tab]}`;
+  return `${r}crates/${n}/${tab}.html`;
 }
+
+/** Id of the README-page section that holds an inline list (CDC C23-C25 with the manifest flag on). */
+export const inlineId = (tab: InlineTab): string => INLINE_ANCHOR[tab];

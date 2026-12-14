@@ -26,21 +26,21 @@ export async function assertCiCard(page: Page, request: APIRequestContext, o: Ci
     : (mine.releases.find((r) => r.version === o.version)?.results ?? []).filter((r) => !r.stale && r.status !== 'untested').length;
   const expected = fresh > 0 ? 'recent' : 'none';
   if (o.expectState) expect(expected, `ci data of ${o.crate} ${o.version}`).toBe(o.expectState);
-  await expect(page.locator('[data-meta-version]').first()).toHaveText(o.version);
+  // The card now sits on the crate's Builds tab (CDC C26; the aside card was retired, C27). Its state follows CiMatrix: 'recent' with a
+  // fresh result, 'stale' with dated results all older than the threshold, 'none' otherwise.
+  const cells = mine === null ? 0 : (mine.releases.find((r) => r.version === o.version)?.results ?? []).length;
+  const state = expected === 'recent' ? 'recent' : meta.snapshot_at !== null && cells > 0 ? 'stale' : 'none';
+  await expect(page.locator('h1')).toHaveText(o.crate);
   const ci = page.getByRole('region', { name: 'Crate-CI results' });
-  await expect(ci).toHaveAttribute('data-ci-state', expected);
-  const href = `../crates/${o.crate}/${o.version}.html#ci`;
+  await expect(ci).toHaveAttribute('data-ci-state', state);
   if (expected === 'recent') {
     await expect(ci.locator('[data-ci-empty]')).toHaveCount(0);
-    await expect(ci.locator('[data-ci-summary]')).toHaveText(new RegExp(`^Latest release ${esc(o.version)}: \\d+ pass, \\d+ fail.*across \\d+ recent results?`));
-    await expect(ci.getByRole('link')).toHaveCount(1);
-    await expect(ci.getByRole('link', { name: `Matrix for ${o.crate} ${o.version} (release page)` })).toHaveAttribute('href', href);
+    await expect(ci.locator('[data-ci-summary]')).toHaveText(new RegExp(`^\\d+ pass, \\d+ fail.*across \\d+ recent results?`));
   } else {
     await expect(ci.locator('[data-ci-summary]')).toHaveCount(0);
     await expect(ci.locator('[data-ci-empty]')).toHaveText(new RegExp(`^No recent CI data for ${esc(o.crate)} ${esc(o.version)}\\.`));
-    await expect(ci.getByRole('link')).toHaveCount(1);
-    await expect(ci.getByRole('link', { name: 'Release page' })).toHaveAttribute('href', href);
   }
+  await expect(ci.getByRole('link', { name: /CI (results|summary) JSON/ })).toHaveCount(1);
   // The whole mention and caveat, never a fragment, and the snapshot date as an accessible <time>.
   const mention = ci.locator('[data-ci-mention]');
   await expect(mention).toContainText(CI_MENTION);

@@ -13,8 +13,10 @@ import { chipHref } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
 import { licenseList } from '../../lib/license';
 import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
+import { tabHref, usedByOf } from '../../lib/crate-view';
 interface Props { crate: any; r: string; tagPages: Set<string> }
 const { crate: c, r, tagPages } = Astro.props;
+const usedBy = usedByOf(c.name);
 type Person = { name: string | null; email_obf: string | null };
 const LINK = 'link';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
@@ -44,8 +46,12 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
         {licenses.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
         {latest && (
           <div data-latest><dt class={DT}>Latest release</dt>
-            <dd><span class="font-mono font-semibold">{latest.version}</span>{latestDate && latestDate.kind !== 'unknown' && <> · {latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</>}</dd></div>
+            <dd><a class="font-mono font-semibold link" href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html`} data-release-link>{latest.version}</a>{latestDate && latestDate.kind !== 'unknown' && <> · {latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</>}</dd></div>
         )}
+        <div data-used-by-count><dt class={DT}>Used by</dt>
+          <dd><a class={LINK} href={tabHref(r, c.name, 'dependents')}>{usedBy.direct.length} {usedBy.direct.length === 1 ? 'crate' : 'crates'}</a></dd></div>
+        <div data-depends-count><dt class={DT}>Depends on</dt>
+          <dd><a class={LINK} href={tabHref(r, c.name, 'dependencies')}>{c.dependencies.length} {c.dependencies.length === 1 ? 'crate' : 'crates'}</a></dd></div>
         <div>
           <dt class={DT}>Last updated</dt>
           <dd class="freshness">{c.last_modified ? <Time iso={c.last_modified} /> : <span>before the indexed history window</span>}</dd>
@@ -104,14 +110,21 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
             ))}</ul></dd></div>
         )}
         {projectFiles.length > 0 && <div><dt class={DT}>Project files</dt><dd class="font-mono [overflow-wrap:anywhere]"><Parts text={projectFiles.join(', ')} /></dd></div>}
+        <div data-builds-link><dt class={DT}>CI</dt><dd><a class="underline underline-offset-2 hover:decoration-2" href={tabHref(r, c.name, 'builds')}>Builds</a> (latest release)</dd></div>
         <div><dt class={DT}>Data</dt>
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a>{' · '}<a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a>{' · '}<a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
         {badges && (
           <div data-badges><dt class={DT}>Badges</dt>
-            <dd>
-              <p class="flex flex-wrap items-center gap-2">{badges.map((b) => <img data-badge-img src={b.src} alt={b.alt} height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer" />)}</p>
-              <p class="mt-2 text-muted-foreground">Markdown for your README:</p>
-              <pre class="mt-1 max-w-full overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label="Markdown for the badges" data-badge-markdown><code>{badges.map((b) => b.markdown).join('\n')}</code></pre>
+            <dd class="grid min-w-0 gap-3">
+              {badges.map((b) => (
+                <div class="grid min-w-0 gap-1" data-copy-scope data-badge={b.kind}>
+                  <pre class="max-w-full overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label={b.kind === 'version' ? 'Badge Markdown' : 'State badge Markdown'} data-badge-markdown={b.kind}><code>{b.markdown}</code></pre>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" hidden class="min-h-7 rounded border border-border px-2 py-1 text-xs hover:border-primary" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
+                    <span role="status" aria-live="polite" class="text-xs text-muted-foreground" data-copy-status></span>
+                  </div>
+                </div>
+              ))}
             </dd></div>
         )}
       </dl>

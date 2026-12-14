@@ -70,9 +70,11 @@
   border: var(--border-w, 1px) solid var(--border);
   &:hover { border-color: var(--primary); }
 }
-/* Theme shape (docs/themes.md, "Tokens"): a card or a panel takes the theme's shadow; the default is none, as before. */
+/* Theme shape (docs/themes.md, "Tokens"): a card or a panel takes the theme's shadow (--shadow-card; 00-base: 0 0 #0000, invisible).
+   The box-shadow list is Tailwind's own (ring, inset, offset, then the shadow), so a card that also has a ring keeps it (shadcn Card). */
 @utility card-frame {
-  box-shadow: var(--shadow-card, none);
+  --tw-shadow: var(--shadow-card, 0 0 #0000);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 /* Borders of the socle take the theme's width (--border-w; 00-base: 1px, as Tailwind's utilities, which hard-code 1px). They come after
    Tailwind's utilities in the same layer, so they win; the sides match the class (border-x = left and right only). */

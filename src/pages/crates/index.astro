@@ -10,12 +10,17 @@ import StaticList from '../../components/crates/StaticList.astro';
 import index from '../../generated/index.json';
 import Zone from '../../components/theme/Zone.astro';
 import SearchResultsEvents from '../../components/theme/SearchResultsEvents.astro';
-import { zone } from '../../lib/theme';
+import { theme, zone } from '../../lib/theme';
+import { usedByOf } from '../../lib/crate-view';
 import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../../lib/demo';
 // demo mode only (src/lib/demo.ts): rows built by the island for crates outside the demo set link to the current site
 const demo = DEMO ? { demo: { names: DEMO_NAMES, site: CURRENT_SITE } } : {};
 
 const crates = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+// B2-6 (search.cardMeta, docs/themes.md): the direct dependents of each crate (dependents.json, the same count as the Dependents tab), only
+// when the theme shows them. Empty in 00-base: no attribute, no data.
+const cardMeta = theme.search.cardMeta;
+const dependents: Record<string, number> = cardMeta.includes('dependents') ? Object.fromEntries(crates.map((c) => [c.name, usedByOf(c.name).direct.length])) : {};
 const code = 'font-mono';
 ---
 <Base title="Crates" description="Browse and search all crates in the Alire index by name, tag, maintainer, dependency, target and type" wide showHeaderSearch={false}>
@@ -36,13 +41,13 @@ const code = 'font-mono';
   </details>
   <p class="mb-6 text-sm"><a class="link" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for. <a class="link" href="./tags.html">Browse the tags</a>.</p>
   <div class="group/crates grid gap-4 md:has-[[data-facets]]:grid-cols-[16rem_minmax(0,1fr)] md:has-[[data-facets]]:gap-x-8">
-    <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" staticListId="crates-static" {...demo} />
+    <CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" staticListId="crates-static" cardMeta={cardMeta} dependents={dependents} {...demo} />
     {/* Free zone R18 (CDC §0): filters column, below the filters; JS only (data-needs-js), fed by the `alire:results` event. */}
     {zone('search.filters.free') && <SearchResultsEvents />}
     <Zone name="search.filters.free" class="md:col-start-1" needsJs data={{ base: './' }} />
     <!-- A static page cannot search: without JS the search form is hidden ([data-needs-js]) and this note says so (shown only without the `js` class). -->
     <p data-no-js class="text-muted-foreground col-span-full text-sm">Search needs JavaScript — browse the list below or <a class="link" href="./tags.html">by tag</a>.</p>
     <!-- Every crate, server-rendered: the page without JS, and the rows the island filters and sorts in place with JS. -->
-    <StaticList id="crates-static" crates={crates} rel="./" />
+    <StaticList id="crates-static" crates={crates} rel="./" cardMeta={cardMeta} dependents={dependents} />
   </div>
 </Base>

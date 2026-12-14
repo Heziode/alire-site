@@ -29,8 +29,13 @@
     autofocus = false,
     initialSelection = undefined,
     demo = undefined,
+    cardMeta = [],
+    dependents = {},
   }: {
     indexUrl: string;
+    /** B2-6 (search.cardMeta of the theme): `dependents` adds each row's direct dependents (`data-meta`). Empty = none (the default). */
+    cardMeta?: string[];
+    dependents?: Record<string, number>;
     base?: string;
     staticListId?: string;
     facets?: boolean;
@@ -312,6 +317,11 @@
     const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
     if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
     name.append(link);
+    // B2-6: the same metadata as StaticList.astro (`data-meta="dependents"`), only when the theme asks for it.
+    if (cardMeta.includes('dependents') && dependents[c.name] !== undefined) {
+      const n = dependents[c.name];
+      name.append(el('span', `${n} ${n === 1 ? 'direct dependent' : 'direct dependents'}`, { class: 'text-muted-foreground text-sm', 'data-meta': 'dependents' }));
+    }
     const version = el('div', c.version, { role: 'cell' });
     const info = el('div', null, { role: 'cell' });
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));

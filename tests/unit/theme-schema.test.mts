@@ -2,9 +2,9 @@
 // (scripts/lib/theme-env.mjs), the cache identity of a theme or demo build (scripts/lib/astro-cache-dir.mjs) and the demo set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { manifestErrors, validateManifest } from '../../src/lib/theme-schema.ts';
+import { manifestErrors, validateManifest, wordmarkErrors, WORDMARK_MAX_BYTES } from '../../src/lib/theme-schema.ts';
 import { themeId, demoEnabled, DEFAULT_THEME } from '../../scripts/lib/theme-env.mjs';
 import { astroCacheDir } from '../../scripts/lib/astro-cache-dir.mjs';
 import { readDemoSet, currentSiteUrl } from '../../scripts/lib/demo-set.mjs';
@@ -82,6 +82,34 @@ test('invalid manifests fail with an explicit message per problem', async () => 
     assert.throws(() => validateManifest(m, '00-base', []), (e: Error) => re.test(e.message) && /^\[theme\] invalid manifest src\/themes\/00-base\/theme\.ts/.test(e.message), what);
   }
   assert.throws(() => validateManifest(null, '00-base'), /manifest: must be an object/);
+});
+
+test('zones/Wordmark.astro: the shipped 99-smoke wordmark is inline markup within the budget', () => {
+  const src = readFileSync(join(themesDir, '99-smoke/zones/Wordmark.astro'), 'utf8');
+  assert.deepEqual(wordmarkErrors(src), []);
+});
+
+test('zones/Wordmark.astro: a short component that references a large image is refused (its size is not the cost)', () => {
+  // Pre-fix, astro.config.mjs only measured this file: 200 bytes passed, while the image it names could be megabytes.
+  const shortRef = '<svg viewBox="0 0 96 24" data-theme-wordmark><image href="/big.png" width="96" height="24" /></svg>';
+  assert.ok(new TextEncoder().encode(shortRef).length < 300);
+  assert.ok(wordmarkErrors(shortRef).some((e) => /<image|href/.test(e)), 'an <image> element is refused');
+  const imgRef = '<img src="/big.png" alt="" />';
+  assert.ok(wordmarkErrors(imgRef).some((e) => /loads a resource/.test(e)), 'an <img> element is refused');
+  const frontmatterImport = "---\nimport big from './big.png';\n---\n<svg data-theme-wordmark></svg>";
+  assert.ok(wordmarkErrors(frontmatterImport).some((e) => /frontmatter import/.test(e)), 'an import is refused');
+  const cssUrl = '<svg data-theme-wordmark><rect style="fill:url(/big.png)" /></svg>';
+  assert.ok(wordmarkErrors(cssUrl).some((e) => /url\(\)/.test(e)), 'a url() is refused');
+  const external = '<svg data-theme-wordmark><text>https://example.org/x.png</text></svg>';
+  assert.ok(wordmarkErrors(external).some((e) => /external URL/.test(e)), 'an external URL is refused');
+  const handler = '<svg data-theme-wordmark onload="x()"></svg>';
+  assert.ok(wordmarkErrors(handler).some((e) => /event handler/.test(e)), 'an event handler is refused');
+});
+
+test('zones/Wordmark.astro: the size budget is measured on the source, in bytes', () => {
+  const big = `<svg data-theme-wordmark>${'x'.repeat(WORDMARK_MAX_BYTES)}</svg>`;
+  assert.ok(wordmarkErrors(big).some((e) => /over the 10240-byte budget/.test(e)));
+  assert.deepEqual(wordmarkErrors('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 24" data-theme-wordmark></svg>'), []);
 });
 
 test('ALIRE_THEME: unset or empty = 00-base, a malformed id is refused; ALIRE_DEMO: only "1"', () => {

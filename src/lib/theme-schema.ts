@@ -33,6 +33,26 @@ export const SLOT_FILES = ['HomeAside', 'Wordmark'] as const;
 /** Budget of zones/Wordmark.astro (B2-5): the wordmark is a header graphic, not a page. */
 export const WORDMARK_MAX_BYTES = 10 * 1024;
 
+/** Contract of zones/Wordmark.astro (B2-5, review P2): inline markup only. The component may not reference any file or URL (no
+ * frontmatter import, no src/href/srcset/data attribute, no url(), no @import, no external URL, no script or link, no image element),
+ * so its own size is the size of everything it draws. The SVG namespace is the only URL accepted. Returns every problem; empty = valid. */
+export function wordmarkErrors(source: string): string[] {
+  const errors: string[] = [];
+  const bytes = new TextEncoder().encode(source).length;
+  if (bytes > WORDMARK_MAX_BYTES) errors.push(`${bytes} bytes, over the ${WORDMARK_MAX_BYTES}-byte budget`);
+  const markup = source.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
+  const rules: [RegExp, string][] = [
+    [/(^|\n)\s*import\s/, 'a frontmatter import (the wordmark draws inline; it references no file)'],
+    [/<(img|image|picture|source|video|audio|object|embed|iframe|script|link|style)\b/i, 'an element that loads a resource (inline SVG text and shapes only)'],
+    [/\b(src|srcset|href|poster|data)\s*=/i, 'a src/href/srcset/data attribute (no referenced file)'],
+    [/url\s*\(|@import/i, 'a url() or @import (no referenced file)'],
+    [/https?:\/\/|(["'(=]\s*)\/\/\S/i, 'an external URL'],
+    [/\son[a-z]+\s*=/i, 'an event handler attribute'],
+  ];
+  for (const [re, what] of rules) if (re.test(markup)) errors.push(`refers to ${what}`);
+  return errors;
+}
+
 export interface ThemeManifest {
   /** Must equal the theme's directory name, e.g. '00-base'. */
   id: string;

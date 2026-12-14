@@ -95,10 +95,12 @@ test.describe('tokens reach the socle (B2-1)', () => {
     expect(tile.shadow).toContain('4px 4px');
     const h1 = await page.getByRole('heading', { level: 1 }).evaluate((e) => {
       const cs = getComputedStyle(e);
-      return { family: cs.fontFamily, weight: cs.fontWeight };
+      return { family: cs.fontFamily, weight: cs.fontWeight, spacing: cs.letterSpacing, size: cs.fontSize };
     });
     expect(h1.family).toContain('Doto');
     expect(h1.weight).toBe('900'); // --heading-weight of 99-smoke (00-base: 800)
+    // --heading-tracking of 99-smoke: 0.02em, so the computed spacing is 0.02 times the computed size (00-base: -0.025em)
+    expect(parseFloat(h1.spacing) / parseFloat(h1.size)).toBeCloseTo(0.02, 3);
     const h2 = await page.getByRole('heading', { level: 2 }).first().evaluate((e) => getComputedStyle(e).fontFamily);
     expect(h2).toContain('Doto');
     // --subheading-weight (99-smoke: 500, 00-base: 700): an h2 that was font-bold takes it

@@ -97,13 +97,27 @@ test('zones/Wordmark.astro: a short component that references a large image is r
   const imgRef = '<img src="/big.png" alt="" />';
   assert.ok(wordmarkErrors(imgRef).some((e) => /loads a resource/.test(e)), 'an <img> element is refused');
   const frontmatterImport = "---\nimport big from './big.png';\n---\n<svg data-theme-wordmark></svg>";
-  assert.ok(wordmarkErrors(frontmatterImport).some((e) => /frontmatter import/.test(e)), 'an import is refused');
+  assert.ok(wordmarkErrors(frontmatterImport).some((e) => /frontmatter/.test(e)), 'a frontmatter is refused');
+  const frontmatterFetch = "---\nconst png = await fetch('https://example.org/big.png');\n---\n<svg data-theme-wordmark></svg>";
+  assert.ok(wordmarkErrors(frontmatterFetch).some((e) => /frontmatter/.test(e)), 'a fetch in the frontmatter is refused');
+  assert.ok(wordmarkErrors(frontmatterFetch).some((e) => /fetch\(\)/.test(e)), 'and the fetch() itself is named');
+  const dynamicImport = "<svg data-theme-wordmark><text>import('./big.png')</text></svg>";
+  assert.ok(wordmarkErrors(dynamicImport).some((e) => /import/.test(e)), 'a dynamic import() is refused');
+  const expression = '<svg data-theme-wordmark><text>{width}</text></svg>';
+  assert.ok(wordmarkErrors(expression).some((e) => /expression/.test(e)), 'an expression is refused');
   const cssUrl = '<svg data-theme-wordmark><rect style="fill:url(/big.png)" /></svg>';
   assert.ok(wordmarkErrors(cssUrl).some((e) => /url\(\)/.test(e)), 'a url() is refused');
   const external = '<svg data-theme-wordmark><text>https://example.org/x.png</text></svg>';
   assert.ok(wordmarkErrors(external).some((e) => /external URL/.test(e)), 'an external URL is refused');
   const handler = '<svg data-theme-wordmark onload="x()"></svg>';
   assert.ok(wordmarkErrors(handler).some((e) => /event handler/.test(e)), 'an event handler is refused');
+});
+
+test('zones/Wordmark.astro: the xmlns of the SVG namespace is accepted in single or double quotes, spaces around = allowed', () => {
+  assert.deepEqual(wordmarkErrors("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24' data-theme-wordmark></svg>"), []);
+  assert.deepEqual(wordmarkErrors('<svg xmlns = "http://www.w3.org/2000/svg" data-theme-wordmark></svg>'), []);
+  assert.deepEqual(wordmarkErrors("<svg xmlns = 'http://www.w3.org/2000/svg' data-theme-wordmark></svg>"), []);
+  assert.ok(wordmarkErrors("<svg xmlns='http://example.org/x' data-theme-wordmark></svg>").some((e) => /external URL/.test(e)), 'another namespace is an external URL');
 });
 
 test('zones/Wordmark.astro: the size budget is measured on the source, in bytes', () => {

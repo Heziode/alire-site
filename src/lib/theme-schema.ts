@@ -40,9 +40,12 @@ export function wordmarkErrors(source: string): string[] {
   const errors: string[] = [];
   const bytes = new TextEncoder().encode(source).length;
   if (bytes > WORDMARK_MAX_BYTES) errors.push(`${bytes} bytes, over the ${WORDMARK_MAX_BYTES}-byte budget`);
-  const markup = source.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
+  const markup = source.replace(/xmlns\s*=\s*(["'])http:\/\/www\.w3\.org\/2000\/svg\1/g, '');
   const rules: [RegExp, string][] = [
-    [/(^|\n)\s*import\s/, 'a frontmatter import (the wordmark draws inline; it references no file)'],
+    [/(^|\n)\s*---/, 'a frontmatter (---): the wordmark is static markup'],
+    [/\{/, 'an expression {…}: the wordmark is static markup'],
+    [/\bimport\b/, 'an import, static or dynamic: the wordmark references no file'],
+    [/\bfetch\s*\(/, 'a fetch(): the wordmark references no URL'],
     [/<(img|image|picture|source|video|audio|object|embed|iframe|script|link|style)\b/i, 'an element that loads a resource (inline SVG text and shapes only)'],
     [/\b(src|srcset|href|poster|data)\s*=/i, 'a src/href/srcset/data attribute (no referenced file)'],
     [/url\s*\(|@import/i, 'a url() or @import (no referenced file)'],

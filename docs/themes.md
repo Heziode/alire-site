@@ -1,0 +1,171 @@
+# Themes
+
+The site can be built with one of several themes. A theme changes the look (colours, fonts, shape tokens), picks among the layout
+variants the socle offers, and may fill three free zones. It never changes the content: every mandatory element of the page is
+rendered by the socle (the shared code under `src/`), and a theme cannot remove it.
+
+Themes exist for the theme vote (ux-analysis `ARCHITECTURE-THEMES.md`, `CAHIER-DES-CHARGES.md`, "CDC" below). Production builds use
+the default theme `00-base`, which is the site exactly as it was before themes existed.
+
+## Commands
+
+| Command | Result |
+| --- | --- |
+| `npm run build` | Default theme `00-base` (production). |
+| `ALIRE_THEME=99-smoke npm run build` | The smoke theme (the test fixture of this mechanism). |
+| `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build` | A theme vote sub-site: demo mode, 24 crates rendered (see below). |
+| `node tools/dist-diff.mjs <distA> <distB>` | Compares two builds, asset hashes normalised (see "Proving 00-base"). |
+
+| Variable | Effect |
+| --- | --- |
+| `ALIRE_THEME` | Theme id, the name of a directory of `src/themes/` (`NN-slug`). Unset or empty: `00-base`. A malformed id, a missing directory or an invalid manifest stops the build before anything is rendered. |
+| `ALIRE_DEMO` | `1` = demo mode. Any other value: off. |
+| `ALIRE_DEMO_CURRENT_URL` | Demo mode: the current site, where links to crates outside the demo go (https, trailing `/`). Default `https://heziode.github.io/alire-site/`. Not `SITE_URL`, which keeps its meaning (the URL of the site being built). |
+
+A theme other than `00-base`, and the demo mode, each get their own Astro cache directory (`node_modules/.astro-theme-<id>`,
+`…-demo`; `scripts/lib/astro-cache-dir.mjs`): the incremental build never restores a page rendered with another theme.
+
+## How it works
+
+`astro.config.mjs` reads `ALIRE_THEME` (`scripts/lib/theme-env.mjs`), checks that `src/themes/<id>/theme.ts` and `tokens.css` exist,
+validates the manifest (`src/lib/theme-schema.ts`), then points the Vite alias `$theme` at `src/themes/<id>/`.
+
+- `src/styles/global.css` imports `$theme/tokens.css`: the theme's tokens replace the default ones.
+- `src/lib/theme.ts` gives the pages the validated manifest (`theme`) and the zone components (`zone(key)`).
+- `src/components/theme/Zone.astro` renders a free zone: nothing at all when the zone is empty.
+
+Do not add a `$theme` entry to `tsconfig.json` `paths`: the CSS resolver follows it, and every theme would then get the tokens of
+the theme named there.
+
+## Creating a theme
+
+A theme writes ONLY in `src/themes/<id>/` (on its branch `themes/NN-slug`, worktree `site-theme-NN`, from `themes/base`). Review guard:
+`git diff --name-only themes/base...` lists nothing else. If the theme needs a variant the socle does not offer, ask for it on
+`themes/base`; do not edit shared files.
+
+```
+src/themes/05-brutalisme/
+  theme.ts       manifest (required)
+  tokens.css     tokens (required)
+  fonts/         self-hosted fonts and their licence (OFL.txt), optional
+  zones/         free zone components, optional (HomeFree.astro, ...)
+  README.md      what the zone shows and which index field it reads (CDC §0 rule 1), optional
+```
+
+Start by copying `src/themes/00-base/` and renaming the `id`.
+
+### tokens.css
+
+Same names as `00-base/tokens.css`, nothing else:
+
+- colours, light (`:root` with `color-scheme: light`), dark (`[data-theme="dark"]`) and no-JS dark
+  (`@media (prefers-color-scheme: dark) { :root:not([data-theme]) }`): `--background`, `--card`, `--foreground`,
+  `--muted-foreground`, `--border`, `--primary`, `--primary-foreground`, `--ring`, `--code-bg`;
+- shape and type: `--radius` (every `rounded-md`), `--radius-pill` (tag pills), `--font-sans` (body), `--font-mono` (code),
+  `--font-display` (`h1`), `--measure` (README text width); `--shadow-card` and `--border-w` are declared for the layout variants
+  of lot B1 and are not consumed yet;
+- fonts: `@font-face` with a relative `url("./fonts/…")`, or `@import` of an installed `@fontsource` package. Latin subset, two
+  weights at most: the weight budget is 160 KB per page (CDC §5). `00-base` keeps Schibsted Grotesk and JetBrains Mono.
+
+The contrast of the light and dark palettes must stay AA (4.5:1 for text).
+
+### theme.ts (the manifest)
+
+```ts
+import type { ThemeManifest } from '../../lib/theme-schema.ts';
+const manifest: ThemeManifest = {
+  id: '05-brutalisme',                       // = the directory name
+  name: 'Brutalism',
+  layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'cards' },
+  hero: 'none',
+  crateName: 'text',
+  readme: 'card',
+  inlineOnReadme: { versions: false, dependencies: false, dependents: false },
+  optional: {},
+  zones: { 'home.free': 'HomeFree', 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
+};
+export default manifest;
+```
+
+Every key is required. An unknown key, a missing key or a value outside its list fails the build with every problem listed, e.g.:
+
+```
+[theme] invalid manifest src/themes/99-smoke/theme.ts (2 problems):
+  - layout.searchDefault: "list" is not one of "cards" | "table"
+  - zones: unknown key "crate.aside.free" (allowed: home.free, search.filters.free, crate.versions.free, crate.readme.after)
+```
+
+The lists (`MANIFEST_ENUMS` in `src/lib/theme-schema.ts`) hold only what the socle renders today. The other variants of the
+architecture document (`home: 'split'`, `crate: 'facts-top'`, `hero: 'light'`, `crateName: 'dot-svg'`, `readme: 'bare'`,
+`inlineOnReadme: true`, `optional` elements) are added to the list together with their rendering, in lot B1.
+
+What the manifest can not do:
+
+- remove the cards/table switch of `/crates.html` (CDC R9): `searchDefault` only picks the view shown first;
+- add a zone: the four `zones` keys are the three zones of the CDC (C28 has two possible places, fill at most one);
+- hide a mandatory element (skip link, menu, header search, theme switch, install block, facts, licence, footer…): they have no key.
+
+### Free zones
+
+| Key | CDC | Where | Props (read-only) |
+| --- | --- | --- | --- |
+| `home.free` | A14 | home page, below the search and the figures | `home` (home.json), `releases` (releases.json), `stats` (stats.json), `base` (root prefix) |
+| `search.filters.free` | R18 | `/crates.html`, filters column; hidden without JS | `base`; live data through the `alire:results` event |
+| `crate.versions.free` | C28 | Versions tab, after the list | `crate` (the crate record), `base` |
+| `crate.readme.after` | C28 | README tab, after the README | `crate`, `base` |
+
+The value is the base name of a component of `zones/` (`'HomeFree'` = `zones/HomeFree.astro`), or `null`.
+
+Rules (CDC §0): real index data only, named in the theme README; never a health, popularity or judged-recency signal; static
+(no `client:*`: `npm run lint:dist` fails on any island in a crate page); accessible; never pushes the search or the install block
+below the fold.
+
+`search.filters.free` gets its data from the socle: when that zone is filled, `/crates.html` dispatches on `document` an
+`alire:results` event, detail `{ query, names, count, view }`, once the list is adopted and again whenever the query, the filters,
+the sort or the view change (the last detail is also in `window.alireResults`). The zone's own `<script>` listens to it.
+
+Links from a zone to a crate or a release go through `crateHref(base, name)` / `releaseHref(base, name, version)` of
+`src/lib/demo.ts`, followed by `{offDemo(name) && <DemoMark />}`: in demo mode they then point to the current site when the crate
+is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
+
+## Demo mode (vote sub-sites)
+
+`ALIRE_DEMO=1` renders only the 24 crates of `data/demo-crates.toml` (frozen on `themes/base`; the build fails if a name is not a
+live crate):
+
+- crate pages, their sub-tabs and their release pages exist for those 24 only (`demoPaths`, `src/lib/demo.ts`);
+- the data step is unchanged: counts, the home figures, `/crates.html` (every crate), tags, Used by and the search index are those
+  of the whole registry;
+- every link to another crate or release goes to the current site and its text ends with "→ current site" (server-rendered
+  lists, the search suggestions and rows built by the search island alike);
+- every page carries the banner of CDC G15: "Theme preview: only 24 sample crates are rendered in this theme. The full list is
+  real; other crates open on the current Alire site. This is intentional.";
+- after the build, the per-crate JSON (`api/v1/crates/`, `api/v1/ci/`) and badges (`badges/`) outside the set are removed
+  (`src/integrations/theme-demo.mjs`).
+
+Measured on 2026-12-14 (Apple Silicon Mac, full render, data step included): normal build about 50 s (7 128 pages, 12 006 files,
+232 MB); demo build about 25 s (1 492 pages, 2 177 files, 28 MB).
+
+## Proving 00-base
+
+A build without `ALIRE_THEME` must equal `main` except where the mechanism imposes a change. Build `main` first (same inputs), keep
+its `dist/`, build this branch, then:
+
+```sh
+node tools/dist-diff.mjs /tmp/dist-main dist
+```
+
+`tools/dist-diff.mjs` normalises content-hashed asset names. Expected differences: the build clocks (`api/v1/meta.json`,
+`api/v1/pending.json`, `status.html`, `publish/pending.html`, as between any two builds), `crates.html` (the cards/table switch),
+the CSS bundle (tokens moved to `00-base/tokens.css`, same values) and the two search bundles (demo support).
+
+## Where lot B1 plugs in
+
+- New variants: add the value to `MANIFEST_ENUMS` and render it where the manifest is read (`theme.layout.*` in the pages).
+- Optional elements (`optional`): add the key to the validator and read it in the component.
+- `inlineOnReadme`: the README tab (`src/pages/crates/[name].astro`) and the sub-tab routes (`subTabPaths`, `src/lib/crate-view.ts`).
+- Badge buttons: `src/components/crate/FactsCard.astro`. Sticky Sections menu: `CrateLayout.astro` / `ReadmeCard.astro`.
+- Builds page: a new route `src/pages/crates/[name]/builds.astro` built from `subTabPaths` (demo filtering included).
+- Dependencies summary: `src/pages/crates/[name]/dependencies.astro`. Latest updates: `src/components/home/HomeData.astro`.
+- `llms.txt` and per-crate Markdown: a post-build step next to `scripts/write-stubs.mjs`; in demo mode prune it like the JSON twins.
+- The contract test `tests/e2e/theme-contract.spec.ts` (ARCHITECTURE-THEMES §3) runs against each theme build.

@@ -70,6 +70,7 @@ Environment variables:
 | `GH_TOKEN` | Optional. Sent to api.github.com to raise the rate limit for the pending-PR snapshot. The build works without it. |
 | `ALIRE_INDEX_DIR`, `ALIRE_DOCS_DIR`, `ALIRE_CRATES_CI_DIR`, `ALIRE_CACHE_DIR` | Override the `../.cache/...` locations. |
 | `ALIRE_ASTRO_CACHE_DIR` | Astro incremental build cache (default `node_modules/.astro`). `build.yml` keeps it across runs under `../.cache/astro`. Must be a new or empty directory (or one this build already marked with `.alire-astro-cache`). |
+| `ALIRE_THEME`, `ALIRE_DEMO`, `ALIRE_DEMO_CURRENT_URL` | Theme of the build (default `00-base`, the production look) and the demo mode of the theme vote sub-sites. See [docs/themes.md](docs/themes.md). |
 | `DOC_BRANCH`, `DOC_REPO_URL`, `ALR_BIN` | Read by `scripts/sync-docs.sh`. Without `alr` installed the settings built-ins are skipped and recorded (a `docs` degradation). `build.yml` installs a pinned, checksum-verified `alr` with `scripts/install-alr.sh` (Linux x86_64) and passes it as `ALR_BIN`. |
 
 ## Tests and gates

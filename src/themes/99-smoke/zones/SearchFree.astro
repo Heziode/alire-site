@@ -1,0 +1,18 @@
+---
+// Free zone R18 of 99-smoke: echoes the socle's `alire:results` event (src/components/theme/SearchResultsEvents.astro): count, view,
+// sort and active filters of the current search. Test fixture for scripts/check-demo.mjs; no index field beyond the search results.
+---
+<section aria-labelledby="smoke-search-h" class="mt-4 text-sm" data-testid="smoke-search-zone">
+  <h2 id="smoke-search-h" class="font-semibold">Smoke zone: current results</h2>
+  <p aria-live="polite" data-smoke-results>Waiting for the search.</p>
+</section>
+<script>
+  const out = document.querySelector<HTMLElement>('[data-smoke-results]');
+  const show = (d: { count: number; view: string; sort: string; filters: string[] }) => {
+    if (!out) return;
+    out.textContent = `${d.count} crates, ${d.view} view, sort ${d.sort || 'default'}, filters: ${d.filters.join(' ') || 'none'}`;
+    out.dataset.events = String(Number(out.dataset.events ?? '0') + 1);
+  };
+  document.addEventListener('alire:results', (e) => show((e as CustomEvent).detail));
+  if ((window as any).alireResults) show((window as any).alireResults);
+</script>

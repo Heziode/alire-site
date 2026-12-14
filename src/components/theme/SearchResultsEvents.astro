@@ -1,31 +1,39 @@
 ---
 // Socle helper of the free zone R18 (search.filters.free, CDC §0), rendered by src/pages/crates/index.astro ONLY when the theme fills
 // that zone (00-base: never, so its page carries no extra script). Contract for the zone's own script: an `alire:results` event on
-// `document`, detail { query, names, count, view }, sent once the search island has adopted the list and again whenever the query, the
-// filters, the sort or the view (cards/table) change; the last detail is also kept in `window.alireResults` for a late listener.
-// Without JS nothing runs and the zone is hidden (its wrapper is data-needs-js).
+// `document`, detail { query, filters, sort, names, count, view }, sent once the search island has adopted the list and again whenever
+// one of these changes: the query (typed, or edited by a filter chip, a removed term, Clear), the active filters (`filters` = the
+// qualifier terms of the query: #tag, -#tag, @login, is:, os:, target:, state:, depends:), the sort, the rows shown or the view
+// (cards/table). A change of filters that leaves the same rows still sends an event. The last detail is also kept in
+// `window.alireResults` for a late listener. Without JS nothing runs and the zone is hidden (its wrapper is data-needs-js).
+// Guarded by scripts/check-demo.mjs (99-smoke fills this zone).
 ---
 <script>
-  type Detail = { query: string; names: string[]; count: number; view: 'cards' | 'table' };
+  type Detail = { query: string; filters: string[]; sort: string; names: string[]; count: number; view: 'cards' | 'table' };
   const region = document.getElementById('crates-static');
   const list = region?.querySelector('ul');
   if (region && list) {
+    const QUALIFIER = /^-?#|^@|^(?:is|os|target|state|depends):/;
     let last = '';
     const send = () => {
-      const names = [...list.children].map((li) => (li as HTMLElement).dataset.name ?? '');
-      const query = document.querySelector<HTMLInputElement>('form input[name="q"]')?.value ?? '';
+      const query = (document.querySelector<HTMLInputElement>('form input[name="q"]')?.value ?? '').trim();
+      const filters = query.split(/\s+/).filter((t) => QUALIFIER.test(t));
+      const sort = document.querySelector<HTMLSelectElement>('main select')?.value ?? ''; // the sort select, the only one of the page
+      const names = region.hidden ? [] : [...list.children].map((li) => (li as HTMLElement).dataset.name ?? '');
       const view = region.querySelector<HTMLInputElement>('input[name="crates-view"]:checked')?.value === 'table' ? 'table' : 'cards';
-      const detail: Detail = { query, names: region.hidden ? [] : names, count: region.hidden ? 0 : names.length, view };
+      const detail: Detail = { query, filters, sort, names, count: names.length, view };
       const key = JSON.stringify(detail);
       if (key === last) return;
       last = key;
       (window as any).alireResults = detail;
       document.dispatchEvent(new CustomEvent('alire:results', { detail }));
     };
-    new MutationObserver(send).observe(list, { childList: true });
-    new MutationObserver(send).observe(region, { attributes: true, attributeFilter: ['hidden'] });
-    region.addEventListener('change', send);
-    document.addEventListener('input', send);
+    // after the island's own update for the same user action (a chip click rewrites the query, then the rows)
+    const later = () => setTimeout(send, 0);
+    new MutationObserver(later).observe(list, { childList: true });
+    new MutationObserver(later).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-pressed'] });
+    for (const t of ['input', 'change', 'click']) document.addEventListener(t, later);
+    window.addEventListener('popstate', later);
     send();
   }
 </script>

@@ -11,6 +11,6 @@ const manifest: ThemeManifest = {
   readme: 'card',
   inlineOnReadme: { versions: false, dependencies: false, dependents: false },
   optional: {},
-  zones: { 'home.free': 'HomeFree', 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
+  zones: { 'home.free': 'HomeFree', 'search.filters.free': 'SearchFree', 'crate.versions.free': null, 'crate.readme.after': null },
 };
 export default manifest;

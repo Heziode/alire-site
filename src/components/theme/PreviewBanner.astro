@@ -1,0 +1,9 @@
+---
+// CDC G15 (vote sub-sites, full builds, `ALIRE_PREVIEW=1`): a permanent, discreet line on every page saying when the data was frozen.
+// Text, never an icon. The date is the index date of the build (home.json `as_of`), so the line is as true as the figures.
+// Not the demo banner: the "→ current site" link stays reserved to the demo mode (DemoBanner.astro).
+import home from '../../generated/home.json';
+---
+<div class="preview-line" data-req="G15-preview" data-testid="theme-preview">
+  <p>Theme preview — data frozen on {home.as_of}.</p>
+</div>

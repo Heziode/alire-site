@@ -14,3 +14,6 @@ export function themeId(env = process.env) {
 
 /** Demo mode (vote sub-sites): only the exact value 1 enables it. */
 export const demoEnabled = (env = process.env) => env.ALIRE_DEMO === '1';
+
+/** Vote sub-site preview (CDC G15, docs/themes.md): a full build with the permanent "Theme preview" line. Only the exact value 1. */
+export const votePreviewEnabled = (env = process.env) => env.ALIRE_PREVIEW === '1';

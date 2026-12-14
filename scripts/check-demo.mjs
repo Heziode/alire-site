@@ -55,7 +55,7 @@ export function pruningProblems(dist, keep) {
     if (!existsSync(d)) continue;
     for (const e of readdirSync(d)) {
       if (sub === 'crates' && /^page-\d+\.html$/.test(e)) continue; // legacy list stubs (scripts/write-stubs.mjs)
-      if (!keep.has(e.replace(/\.(json|html)$/, ''))) out.push(`${sub}/${e}: a crate outside the demo set`);
+      if (!keep.has(e.replace(/\.(json|html|md)$/, ''))) out.push(`${sub}/${e}: a crate outside the demo set`);
     }
   }
   for (const n of keep) if (!existsSync(join(dist, 'crates', `${n}.html`))) out.push(`crates/${n}.html: missing demo crate page`);
@@ -94,21 +94,30 @@ export async function browserProblems(dist, current) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.route('**/*', (r) => (r.request().url().startsWith(base) ? r.continue() : r.abort()));
+    await page.addInitScript(() => {
+      window.__alireEvents = 0;
+      document.addEventListener('alire:results', () => { window.__alireEvents += 1; });
+    });
     await page.goto(`${base}/crates.html`);
     await page.waitForSelector('[data-testid="result-count"]:not([aria-busy="true"])');
     const state = () => page.evaluate(() => ({ ...window.alireResults, events: Number(document.querySelector('[data-smoke-results]')?.dataset.events ?? 0) }));
-    const settle = () => page.waitForTimeout(500);
+    // Condition, not a delay (B0-r2 P3): each step waits for the island to send its alire:results event for the change it made.
+    const eventCount = () => page.evaluate(() => window.__alireEvents);
+    // A timeout is not thrown: the assertions that follow report what did not happen (an event that never came).
+    const settle = (before) => page.waitForFunction((b) => window.__alireEvents > b, before, { timeout: 5000 }).catch(() => {});
     expect(await page.$eval('input[name="crates-view"]:checked', (e) => e.value) === 'table', 'switch: 99-smoke must open in the table view (layout.searchDefault)');
     // a query with exactly one row, then a filter that keeps that row
+    const e0 = await eventCount();
     await page.fill('input[name="q"]', 'sparknacl');
-    await settle();
+    await settle(e0);
     const one = await state();
     expect(one.count === 1 && one.names?.[0] === 'sparknacl', `R18: after "sparknacl", expected the single row sparknacl, got ${JSON.stringify(one.names)}`);
     const chip = await page.$('[data-facets] button[aria-pressed="false"]:has-text(" 1")');
     if (!chip) out.push('R18: no filter chip with a count of 1 to toggle');
     else {
+      const e1 = await eventCount();
       await chip.click();
-      await settle();
+      await settle(e1);
       const after = await state();
       expect(after.events > one.events, 'R18: a filter change that keeps the same rows sent no alire:results event');
       expect(after.filters?.length === 1 && JSON.stringify(after.names) === JSON.stringify(one.names), `R18: expected one active filter and the same rows, got ${JSON.stringify(after)}`);
@@ -116,8 +125,9 @@ export async function browserProblems(dist, current) {
     // cards/table switch: same query, same count, an event with the new view
     const before = await state();
     const count = await page.textContent('[data-testid="result-count"]');
+    const e2 = await eventCount();
     await page.check('input[name="crates-view"][value="cards"]');
-    await settle();
+    await settle(e2);
     const cards = await state();
     expect(cards.view === 'cards' && cards.events > before.events, 'R18: switching to cards sent no event with view "cards"');
     expect((await page.textContent('[data-testid="result-count"]')) === count && (await page.inputValue('input[name="q"]')) === before.query, 'switch: the view change lost the query or the count');
@@ -125,8 +135,9 @@ export async function browserProblems(dist, current) {
     await page.check('input[name="crates-view"][value="table"]');
     expect((await page.$eval('.crate-rows > li', (e) => getComputedStyle(e).display)) === 'grid', 'switch: the table view does not lay rows out in columns');
     // off-demo rows: crates of the full list that the demo does not render
+    const e3 = await eventCount();
     await page.fill('input[name="q"]', 'gnatcoll_iconv');
-    await settle();
+    await settle(e3);
     const [text, href] = await page.$eval('.crate-rows > li a.crate-name', (a) => [a.textContent, a.getAttribute('href')]);
     expect(href.startsWith(`${current}crates/`) && text.endsWith('→ current site'), `demo: the gnatcoll_iconv row should leave for the current site, marked; got ${text} -> ${href}`);
   } finally {

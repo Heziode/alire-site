@@ -106,6 +106,7 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
 }
 
 /* Demo mode only (ALIRE_DEMO=1, CDC G15): the permanent banner and the "→ current site" mark of links to crates the demo does not render. */
+.preview-line { color: var(--muted-foreground); font-size: .75rem; text-align: center; padding: .25rem 1rem; }
 .demo-banner { background: var(--code-bg); color: var(--foreground); border-bottom: 1px solid var(--border); padding: .5rem 1rem; font-size: .875rem; text-align: center; }
 .demo-ext { font-weight: 400; white-space: nowrap; }
 

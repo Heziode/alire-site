@@ -29,6 +29,7 @@ Two kinds of theme build (owner decision 2026-12-14):
 | --- | --- |
 | `ALIRE_THEME` | Theme id, the name of a directory of `src/themes/` (`NN-slug`). Unset or empty: `00-base`. A malformed id, a missing directory or an invalid manifest stops the build before anything is rendered. |
 | `ALIRE_DEMO` | `1` = demo mode. Any other value: off. |
+| `ALIRE_PREVIEW` | `1` = vote preview: a FULL build with the permanent line "Theme preview — data frozen on <date>" (CDC G15), the date being the index date (`home.as_of`). Not with the demo banner: when both flags are set, the demo banner is shown. Its own cache directory. |
 | `ALIRE_DEMO_CURRENT_URL` | Demo mode: the current site, where links to crates outside the demo go (https, trailing `/`). Default `https://heziode.github.io/alire-site/`. Not `SITE_URL`, which keeps its meaning (the URL of the site being built). |
 
 A theme other than `00-base`, and the demo mode, each get their own Astro cache directory (`node_modules/.astro-theme-<id>`,
@@ -90,7 +91,7 @@ const manifest: ThemeManifest = {
   crateName: 'text',
   readme: 'card',
   inlineOnReadme: { versions: false, dependencies: false, dependents: false },
-  optional: {},
+  optional: { latestUpdates: true },
   zones: { 'home.free': 'HomeFree', 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
 };
 export default manifest;
@@ -113,6 +114,19 @@ What the manifest can not do:
 - remove the cards/table switch of `/crates.html` (CDC R9): `searchDefault` only picks the view shown first;
 - add a zone: the four `zones` keys are the three zones of the CDC (C28 has two possible places, fill at most one);
 - hide a mandatory element (skip link, menu, header search, theme switch, install block, facts, licence, footer…): they have no key.
+
+### Optional elements (lot B1b)
+
+The manifest takes or leaves these; the socle renders them, the theme only chooses:
+
+- `optional.latestUpdates` (CDC A15, boolean): the "Latest updates" block of the home page (releases of crates already in the
+  index, `src/components/home/LatestUpdates.astro`). When on, the list "New crates" (CDC A8: the first release of each crate,
+  `src/lib/home-updates.ts`) replaces "Recently updated". `00-base` is on, `99-smoke` is off. Both lists read `releases.json`;
+  pre-releases and unavailable releases are left out.
+- `hero: 'light'` (CDC A16): the theme's `zones/Hero.astro` is rendered above the home title, decorative (`aria-hidden`), with no
+  script and no raster image. Its animation is CSS only and is stopped by `prefers-reduced-motion`. Budget: 20 KB transferred per
+  page at most, inside the 160 KB weight budget (CDC §5). The file is required: a `light` hero without it fails the build. `zones/`
+  holds the free zones and this component; `Hero` is not a free zone key.
 
 ### Free zones
 
@@ -177,10 +191,13 @@ the CSS bundle (tokens moved to `00-base/tokens.css`, same values) and the two s
 ## Where lot B1 plugs in
 
 - New variants: add the value to `MANIFEST_ENUMS` and render it where the manifest is read (`theme.layout.*` in the pages).
-- Optional elements (`optional`): add the key to the validator and read it in the component.
+- Optional elements (`optional`): add the key to `OPTIONAL_KEYS` (`src/lib/theme-schema.ts`) and read it in the component (done for
+  `latestUpdates`, see "Optional elements" above).
 - `inlineOnReadme`: the README tab (`src/pages/crates/[name].astro`) and the sub-tab routes (`subTabPaths`, `src/lib/crate-view.ts`).
 - Badge buttons: `src/components/crate/FactsCard.astro`. Sticky Sections menu: `CrateLayout.astro` / `ReadmeCard.astro`.
 - Builds page: a new route `src/pages/crates/[name]/builds.astro` built from `subTabPaths` (demo filtering included).
-- Dependencies summary: `src/pages/crates/[name]/dependencies.astro`. Latest updates: `src/components/home/HomeData.astro`.
-- `llms.txt` and per-crate Markdown: a post-build step next to `scripts/write-stubs.mjs`; in demo mode prune it like the JSON twins.
+- Dependencies summary: `src/pages/crates/[name]/dependencies.astro`. Latest updates (A15): `src/components/home/LatestUpdates.astro`.
+- `llms.txt` and per-crate Markdown (CDC G14, done): `scripts/write-llms.mjs` runs after `write-stubs.mjs` in `npm run build`. It
+  writes `llms.txt` and `crates/<name>.md` (name, facts, install commands, README copy when one is published). A demo build writes
+  only the demo set, so nothing needs pruning afterwards.
 - The contract test `tests/e2e/theme-contract.spec.ts` (ARCHITECTURE-THEMES §3) runs against each theme build.

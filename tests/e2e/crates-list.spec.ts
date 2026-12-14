@@ -4,6 +4,8 @@
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { SUB, hydrated, watch } from './helpers';
+import { THEME } from './theme';
+import { gzipSync } from 'node:zlib';
 
 const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const results = (page: Page) => page.locator('[data-testid="results"] > li a.crate-name');
@@ -123,8 +125,15 @@ test.describe('crate list page', () => {
       await expect(page.locator('#crates-static')).toBeVisible();
       await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);
       const html = await (await request.get(SUB + 'crates.html')).body();
-      // R9 table semantics (role=row/cell on 870 rows) add ~41 KB raw: brotli +0.9 % (44 797 -> 45 199 B), gzip +1.8 %. Budget raised to 450 000 raw.
-      expect(html.length, 'raw HTML of the crate list').toBeLessThan(450_000);
+      // The page-weight budget is the transferred byte (owner decision). Under 00-base the raw HTML stays under 450 000 B (R9 table
+      // semantics add ~41 KB raw there: brotli +0.9 %, gzip +1.8 %). Any other theme is measured by the official budget instead:
+      // crates.html gzip <= 160 KiB (node:zlib gzip, default level). A theme's own markup (search.cardMeta, zones) counts against that.
+      if (THEME === '00-base') {
+        expect(html.length, 'raw HTML of the crate list (00-base)').toBeLessThan(450_000);
+      } else {
+        const gz = gzipSync(html).length;
+        expect(gz, `gzip of the crate list (${THEME}): official budget 160 KiB`).toBeLessThanOrEqual(160 * 1024);
+      }
     });
     test('an old page URL still lands on the list (meta refresh works without JS)', async ({ page }) => {
       await page.goto(SUB + 'crates/page-2.html');

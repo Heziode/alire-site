@@ -285,3 +285,11 @@ border is `--nav-item-border: none`); the home stat tiles that are links carry `
 hash changes with the new rules and tokens, declared with their 00-base values. The crate list rows of `/crates.html` are unchanged
 without `cardMeta`, and the crate pages differ only in the classes above. The rendering claim (no visual change) rests on the 00-base
 e2e suite (564 pass, 9 skipped by reasoned skips), not on a computed-style diff of every element.
+
+### Page-weight budget (decided by the owner)
+
+The unit of the budget is the byte transferred (compressed), not the raw byte. Under `00-base`, `tests/e2e/crates-list.spec.ts` keeps its
+raw check: the HTML of `/crates.html` stays under 450 000 bytes. Under any other theme, the same test checks the official budget:
+`crates.html` gzip (node:zlib, default level) is at most 160 KiB. A theme's own markup counts against that budget: `search.cardMeta:
+['dependents']` adds one cell per row, and the 99-smoke fixture's zones add their own markup. A theme that goes over the budget is a
+decision for its owner, not a reason to change the test.

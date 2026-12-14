@@ -4,7 +4,7 @@
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { SUB, FIX, hydrated, onSite, watch } from './helpers';
-import { THEME } from './theme';
+import { manifest } from './theme';
 import { INSTALL_SHA256 } from '../fixtures/external/routes.mts';
 
 const names = async (page: Page) => (await page.locator('[data-testid="results"] > li a.crate-name').allTextContents()).map((t) => t.trim());
@@ -285,7 +285,8 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
   // above change height when the facets column appears (the table description re-wraps) and the scroll follows the reader's row, which
   // the test above checks on every theme.
   test('no focus, no query: no scroll correction is needed when the rows above keep their height', async ({ page }) => {
-    test.skip(THEME !== '00-base', 'theme: the rows above change height when the facets column appears (99-smoke re-wraps the table description); the row-stays test is the contract');
+    // The 4th track of the table view (search.cardMeta) narrows the description, so the rows above re-wrap when the facets column appears.
+    test.skip(manifest.search.cardMeta.length > 0, 'theme: search.cardMeta adds a table column that narrows the description; the rows above re-wrap when the facets column appears; the row-stays test is the contract');
     const release = await holdIndex(page);
     await page.goto(SUB + 'crates.html');
     await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();

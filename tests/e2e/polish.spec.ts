@@ -1,3 +1,4 @@
+import { manifest, homeHas, themeWordmark } from './theme';
 // L5 polish on the FIXTURE site (data step with the fixture fetcher, zero network): breadcrumbs, date tooltips, "Copy as Markdown".
 // No literal count or live crate is named (D-J14): the crates come from the fixture's own generated data and README scenarios.
 // One test also reads the production build (dist/readme-md): it is tolerant of the live index publishing no raw copy.
@@ -122,6 +123,7 @@ test('P5 benign README: button after JS, click copies the RAW markdown (not HTML
 });
 
 test('P2 home: the as-of dates in the facets and recent sections are <time> with a UTC title', async ({ page }) => {
+  test.skip(!homeHas('facets'), 'theme: facets not in layout.home.sections');
   await page.goto(FIX);
   for (const id of ['facets', 'recent']) {
     const t = page.locator(`section[aria-labelledby="${id}"] p time`);

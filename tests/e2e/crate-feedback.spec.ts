@@ -1,9 +1,11 @@
+import { manifest, homeHas, themeWordmark } from './theme';
 // Owner feedback on the crate page preview (2026-12-09, alire-ui-redesign/workflow/notes.md), items 1, 2, 3, 6, 7, 8. Live index crates of the
 // subpath build (SUB) where the item is about a real page (powerjoular's short long-description), the README fixture build (FIX) otherwise.
 import { test, expect } from './base';
 import { SUB } from './helpers';
 
 test('#1 no blank band under the header: the tabs start right under the meta line, whatever the README length (1280 and 1440 px)', async ({ page }) => {
+  test.skip(manifest.layout.crate.facts === 'top', 'theme: layout.crate.facts top (the aside is a band; its order and sticky rules are checked in theme-b2.spec.ts)');
   for (const width of [1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const crate of ['powerjoular', 'hal']) {

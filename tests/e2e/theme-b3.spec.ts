@@ -123,3 +123,31 @@ test.describe('header nav border and install band (B3-11)', () => {
     else expect(bg).not.toBe(primary);
   });
 });
+
+// B3-1: the equivalents of the checks skipped for the active variants (same contracts, the variant's own markup).
+import { themeWordmark, manifest } from './theme';
+
+test.describe('active variants: the same contracts (B3-1)', () => {
+  test('theme wordmark (zones/Wordmark.astro): the header keeps the home link named "Alire home" and the theme graphic', async ({ page }) => {
+    test.skip(!themeWordmark, 'theme: no zones/Wordmark.astro (the socle wordmark is checked in logo.spec.ts)');
+    await page.goto(SUB);
+    const home = page.getByRole('link', { name: 'Alire home', exact: true });
+    await expect(home).toHaveCount(1);
+    await expect(home.locator('svg').first()).toBeVisible();
+  });
+
+  test('crate facts top: the facts are a band, not a sticky aside; the install block comes before the README', async ({ page }) => {
+    test.skip(manifest.layout.crate.facts !== 'top', 'theme: layout.crate.facts is right (the sticky aside is checked in crate-tabs.spec.ts)');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(SUB + 'crates/hal.html');
+    const aside = page.locator('aside[aria-label="Crate facts"]');
+    await expect(aside).toHaveCount(1);
+    expect(await aside.evaluate((e) => getComputedStyle(e).position)).not.toBe('sticky');
+    const inOrder = await page.evaluate(() => {
+      const install = document.querySelector('[data-install-top]');
+      const facts = document.querySelector('aside[aria-label="Crate facts"]');
+      return !!install && !!facts && (install.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    });
+    expect(inOrder).toBe(true);
+  });
+});

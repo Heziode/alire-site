@@ -1,3 +1,4 @@
+import { manifest, homeHas, themeWordmark } from './theme';
 import { test, expect } from './base';
 import { SUB, FIX } from './helpers';
 import { SEARCH_PREFIX } from '../fixtures/external/routes.mts';
@@ -14,6 +15,7 @@ test('home stats', async ({ page }) => {
 });
 
 test('hal facts aside', async ({ page, request }) => {
+  test.skip(manifest.layout.crate.facts === 'top', 'theme: layout.crate.facts top (the aside is a band; its order and sticky rules are checked in theme-b2.spec.ts)');
   await page.goto(SUB + 'crates/hal.html');
   const aside = page.getByRole('complementary', { name: 'Crate facts' });
   // The facts aside has no CI part any more (CDC C27 retired): the baseline freezes its structure.

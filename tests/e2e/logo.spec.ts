@@ -1,3 +1,5 @@
+import { themeWordmark } from './theme';
+test.skip(themeWordmark, 'theme: zones/Wordmark.astro replaces the header wordmark (B2-5); the socle fold checks run on 00-base, the theme wordmark is checked in theme-b3.spec.ts');
 // T7-logo: the header wordmark is "alire" at the top of the page and "alr" once the page is scrolled past 8 px; it
 // unfolds only at the real top (hysteresis) and always prints as "alire". Two discrete states switched by
 // public/assets/site.js (html.wm-folded) with a CSS transition. No live data is used:

@@ -1,3 +1,4 @@
+import { manifest, homeHas, themeWordmark } from './theme';
 // UX pass (docs/ux-pass, audit ux-pass/UX-FIXES.md + the five owner decisions): theme tri-state, stat tiles, top menu / footer Docs,
 // mobile crate page order, release page at 360 px, pointer cursors, tooltip affordance, visible exact dates, home without header search.
 import { type Page } from '@playwright/test';
@@ -153,6 +154,7 @@ test.describe('top menu and footer Docs link (D1, owner item 11)', () => {
 
 test.describe('mobile crate page order (owner decision 2, C1)', () => {
   test('360 px: tabs under the header, then Install, then the facts, then the content (CDC §4)', async ({ page }) => {
+  test.skip(manifest.layout.crate.facts === 'top', 'theme: layout.crate.facts top (the aside is a band; its order and sticky rules are checked in theme-b2.spec.ts)');
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(SUB + 'crates/hal.html');
     const y = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y;
@@ -164,6 +166,7 @@ test.describe('mobile crate page order (owner decision 2, C1)', () => {
   });
 
   test('1280 px: header, tabs and content on the left, Install and facts in the right column', async ({ page }) => {
+  test.skip(manifest.layout.crate.facts === 'top', 'theme: layout.crate.facts top (the aside is a band; its order and sticky rules are checked in theme-b2.spec.ts)');
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(SUB + 'crates/hal.html');
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;

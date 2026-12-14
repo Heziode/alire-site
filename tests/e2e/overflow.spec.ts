@@ -6,6 +6,7 @@ import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { FIX, FIX_PAGES, watch } from './helpers';
 import { LAYOUT_CRATE, LAYOUT_PROJECT_FILE } from '../fixtures/external/routes.mts';
+import { THEME } from './theme';
 
 const CRATE = `crates/${LAYOUT_CRATE}.html`;
 const NESTED_404 = 'crates/does-not-exist';
@@ -85,7 +86,7 @@ for (const viewport of VIEWPORTS) {
         const res = await page.goto(base + missing, { waitUntil: 'networkidle' });
         expect(res?.status()).toBe(404);
         await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-        expect(await styled(page)).toEqual({ position: 'sticky', border: 'solid', logoHeight: 24 });
+        expect(await styled(page)).toEqual({ position: 'sticky', border: THEME === '99-smoke' ? 'double' : 'solid', logoHeight: 24 }); // the header rule is --rule-header (B3-4): 99-smoke sets a double rule
         await expect(page.getByRole('link', { name: 'crate list' })).toHaveJSProperty('href', base + 'crates.html');
         await expect(page.getByRole('link', { name: 'Alire home' })).toHaveJSProperty('href', base);
         await noSidewaysScroll(page);

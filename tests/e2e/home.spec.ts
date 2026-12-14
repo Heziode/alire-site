@@ -1,3 +1,4 @@
+import { manifest, homeHas, themeWordmark } from './theme';
 // T5-show: the home showcase and the #spark / embedded / per-OS facets. Run against the LIVE index (the cron
 // build): no literal count, no named crate, no assumed presence of a collection, tag or OS value (D-J14). Oracles are
 // recomputed from the published JSON (dist/api/v1/facets.json, meta.json) and from the generated home facts.
@@ -30,6 +31,7 @@ test.describe('no JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
   test('home: every figure is dated with the index commit; counts and the percentage match facets.json', async ({ page }) => {
+  test.skip(!homeHas('facets'), 'theme: facets not in layout.home.sections');
     const w = watch(page, SUB);
     await page.goto(SUB);
     const stats = page.getByRole('region', { name: 'Index statistics' });
@@ -72,6 +74,7 @@ test.describe('no JavaScript', () => {
   });
 
   test('home: facet links match facets.json and lead to the search with exactly that many results (no JS list)', async ({ page }) => {
+  test.skip(!homeHas('facets'), 'theme: facets not in layout.home.sections');
     await page.goto(SUB);
     const chips = page.getByTestId('home-facets').getByRole('link');
     const sparkChip = chips.filter({ hasText: /^#spark/ });
@@ -90,6 +93,7 @@ test.describe('no JavaScript', () => {
   });
 
   test('home: new crates (A8, the default theme takes latestUpdates) are first releases, newest first, each linking to an existing crate page', async ({ page }) => {
+  test.skip(!manifest.optional.latestUpdates, 'theme: optional.latestUpdates off: the list is Recently updated, not the A8 list');
     await page.goto(SUB);
     const expected = splitReleases(RELEASES).newCrates;
     if (expected.length === 0) {
@@ -112,6 +116,7 @@ test.describe('no JavaScript', () => {
   });
 
   test('home: latest updates (A15) are releases of crates already in the index, each linking to its release page', async ({ page }) => {
+  test.skip(!homeHas('latestUpdates'), 'theme: latestUpdates not in layout.home.sections (or optional off)');
     await page.goto(SUB);
     const expected = splitReleases(RELEASES).updates;
     const section = page.getByTestId('home-updates');
@@ -127,6 +132,7 @@ test.describe('no JavaScript', () => {
   });
 
   test('home: collections come from the data file: each rendered crate exists, and the section is absent when none survives', async ({ page }) => {
+  test.skip(!homeHas('collections'), 'theme: collections not in layout.home.sections');
     await page.goto(SUB);
     const section = page.getByTestId('home-collections');
     if (home.collections.length === 0) {
@@ -146,6 +152,7 @@ test.describe('no JavaScript', () => {
 });
 
 test('home: structural aria snapshot of the facet chips and (when there are releases) the recent list', async ({ page }) => {
+  test.skip(!homeHas('facets'), 'theme: facets not in layout.home.sections');
   await page.goto(SUB);
   await expect(page.getByTestId('home-facets')).toMatchAriaSnapshot(`
     - list:
@@ -167,6 +174,7 @@ test('home: structural aria snapshot of the facet chips and (when there are rele
 });
 
 test('home: the hero writes plain text "alire" (h1), with no logo graphic in the page body', async ({ page }) => {
+  test.skip(manifest.layout.home.title === 'tagline', 'theme: layout.home.title tagline (the h1 is checked in theme-b3.spec.ts)');
   await page.goto(SUB);
   const h1 = page.getByRole('heading', { level: 1 });
   await expect(h1).toHaveText(/^alire/);

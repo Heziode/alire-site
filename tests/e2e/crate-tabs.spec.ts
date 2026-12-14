@@ -1,3 +1,4 @@
+import { manifest, homeHas, themeWordmark } from './theme';
 // Crate page redesign (D-UX1..D-UX4, D-UX10): static tab sub-pages with plain links + aria-current, the "Sections" <details>
 // jump menu, the bounded README card, copy buttons as progressive enhancement, and DOM order = mobile order (install, facts,
 // tab content) with a sticky aside on wide screens. Live index crates of the subpath build (hal, functional).
@@ -96,6 +97,7 @@ test('copy button (JS): revealed, copies the exact command, announces it', async
 test.describe('mobile order (360 px, owner decision 2): header, tabs, install, README, then the facts', () => {
   test.use({ viewport: { width: 360, height: 800 } });
   test('vertical order and no horizontal overflow', async ({ page }) => {
+  test.skip(manifest.layout.crate.facts === 'top', 'theme: layout.crate.facts top (the aside is a band; its order and sticky rules are checked in theme-b2.spec.ts)');
     await page.goto(SUB + 'crates/functional.html');
     const top = async (s: string) => (await page.locator(s).first().boundingBox())!.y;
     // CDC §4 order 2: the key facts come before the README
@@ -108,6 +110,7 @@ test.describe('mobile order (360 px, owner decision 2): header, tabs, install, R
 test.describe('desktop (1280 px): sticky aside on the right of the tab content', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test('aside right of the README, sticky: the install block stays in view while reading the README', async ({ page }) => {
+  test.skip(manifest.layout.crate.facts === 'top', 'theme: layout.crate.facts top (the aside is a band; its order and sticky rules are checked in theme-b2.spec.ts)');
     await page.goto(SUB + 'crates/functional.html');
     const aside = page.getByRole('complementary', { name: 'Crate facts' });
     const a = (await aside.boundingBox())!;

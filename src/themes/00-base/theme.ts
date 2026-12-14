@@ -5,7 +5,7 @@ const manifest: ThemeManifest = {
   id: '00-base',
   name: 'Base (current site)',
   layout: {
-    home: { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2, title: 'wordmark' },
+    home: { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2, title: 'wordmark', latestUpdates: 'block' },
     crate: { facts: 'right' },
     searchDefault: 'cards',
   },

@@ -26,3 +26,36 @@ test('layout.home.title (B3-5): a value outside the list, or a missing key, fail
   delete missing.layout.home.title;
   assert.ok(manifestErrors(missing, '00-base').includes('layout.home: missing key "title"'));
 });
+
+// B3-6: latestUpdates joins the list grid only with layout.home.latestUpdates 'grid'; 'block' (00-base) keeps the order as it was.
+import { blockRuns } from '../../src/lib/home-blocks.ts';
+
+test('latestUpdates (B3-6): with block (00-base) it is a full-width block after the grid, as before', () => {
+  const runs = blockRuns(base.layout.home.sections, false);
+  assert.deepEqual(runs, [
+    { grid: false, ids: ['stats'] },
+    { grid: false, ids: ['facets'] },
+    { grid: true, ids: ['newCrates', 'collections'] },
+    { grid: false, ids: ['latestUpdates'] },
+    { grid: false, ids: ['free'] },
+  ]);
+});
+
+test('latestUpdates (B3-6): with grid it shares the neighbouring list grid as one compact cell', () => {
+  const runs = blockRuns(base.layout.home.sections, true);
+  assert.deepEqual(runs, [
+    { grid: false, ids: ['stats'] },
+    { grid: false, ids: ['facets'] },
+    { grid: true, ids: ['newCrates', 'collections', 'latestUpdates'] },
+    { grid: false, ids: ['free'] },
+  ]);
+});
+
+test('layout.home.latestUpdates (B3-6): block and grid are accepted, another value is refused', () => {
+  const ok = clone(base);
+  ok.layout.home.latestUpdates = 'grid';
+  assert.deepEqual(manifestErrors(ok, '00-base'), []);
+  const bad = clone(base) as any;
+  bad.layout.home.latestUpdates = 'row';
+  assert.ok(manifestErrors(bad, '00-base').some((e) => e.startsWith('layout.home.latestUpdates: "row" is not one of')));
+});

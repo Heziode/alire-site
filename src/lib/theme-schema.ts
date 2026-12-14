@@ -15,6 +15,8 @@ export const MANIFEST_ENUMS = {
   'layout.home.hero': ['centered', 'split'],
   /** B3-5: the h1 of the home page. 'wordmark' = "alire" (the site as it was); 'tagline' = "The registry of Ada and SPARK crates". */
   'layout.home.title': ['wordmark', 'tagline'],
+  /** B3-6: the latestUpdates block. 'block' = full width (the site as it was); 'grid' = a cell of the list grid (compact variant). */
+  'layout.home.latestUpdates': ['block', 'grid'],
   'layout.crate.facts': ['right', 'top'],
   'layout.searchDefault': ['cards', 'table'],
   'search.cardMeta': ['dependents'],
@@ -75,6 +77,9 @@ export interface ThemeManifest {
       /** The h1 of the home page (B3-5): 'wordmark' = "alire" with the accessible name of the site (the site as it was); 'tagline' = the
        * socle's English tagline "The registry of Ada and SPARK crates". The text is the socle's: a theme only picks one of the two. */
       title: (typeof MANIFEST_ENUMS)['layout.home.title'][number];
+      /** B3-6: 'block' = the latestUpdates block is full width (00-base); 'grid' = it shares the grid of the list blocks next to it, as one
+       * compact cell. Only meaningful when `latestUpdates` is in `sections` and `optional.latestUpdates` is on. */
+      latestUpdates: (typeof MANIFEST_ENUMS)['layout.home.latestUpdates'][number];
     };
     crate: {
       /** 'right': the facts aside on the right from lg (the site as it was). 'top': facts as a band above the README, the install block
@@ -102,7 +107,7 @@ export interface ThemeManifest {
 
 const TOP_KEYS = ['id', 'name', 'layout', 'search', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
-const HOME_KEYS = ['hero', 'sections', 'columns', 'title'];
+const HOME_KEYS = ['hero', 'sections', 'columns', 'title', 'latestUpdates'];
 const CRATE_KEYS = ['facts'];
 const SEARCH_KEYS = ['cardMeta'];
 const INLINE_KEYS = ['versions', 'dependencies', 'dependents'];
@@ -152,6 +157,7 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
       }
       oneOf('layout.home.columns', l.home.columns, [1, 2, 3], errors);
       oneOf('layout.home.title', l.home.title, MANIFEST_ENUMS['layout.home.title'], errors);
+      oneOf('layout.home.latestUpdates', l.home.latestUpdates, MANIFEST_ENUMS['layout.home.latestUpdates'], errors);
     }
     if (keys('layout.crate', l.crate, CRATE_KEYS, errors)) oneOf('layout.crate.facts', l.crate.facts, MANIFEST_ENUMS['layout.crate.facts'], errors);
     oneOf('layout.searchDefault', l.searchDefault, MANIFEST_ENUMS['layout.searchDefault'], errors);

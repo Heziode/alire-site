@@ -6,6 +6,8 @@ import HomeBlock from './HomeBlock.astro';
 import type { HomeFacts } from '../../../scripts/lib/home.mts';
 import type { HomeBlock as BlockId } from '../../lib/theme-schema.ts';
 import type { DatedRelease } from '../../lib/home-updates';
+import { blockRuns } from '../../lib/home-blocks';
+import { blockRuns } from '../../lib/home-blocks';
 
 interface Props {
   home: HomeFacts;
@@ -18,8 +20,10 @@ interface Props {
   releases: unknown;
   stats: unknown;
   base: string;
+  /** layout.home.latestUpdates === 'grid' (B3-6): latestUpdates is a cell of the list grid, not a full-width block. */
+  latestUpdatesGrid?: boolean;
 }
-const { home, sections, columns, newCrates, latestUpdates, updates, releases, stats, base } = Astro.props;
+const { home, sections, columns, newCrates, latestUpdates, updates, releases, stats, base, latestUpdatesGrid = false } = Astro.props;
 
 const LIST_BLOCKS: BlockId[] = ['newCrates', 'collections', 'mostUsedTags', 'mostUsedCrates'];
 const runs: { grid: boolean; ids: BlockId[] }[] = [];

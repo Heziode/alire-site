@@ -1,0 +1,17 @@
+---
+// Free zone A14 of 99-smoke: the five latest releases of the index, from releases.json (fields `crate`, `version`, `date`), dated
+// by home.json's `as_of`. Static, no client script. Shows how a zone gets its read-only data (props) and links through the socle's
+// helpers (src/lib/demo.ts: in a demo build a release outside the demo set opens on the current site, marked).
+import { releaseHref, offDemo } from '../../../lib/demo';
+import DemoMark from '../../../components/theme/DemoMark.astro';
+interface Props { home: { as_of: string }; releases: { crate: string; version: string; date: string | null }[]; base: string }
+const { home, releases, base } = Astro.props;
+const latest = releases.filter((r) => r.date).map((r) => ({ ...r, t: Date.parse(r.date!) })).sort((a, b) => b.t - a.t).slice(0, 5);
+---
+<section aria-labelledby="smoke-zone-h" class="rounded-md border border-border bg-card p-4" data-testid="smoke-zone">
+  <h2 id="smoke-zone-h" class="text-lg font-semibold">Smoke zone: latest releases</h2>
+  <p class="text-sm text-muted-foreground">From releases.json, as of {home.as_of}.</p>
+  <ul class="mt-2 font-mono text-sm">
+    {latest.map((r) => <li><a class="link" href={releaseHref(base, r.crate, r.version)}>{r.crate} {r.version}{offDemo(r.crate) && <DemoMark />}</a> <span class="text-muted-foreground">{r.date!.slice(0, 10)}</span></li>)}
+  </ul>
+</section>

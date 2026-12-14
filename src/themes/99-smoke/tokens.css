@@ -1,0 +1,62 @@
+/* Theme 99-smoke (test fixture, not for the vote): every token of 00-base overridden with visibly different values. Fonts: Doto 900
+   (OFL, fonts/OFL.txt, latin subset 4 KB) for h1 only; a serif system stack for the body; no web font for the body. */
+@font-face {
+  font-family: "Doto";
+  src: url("./fonts/doto-latin-900-normal.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF;
+}
+
+:root {
+  --radius: 0;
+  --radius-pill: 0;
+  --shadow-card: 4px 4px 0 var(--foreground);
+  --border-w: 2px;
+  --font-sans: Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Doto", ui-monospace, monospace;
+  --measure: 68ch;
+}
+
+:root {
+  color-scheme: light;
+  --background: #F4F7FB;
+  --card: #FFFFFF;
+  --foreground: #0B1B2B;
+  --muted-foreground: #4A5A6A;
+  --border: #C9D4E0;
+  --primary: #0B57A4;
+  --primary-foreground: #FFFFFF;
+  --ring: #0B57A4;
+  --code-bg: #E6EDF5;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #08111A;
+  --card: #0F1C29;
+  --foreground: #DCE7F2;
+  --muted-foreground: #9DB0C3;
+  --border: #23384C;
+  --primary: #6FB3FF;
+  --primary-foreground: #08111A;
+  --ring: #6FB3FF;
+  --code-bg: #0F1C29;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #08111A;
+    --card: #0F1C29;
+    --foreground: #DCE7F2;
+    --muted-foreground: #9DB0C3;
+    --border: #23384C;
+    --primary: #6FB3FF;
+    --primary-foreground: #08111A;
+    --ring: #6FB3FF;
+    --code-bg: #0F1C29;
+  }
+}

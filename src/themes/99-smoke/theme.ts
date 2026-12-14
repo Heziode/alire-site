@@ -1,0 +1,16 @@
+// Smoke theme: proves the mechanism (docs/themes.md) with other colours, another font and one filled free zone. A test fixture,
+// never submitted to the vote. Build: ALIRE_THEME=99-smoke npm run build.
+import type { ThemeManifest } from '../../lib/theme-schema.ts';
+
+const manifest: ThemeManifest = {
+  id: '99-smoke',
+  name: 'Smoke test (not for the vote)',
+  layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'table' },
+  hero: 'none',
+  crateName: 'text',
+  readme: 'card',
+  inlineOnReadme: { versions: false, dependencies: false, dependents: false },
+  optional: {},
+  zones: { 'home.free': 'HomeFree', 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
+};
+export default manifest;

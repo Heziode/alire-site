@@ -80,6 +80,7 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   /* A row = three cells in the header's order (B1b-1): name, version, description + chips. Cards: name and version on one line, the third cell below. */
   .crate-rows > li { @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]; }
   .crate-rows > li > div:nth-child(2) { @apply text-muted-foreground font-mono text-sm; }
+  .crate-rows > li > div:nth-child(1) { @apply min-w-0; } /* the name cell may shrink below an unbroken name (B1b-r2-3) */
   .crate-rows > li > div:nth-child(3) { @apply w-full min-w-0; }
   .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2; }
   .crate-rows > li > div:nth-child(3) > p { @apply text-foreground text-sm; }
@@ -93,15 +94,19 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .view-switch input { accent-color: var(--primary); }
   /* The header stays in the accessibility tree in both views (R9): visually hidden in cards, a grid line in table. */
   .crate-table-head { @apply sr-only; }
-  .crate-results:has(input[value="table"]:checked) .crate-table-head {
-    @apply not-sr-only border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
+  /* The three columns need ~40rem: below `sm` the table view keeps the stacked rows above (the header stays hidden, still in the tree).
+     Without this, a long crate name made the name column wider than a 320-390 px screen (B1b-r2-3). */
+  @media (min-width: 40rem) {
+    .crate-results:has(input[value="table"]:checked) .crate-table-head {
+      @apply not-sr-only border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
+    }
+    .crate-results:has(input[value="table"]:checked) .crate-rows > li {
+      @apply grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];
+    }
+    .crate-results:has(input[value="table"]:checked) .crate-rows > li > * { margin: 0; }
+    .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { @apply text-base; }
+    .crate-results:has(input[value="table"]:checked) .crate-rows .chips { @apply pt-0; }
   }
-  .crate-results:has(input[value="table"]:checked) .crate-rows > li {
-    @apply grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];
-  }
-  .crate-results:has(input[value="table"]:checked) .crate-rows > li > * { margin: 0; }
-  .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { @apply text-base; }
-  .crate-results:has(input[value="table"]:checked) .crate-rows .chips { @apply pt-0; }
 }
 
 /* Demo mode only (ALIRE_DEMO=1, CDC G15): the permanent banner and the "→ current site" mark of links to crates the demo does not render. */

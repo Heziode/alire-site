@@ -1,30 +1,55 @@
 // CDC R9 (MAJ 2026-12-14): the cards / table switch of /crates.html has table semantics in BOTH views, from the same DOM
 // (src/components/crates/StaticList.astro; the search island src/components/search/CrateSearch.svelte sets the same roles on the rows it moves).
 // B1b-1: every row is exactly three cells (name, version, description + chips), in the header's order, in both views, after filtering,
-// and for a row the island builds itself (a crate missing from the server HTML).
+// and for a row the island builds itself (a crate missing from the server HTML). B1b-r2-4: the contents of each cell, by position.
+// B1b-r2-3: a long unbroken crate name does not make the page or the row wider than a narrow screen.
 import { test, expect, type Page } from './base';
 import { SUB } from './helpers';
 
 const COLUMNS = ['Crate', 'Version', 'Description, tags and maintainers'];
+const ROWS = '[data-testid="results"] > li[role="row"]';
 
-// Cells per row of the results list: one count per row, read from the DOM (role=cell children of each role=row).
-async function rowCellCounts(page: Page): Promise<number[]> {
-  return page.locator('[data-testid="results"] > li[role="row"]').evaluateAll((rows) =>
-    rows.map((row) => [...row.children].filter((c) => c.getAttribute('role') === 'cell').length),
+interface RowCells {
+  name: string;
+  cells: string[]; // the text of each cell, by position: name, version, description + chips
+  cellCount: number;
+}
+
+/** Each row of the results list: its data-name and the text of its three cells, in order. */
+async function rowsOf(page: Page): Promise<RowCells[]> {
+  return page.locator(ROWS).evaluateAll((rows) =>
+    rows.map((row) => {
+      const cells = [...row.children].filter((c) => c.getAttribute('role') === 'cell');
+      return {
+        name: (row as HTMLElement).dataset.name ?? '',
+        cells: cells.map((c) => (c.textContent ?? '').replace(/\s+/g, ' ').trim()),
+        cellCount: cells.length,
+      };
+    }),
   );
 }
 
 // Three cells per row in the accessibility tree too, under the three column headers.
 async function expectThreeCellRows(page: Page, rows: number) {
-  const counts = await rowCellCounts(page);
-  expect(counts).toHaveLength(rows);
-  expect(counts.every((n) => n === 3)).toBe(true);
   const table = page.getByRole('table', { name: 'Crates' });
   await expect(table.getByRole('columnheader')).toHaveText(COLUMNS);
   await expect(table.getByRole('row')).toHaveCount(rows + 1); // header row + one per crate
   const dataRows = table.locator('[role="row"]:not(:has([role="columnheader"]))');
   await expect(dataRows).toHaveCount(rows);
   for (let i = 0; i < rows; i++) await expect(dataRows.nth(i).getByRole('cell')).toHaveCount(3);
+  const all = await rowsOf(page);
+  expect(all).toHaveLength(rows);
+  for (const r of all) expect(r.cellCount, `row ${r.name}`).toBe(3);
+}
+
+/** Position by position: the name cell is the crate's name, the version cell its version (never empty), the third cell the description
+ * and tags (an empty description leaves the cell empty, the cell stays). */
+function expectContents(all: RowCells[]) {
+  for (const r of all) {
+    expect(r.cells[0], `name cell of ${r.name}`).toBe(r.name);
+    // a version starts with a digit; a crate without one in the index (a system package) keeps an empty cell
+    expect(r.cells[1], `version cell of ${r.name}`).toMatch(/^(\d\S*)?$/);
+  }
 }
 
 test.describe('crates list: table semantics in both views (R9)', () => {
@@ -39,6 +64,7 @@ test.describe('crates list: table semantics in both views (R9)', () => {
       await expect(table.getByRole('columnheader')).toHaveText(COLUMNS);
       await expect(table.getByRole('row')).toHaveCount(crates + 1); // the header row and one row per crate
       await expectThreeCellRows(page, crates);
+      expectContents(await rowsOf(page));
     }
   });
 
@@ -56,7 +82,7 @@ test.describe('crates list: table semantics in both views (R9)', () => {
     await expect(table.getByRole('columnheader')).toHaveText(COLUMNS);
   });
 
-  test('after filtering, each shown row keeps three cells under the three headers, in both views', async ({ page }) => {
+  test('after filtering, each shown row keeps three cells under the three headers, with their contents, in both views', async ({ page }) => {
     await page.goto(`${SUB}crates.html`);
     await page.waitForSelector('[data-testid="result-count"]:not([aria-busy="true"])');
     const first = await page.locator('[data-testid="results"] > li').first().getAttribute('data-name');
@@ -65,33 +91,86 @@ test.describe('crates list: table semantics in both views (R9)', () => {
     for (const view of ['Cards', 'Table']) {
       await page.getByRole('radio', { name: view }).check();
       await expectThreeCellRows(page, shown);
+      expectContents(await rowsOf(page));
     }
   });
 
-  test('a row the island builds itself (missing from the server HTML) has the same three cells, in both views', async ({ page }) => {
-    // Drop one crate from the server-rendered list so that the search island has to build its row (makeRow in CrateSearch.svelte).
-    let missing: string | null = null;
+  test('a row the island builds itself (missing from the server HTML) has the same three cells and contents as the server row, in both views', async ({ page }) => {
+    // 1. the server rows, as rendered (no route yet)
+    await page.goto(`${SUB}crates.html`);
+    await page.waitForSelector('[data-testid="result-count"]:not([aria-busy="true"])');
+    const server = await rowsOf(page);
+    expect(server.length).toBeGreaterThan(0);
+    // prefer a crate with an empty description: its third cell must stay, empty
+    const pick = server.find((r) => r.cells[2] === '') ?? server[0]!;
+    const missing = pick.name;
+    // 2. drop that crate from the server-rendered list: the search island has to build its row (makeRow in CrateSearch.svelte)
     await page.route('**/crates.html*', async (route) => {
       const response = await route.fetch();
-      let body = await response.text();
-      if (missing === null) missing = body.match(/<li role="row" data-name="([^"]+)"/)?.[1] ?? null;
-      if (missing) body = body.replace(new RegExp(`<li role="row" data-name="${missing}">[\\s\\S]*?</li>`), '');
-      // explicit status/type/body: the original response's content-length would not match the edited body
+      const body = (await response.text()).replace(new RegExp(`<li role="row" data-name="${missing}">[\\s\\S]*?</li>`), '');
       await route.fulfill({ status: response.status(), contentType: 'text/html; charset=utf-8', body });
     });
     await page.goto(`${SUB}crates.html`);
     await page.waitForSelector('[data-testid="result-count"]:not([aria-busy="true"])');
-    expect(missing).not.toBeNull();
-    // The server HTML lacks the row, so the row that is in the list now was built by the island from the index (makeRow), on load.
-    const built = page.locator(`[data-testid="results"] > li[role="row"][data-name="${missing}"]`);
+    // the row in the list now was built by the island from the index, on load
+    const built = page.locator(`${ROWS}[data-name="${missing}"]`);
     await expect(built).toHaveCount(1);
-    await expect(built.locator('xpath=./*[@role="cell"]')).toHaveCount(3);
-    await page.fill('input[name="q"]', missing!);
+    const got = (await rowsOf(page)).find((r) => r.name === missing)!;
+    expect(got.cellCount).toBe(3);
+    expect(got.cells, 'island-built row contents = server row contents').toEqual(pick.cells);
+    // and after a search for it
+    await page.fill('input[name="q"]', missing);
     await expect(page.locator(`[data-testid="results"] > li[data-name="${missing}"]`)).toHaveCount(1);
     const shown = await page.locator('[data-testid="results"] > li').count();
     for (const view of ['Cards', 'Table']) {
       await page.getByRole('radio', { name: view }).check();
       await expectThreeCellRows(page, shown);
+      expectContents(await rowsOf(page));
     }
   });
+});
+
+test.describe('crates list: a long unbroken name on a narrow screen (B1b-r2-3)', () => {
+  const LONG = 'cre8or_generic_image_handling_example';
+  for (const width of [320, 390]) {
+    test(`at ${width} px the page and the row stay within the screen, in cards and in table view`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${SUB}crates.html`);
+      await page.waitForSelector('[data-testid="result-count"]:not([aria-busy="true"])');
+      await page.fill('input[name="q"]', LONG);
+      const row = page.locator(`${ROWS}[data-name="${LONG}"]`);
+      await expect(row).toHaveCount(1);
+      for (const view of ['Cards', 'Table']) {
+        await page.getByRole('radio', { name: view }).check();
+        const fit = await page.evaluate((name) => {
+          const root = document.documentElement;
+          const li = document.querySelector<HTMLElement>(`[data-testid="results"] > li[data-name="${name}"]`)!;
+          const cell = li.firstElementChild as HTMLElement;
+          // the elements that stick out past the viewport (diagnosis: which box overflows)
+          // visible boxes only: an sr-only element (the header in cards) is clipped to 1 px on purpose
+          const offenders = [...document.querySelectorAll<HTMLElement>('body *')]
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              // the column header in cards is a 1 px clip box: its cells are not visible
+              const head = el.closest<HTMLElement>('.crate-table-head');
+              if (head && head.getBoundingClientRect().width <= 1) return false;
+              return el.closest('.sr-only') === null && r.width > 1 && r.right > window.innerWidth + 1;
+            })
+            .slice(0, 6)
+            .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 40)}" in <${el.parentElement?.tagName.toLowerCase()} class="${String(el.parentElement?.className).slice(0, 50)}"> right=${Math.round(el.getBoundingClientRect().right)}`);
+          return {
+            pageOverflow: root.scrollWidth - root.clientWidth,
+            rowRight: Math.round(li.getBoundingClientRect().right),
+            cellRight: Math.round(cell.getBoundingClientRect().right),
+            viewport: window.innerWidth,
+            offenders,
+          };
+        }, LONG);
+        expect(fit.offenders, `${view}: elements past the viewport`).toEqual([]);
+        expect(fit.pageOverflow, `${view}: page overflow`).toBeLessThanOrEqual(0);
+        expect(fit.rowRight, `${view}: row right edge`).toBeLessThanOrEqual(fit.viewport);
+        expect(fit.cellRight, `${view}: name cell right edge`).toBeLessThanOrEqual(fit.viewport);
+      }
+    });
+  }
 });

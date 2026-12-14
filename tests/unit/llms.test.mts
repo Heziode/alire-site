@@ -3,6 +3,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { absolutizeReadme, crateMarkdown, installCommands, llmsTxt, mdText } from '../../scripts/lib/llms.mjs';
 import { pinnedBases } from '../../scripts/lib/readme.mts';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
+import { visit } from 'unist-util-visit';
+
+/** The Markdown tree of a text: what a reader's renderer would see (lists, links, code). */
+const parse = (md: string) => unified().use(remarkParse).use(remarkGfm).parse(md);
+const kinds = (md: string) => {
+  const found: string[] = [];
+  visit(parse(md), (n: { type: string }) => { found.push(n.type); });
+  return found;
+};
 
 const lib = {
   name: 'sparknacl',
@@ -68,7 +80,8 @@ test('B1b-2: relative links and images of the README resolve against the pinned 
     '[abs](https://example.org/x)',
     '[js](javascript:void)',
     '<img src="pic/a.png" alt="a">',
-    '[ref]: notes.md',
+    '',
+    '[ref]: notes.md', // a definition cannot interrupt the paragraph above: it follows a blank line
   ].join('\n');
   const out = absolutizeReadme(readme, pinned);
   assert.ok(out.includes(`[guide](${pinned.base}docs/guide.md)`), out);
@@ -80,6 +93,54 @@ test('B1b-2: relative links and images of the README resolve against the pinned 
   assert.ok(out.includes(`[ref]: ${pinned.base}notes.md`), out);
   // no forge origin: relative links and images have nowhere to point, only their text stays
   assert.equal(absolutizeReadme('[guide](docs/guide.md) and ![logo](img/logo.png)', null), 'guide and logo');
+});
+
+test('B1b-r2-2: an ordered-list marker at the start of a description is escaped; the rendered text has no list', () => {
+  assert.equal(mdText('1. item'), '1\\. item');
+  assert.equal(mdText('12) item'), '12\\) item');
+  assert.equal(mdText('2024 release'), '2024 release'); // a year is not a marker
+  const md = crateMarkdown({ ...lib, description: '1. first\n2. second' }, {});
+  assert.ok(md.includes('\n1\\. first 2. second\n'), md);
+  const head = md.split('\n- Version')[0]; // the H1 and the description, before the facts list
+  assert.ok(!kinds(head).includes('list'), 'the description is not a list');
+  assert.deepEqual(kinds('1\\. first\n2\\. second').filter((k) => k === 'list'), []);
+});
+
+test('B1b-r2-1: fragment-only links stay as written; code spans and fences are not rewritten', () => {
+  const pinned = pinnedBases({ kind: 'git', repository: 'https://github.com/o/r', commit: 'a'.repeat(40) });
+  const readme = [
+    '[install](#install) and [top](#)',
+    '',
+    'In text: `[x](docs/x.md)` stays.',
+    '',
+    '```md',
+    '[y](docs/y.md) and ![z](img/z.png)',
+    '```',
+  ].join('\n');
+  const out = absolutizeReadme(readme, pinned);
+  assert.ok(out.includes('[install](#install) and [top](#)'), out);
+  assert.ok(out.includes('In text: `[x](docs/x.md)` stays.'), out);
+  assert.ok(out.includes('[y](docs/y.md) and ![z](img/z.png)'), out);
+});
+
+test('B1b-r2-1: reference-style images take the raw base; reference-style links take the pinned file base', () => {
+  const pinned = pinnedBases({ kind: 'git', repository: 'https://github.com/o/r', commit: 'a'.repeat(40) });
+  const readme = ['![logo][lg] and [guide][gd]', '', '[lg]: img/logo.png', '[gd]: docs/guide.md'].join('\n');
+  const out = absolutizeReadme(readme, pinned);
+  assert.ok(out.includes(`[lg]: ${pinned!.imageBase}img/logo.png`), out);
+  assert.ok(out.includes(`[gd]: ${pinned!.base}docs/guide.md`), out);
+});
+
+test('B1b-r2-1: a destination with parentheses is one URL, rendered as the same link; a title is kept', () => {
+  const pinned = pinnedBases({ kind: 'git', repository: 'https://github.com/o/r', commit: 'a'.repeat(40) });
+  const out = absolutizeReadme('[p](docs/a_(b).md "Guide") and [q](docs/c.md)', pinned);
+  // written in <> so the parenthesis does not close the link; the title survives
+  assert.ok(out.includes(`[p](<${pinned!.base}docs/a_(b).md> "Guide")`), out);
+  assert.ok(out.includes(`[q](${pinned!.base}docs/c.md)`), out);
+  const tree: any = parse(out);
+  const links: string[] = [];
+  visit(tree, 'link', (n: { url: string }) => { links.push(n.url); });
+  assert.deepEqual(links, [`${pinned!.base}docs/a_(b).md`, `${pinned!.base}docs/c.md`]);
 });
 
 test('llms.txt lists the crates of the build, each with its Markdown twin, in the given order', () => {

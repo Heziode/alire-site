@@ -129,7 +129,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const readme = page.locator('[data-readme]');
       const bar = readme.locator('[data-sticky-head]');
       await expect(bar).toHaveCount(1);
-      await expect(bar).toHaveCSS('position', 'sticky'); // C19/C20: only the compact Sections bar sticks; the provenance block scrolls away
       await readme.getByRole('link', { name: 'anchor link' }).click();
       await expect(page).toHaveURL(/#user-content-usage$/);
       await page.waitForTimeout(400); // let a smooth scroll settle before measuring
@@ -144,6 +143,22 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect(target.bottom, 'target inside the viewport').toBeLessThanOrEqual(vh);
       expect(hit, 'target is not covered at its centre').toBe(true);
       w.assertClean();
+    });
+
+    // Behaviour, not a CSS property: once the page has scrolled past the bar's place, the bar stays pinned at its top offset (top-20 = 5rem).
+    test('the Sections bar stays pinned at the top while the page scrolls', async ({ page }) => {
+      // a shorter window gives the fixture page enough scroll range to pass the bar's natural place (at 1440x900 the page is too short)
+      await page.setViewportSize({ width: viewport.width, height: 500 });
+      await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+      const bar = page.locator('[data-readme] [data-sticky-head]');
+      const natural = await bar.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      const target = Math.min(natural + 120, maxScroll);
+      await page.evaluate((y) => window.scrollTo(0, y), target);
+      await page.waitForTimeout(100);
+      const top = await bar.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(natural - 80);
+      expect(Math.abs(top - 80), `bar top ${top}px, expected 80px (top-20)`).toBeLessThanOrEqual(2);
     });
   });
 }

@@ -48,7 +48,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
   </section>
 ) : (
   <section aria-labelledby="readme" class="mb-8" data-author-content={view}>
-    <Card class="gap-0 py-0" data-readme={view === 'readme' ? '' : undefined} data-readme-kind={entry?.kind} data-readme-commit={entry?.commit}>
+    <Card class="gap-0 py-0 overflow-clip" data-readme={view === 'readme' ? '' : undefined} data-readme-kind={entry?.kind} data-readme-commit={entry?.commit}>
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 sm:px-6 rounded-t-xl" data-provenance>
           <h2 id="readme" class="text-xl font-bold">{name}</h2>
           {view === 'readme' && entry ? (

@@ -90,9 +90,10 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .view-switch legend { @apply text-muted-foreground float-left mr-1; }
   .view-switch label { @apply inline-flex min-h-6 items-center gap-1.5; }
   .view-switch input { accent-color: var(--primary); }
-  .crate-table-head { display: none; }
+  /* The header stays in the accessibility tree in both views (R9): visually hidden in cards, a grid line in table. */
+  .crate-table-head { @apply sr-only; }
   .crate-results:has(input[value="table"]:checked) .crate-table-head {
-    @apply border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
+    @apply not-sr-only border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
   }
   .crate-results:has(input[value="table"]:checked) .crate-rows > li {
     @apply grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];

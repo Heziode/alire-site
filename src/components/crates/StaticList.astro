@@ -22,16 +22,23 @@ const view = theme.layout.searchDefault;
     <label><input type="radio" name="crates-view" value="cards" checked={view === 'cards'} /> Cards</label>
     <label><input type="radio" name="crates-view" value="table" checked={view === 'table'} /> Table</label>
   </fieldset>
-  <div class="crate-table-head" aria-hidden="true"><span>Crate</span><span>Version</span><span>Description, tags and maintainers</span></div>
-  <ul class="crate-rows" data-testid="results">
+  {/* Table semantics (CDC R9, MAJ 2026-12-14) in BOTH views: one role=row per crate, three columnheaders (visually hidden in the cards view, still in the
+     accessibility tree), the caption is the sr-only text above. Same DOM for the two views; the island (CrateSearch.svelte) sets the same roles on the rows it builds. */}
+  <span id={`${id}-caption`} class="sr-only">Crates</span>
+  <div role="table" aria-labelledby={`${id}-caption`}>
+    <div role="rowgroup">
+      <div class="crate-table-head" role="row"><span role="columnheader">Crate</span><span role="columnheader">Version</span><span role="columnheader">Description, tags and maintainers</span></div>
+    </div>
+  <ul class="crate-rows" role="rowgroup" data-testid="results">
     {crates.map((c) => (
-      <li data-name={c.name}>
-        <div><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a> <span>{c.version}</span></div>
-        {c.description && <p data-user-content>{c.description}</p>}
+      <li role="row" data-name={c.name}>
+        <div role="cell"><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a> <span>{c.version}</span></div>
+        {c.description && <p role="cell" data-user-content>{c.description}</p>}
         {(c.tags.length > 0 || c.logins.length > 0) && (
-          <div class="chips">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>
+          <div class="chips" role="cell">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>
         )}
       </li>
     ))}
   </ul>
+  </div>
 </div>

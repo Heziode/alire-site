@@ -306,15 +306,16 @@
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
       return e;
     };
-    const li = el('li', null, { 'data-name': c.name });
-    const head = el('div', null);
+    // same roles as StaticList.astro: a row of cells (R9 table semantics)
+    const li = el('li', null, { 'data-name': c.name, role: 'row' });
+    const head = el('div', null, { role: 'cell' });
     const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
     if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
     head.append(link, ' ', el('span', c.version));
     li.append(head);
-    if (c.description) li.append(el('p', c.description, { 'data-user-content': '' }));
+    if (c.description) li.append(el('p', c.description, { 'data-user-content': '', role: 'cell' }));
     if (c.tags.length || c.logins.length) {
-      const chips = el('div', null, { class: 'chips' });
+      const chips = el('div', null, { class: 'chips', role: 'cell' });
       for (const t of c.tags) chips.append(el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` }));
       for (const l of c.logins) chips.append(el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` }));
       li.append(chips);

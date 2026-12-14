@@ -34,7 +34,11 @@ test.describe('home: split hero, block order and columns (B2-2, B2-3)', () => {
   test('the list blocks share a grid of 3 columns from md', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(SUB);
-    const cols = await page.getByTestId('home-most-tags').evaluate((e) => getComputedStyle(e.parentElement!).gridTemplateColumns.split(' ').length);
+    // blockStyle 'panel' (B3-10) wraps each list block in .home-panel: the grid is the wrapper's parent then.
+    const cols = await page.getByTestId('home-most-tags').evaluate((e) => {
+      const grid = (e.closest('.home-panel') ?? e).parentElement!;
+      return getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    });
     expect(cols).toBe(3);
   });
 });
@@ -92,7 +96,7 @@ test.describe('tokens reach the socle (B2-1)', () => {
       return { border: cs.borderTopWidth, shadow: cs.boxShadow };
     });
     expect(tile.border).toBe('2px');
-    expect(tile.shadow).toContain('4px 4px');
+    expect(tile.shadow).toContain('3px 3px'); // B3-7: a linked card takes --shadow-card-interactive; the panels keep --shadow-card
     const h1 = await page.getByRole('heading', { level: 1 }).evaluate((e) => {
       const cs = getComputedStyle(e);
       return { family: cs.fontFamily, weight: cs.fontWeight, spacing: cs.letterSpacing, size: cs.fontSize };

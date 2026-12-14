@@ -61,6 +61,7 @@
   --primary-foreground: #08111A;
   --ring: #6FB3FF;
   --code-bg: #0F1C29;
+  --panel-head-bg: #1B3350;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -75,5 +76,6 @@
     --primary-foreground: #08111A;
     --ring: #6FB3FF;
     --code-bg: #0F1C29;
+    --panel-head-bg: #1B3350;
   }
 }

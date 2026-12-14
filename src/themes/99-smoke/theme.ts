@@ -6,11 +6,13 @@ const manifest: ThemeManifest = {
   id: '99-smoke',
   name: 'Smoke test (not for the vote)',
   layout: {
-    home: { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2 },
-    crate: { facts: 'right' },
+    // Every B2 hook on: split hero with its own figures panel, the blocks in another order without collections or facets, 3 columns,
+    // facts on top of the README (zones/HomeAside.astro, zones/Wordmark.astro, tokens.css are the theme's own).
+    home: { hero: 'split', sections: ['newCrates', 'stats', 'mostUsedTags', 'mostUsedCrates', 'free'], columns: 3 },
+    crate: { facts: 'top' },
     searchDefault: 'table',
   },
-  search: { cardMeta: [] },
+  search: { cardMeta: ['dependents'] },
   hero: 'light',
   crateName: 'text',
   readme: 'card',

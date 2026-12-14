@@ -1,0 +1,9 @@
+---
+// Theme wordmark (B2-5, SLOT_FILES): replaces the socle's header visual. The home link and its accessible name ("Alire home") are the
+// socle's (layouts/Base.astro); this only draws. Decorative, SVG text, no script, far under the 10 KB budget (astro.config.mjs).
+interface Props { class?: string }
+const { class: cls = '' } = Astro.props;
+---
+<svg class={cls} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 24" fill="currentColor" aria-hidden="true" focusable="false" data-theme-wordmark>
+  <text x="0" y="20" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="700">alire</text>
+</svg>

@@ -10,8 +10,17 @@ const group = (page: Page) => page.getByRole('group', { name: /^Theme:/ });
 const choice = (page: Page, name: string) => group(page).getByRole('button', { name, exact: true });
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('alire-theme'));
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const LIGHT_BG = 'rgb(251, 250, 247)';
-const DARK_BG = 'rgb(13, 15, 14)';
+// B2-7: the expected background is the ACTIVE theme's --background in the current colour scheme (a probe element resolves the token), so
+// the test holds for every theme build (ALIRE_THEME). 00-base: #FBFAF7 light, #0D0F0E dark (tokens.css).
+const tokenBg = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--background)';
+    document.body.append(probe);
+    const bg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return bg;
+  });
 
 test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () => {
   test('default is System: three buttons, System pressed, the accessible name states the state, nothing stored', async ({ page }) => {
@@ -95,13 +104,13 @@ test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () 
       await page.goto(SUB);
       await expect(html(page)).not.toHaveAttribute('data-theme', /.*/);
       await expect(page.locator('[data-theme-group]')).toBeHidden();
-      expect(await bodyBg(page)).toBe(LIGHT_BG);
+      expect(await bodyBg(page)).toBe(await tokenBg(page));
     });
     test.describe('dark OS', () => {
       test.use({ colorScheme: 'dark' });
       test('System follows the OS by CSS alone', async ({ page }) => {
         await page.goto(SUB + 'crates/hal.html');
-        expect(await bodyBg(page)).toBe(DARK_BG);
+        expect(await bodyBg(page)).toBe(await tokenBg(page));
       });
     });
   });

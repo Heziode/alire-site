@@ -10,7 +10,7 @@ the default theme `00-base`, which is the site exactly as it was before themes e
 Two kinds of theme build (owner decision 2026-12-14):
 
 - **Vote sub-sites are FULL builds**: `ALIRE_THEME=<id> npm run build`, every crate (about 12 000 files, one Cloudflare Pages
-  project per theme). No preview banner in this lot (lot B1).
+  project per theme).
 - **The demo mode (`ALIRE_DEMO=1`, 24 crates) is the fast dev loop** of theme coders and the build used for the vote screenshots.
   It is not published for the vote.
 
@@ -72,8 +72,8 @@ Same names as `00-base/tokens.css`, nothing else:
   (`@media (prefers-color-scheme: dark) { :root:not([data-theme]) }`): `--background`, `--card`, `--foreground`,
   `--muted-foreground`, `--border`, `--primary`, `--primary-foreground`, `--ring`, `--code-bg`;
 - shape and type: `--radius` (every `rounded-md`), `--radius-pill` (tag pills), `--font-sans` (body), `--font-mono` (code),
-  `--font-display` (`h1`), `--measure` (README text width); `--shadow-card` and `--border-w` are declared for the layout variants
-  of lot B1 and are not consumed yet;
+  `--font-heading` (h1–h3; without it `--font-display`), `--measure` (README text width); `--border-w` (every border of the socle)
+  and `--shadow-card` (cards and panels, the `card-frame` class), both consumed since lot B2 (see "Layout hooks");
 - fonts: `@font-face` with a relative `url("./fonts/…")`, or `@import` of an installed `@fontsource` package. Latin subset, two
   weights at most: the weight budget is 160 KB per page (CDC §5). `00-base` keeps Schibsted Grotesk and JetBrains Mono.
 
@@ -86,7 +86,12 @@ import type { ThemeManifest } from '../../lib/theme-schema.ts';
 const manifest: ThemeManifest = {
   id: '05-brutalisme',                       // = the directory name
   name: 'Brutalism',
-  layout: { home: 'hero-search', crate: 'facts-right', searchDefault: 'cards' },
+  layout: {
+    home: { hero: 'centered', sections: ['stats', 'facets', 'newCrates', 'collections', 'latestUpdates', 'free'], columns: 2 },
+    crate: { facts: 'right' },
+    searchDefault: 'cards',
+  },
+  search: { cardMeta: [] },
   hero: 'none',
   crateName: 'text',
   readme: 'card',
@@ -106,7 +111,7 @@ Every key is required. An unknown key, a missing key or a value outside its list
 ```
 
 The lists (`MANIFEST_ENUMS` in `src/lib/theme-schema.ts`) hold only what the socle renders today. The other variants of the
-architecture document (`home: 'split'`, `crate: 'facts-top'`, `crateName: 'dot-svg'`, `readme: 'bare'`) are added to the list
+architecture document (`crateName: 'dot-svg'`, `readme: 'bare'`; `split` and `facts-top` are rendered since lot B2) are added to the list
 together with their rendering. `hero: 'light'` and `optional.latestUpdates` are rendered (see below). `inlineOnReadme` is rendered (CDC C23-C25): a
 `true` shows that list in full on the README page, and its tab and sub-page do not exist (`isInline`, `src/lib/crate-view.ts`).
 
@@ -187,7 +192,44 @@ node tools/dist-diff.mjs /tmp/dist-main dist
 
 `tools/dist-diff.mjs` normalises content-hashed asset names. Expected differences: the build clocks (`api/v1/meta.json`,
 `api/v1/pending.json`, `status.html`, `publish/pending.html`, as between any two builds), `crates.html` (the cards/table switch),
-the CSS bundle (tokens moved to `00-base/tokens.css`, same values) and the two search bundles (demo support).
+the CSS bundle (tokens moved to `00-base/tokens.css`, same values) the two search bundles (demo support), and since lot B2 the `card-frame` class on cards, `data-facts-layout` on crate pages, the `contents`
+wrapper of the home hero and the island props of `/crates.html`. Nothing else: the rendered text, links and order are those of before.
+
+## Layout hooks (lot B2)
+
+The socle offers these points of attachment. Each is a manifest key (enumerated, required, validated) or a file of `zones/` that
+REPLACES a socle component (`SLOT_FILES` in `src/lib/theme-schema.ts`). The defaults are the values of `00-base`: the site as it was.
+Since lot B2, `layout.home` and `layout.crate` are objects and `search` is a required key: a manifest in the old string form fails the build.
+
+| Hook | Where | Values (00-base in bold) |
+| --- | --- | --- |
+| Home hero | `layout.home.hero` | **`centered`** (title, search and install line in the middle) · `split` (the same on the left, the figures panel on the right) |
+| Figures panel | file `zones/HomeAside.astro` (only with `split`) | replaces the socle's table of the five index figures; prop `home` (`HomeFacts`, read-only) |
+| Home blocks | `layout.home.sections` | ordered list of block ids; a block not in the list is not rendered. Ids: `stats`, `facets`, `newCrates`, `collections`, `latestUpdates` (also needs `optional.latestUpdates`), `free` (zone `home.free`), `mostUsedTags`, `mostUsedCrates`. **00-base**: `stats`, `facets`, `newCrates`, `collections`, `latestUpdates`, `free` |
+| Columns of list blocks | `layout.home.columns` | `1`, `2` or `3` from md. Consecutive list blocks (`newCrates`, `collections`, `mostUsedTags`, `mostUsedCrates`) share one grid. **00-base**: `2` |
+| Crate facts | `layout.crate.facts` | **`right`** (aside, from lg) · `top` (install block right under the title, facts as a band above the README; the DOM follows the reading order) |
+| Wordmark | file `zones/Wordmark.astro` | replaces the header visual; budget 10 KB (checked by `astro.config.mjs`). The home link and its accessible name "Alire home" stay the socle's |
+| Card meta | `search.cardMeta` | **`[]`** · `['dependents']`: a `data-meta="dependents"` span with the direct dependents of each crate, on each card or row of `/crates.html` (the same count as the Dependents tab). A theme may style it in `tokens.css` (`[data-meta="dependents"]::before`) |
+
+The data the blocks read is `src/generated/home.json`: `most_used_tags` (tags on the most crates) and `most_used_crates` (direct
+dependents of the latest release, the count of `dependents.json`), both computed by `scripts/lib/home.mts`, eight entries each.
+
+Tokens the socle consumes since lot B2 (declared with their 00-base values in `00-base/tokens.css`):
+
+- `--border-w`: the width of every border of the socle (`border`, `border-t/b/l/r/x/y`, `pill-link`). Tailwind's own border utilities
+  hard-code 1px: the socle overrides them in `src/styles/global.css`.
+- `--shadow-card`: the shadow of cards and panels (`card-frame`). 00-base: `0 0 #0000`, a transparent layer (not `none`: the cards keep
+  the ring of the shadcn `Card` through the same box-shadow list as Tailwind).
+- `--font-heading`: the font of h1 to h3. Without it (a theme that does not declare it) the headings take `--font-display`, the h1 font
+  of before.
+
+Not done in lot B2: `--heading-weight` and `--heading-tracking`. The socle's heading classes (`font-extrabold`, `tracking-tight`) take
+precedence over a base-layer rule, so a theme could not set them without changing those classes.
+
+Rules: a component can be replaced only where the table above says so; a free zone stays one of the four `zones` keys; the mandatory
+elements (header, search, install block, facts, licence, footer) have no key. The `99-smoke` theme sets every hook, and
+`tests/e2e/theme-b2.spec.ts` checks each of them on its build (`ALIRE_THEME=99-smoke npm run build`, then
+`npm run test:e2e -- tests/e2e/theme-b2.spec.ts`; the spec is skipped on any other build).
 
 ## Where lot B1 plugs in
 

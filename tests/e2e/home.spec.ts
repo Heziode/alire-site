@@ -170,7 +170,8 @@ test('home: the hero writes plain text "alire" (h1), with no logo graphic in the
   await page.goto(SUB);
   const h1 = page.getByRole('heading', { level: 1 });
   await expect(h1).toHaveText(/^alire/);
-  await expect(page.locator('main svg')).toHaveCount(0);
+  // B2-7: a free zone of the theme (A14, a [data-zone] wrapper) may draw; the socle's own body has no graphic.
+  expect(await page.locator('main svg').evaluateAll((svgs) => svgs.filter((s) => !s.closest('[data-zone]')).length)).toBe(0);
   expect(await h1.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
 });
 

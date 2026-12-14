@@ -158,7 +158,45 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await page.waitForTimeout(100);
       const top = await bar.evaluate((el) => Math.round(el.getBoundingClientRect().top));
       expect(await page.evaluate(() => scrollY)).toBeGreaterThan(natural - 80);
-      expect(Math.abs(top - 80), `bar top ${top}px, expected 80px (top-20)`).toBeLessThanOrEqual(2);
+      // the bar sits under the site header, whose real height varies with the width (it wraps on phones): pinned means its top is the header's bottom edge
+      const headerBottom = await page.evaluate(() => Math.round(document.querySelector('header')!.getBoundingClientRect().bottom));
+      expect(Math.abs(top - headerBottom), `bar top ${top}px, expected the header bottom ${headerBottom}px`).toBeLessThanOrEqual(2);
+    });
+
+    // r2 #4: the bar is pushed up near the card's bottom edge; an open Sections menu must still be whole and visible, not cut by the card.
+    test('open Sections menu near the card bottom: the whole menu is in the viewport and not clipped', async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: 420 });
+      await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+      // a long README: the fixture has three sections, so 40 more entries make the menu reach its height cap (the case that matters)
+      await page.evaluate(() => {
+        const ol = document.querySelector('[data-sections] ol')!;
+        for (let i = 0; i < 40; i++) { const li = document.createElement('li'); li.innerHTML = `<a class="block" href="#extra-${i}">Extra section ${i}</a>`; ol.appendChild(li); }
+      });
+      // pin the bar (scroll past its natural place), as a reader scrolling down would, then open the menu near the card's end
+      const natural = await page.locator('[data-sticky-head]').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      await page.evaluate((y) => window.scrollTo(0, y), Math.min(natural + 120, maxScroll));
+      await page.waitForTimeout(100);
+      // a real pointer click at the summary's pinned place; Locator.click() would first scroll the summary into the centre, which is not a reader's gesture
+      const summary = await page.locator('[data-sections] summary').boundingBox();
+      // the summary must be what a pointer reaches at its centre (the site header must not cover the bar)
+      const onSummary = await page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return !!e && !!e.closest('[data-sections] summary'); }, { x: summary!.x + summary!.width / 2, y: summary!.y + summary!.height / 2 });
+      expect(onSummary, 'the Sections summary is reachable by a pointer (not under the site header)').toBe(true);
+      await page.mouse.click(summary!.x + summary!.width / 2, summary!.y + summary!.height / 2);
+      const nav = page.locator('[data-sections] nav');
+      await expect(nav).toBeVisible();
+      const box = await nav.boundingBox();
+      const vh = await page.evaluate(() => innerHeight);
+      expect(box!.y, 'menu top inside the viewport').toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height, `menu bottom ${Math.round(box!.y + box!.height)}px within the ${vh}px viewport`).toBeLessThanOrEqual(vh);
+      // not clipped: the menu's bottom edge is hit-testable (a clipped part is not painted, so it cannot be hit)
+      const hitInside = await page.evaluate(() => {
+        const nav = document.querySelector('[data-sections] nav')!;
+        const r = nav.getBoundingClientRect();
+        const el = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+        return !!el && (nav === el || nav.contains(el));
+      });
+      expect(hitInside, 'the menu bottom edge is painted, not clipped').toBe(true);
     });
   });
 }

@@ -40,6 +40,11 @@
     g.hidden = false;
     g.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-theme-choice')); }); });
   });
+  // The site header wraps on narrow screens, so its height is read and given to CSS as --site-header-h: the README's sticky bar and anchors clear it.
+  var siteHeader = document.querySelector('header');
+  if (siteHeader && window.ResizeObserver) {
+    new ResizeObserver(function () { document.documentElement.style.setProperty('--site-header-h', siteHeader.offsetHeight + 'px'); }).observe(siteHeader);
+  }
   apply(pref());
   if (darkQuery) {
     var follow = function () { if (pref() === 'system') apply('system'); };

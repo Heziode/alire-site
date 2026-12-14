@@ -131,7 +131,8 @@ export async function browserProblems(dist, current) {
     const cards = await state();
     expect(cards.view === 'cards' && cards.events > before.events, 'R18: switching to cards sent no event with view "cards"');
     expect((await page.textContent('[data-testid="result-count"]')) === count && (await page.inputValue('input[name="q"]')) === before.query, 'switch: the view change lost the query or the count');
-    expect((await page.$eval('.crate-rows > li', (e) => getComputedStyle(e).display)) === 'list-item', 'switch: the cards view does not lay rows out as cards');
+    // cards rows are flex (name, version, description wrap in one row: B1b-1), never the table's grid
+    expect((await page.$eval('.crate-rows > li', (e) => getComputedStyle(e).display)) === 'flex', 'switch: the cards view does not lay rows out as cards');
     await page.check('input[name="crates-view"][value="table"]');
     expect((await page.$eval('.crate-rows > li', (e) => getComputedStyle(e).display)) === 'grid', 'switch: the table view does not lay rows out in columns');
     // off-demo rows: crates of the full list that the demo does not render

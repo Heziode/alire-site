@@ -51,7 +51,7 @@ const states: { name: string; path: string; base?: string; prepare?: (page: Page
   { name: 'crates/hal.html', path: 'crates/hal.html' },
   { name: 'crates/gnatcoll.html (long description + deps)', path: 'crates/gnatcoll.html' },
   { name: 'crates/aws.html', path: 'crates/aws.html' },
-  { name: 'crates/functional.html (README card + Sections open)', path: 'crates/functional.html', prepare: async (page) => { await page.locator('details[data-sections] summary').click(); } },
+  { name: 'crates/functional.html (README card + Sections open)', path: 'crates/functional.html', prepare: async (page) => { await page.locator('details[data-sections] summary').evaluate((el) => (el as HTMLElement).click()); } },
   { name: 'crates/hal/versions.html', path: 'crates/hal/versions.html' },
   { name: 'crates/functional/dependencies.html (virtual gnat)', path: 'crates/functional/dependencies.html' },
   { name: 'crates/xmlada/dependents.html (long lists)', path: 'crates/xmlada/dependents.html' },

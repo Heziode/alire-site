@@ -99,6 +99,11 @@
   .border-x { border-left-width: var(--border-w, 1px); border-right-width: var(--border-w, 1px); }
   .border-y { border-top-width: var(--border-w, 1px); border-bottom-width: var(--border-w, 1px); }
 }
+/* Rules of the header and the footer (B3-4): a theme sets --rule-header / --rule-footer to any CSS `border` value (e.g. 3px double
+   currentColor). The fallback is the 00-base rule (one border-w line in --border). The fallback is evaluated where it is used, not in
+   tokens.css, so the dark palette, set on the same element, is followed. */
+.site-header { border-bottom: var(--rule-header, var(--border-w, 1px) solid var(--border)); }
+.site-footer { border-top: var(--rule-footer, var(--border-w, 1px) solid var(--border)); }
 
 /* `js` on <html> is set before the first paint by assets/theme-init.js: what only works with JS is hidden without it, and the reverse. */
 html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; }

@@ -55,7 +55,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
   </head>
   <body class="bg-background text-foreground antialiased">
     <a class="skip-link" href="#main">Skip to content</a>{DEMO ? <DemoBanner /> : VOTE_PREVIEW && <PreviewBanner />}
-    <header class="sticky top-0 z-40 border-b border-border bg-card">
+    <header class="site-header sticky top-0 z-40 bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
           <Mark class="h-6 w-auto" />
@@ -96,7 +96,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     <main id="main" tabindex="-1" class:list={['mx-auto w-full px-4 py-8', wide ? 'max-w-6xl' : 'max-w-4xl']}>
       <slot />
     </main>
-    <footer class="border-t border-border text-sm text-muted-foreground">
+    <footer class="site-footer text-sm text-muted-foreground">
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
         <p>Data freshness and build information: <a class="inline-block py-0.5 link" href={`${r}status.html`}>Site status</a></p>
         <p><a class="inline-block py-0.5 link" href={`${r}api/v1/index.json`}>JSON API</a></p>

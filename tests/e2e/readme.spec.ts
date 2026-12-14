@@ -111,15 +111,42 @@ test('benign README on the crate page: frame, structure, links pinned to the com
   // the address is never text
   expect(await page.content()).not.toContain('acme-widgets');
   await expect(readme.getByRole('button', { name: 'Show email' })).toHaveCount(1);
-  // an in-page link lands on the prefixed id, activated from the keyboard: a pointer click is hit-tested, and the sticky README head
-  // (data-sticky-head, which stays on screen while the README scrolls) covers the link at the position Playwright scrolls it to.
-  // That overlap is a layout question tracked separately; this assertion is about the link's target, not the pointer hit-test.
-  await readme.getByRole('link', { name: 'anchor link' }).focus();
-  await page.keyboard.press('Enter');
+  // an in-page link is a real mouse click (hit-tested): it lands on the prefixed id, visible below the sticky Sections bar
+  await readme.getByRole('link', { name: 'anchor link' }).click();
   await expect(page).toHaveURL(/#user-content-usage$/);
   await expect(page.locator('#user-content-usage')).toHaveCount(1);
   w.assertClean();
 });
+
+// WCAG 2.4.11 (Focus Not Obscured) for a pointer user: after a mouse click on an in-page README link, the target heading is fully visible
+// and not covered by the sticky Sections bar, at a phone and at a desktop width. The click itself must not be intercepted.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test.describe(`${viewport.width}px`, () => {
+    test.use({ viewport });
+    test(`in-page README link: the target is fully visible below the sticky Sections bar`, async ({ page }) => {
+      const w = watch(page, FIX);
+      await page.goto(url(byLabel('benign')), { waitUntil: 'networkidle' });
+      const readme = page.locator('[data-readme]');
+      const bar = readme.locator('[data-sticky-head]');
+      await expect(bar).toHaveCount(1);
+      await expect(bar).toHaveCSS('position', 'sticky'); // C19/C20: only the compact Sections bar sticks; the provenance block scrolls away
+      await readme.getByRole('link', { name: 'anchor link' }).click();
+      await expect(page).toHaveURL(/#user-content-usage$/);
+      await page.waitForTimeout(400); // let a smooth scroll settle before measuring
+      const { target, barBottom, hit, vh } = await page.evaluate(() => {
+        const t = document.querySelector('#user-content-usage')!;
+        const r = t.getBoundingClientRect();
+        const b = document.querySelector('[data-readme] [data-sticky-head]')!.getBoundingClientRect();
+        const h = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2);
+        return { target: { top: r.top, bottom: r.bottom }, barBottom: b.bottom, hit: !!h && (t === h || t.contains(h)), vh: innerHeight };
+      });
+      expect(target.top, 'target below the sticky bar').toBeGreaterThanOrEqual(barBottom);
+      expect(target.bottom, 'target inside the viewport').toBeLessThanOrEqual(vh);
+      expect(hit, 'target is not covered at its centre').toBe(true);
+      w.assertClean();
+    });
+  });
+}
 
 // Lot 4A: the ```ada block is highlighted at build time. Token colours come from classes + CSS keyed on the site's own [data-theme], so
 // the theme toggle recolours without a re-render; no style attribute (the CSP forbids them) and no script beyond the site's own.
@@ -264,9 +291,9 @@ test('hostile README in a real browser: nothing runs, nothing but the forge imag
       imgSrcs: [...r.querySelectorAll('img')].map((i) => i.getAttribute('src')!),
       // the card's own heading (#readme, the page's h2) is the only id that is not the README's
       unprefixed: [...r.querySelectorAll('[id]')].map((e) => e.id).filter((id) => !id.startsWith('user-content-') && id !== 'readme'),
-      hrefs: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head]')).map((a) => a.getAttribute('href')!),
+      hrefs: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head], [data-copy-md-wrap]')).map((a) => a.getAttribute('href')!),
       // the links of the card's own head (Sections jump menu, plain Markdown link) are the site's, not the author's
-      noRel: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head]') && a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
+      noRel: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head], [data-copy-md-wrap]') && a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
       dupes: ids.filter((id, i) => ids.indexOf(id) !== i),
       banners: document.querySelectorAll('#freshness-banner').length,
       readmeIds: document.querySelectorAll('#readme').length,

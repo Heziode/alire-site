@@ -39,10 +39,6 @@ test.describe('on a phone', () => {
   });
 });
 
-test('C19/C20: the README header (copy and Sections) sticks while the README scrolls', async ({ page }) => {
-  await page.goto(SUB + 'crates/hal.html');
-  await expect(page.locator('[data-sticky-head]')).toHaveCSS('position', 'sticky');
-});
 
 test.describe('theme control without JavaScript', () => {
   test.use({ javaScriptEnabled: false });

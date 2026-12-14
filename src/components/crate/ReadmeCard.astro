@@ -1,8 +1,10 @@
 ---
 // Author content of the README tab (D-UX4): the README at the pinned commit, or the manifest long-description when there is one
 // (D-J36 / D-UX7: then the README is not shown), in a bounded card with a provenance strip on top and an "End of ..." strip at the
-// bottom, so its end is visible; registry sections stay outside any card. The "Sections" jump menu (D-UX2) is a <details> of
-// anchors to the content's headings. Zero framework JS; "Copy as Markdown" stays hidden until assets/site.js reveals it.
+// bottom, so its end is visible; registry sections stay outside any card. The header of the card (provenance, "Copy as Markdown" and
+// the "Sections" jump menu, a <details> of anchors to the content's headings) sticks while the README scrolls (CDC C19, C20). With no
+// text at all (C17 case 3) the card is replaced by the explicit "No description available" message. Zero framework JS: "Copy as
+// Markdown" stays hidden until assets/site.js reveals it; a plain link to the Markdown is there without JS.
 import Parts from './Parts.astro';
 import ExternalLink from '../ExternalLink.astro';
 import { provenanceLinks } from '../../../scripts/lib/readme.mts';
@@ -16,9 +18,12 @@ interface Props {
   /** README at the pinned commit on the forge (safeUrl output); linked only when `readmeLinkable` (no address in it) */
   readmeHref?: string | null;
   readmeLinkable?: boolean;
+  /** Repository of the crate for the no-description case (C17 case 3): a link when safe, else the text alone */
+  repoHref?: string | null;
+  repoText?: string | null;
   sections: Section[];
 }
-const { view, entry = null, longHtml = null, rawHref = null, readmeHref = null, readmeLinkable = false, sections } = Astro.props;
+const { view, entry = null, longHtml = null, rawHref = null, readmeHref = null, readmeLinkable = false, repoHref = null, repoText = null, sections } = Astro.props;
 const LINK = 'link';
 const name = view === 'readme' ? 'README' : 'About';
 const INDENT = { 3: '', 4: 'pl-4', 5: 'pl-8' } as const;
@@ -30,41 +35,50 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
 {view === 'none' ? (
   <section aria-labelledby="readme" class="mb-8" data-author-content="none">
     <h2 id="readme" class="mb-2 text-xl font-bold">About</h2>
-    <p class="text-muted-foreground">This crate has no long description. The facts on this page are generated from its manifest.</p>
-    {readmeHref && <p class="mt-3" data-pinned-readme>{readmeLinkable
-      ? <ExternalLink ugc class={LINK} data-user-link href={readmeHref}>README at pinned commit <span aria-hidden="true">↗</span></ExternalLink>
-      : <>README at pinned commit: <span class="break-all"><Parts text={readmeHref} /></span></>}</p>}
+    <p data-no-description>No description available: this crate has neither a long description nor a README.</p>
+    <ul class="mt-3 grid gap-1 text-sm">
+      {repoText && <li>Repository: {repoHref
+        ? <ExternalLink ugc class={LINK} data-user-link href={repoHref}>{repoText}</ExternalLink>
+        : <span class="break-all"><Parts text={repoText} /></span>}</li>}
+      {readmeHref && <li data-pinned-readme>{readmeLinkable
+        ? <ExternalLink ugc class={LINK} data-user-link href={readmeHref}>README at pinned commit <span aria-hidden="true">↗</span></ExternalLink>
+        : <>README at pinned commit: <span class="break-all"><Parts text={readmeHref} /></span></>}</li>}
+      <li>The facts on this page are generated from the crate manifest.</li>
+    </ul>
   </section>
 ) : (
   <section aria-labelledby="readme" class="mb-8" data-author-content={view}>
-    {sections.length > 1 && (
-      <details class="mb-3 rounded-lg border border-border bg-card text-sm" data-sections>
-        <summary class="px-3 py-2 font-medium">Sections <span class="text-muted-foreground">({sections.length})</span></summary>
-        <nav aria-label={view === 'readme' ? 'Sections of the README' : 'Sections of the description'} class="max-h-80 overflow-y-auto border-t border-border px-3 py-2">
-          <ol class="grid gap-0.5" data-user-content>
-            {sections.map((s) => <li class={INDENT[s.level] || undefined}><a class="block rounded px-1 py-0.5 hover:bg-code hover:underline" href={`#${s.id}`}>{s.text}</a></li>)}
-          </ol>
-        </nav>
-      </details>
-    )}
     <Card class="gap-0 py-0" data-readme={view === 'readme' ? '' : undefined} data-readme-kind={entry?.kind} data-readme-commit={entry?.commit}>
-      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border bg-background px-4 py-3 sm:px-6" data-provenance>
-        <h2 id="readme" class="text-xl font-bold">{name}</h2>
-        {view === 'readme' && entry ? (
-          <p class="text-sm text-muted-foreground" data-readme-frame>README from {prov
-            ? <><ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-provenance-tree href={prov.tree}>{prov.label}</ExternalLink> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code>{prov.blob && <> (<ExternalLink ugc class={LINK} data-provenance-file href={prov.blob}>{entry.file}</ExternalLink>)</>}</>
-            : <><span class="[overflow-wrap:anywhere]"><Parts text={entry.repository} /></span> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code></>}, written by the author, not checked by Alire.</p>
-        ) : (
-          <p class="text-sm text-muted-foreground" data-long-frame>From the crate manifest (long-description), written by the author, not checked by Alire.</p>
-        )}
-        {rawHref && (
-          <p class="w-full text-sm" data-copy-md-wrap>
-            <button type="button" hidden class="rounded border border-border px-2 py-1 hover:border-primary" data-copy-md={rawHref}>Copy as Markdown</button>
-            <span role="status" aria-live="polite" class="ml-2 text-muted-foreground" data-copy-md-status></span>
-          </p>
+      <div class="sticky top-20 z-10 rounded-t-xl bg-background" data-sticky-head>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 sm:px-6" data-provenance>
+          <h2 id="readme" class="text-xl font-bold">{name}</h2>
+          {view === 'readme' && entry ? (
+            <p class="text-sm text-muted-foreground" data-readme-frame>README from {prov
+              ? <><ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-provenance-tree href={prov.tree}>{prov.label}</ExternalLink> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code>{prov.blob && <> (<ExternalLink ugc class={LINK} data-provenance-file href={prov.blob}>{entry.file}</ExternalLink>)</>}</>
+              : <><span class="[overflow-wrap:anywhere]"><Parts text={entry.repository} /></span> at commit <code class="font-mono">{entry.commit.slice(0, 12)}</code></>}, written by the author, not checked by Alire.</p>
+          ) : (
+            <p class="text-sm text-muted-foreground" data-long-frame>From the crate manifest (long-description), written by the author, not checked by Alire.</p>
+          )}
+          {rawHref && (
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-copy-md-wrap>
+              <a class={LINK} href={rawHref} data-copy-md-raw>Markdown</a>
+              <button type="button" hidden class="min-h-7 rounded border border-border px-2 py-1 text-xs hover:border-primary" data-copy-md={rawHref}>Copy as Markdown</button>
+              <span role="status" aria-live="polite" class="text-xs text-muted-foreground" data-copy-md-status></span>
+            </p>
+          )}
+        </div>
+        {sections.length > 1 && (
+          <details class="border-b border-border bg-background text-sm" data-sections>
+            <summary class="px-4 py-2 font-medium sm:px-6">Sections <span class="text-muted-foreground">({sections.length})</span></summary>
+            <nav aria-label={view === 'readme' ? 'Sections of the README' : 'Sections of the description'} class="max-h-80 overflow-y-auto px-4 py-2 sm:px-6">
+              <ol class="grid gap-0.5" data-user-content>
+                {sections.map((s) => <li class={INDENT[s.level] || undefined}><a class="block rounded px-1 py-0.5 hover:bg-code hover:underline" href={`#${s.id}`}>{s.text}</a></li>)}
+              </ol>
+            </nav>
+          </details>
         )}
       </div>
-      <div class="px-4 py-4 sm:px-8 sm:py-6">
+      <div class="px-4 py-4 sm:px-8 sm:py-6 [&_[id]]:scroll-mt-40">
         {view === 'readme' && entry ? (
           <div class="prose-md prose-author" data-user-content set:html={entry.html /* lint-sinks-allow: entry.html is rehype-sanitize output regenerated by every build (src/lib/markdown.ts renderReadme*) */} />
         ) : empty ? (

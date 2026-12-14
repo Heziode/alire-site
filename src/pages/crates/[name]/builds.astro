@@ -1,0 +1,27 @@
+---
+// Crate page, Builds tab (CDC C26): /crates/<name>/builds.html. The crate-CI matrix of the LATEST release (GNAT x OS / distribution),
+// dated, with the snapshot date of the data. The per-release matrix stays on each release page. Static HTML, no JS.
+// The results come from the build-time snapshot (ci.json), so the page says when it was taken (CiMatrix).
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import CiMatrix from '../../../components/crate/CiMatrix.astro';
+import { rootPrefix } from '../../../lib/paths';
+import { ctx, subTabPaths } from '../../../lib/crate-view';
+
+export function getStaticPaths() { return subTabPaths('builds'); }
+
+const { crate: c } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const latest = c.versions?.[0] ?? null;
+const cells = latest ? ctx.ci.crates[c.name]?.[latest.version] : undefined;
+---
+<CrateLayout crate={c} tab="builds">
+  {latest ? (
+    <CiMatrix crate={c.name} version={latest.version} cells={cells} snapshotAt={ctx.ci.snapshot_at}
+      jsonHref={`${r}api/v1/ci/${encodeURIComponent(c.name)}.json`} />
+  ) : (
+    <section aria-labelledby="ci" data-registry="builds">
+      <h2 id="ci" class="mb-2 text-lg font-bold">Crate-CI results</h2>
+      <p class="text-muted-foreground">{c.name} has no release in the index, so there is no build matrix to show.</p>
+    </section>
+  )}
+</CrateLayout>

@@ -27,6 +27,11 @@
   --rule-footer: 1px dashed currentColor;
   /* B3-7: a card that is a link (card-link) takes this shadow; panels keep --shadow-card. */
   --shadow-card-interactive: 3px 3px 0 currentColor;
+  /* B3-10: the tinted head of a home panel (layout.home.blockStyle panel). */
+  --panel-head-bg: #D8E4F2;
+  /* B3-11: a border around each header nav link (00-base: none). */
+  --nav-item-border: 1px solid currentColor;
+  --nav-item-pad-x: 0.5rem;
 }
 
 /* A socle hook styled by the theme (docs/themes.md, "card meta"): the number of dependents of a card (search.cardMeta). */

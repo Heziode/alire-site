@@ -19,6 +19,8 @@ import { theme } from '../../lib/theme';
 // B2-4 (layout.crate.facts): 'top' = the facts as a band above the README and the install block right under the title. The DOM follows
 // the reading order in both layouts (no CSS `order` in 'top'): header, install, tabs, facts, content.
 const top = theme.layout.crate.facts === 'top';
+// B3-11 (layout.crate.install): 'band' = the install block as a full band in the primary colour (components/crate/InstallCard.astro).
+const installBand = theme.layout.crate.install === 'band';
 
 interface Props { crate: any; tab: Tab; tagPages?: Set<string> }
 const { crate: c, tab, tagPages } = Astro.props;
@@ -55,7 +57,7 @@ const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, h
       </p>
     </header>
 
-    {top && <div class="min-w-0" data-install-top><InstallCard name={c.name} variant={variant} executables={executables} /></div>}
+    {top && <div class="min-w-0" data-install-top><InstallCard name={c.name} variant={variant} executables={executables} band={installBand} /></div>}
 
     <nav aria-label="Crate pages" class={top ? 'border-b border-border' : 'order-2 border-b border-border lg:order-none lg:col-start-1 lg:row-start-2'} data-crate-tabs>
       <ul class="-mb-px flex flex-wrap gap-x-1">
@@ -73,8 +75,8 @@ const crumbs = [{ label: 'Crates', href: `${r}crates.html` }, { label: c.name, h
     <!-- Mobile order (CDC §4): header, tab bar, Install, the key facts, then the tab content. Below lg the aside is `display: contents`,
          so its blocks are grid items ordered with the others; from lg it is the sticky right column spanning the three rows. -->
     <aside aria-label="Crate facts" class={top ? 'min-w-0' : 'min-w-0 max-lg:contents lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:flex lg:flex-col lg:gap-6 lg:self-start'}>
-      {!top && <div class="order-3 min-w-0 lg:order-none"><InstallCard name={c.name} variant={variant} executables={executables} /></div>}
-      <div class={top ? 'min-w-0' : 'order-4 min-w-0 lg:order-none'}><FactsCard crate={c} r={r} tagPages={tagPages ?? ctx.tagPages} /></div>
+      {!top && <div class="order-3 min-w-0 lg:order-none"><InstallCard name={c.name} variant={variant} executables={executables} band={installBand} /></div>}
+      <div class={top ? 'min-w-0' : 'order-4 min-w-0 lg:order-none'}><FactsCard crate={c} r={r} tagPages={tagPages ?? ctx.tagPages} layout={top ? 'top' : 'right'} /></div>
     </aside>
 
     <div class={top ? 'min-w-0' : 'order-5 min-w-0 lg:order-none lg:col-start-1 lg:row-start-3'}>

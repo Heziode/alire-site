@@ -17,6 +17,10 @@ export const MANIFEST_ENUMS = {
   'layout.home.title': ['wordmark', 'tagline'],
   /** B3-6: the latestUpdates block. 'block' = full width (the site as it was); 'grid' = a cell of the list grid (compact variant). */
   'layout.home.latestUpdates': ['block', 'grid'],
+  /** B3-10: the list blocks of the home page. 'plain' = as they were; 'panel' = each bordered, with a tinted head, rows ruled. */
+  'layout.home.blockStyle': ['plain', 'panel'],
+  /** B3-11: the install block of a crate page. 'plain' = the card as it was; 'band' = a full band in --primary (AA with --primary-foreground). */
+  'layout.crate.install': ['plain', 'band'],
   'layout.crate.facts': ['right', 'top'],
   'layout.searchDefault': ['cards', 'table'],
   'search.cardMeta': ['dependents'],
@@ -80,11 +84,16 @@ export interface ThemeManifest {
       /** B3-6: 'block' = the latestUpdates block is full width (00-base); 'grid' = it shares the grid of the list blocks next to it, as one
        * compact cell. Only meaningful when `latestUpdates` is in `sections` and `optional.latestUpdates` is on. */
       latestUpdates: (typeof MANIFEST_ENUMS)['layout.home.latestUpdates'][number];
+      /** B3-10: 'plain' = the blocks as they were (00-base); 'panel' = newCrates, mostUsedTags, mostUsedCrates, latestUpdates and free each in
+       * a bordered panel with a tinted head and ruled rows (CSS only, the blocks' markup is unchanged). */
+      blockStyle: (typeof MANIFEST_ENUMS)['layout.home.blockStyle'][number];
     };
     crate: {
       /** 'right': the facts aside on the right from lg (the site as it was). 'top': facts as a band above the README, the install block
        * directly under the title. */
       facts: (typeof MANIFEST_ENUMS)['layout.crate.facts'][number];
+      /** B3-11: 'plain' = the install card as it was; 'band' = the install block as a full band in the primary colour, emphasised. */
+      install: (typeof MANIFEST_ENUMS)['layout.crate.install'][number];
     };
     /** View shown first on /crates.html. The cards/table switch itself is always rendered by the socle (CDC R9). */
     searchDefault: (typeof MANIFEST_ENUMS)['layout.searchDefault'][number];
@@ -107,8 +116,8 @@ export interface ThemeManifest {
 
 const TOP_KEYS = ['id', 'name', 'layout', 'search', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
-const HOME_KEYS = ['hero', 'sections', 'columns', 'title', 'latestUpdates'];
-const CRATE_KEYS = ['facts'];
+const HOME_KEYS = ['hero', 'sections', 'columns', 'title', 'latestUpdates', 'blockStyle'];
+const CRATE_KEYS = ['facts', 'install'];
 const SEARCH_KEYS = ['cardMeta'];
 const INLINE_KEYS = ['versions', 'dependencies', 'dependents'];
 const OPTIONAL_KEYS = ['latestUpdates'];
@@ -158,8 +167,12 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
       oneOf('layout.home.columns', l.home.columns, [1, 2, 3], errors);
       oneOf('layout.home.title', l.home.title, MANIFEST_ENUMS['layout.home.title'], errors);
       oneOf('layout.home.latestUpdates', l.home.latestUpdates, MANIFEST_ENUMS['layout.home.latestUpdates'], errors);
+      oneOf('layout.home.blockStyle', l.home.blockStyle, MANIFEST_ENUMS['layout.home.blockStyle'], errors);
     }
-    if (keys('layout.crate', l.crate, CRATE_KEYS, errors)) oneOf('layout.crate.facts', l.crate.facts, MANIFEST_ENUMS['layout.crate.facts'], errors);
+    if (keys('layout.crate', l.crate, CRATE_KEYS, errors)) {
+      oneOf('layout.crate.facts', l.crate.facts, MANIFEST_ENUMS['layout.crate.facts'], errors);
+      oneOf('layout.crate.install', l.crate.install, MANIFEST_ENUMS['layout.crate.install'], errors);
+    }
     oneOf('layout.searchDefault', l.searchDefault, MANIFEST_ENUMS['layout.searchDefault'], errors);
   }
   if (keys('search', m.search, SEARCH_KEYS, errors)) {

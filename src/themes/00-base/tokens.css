@@ -16,6 +16,7 @@
   --radius-pill: 9999px;
   --shadow-card: 0 0 #0000; /* no shadow (a transparent one: a valid box-shadow layer, see global.css `card-frame`) */
   --shadow-card-interactive: 0 0 #0000; /* B3-7: the shadow of a card that is a link (`card-link`); panels keep --shadow-card */
+  --nav-item-border: none; /* B3-11: a border around each header nav link (none = as it was) */
   --border-w: 1px;
   --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;

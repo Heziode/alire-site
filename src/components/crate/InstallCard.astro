@@ -5,8 +5,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
 import { Button } from '../../lib/components/ui/button/index.ts';
 import Parts from './Parts.astro';
-interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[] }
-const { name, variant, executables } = Astro.props;
+/** B3-11 (layout.crate.install 'band'): the card is a full band in --primary with --primary-foreground text (AA: 5.3:1 light, the dark
+ * primary is brighter than its foreground). Default: the card as it was. */
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; band?: boolean }
+const { name, variant, executables, band = false } = Astro.props;
 const commands: { label: string; cmd: string }[] =
   variant === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
   : variant === 'system' ? []
@@ -15,7 +17,7 @@ const commands: { label: string; cmd: string }[] =
 ---
 {commands.length > 0 && (
   <section aria-labelledby="install" data-install>
-    <Card class="gap-3">
+    <Card class={band ? 'gap-3 bg-primary text-primary-foreground ring-0' : 'gap-3'}>
       <CardHeader><CardTitle><h2 id="install" class="text-sm font-semibold uppercase tracking-wider">Install</h2></CardTitle></CardHeader>
       <CardContent class="flex flex-col gap-3">
         {commands.map((c) => (

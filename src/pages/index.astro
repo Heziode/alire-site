@@ -56,5 +56,5 @@ const Aside = slotComponent('HomeAside') ?? HomeAside;
 
   <HomeSections home={home as HomeFacts} sections={theme.layout.home.sections} columns={theme.layout.home.columns}
     newCrates={latestUpdates ? newCrates : undefined} latestUpdates={latestUpdates} updates={updates} releases={releases} stats={stats} base={r}
-    latestUpdatesGrid={theme.layout.home.latestUpdates === 'grid'} />
+    latestUpdatesGrid={theme.layout.home.latestUpdates === 'grid'} blockStyle={theme.layout.home.blockStyle} />
 </Base>

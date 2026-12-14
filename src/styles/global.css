@@ -227,3 +227,20 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .docs-toc-disclosure { display: none; }
   .docs-toc-column { display: block; flex: 0 0 16rem; position: sticky; top: 4.5rem; max-height: calc(100vh - 4.5rem); overflow-y: auto; padding: 1rem 0; }
 }
+
+/* B3-9 (layout.crate.facts 'top', FactsCard layout="top"): the facts as a grid of bordered cells, 16 rem or more each, so 2 to 4 columns on
+   a wide page and one column on a phone. The rules are the gaps (--border-w) over a --border background, the cells on --card: the same
+   width for every line. The reading order is the DOM order (row by row). */
+dl[data-facts-grid] { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--border-w, 1px); background: var(--border); border: var(--border-w, 1px) solid var(--border); }
+dl[data-facts-grid] > div { background: var(--card); padding: .75rem; min-width: 0; }
+
+/* B3-10 (layout.home.blockStyle 'panel', HomeSections.astro): each list block of the home page in a bordered panel. The head is the
+   block's h2 on --panel-head-bg (00-base: unset, so the --code-bg fallback), the rows are ruled, the value of a row sits on the right. */
+.home-panel { border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; margin-bottom: 1.5rem; }
+.home-panel h2 { margin: 0; padding: .6rem .9rem; background: var(--panel-head-bg, var(--code-bg)); border-bottom: var(--border-w, 1px) solid var(--border); }
+.home-panel li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; padding: .5rem .9rem; }
+.home-panel li + li { border-top: var(--border-w, 1px) solid var(--border); }
+.home-panel li > :last-child { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* B3-11 (--nav-item-border, header nav): a border around each nav link. Default none: the links as they were (no padding added). */
+.nav-item { border: var(--nav-item-border, none); border-radius: var(--radius); padding-inline: var(--nav-item-pad-x, 0); }

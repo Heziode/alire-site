@@ -14,8 +14,11 @@ import { releaseDate } from '../../lib/dates';
 import { licenseList } from '../../lib/license';
 import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
 import { tabHref, usedByOf } from '../../lib/crate-view';
-interface Props { crate: any; r: string; tagPages: Set<string> }
-const { crate: c, r, tagPages } = Astro.props;
+/** B3-9 (layout.crate.facts): 'top' = the facts as a bordered grid in a band above the README (no card, cells of 16 rem or more, 2 to 4
+ * columns on a wide page); 'right' = the card of the aside, one column (the site as it was). The reading order is the same. */
+interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top' }
+const { crate: c, r, tagPages, layout = 'right' } = Astro.props;
+const top = layout === 'top';
 const usedBy = usedByOf(c.name);
 type Person = { name: string | null; email_obf: string | null };
 const LINK = 'link';
@@ -39,10 +42,10 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
 ---
 <section aria-labelledby="facts" data-facts>
-  <Card class="gap-3">
+  <Card class={top ? 'gap-3 border-0 bg-transparent p-0 shadow-none ring-0' : 'gap-3'}>
     <CardHeader><CardTitle><h2 id="facts" class="text-sm font-semibold uppercase tracking-wider">Crate facts</h2></CardTitle></CardHeader>
     <CardContent>
-      <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
+      <dl class={top ? 'text-sm' : 'grid grid-cols-[minmax(0,1fr)] gap-3 text-sm'} data-facts-grid={top ? '' : undefined}>
         {licenses.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
         {latest && (
           <div data-latest><dt class={DT}>Latest release</dt>

@@ -64,7 +64,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
           <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
             {nav.map((n) => (
               <li>
-                <a href={n.href} class="inline-block py-1 hover:underline hover:decoration-primary hover:decoration-2"
+                <a href={n.href} class="nav-item inline-block py-1 hover:underline hover:decoration-primary hover:decoration-2"
                    aria-current={n.current(path) ? 'page' : undefined}>{n.label}</a>
               </li>
             ))}

@@ -8,8 +8,8 @@ const manifest: ThemeManifest = {
   layout: {
     // Every B2 hook on: split hero with its own figures panel, the blocks in another order without collections or facets, 3 columns,
     // facts on top of the README (zones/HomeAside.astro, zones/Wordmark.astro, tokens.css are the theme's own).
-    home: { hero: 'split', sections: ['newCrates', 'stats', 'mostUsedTags', 'mostUsedCrates', 'free'], columns: 3, title: 'tagline', latestUpdates: 'block' },
-    crate: { facts: 'top' },
+    home: { hero: 'split', sections: ['newCrates', 'stats', 'mostUsedTags', 'mostUsedCrates', 'free'], columns: 3, title: 'tagline', latestUpdates: 'block', blockStyle: 'panel' },
+    crate: { facts: 'top', install: 'band' },
     searchDefault: 'table',
   },
   search: { cardMeta: ['dependents'] },

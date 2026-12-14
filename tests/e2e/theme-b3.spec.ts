@@ -63,3 +63,63 @@ test.describe('card meta: dependents (B3-2, search.cardMeta)', () => {
     expect(linkName).not.toMatch(/direct dependent/);
   });
 });
+
+test.describe('crate facts: top as a grid (B3-9, layout.crate.facts)', () => {
+  test('top: the facts are a grid of 2 to 4 bordered columns on a wide page, in reading order; right (00-base): the card, no grid', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(SUB + 'crates/hal.html');
+    const dl = page.locator('dl[data-facts-grid]');
+    if (THEME !== '99-smoke') {
+      await expect(dl).toHaveCount(0);
+      return;
+    }
+    await expect(dl).toHaveCount(1);
+    const cols = await dl.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+    expect(cols).toBeGreaterThanOrEqual(2);
+    expect(cols).toBeLessThanOrEqual(4);
+    const border = await dl.evaluate((e) => getComputedStyle(e).borderTopWidth);
+    expect(border).toBe('2px');
+  });
+});
+
+test.describe('home blocks as panels (B3-10, layout.home.blockStyle)', () => {
+  test('panel: the list blocks are bordered panels with a head and ruled rows; plain (00-base): none', async ({ page }) => {
+    await page.goto(SUB);
+    const panels = page.locator('.home-panel');
+    if (THEME !== '99-smoke') {
+      await expect(panels).toHaveCount(0);
+      return;
+    }
+    expect(await panels.count()).toBeGreaterThanOrEqual(3);
+    const border = await panels.first().evaluate((e) => getComputedStyle(e).borderTopWidth);
+    expect(border).toBe('2px');
+    const head = await panels.first().locator('h2').first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(head).not.toBe('rgba(0, 0, 0, 0)');
+  });
+});
+
+test.describe('header nav border and install band (B3-11)', () => {
+  test('nav links: a border with --nav-item-border (99-smoke), none by default (00-base)', async ({ page }) => {
+    await page.goto(SUB);
+    const width = await page.locator('nav[aria-label="Main"] a.nav-item').first().evaluate((e) => getComputedStyle(e).borderTopWidth);
+    if (THEME === '99-smoke') expect(width).toBe('1px');
+    else expect(width).toBe('0px');
+  });
+
+  test('install band (99-smoke, layout.crate.install band): the block has the --primary background; 00-base keeps the card', async ({ page }) => {
+    await page.goto(SUB + 'crates/hal.html');
+    const install = page.locator('section[data-install]').first();
+    await expect(install).toHaveCount(1);
+    const bg = await install.locator('> *').first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    const primary = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.background = 'var(--primary)';
+      document.body.append(probe);
+      const c = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return c;
+    });
+    if (THEME === '99-smoke') expect(bg).toBe(primary);
+    else expect(bg).not.toBe(primary);
+  });
+});

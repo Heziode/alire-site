@@ -261,7 +261,7 @@ test('hostile README in a real browser: nothing runs, nothing but the forge imag
       imgSrcs: [...r.querySelectorAll('img')].map((i) => i.getAttribute('src')!),
       // the card's own heading (#readme, the page's h2) is the only id that is not the README's
       unprefixed: [...r.querySelectorAll('[id]')].map((e) => e.id).filter((id) => !id.startsWith('user-content-') && id !== 'readme'),
-      hrefs: [...r.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!),
+      hrefs: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head]')).map((a) => a.getAttribute('href')!),
       // the links of the card's own head (Sections jump menu, plain Markdown link) are the site's, not the author's
       noRel: [...r.querySelectorAll('a[href]')].filter((a) => !a.closest('[data-sticky-head]') && a.getAttribute('rel') !== 'nofollow ugc noopener noreferrer').length,
       dupes: ids.filter((id, i) => ids.indexOf(id) !== i),

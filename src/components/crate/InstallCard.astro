@@ -27,9 +27,9 @@ const commands: { label: string; cmd: string }[] =
         {commands.map((c) => (
           <div data-install-command>
             <p class={`mb-1 text-sm ${muted}`}>{c.label}</p>
-            <div class={`flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3 ${inner}`}>
+            <div class={inner ? 'flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3 text-foreground' : 'flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3'}>
               <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">{c.cmd}</code>
-              <Button type="button" hidden variant="outline" size="sm" class={inner} data-copy={c.cmd}>Copy<span class="sr-only"> “{c.cmd}”</span></Button>
+              <Button type="button" hidden variant="outline" size="sm" class={inner || undefined} data-copy={c.cmd}>Copy<span class="sr-only"> “{c.cmd}”</span></Button>
             </div>
           </div>
         ))}

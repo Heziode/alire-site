@@ -16,16 +16,26 @@
         - /url: https://choosealicense.com/licenses/bsd-3-clause
     - term: Latest release
     - definition:
-      - text: 1.0.0 ·
-      - time: /\d+ (minute|hour|day|month|year)s? ago/
+      - link "1.0.0":
+        - /url: ../crates/hal/1.0.0.html
+      - text: ·
+      - time: 2 years ago
       - text: /\(\d+-\d+-\d+\)/
+    - term: Used by
+    - definition:
+      - link /\d+ crates/:
+        - /url: ../crates/hal/dependents.html
+    - term: Depends on
+    - definition:
+      - link "0 crates":
+        - /url: ../crates/hal/dependencies.html
     - term: Last updated
     - definition:
-      - time: /\d+ (minute|hour|day|month|year)s? ago/
+      - time: 2 years ago
       - text: /\(\d+-\d+-\d+\)/
     - term: Indexed since
     - definition:
-      - time: /\d+ (minute|hour|day|month|year)s? ago/
+      - time: 6 years ago
       - text: /\(\d+-\d+-\d+\)/
     - term: Repository
     - definition:
@@ -61,6 +71,11 @@
             - /url: ../tags/nostd.html
     - term: Project files
     - definition: hal.gpr
+    - term: CI
+    - definition:
+      - link "Builds":
+        - /url: ../crates/hal/builds.html
+      - text: (latest release)
     - term: Data
     - definition:
       - link "JSON":
@@ -71,5 +86,3 @@
       - text: ·
       - link "state badge":
         - /url: ../badges/hal/state.json
-  - region "Crate-CI results":
-    - heading "Crate-CI results" [level=2]

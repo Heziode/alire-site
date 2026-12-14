@@ -83,7 +83,8 @@ test.describe('crates list: card meta (B2-6)', () => {
     await page.goto(SUB + 'crates.html');
     const metas = page.locator('[data-meta="dependents"]');
     expect(await metas.count()).toBeGreaterThan(100);
-    await expect(metas.first()).toContainText(/direct dependents?/);
+    // The cell holds the number (lean cell, B3-2 budget); the cards view labels it from CSS (theme-b3 checks that label).
+    await expect(metas.first()).toHaveText(/^\d+$/);
     expect(await metas.first().evaluate((e) => getComputedStyle(e, '::before').content)).toContain('◆');
   });
 });

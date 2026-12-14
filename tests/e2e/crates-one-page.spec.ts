@@ -277,8 +277,29 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
     release();
     await twice(page, (p) => {
       expect(Math.abs((p.top ?? NaN) - (before.top ?? NaN)), 'the row stays where it was in the viewport').toBeLessThanOrEqual(1);
-      expect(p.scrollY, 'nothing above the list changed size: no scroll correction was needed').toBe(before.scrollY);
       expect(p.focus).toBe('BODY');
+    });
+  });
+
+  // The stricter form, on 00-base only: nothing above the list changed height, so no scroll correction was needed. On 99-smoke the rows
+  // above change height when the facets column appears (the table description re-wraps) and the scroll follows the reader's row, which
+  // the test above checks on every theme.
+  test('no focus, no query: no scroll correction is needed when the rows above keep their height', async ({ page }) => {
+    test.skip(THEME !== '00-base', 'theme: the rows above change height when the facets column appears (99-smoke re-wraps the table description); the row-stays test is the contract');
+    const release = await holdIndex(page);
+    await page.goto(SUB + 'crates.html');
+    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    const li = row(page, 300);
+    await li.evaluate((e) => { e.setAttribute('data-probe', 'row'); e.scrollIntoView({ block: 'start' }); });
+    await page.waitForTimeout(500);
+    await li.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await frames(page);
+    const before = await place(page);
+    await page.waitForTimeout(500);
+    await frames(page);
+    release();
+    await twice(page, (p) => {
+      expect(p.scrollY, 'nothing above the list changed size: no scroll correction was needed').toBe(before.scrollY);
     });
   });
 

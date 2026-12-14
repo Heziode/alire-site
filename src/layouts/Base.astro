@@ -74,8 +74,9 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
                      class="h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-64" />
             </form>
           )}
-          <!-- Theme: Light / Dark / System (default). Hidden until assets/site.js runs (without JS the site follows the OS by CSS);
-               the script sets the accessible name ("Theme: System (dark in use)") and aria-pressed. -->
+          <!-- Theme: Light / Dark / System (default). Hidden until assets/site.js runs (without JS the site follows the OS by CSS, and the
+               note says so); the script sets the accessible name ("Theme: System (dark in use)") and aria-pressed. -->
+          <p class="text-xs text-muted-foreground" data-theme-note>Theme: follows your system</p>
           <div role="group" aria-label="Theme: System" data-theme-group hidden class="inline-flex shrink-0 rounded-md border border-border text-sm">
             {[['light', 'Light'], ['dark', 'Dark'], ['system', 'System']].map(([v, l]) => (
               <button type="button" data-theme-choice={v} aria-pressed={v === 'system' ? 'true' : 'false'}

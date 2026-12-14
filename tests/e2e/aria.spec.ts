@@ -16,9 +16,10 @@ test('home stats', async ({ page }) => {
 test('hal facts aside', async ({ page, request }) => {
   await page.goto(SUB + 'crates/hal.html');
   const aside = page.getByRole('complementary', { name: 'Crate facts' });
-  // The CI card depends on the synced crate-CI tree (results, or none), which ci.yml does not sync: the baseline freezes the aside's
-  // structure and the CI region with its heading only, and assertCiCard checks the part that varies against the live ci.json.
+  // The facts aside has no CI part any more (CDC C27 retired): the baseline freezes its structure.
   await expect(aside).toMatchAriaSnapshot({ name: 'hal-facts.aria.yml' });
+  // The crate-CI card is on the Builds tab (C26); its part that varies is checked against the live ci.json there.
+  await page.goto(SUB + 'crates/hal/builds.html');
   await assertCiCard(page, request, { base: SUB, crate: 'hal', version: '1.0.0' });
 });
 

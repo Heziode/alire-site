@@ -261,7 +261,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);
     // the directory holds the stub, the release pages of this crate (releases.json) and, for a live crate, its three tab pages
     // (D-UX1: versions, dependencies, dependents; a version is never one of those words), nothing else
-    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html'] : [];
+    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html', 'builds.html'] : [];
     const want = ['index.html', ...tabs, ...(releasesOf.get(n) ?? []).map((v) => `${v}.html`)].sort().join();
     if (readdirSync(join(dir, n)).sort().join() !== want) bad.push(`${n}: stub directory is not exactly index.html + this crate's tab and release pages (collision)`);
   }

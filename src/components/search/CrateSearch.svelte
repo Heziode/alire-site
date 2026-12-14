@@ -329,8 +329,10 @@
     // B2-6 / B3-2: the same metadata as StaticList.astro: its own cell after the description, empty when the crate has no count.
     const cells = [name, version, info];
     const n = dependents[c.name];
-    if (cardMeta.includes('dependents') && n !== undefined) {
-      cells.push(el('div', `${n} ${n === 1 ? 'direct dependent' : 'direct dependents'}`, { role: 'cell', 'data-meta': 'dependents' }));
+    if (cardMeta.includes('dependents')) {
+      cells.push(n === undefined
+        ? el('div', null, { role: 'cell' })
+        : el('div', `${n} ${n === 1 ? 'direct dependent' : 'direct dependents'}`, { role: 'cell', 'data-meta': 'dependents' }));
     }
     li.append(...cells);
     rows!.set(c.name, li);

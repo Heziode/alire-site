@@ -51,7 +51,9 @@ const view = theme.layout.searchDefault;
           )}
         </div>
         {/* B3-2: the dependents are their own cell (never in the name cell or the link's name). Empty when the crate has none. */}
-        {showDependents && dependents[c.name] !== undefined && <div role="cell" data-meta="dependents">{dependents[c.name]} {dependents[c.name] === 1 ? 'direct dependent' : 'direct dependents'}</div>}
+        {showDependents && (dependents[c.name] !== undefined
+          ? <div role="cell" data-meta="dependents">{dependents[c.name]} {dependents[c.name] === 1 ? 'direct dependent' : 'direct dependents'}</div>
+          : <div role="cell"></div>)}
       </li>
     ))}
   </ul>

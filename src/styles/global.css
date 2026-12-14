@@ -149,7 +149,7 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
     .crate-results:has(input[value="table"]:checked) .crate-rows .chips { @apply pt-0; }
     /* B3-2: with the dependents column, a fourth track (auto) on the header and on the rows that have it. */
     .crate-results:has(input[value="table"]:checked) .crate-table-head:has([data-meta-head]),
-    .crate-results:has(input[value="table"]:checked) .crate-rows:has([data-meta="dependents"]) > li {
+    .crate-results:has(input[value="table"]:checked):has([data-meta-head]) .crate-rows > li {
       grid-template-columns: minmax(8rem,16rem) 7rem minmax(0,1fr) auto;
     }
     .crate-results:has(input[value="table"]:checked) .crate-rows > li > [data-meta="dependents"] { @apply whitespace-nowrap ml-0; }

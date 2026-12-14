@@ -5,8 +5,13 @@
 // B1b-r2-3: a long unbroken crate name does not make the page or the row wider than a narrow screen.
 import { test, expect, type Page } from './base';
 import { SUB } from './helpers';
+import { manifest } from './theme';
 
 const COLUMNS = ['Crate', 'Version', 'Description, tags and maintainers'];
+// B3-1 / B3-2: with search.cardMeta 'dependents' every row has a fourth cell (the count, empty when the crate has none) under a fourth header.
+const DEPENDENTS = manifest.search.cardMeta.includes('dependents');
+const COLUMNS_ALL = DEPENDENTS ? [...COLUMNS, 'Direct dependents'] : COLUMNS;
+const CELLS = DEPENDENTS ? 4 : 3;
 const ROWS = '[data-testid="results"] > li[role="row"]';
 
 interface RowCells {
@@ -32,14 +37,14 @@ async function rowsOf(page: Page): Promise<RowCells[]> {
 // Three cells per row in the accessibility tree too, under the three column headers.
 async function expectThreeCellRows(page: Page, rows: number) {
   const table = page.getByRole('table', { name: 'Crates' });
-  await expect(table.getByRole('columnheader')).toHaveText(COLUMNS);
+  await expect(table.getByRole('columnheader')).toHaveText(COLUMNS_ALL);
   await expect(table.getByRole('row')).toHaveCount(rows + 1); // header row + one per crate
   const dataRows = table.locator('[role="row"]:not(:has([role="columnheader"]))');
   await expect(dataRows).toHaveCount(rows);
-  for (let i = 0; i < rows; i++) await expect(dataRows.nth(i).getByRole('cell')).toHaveCount(3);
+  for (let i = 0; i < rows; i++) await expect(dataRows.nth(i).getByRole('cell')).toHaveCount(CELLS);
   const all = await rowsOf(page);
   expect(all).toHaveLength(rows);
-  for (const r of all) expect(r.cellCount, `row ${r.name}`).toBe(3);
+  for (const r of all) expect(r.cellCount, `row ${r.name}`).toBe(CELLS);
 }
 
 /** Position by position: the name cell is the crate's name, the version cell its version (never empty), the third cell the description
@@ -61,7 +66,7 @@ test.describe('crates list: table semantics in both views (R9)', () => {
     expect(crates).toBeGreaterThan(0);
     for (const view of ['Cards', 'Table']) {
       await page.getByRole('radio', { name: view }).check();
-      await expect(table.getByRole('columnheader')).toHaveText(COLUMNS);
+      await expect(table.getByRole('columnheader')).toHaveText(COLUMNS_ALL);
       await expect(table.getByRole('row')).toHaveCount(crates + 1); // the header row and one row per crate
       await expectThreeCellRows(page, crates);
       expectContents(await rowsOf(page));
@@ -79,7 +84,7 @@ test.describe('crates list: table semantics in both views (R9)', () => {
     const table = page.getByRole('table', { name: 'Crates' });
     await expect(table.getByRole('row')).toHaveCount(shown + 1);
     await expect(page.locator('[data-testid="results"] > li[role="row"]')).toHaveCount(shown);
-    await expect(table.getByRole('columnheader')).toHaveText(COLUMNS);
+    await expect(table.getByRole('columnheader')).toHaveText(COLUMNS_ALL);
   });
 
   test('after filtering, each shown row keeps three cells under the three headers, with their contents, in both views', async ({ page }) => {
@@ -116,7 +121,7 @@ test.describe('crates list: table semantics in both views (R9)', () => {
     const built = page.locator(`${ROWS}[data-name="${missing}"]`);
     await expect(built).toHaveCount(1);
     const got = (await rowsOf(page)).find((r) => r.name === missing)!;
-    expect(got.cellCount).toBe(3);
+    expect(got.cellCount).toBe(CELLS);
     expect(got.cells, 'island-built row contents = server row contents').toEqual(pick.cells);
     // and after a search for it
     await page.fill('input[name="q"]', missing);

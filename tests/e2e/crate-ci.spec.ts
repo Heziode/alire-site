@@ -17,6 +17,19 @@ const crate = (p: Pick) => `${FIX}crates/${p.name}.html`;
 const builds = (p: Pick) => `${FIX}crates/${p.name}/builds.html`;
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+// A crate with no CI results has no api/v1/ci/<crate>.json (ciOutputs writes it only with results): its Builds page must link the summary
+// ci.json, which exists, and never a per-crate file that would be a 404.
+test('crate without CI data: the Builds page JSON link targets the summary ci.json and that file exists (no broken link)', async ({ page, request }) => {
+  const w = watch(page, FIX);
+  const res = await page.goto(builds(fx.none));
+  expect(res!.status()).toBe(200);
+  const link = page.locator('[data-ci-json]');
+  await expect(link).toHaveAttribute('href', '../../api/v1/ci.json');
+  expect((await request.get(new URL((await link.getAttribute('href'))!, builds(fx.none)).href)).status()).toBe(200);
+  expect((await request.get(`${FIX}api/v1/ci/${fx.none.name}.json`)).status()).toBe(404); // the premise: no per-crate file
+  w.assertClean();
+});
+
 test('release page with results: matrix GNAT x OS/distro, dated cells, recent / stale / untested told apart, skipped entries absent', async ({ page }) => {
   const w = watch(page, FIX);
   await page.clock.setFixedTime(new Date(Date.parse(fx.snapshotAt) + 2.5 * 24 * 3600e3)); // D-J33: dates read relative; freeze "now"

@@ -25,6 +25,15 @@ export function noShikiRuntime([dist]) {
   return out;
 }
 
+/** Themes (docs/themes.md, ARCHITECTURE-THEMES §3): crate pages ship no framework JS, whatever the theme; a free zone is static by contract.
+ * Any <astro-island> in dist/crates/**.html (README tab, sub-tabs, release pages) is a violation. */
+export function noCrateIslands([dist]) {
+  const dir = join(dist, 'crates');
+  if (!existsSync(dir)) return [];
+  return walk(dir, /\.html$/).filter((f) => readText(f).includes('<astro-island'))
+    .map((f) => ({ file: rel(dist, f), line: 1, rule: 'no-crate-islands', message: 'a crate page must not contain an island (<astro-island>): crate pages and free zones are static' }));
+}
+
 export function lintDist(dist = 'dist', pub = 'public', src = 'src', io = {}) {
   const codes = [
     runCli('check-dates', dates, [dist], io),
@@ -33,6 +42,7 @@ export function lintDist(dist = 'dist', pub = 'public', src = 'src', io = {}) {
     runCli('lint-sinks', sinks, [dist, pub, src], io),
     runCli('no-readme-assets', noReadmeAssets, [dist], io),
     runCli('no-shiki-runtime', noShikiRuntime, [dist], io),
+    runCli('no-crate-islands', noCrateIslands, [dist], io),
   ];
   return codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 }

@@ -1,0 +1,102 @@
+// Theme mechanism (docs/themes.md): the manifest validator (src/lib/theme-schema.ts), the ALIRE_THEME / ALIRE_DEMO reading
+// (scripts/lib/theme-env.mjs), the cache identity of a theme or demo build (scripts/lib/astro-cache-dir.mjs) and the demo set.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { manifestErrors, validateManifest } from '../../src/lib/theme-schema.ts';
+import { themeId, demoEnabled, DEFAULT_THEME } from '../../scripts/lib/theme-env.mjs';
+import { astroCacheDir } from '../../scripts/lib/astro-cache-dir.mjs';
+import { readDemoSet, currentSiteUrl } from '../../scripts/lib/demo-set.mjs';
+
+const themesDir = join(import.meta.dirname, '../../src/themes');
+const zonesOf = (id: string) => (existsSync(join(themesDir, id, 'zones')) ? readdirSync(join(themesDir, id, 'zones')).map((f) => f.replace(/\.astro$/, '')) : []);
+const base = async () => structuredClone((await import('../../src/themes/00-base/theme.ts')).default) as any;
+
+test('every theme of src/themes/ has a valid manifest, tokens.css, and an id equal to its directory', async () => {
+  const ids = readdirSync(themesDir).filter((d) => /^\d\d-/.test(d));
+  assert.ok(ids.includes(DEFAULT_THEME));
+  for (const id of ids) {
+    assert.ok(existsSync(join(themesDir, id, 'tokens.css')), `${id}: tokens.css`);
+    const m = (await import(`../../src/themes/${id}/theme.ts`)).default;
+    assert.deepEqual(manifestErrors(m, id, zonesOf(id)), [], id);
+  }
+});
+
+test('00-base: every zone empty, cards first (the site as it was)', async () => {
+  const m = await base();
+  assert.deepEqual(Object.values(m.zones), [null, null, null, null]);
+  assert.equal(m.layout.searchDefault, 'cards');
+});
+
+test('invalid manifests fail with an explicit message per problem', async () => {
+  const cases: [string, (m: any) => void, RegExp][] = [
+    ['unknown top key', (m) => { m.colour = 'red'; }, /manifest: unknown key "colour"/],
+    ['missing searchDefault (the switch default is mandatory)', (m) => { delete m.layout.searchDefault; }, /layout: missing key "searchDefault"/],
+    ['value outside the list', (m) => { m.layout.searchDefault = 'list'; }, /layout\.searchDefault: "list" is not one of "cards" \| "table"/],
+    ['a variant the socle does not render', (m) => { m.layout.home = 'split'; }, /layout\.home: "split" is not one of "hero-search"/],
+    ['a fourth zone (the aside)', (m) => { m.zones['crate.aside.free'] = null; }, /zones: unknown key "crate\.aside\.free"/],
+    ['a missing zone key', (m) => { delete m.zones['home.free']; }, /zones: missing key "home\.free"/],
+    ['C28 filled twice', (m) => { m.zones['crate.versions.free'] = 'A'; m.zones['crate.readme.after'] = 'B'; }, /C28 is ONE zone/],
+    ['zone component missing', (m) => { m.zones['home.free'] = 'Nope'; }, /zones\/Nope\.astro does not exist/],
+    ['id differs from the directory', (m) => { m.id = '01-other'; }, /id: "01-other" differs from the theme directory "00-base"/],
+    ['an optional element (none wired yet)', (m) => { m.optional = { logoAnimated: true }; }, /optional: unknown key "logoAnimated"/],
+    ['inlineOnReadme true (lot B1)', (m) => { m.inlineOnReadme.versions = true; }, /inlineOnReadme\.versions: true is not rendered/],
+  ];
+  for (const [what, edit, re] of cases) {
+    const m = await base();
+    edit(m);
+    assert.throws(() => validateManifest(m, '00-base', []), (e: Error) => re.test(e.message) && /^\[theme\] invalid manifest src\/themes\/00-base\/theme\.ts/.test(e.message), what);
+  }
+  assert.throws(() => validateManifest(null, '00-base'), /manifest: must be an object/);
+});
+
+test('ALIRE_THEME: unset or empty = 00-base, a malformed id is refused; ALIRE_DEMO: only "1"', () => {
+  assert.equal(themeId({}), '00-base');
+  assert.equal(themeId({ ALIRE_THEME: '' }), '00-base');
+  assert.equal(themeId({ ALIRE_THEME: '99-smoke' }), '99-smoke');
+  for (const bad of ['smoke', '../00-base', '1-x', '99-Smoke']) assert.throws(() => themeId({ ALIRE_THEME: bad }), /is not a theme id/, bad);
+  for (const v of [undefined, '', '0', 'true', ' 1']) assert.equal(demoEnabled({ ALIRE_DEMO: v }), false, String(v));
+  assert.equal(demoEnabled({ ALIRE_DEMO: '1' }), true);
+});
+
+test('cache identity: 00-base without demo = the directory of before; any other theme or the demo = its own sibling', () => {
+  const root = '/proj';
+  const plain = join(root, 'node_modules/.astro');
+  assert.equal(astroCacheDir(root, {}), plain);
+  assert.equal(astroCacheDir(root, { ALIRE_THEME: '00-base' }), plain);
+  const dirs = [
+    astroCacheDir(root, { ALIRE_THEME: '99-smoke' }),
+    astroCacheDir(root, { ALIRE_DEMO: '1' }),
+    astroCacheDir(root, { ALIRE_THEME: '99-smoke', ALIRE_DEMO: '1' }),
+    astroCacheDir(root, { ALIRE_THEME: '99-smoke', PUBLIC_PALETTE_PREVIEW: '1' }),
+  ];
+  assert.deepEqual(dirs, [`${plain}-theme-99-smoke`, `${plain}-demo`, `${plain}-theme-99-smoke-demo`, `${plain}-theme-99-smoke-palette-preview`]);
+  for (const d of dirs) assert.ok(!d.startsWith(`${plain}/`));
+});
+
+test('demo set: 24 distinct names; the current-site URL must be https with a trailing slash', () => {
+  const set = readDemoSet(join(import.meta.dirname, '../../data/demo-crates.toml'));
+  assert.equal(set.size, 24);
+  for (const n of ['hal', 'aunit', 'gnat_native', 'pkg_config', 'libsimpleio']) assert.ok(set.has(n), n);
+  assert.equal(currentSiteUrl({}), 'https://heziode.github.io/alire-site/');
+  assert.equal(currentSiteUrl({ ALIRE_DEMO_CURRENT_URL: 'https://alire.ada.dev/' }), 'https://alire.ada.dev/');
+  for (const bad of ['http://x/', 'https://x', 'https://x/?q=1/']) assert.throws(() => currentSiteUrl({ ALIRE_DEMO_CURRENT_URL: bad }), /https URL/, bad);
+});
+
+test('lint-dist no-crate-islands: an <astro-island> in any crate page fails, static crate pages pass', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { noCrateIslands } = await import('../../tools/lint-dist.mjs');
+  const dist = mkdtempSync(join(tmpdir(), 'crate-islands-'));
+  try {
+    mkdirSync(join(dist, 'crates/hal'), { recursive: true });
+    writeFileSync(join(dist, 'crates/hal.html'), '<main><p>static</p></main>');
+    writeFileSync(join(dist, 'index.html'), '<astro-island></astro-island>'); // not a crate page
+    assert.deepEqual(noCrateIslands([dist]), []);
+    writeFileSync(join(dist, 'crates/hal/versions.html'), '<div data-zone="crate.versions.free"><astro-island uid="x"></astro-island></div>');
+    assert.deepEqual(noCrateIslands([dist]).map((v: any) => [v.file, v.rule]), [['crates/hal/versions.html', 'no-crate-islands']]);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+});

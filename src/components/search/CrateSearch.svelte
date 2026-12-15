@@ -317,13 +317,26 @@
     const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
     if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
     name.append(link);
-    const version = el('div', c.version, { role: 'cell' });
+    // R10: the version links to its release page, the same markup as the server row (demo mode: the same href rule as the crate link)
+    const version = el('div', null, { role: 'cell' });
+    if (c.version) version.append(el('a', c.version, { class: 'link font-mono', href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
     const info = el('div', null, { role: 'cell' });
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));
     if (c.tags.length || c.logins.length) {
+      // R12: the same as StaticList.astro: five tags and five maintainers, the others in a native disclosure
+      const tagChip = (t: string) => el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` });
+      const loginChip = (l: string) => el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` });
       const chips = el('div', null, { class: 'chips' });
-      for (const t of c.tags) chips.append(el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` }));
-      for (const l of c.logins) chips.append(el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` }));
+      for (const t of c.tags.slice(0, 5)) chips.append(tagChip(t));
+      for (const l of c.logins.slice(0, 5)) chips.append(loginChip(l));
+      if (c.tags.length > 5 || c.logins.length > 5) {
+        const more = Math.max(c.tags.length - 5, 0) + Math.max(c.logins.length - 5, 0);
+        const det = el('details', null, { class: 'inline' });
+        det.append(el('summary', `Show ${more} more tags and maintainers`, { class: 'link cursor-pointer' }));
+        for (const t of c.tags.slice(5)) det.append(tagChip(t));
+        for (const l of c.logins.slice(5)) det.append(loginChip(l));
+        chips.append(det);
+      }
       info.append(chips);
     }
     // B2-6 / B3-2: the same metadata as StaticList.astro: its own cell after the description, empty when the crate has no count.

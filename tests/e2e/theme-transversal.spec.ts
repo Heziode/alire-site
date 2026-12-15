@@ -1,6 +1,7 @@
 // Lot B5, review r1 F3: the transversal checks of the site, split out of subpath.spec.ts. This spec runs for EVERY theme: the scope
 // (tests/e2e/theme-scope.ts) never ignores it, because it tests no page's DOM: the routes at the root and under the subpath, the 404 page
 // and its status, and the meta Content-Security-Policy (GitHub Pages sends no CSP header; the policy is the <meta> of each page).
+import { readFileSync } from 'node:fs';
 import { test, expect } from './base';
 import { SUB, ROOT, watch, hydrated, onSite } from './helpers';
 
@@ -26,6 +27,31 @@ for (const [label, base] of [['subpath /alire/preview/v2/', SUB], ['root /', ROO
       await expect(page.locator('h1')).toBeVisible();
       w.assertClean();
     });
+  });
+}
+
+// Review r1, F3: every page TYPE a theme may replace loads under the subpath with no escape, no 4xx/5xx and no console error. This replaces
+// the escape check that the page-specific specs carry (`watch`): the transversal property is checked here, once per page type, for every theme.
+const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
+const tz = crates.find((c) => c.name === 'tzif');
+const PAGE_TYPES: [string, string][] = [
+  ['home', ''],
+  ['crates list', 'crates.html'],
+  ['crate README', 'crates/tzif.html'],
+  ['crate sub-page versions', 'crates/tzif/versions.html'],
+  ['crate sub-page dependencies', 'crates/septum/dependencies.html'],
+  ['crate sub-page dependents', 'crates/hal/dependents.html'],
+  ['crate sub-page builds', 'crates/tzif/builds.html'],
+  ['release', `crates/tzif/${tz.versions[0].version}.html`],
+  ['tags index', 'tags.html'],
+  ['tag page', `tags/${tz.tags[0]}.html`],
+];
+for (const [label, path] of PAGE_TYPES) {
+  test(`page type ${label} under the subpath: no escape, 4xx/5xx or console error`, async ({ page }) => {
+    const w = watch(page, SUB);
+    const res = await page.goto(SUB + path, { waitUntil: 'networkidle' });
+    expect(res?.status(), label).toBe(200);
+    w.assertClean();
   });
 }
 

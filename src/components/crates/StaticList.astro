@@ -5,7 +5,7 @@
 // The rows carry no utility classes: 870 rows of them tripled the page weight, so `.crate-rows` (src/styles/global.css) styles them, each row
 // content-visibility: auto so the browser skips layout and paint of the rows off screen.
 // Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked (DemoMark); off, the same href as ever.
-import { crateHref, offDemo } from '../../lib/demo';
+import { crateHref, offDemo, releaseHref } from '../../lib/demo';
 import DemoMark from '../theme/DemoMark.astro';
 // Cards / table (CDC R9, socle: every theme has it, the manifest only picks the view shown first, `layout.searchDefault`): two radios
 // and CSS (`.crate-results:has(...)`, src/styles/global.css) on the SAME rows, so a switch keeps the query, the filters, the counts and
@@ -43,11 +43,23 @@ const view = theme.layout.searchDefault;
     {crates.map((c) => (
       <li role="row" data-name={c.name}>
         <div role="cell"><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a></div>
-        <div role="cell">{c.version}</div>
+        {/* R10: the version links to its release page (demo mode: the current site for a crate outside the set). */}
+        <div role="cell">{c.version ? <a class="link font-mono" href={releaseHref(rel, c.name, c.version)}>{c.version}</a> : null}</div>
         <div role="cell">
           {c.description && <p data-user-content>{c.description}</p>}
           {(c.tags.length > 0 || c.logins.length > 0) && (
-            <div class="chips">{c.tags.map((t) => <a href={chip('#', t)}>#{t}</a>)}{c.logins.map((l) => <a href={chip('@', l)}>@{l}</a>)}</div>
+            <div class="chips">
+              {/* R12: the first five tags and maintainers, the others in a native disclosure (the card does not widen) */}
+              {c.tags.slice(0, 5).map((t) => <a href={chip('#', t)}>#{t}</a>)}
+              {c.logins.slice(0, 5).map((l) => <a href={chip('@', l)}>@{l}</a>)}
+              {(c.tags.length > 5 || c.logins.length > 5) && (
+                <details class="inline">
+                  <summary class="link cursor-pointer">Show {Math.max(c.tags.length - 5, 0) + Math.max(c.logins.length - 5, 0)} more tags and maintainers</summary>
+                  {c.tags.slice(5).map((t) => <a href={chip('#', t)}>#{t}</a>)}
+                  {c.logins.slice(5).map((l) => <a href={chip('@', l)}>@{l}</a>)}
+                </details>
+              )}
+            </div>
           )}
         </div>
         {/* B3-2: the dependents are their own cell (never in the name cell or the link's name). Empty when the crate has none. */}

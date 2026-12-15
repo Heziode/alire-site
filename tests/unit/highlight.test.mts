@@ -16,16 +16,20 @@ const ADA = 'with Ada.Text_IO;\nprocedure Hello is\nbegin\n   null; -- done\nend
 // `with` is a keyword: red in github-light (#d73a49), salmon in github-dark (#f97583)
 const KEYWORD = '<span class="sd-f97583 sl-d73a49">with</span>';
 
+// Lot B5 review r2: a code block is a scrollable region the keyboard can reach and that has a name (axe scrollable-region-focusable).
+// Every block the renderer emits carries these two attributes; the expectations below include them.
+const SCROLL = 'tabindex="0" aria-label="Code block, scrollable"';
+
 test('H1 an ada fence becomes token spans carrying BOTH themes (light and dark classes), no style attribute, no markup but spans', () => {
   const html = md(`\`\`\`ada\n${ADA}\n\`\`\``);
-  assert.ok(html.startsWith('<pre class="shiki"><code class="language-ada">'), html);
+  assert.ok(html.startsWith(`<pre ${SCROLL} class="shiki"><code class="language-ada">`), html);
   assert.ok(html.includes(KEYWORD), html);
   assert.ok(html.includes('<span class="sd-6a737d sl-6a737d">-- done</span>'), 'comment');
   assert.ok(!/style=|<script/i.test(html));
   // the text is exactly the source
   assert.equal(html.replace(/<[^>]+>/g, '').replace(/&#x3C;/g, '<'), `${ADA}\n`);
   // a language-less fence stays as it was
-  assert.equal(md('```\nplain\n```'), '<pre><code>plain\n</code></pre>');
+  assert.equal(md('```\nplain\n```'), `<pre ${SCROLL}><code>plain\n</code></pre>`);
 });
 
 test('H1 aliases: spark and gpr are Ada; bash/sh/console/toml/json/yaml/diff/make/python/c/cpp/markdown load', () => {
@@ -34,7 +38,7 @@ test('H1 aliases: spark and gpr are Ada; bash/sh/console/toml/json/yaml/diff/mak
   const unknown = new Map<string, number>();
   for (const l of ['bash', 'sh', 'shell', 'console', 'shellsession', 'toml', 'json', 'yaml', 'diff', 'make', 'makefile', 'python', 'c', 'cpp', 'markdown']) {
     const html = md(`\`\`\`${l}\nx\n\`\`\``, unknown);
-    assert.ok(html.startsWith('<pre class="shiki">'), l);
+    assert.ok(html.startsWith(`<pre ${SCROLL} class="shiki">`), l);
   }
   assert.deepEqual([...unknown], []);
   assert.deepEqual([...LANGS].sort(), ['ada', 'c', 'cpp', 'diff', 'json', 'makefile', 'markdown', 'python', 'shellscript', 'shellsession', 'toml', 'yaml']);
@@ -42,14 +46,14 @@ test('H1 aliases: spark and gpr are Ada; bash/sh/console/toml/json/yaml/diff/mak
 
 test('H2 raw HTML <pre><code class="language-ada"> is highlighted like a fence', () => {
   const html = md(`<pre><code class="language-ada">${ADA}</code></pre>`);
-  assert.ok(html.startsWith('<pre class="shiki"><code class="language-ada">') && html.includes(KEYWORD), html);
-  assert.equal(md('<pre><code class="language-ada">x</code></pre>'), '<pre class="shiki"><code class="language-ada"><span class="sd-e1e4e8 sl-24292e">x</span></code></pre>');
+  assert.ok(html.startsWith(`<pre ${SCROLL} class="shiki"><code class="language-ada">`) && html.includes(KEYWORD), html);
+  assert.equal(md('<pre><code class="language-ada">x</code></pre>'), `<pre ${SCROLL} class="shiki"><code class="language-ada"><span class="sd-e1e4e8 sl-24292e">x</span></code></pre>`);
 });
 
 test('H2 unknown language: the block is unchanged, counted per id (sorted); no language and text/plain are not unknown', () => {
   const unknown = new Map<string, number>();
   const html = md('```zeta\na < b\n```\n\n```alpha\nx\n```\n\n```zeta\ny\n```\n\n```text\nt\n```\n\n```\nn\n```', unknown);
-  assert.equal(html, '<pre><code class="language-zeta">a &#x3C; b\n</code></pre>\n<pre><code class="language-alpha">x\n</code></pre>\n<pre><code class="language-zeta">y\n</code></pre>\n<pre><code class="language-text">t\n</code></pre>\n<pre><code>n\n</code></pre>');
+  assert.equal(html, `<pre ${SCROLL}><code class="language-zeta">a &#x3C; b\n</code></pre>\n<pre ${SCROLL}><code class="language-alpha">x\n</code></pre>\n<pre ${SCROLL}><code class="language-zeta">y\n</code></pre>\n<pre ${SCROLL}><code class="language-text">t\n</code></pre>\n<pre ${SCROLL}><code>n\n</code></pre>`);
   assert.deepEqual([...unknown], [['zeta', 2], ['alpha', 1]], 'insertion order of the map is irrelevant: renderJob sorts');
   const job = renderJob({ text: '```zeta\n1\n```\n```alpha\n2\n```\n```zeta\n3\n```', kind: 'markdown', base: B });
   assert.deepEqual(Object.entries(job.unknownLanguages), [['alpha', 1], ['zeta', 2]]);
@@ -78,7 +82,7 @@ test('H4 e-mail in code: same behaviour as an unhighlighted block (a button in p
   const addrs = (h: string) => [...h.matchAll(/data-email-obf="([^"]+)"/g)].map((m) => decodeObf(m[1]!));
   assert.deepEqual(addrs(hl), addrs(plain));
   assert.equal(addrs(hl).length, 3);
-  assert.ok(hl.startsWith('<pre class="shiki"><code class="language-ada">'), 'the <code> is not flattened');
+  assert.ok(hl.startsWith(`<pre ${SCROLL} class="shiki"><code class="language-ada">`), 'the <code> is not flattened');
   assert.ok(hl.includes('<span class="sd-f97583 sl-d73a49">:=</span>'), 'tokens around the address are still highlighted');
   // raw HTML block, and a reserved example address stays readable exactly as before
   assert.deepEqual(emailHits(md('<pre><code class="language-toml">a = "dave@acme-widgets.io"</code></pre>')), []);
@@ -87,8 +91,8 @@ test('H4 e-mail in code: same behaviour as an unhighlighted block (a button in p
 
 test('H1 long descriptions are highlighted too (same sanitized pipeline)', () => {
   const html = renderMarkdown(`\`\`\`ada\n${ADA}\n\`\`\``);
-  assert.ok(html.startsWith('<pre class="shiki"><code class="language-ada">') && html.includes(KEYWORD), html);
-  assert.equal(renderMarkdown('```zeta\nx\n```'), '<pre><code class="language-zeta">x\n</code></pre>');
+  assert.ok(html.startsWith(`<pre ${SCROLL} class="shiki"><code class="language-ada">`) && html.includes(KEYWORD), html);
+  assert.equal(renderMarkdown('```zeta\nx\n```'), `<pre ${SCROLL}><code class="language-zeta">x\n</code></pre>`);
 });
 
 test('H1 docs pipeline: a fence is highlighted; an unknown language is a deterministic warning, the block stays plain', () => {
@@ -127,10 +131,10 @@ test('F2 fence ids are case-insensitive (```Ada, ```ADA); an id that is not vali
   }
   const unknown = new Map<string, number>();
   const html = md('```foo_bar\nx < y\n```\n\n```a.b\nz\n```\n\n```Zeta\nq\n```', unknown);
-  assert.equal(html, '<pre><code>x &#x3C; y\n</code></pre>\n<pre><code>z\n</code></pre>\n<pre><code class="language-zeta">q\n</code></pre>');
+  assert.equal(html, `<pre ${SCROLL}><code>x &#x3C; y\n</code></pre>\n<pre ${SCROLL}><code>z\n</code></pre>\n<pre ${SCROLL}><code class="language-zeta">q\n</code></pre>`);
   assert.ok(!html.includes('foo_bar'));
   assert.deepEqual([...unknown], [['(invalid id)', 2], ['zeta', 1]]);
-  assert.equal(renderMarkdown('```foo_bar\nx\n```'), '<pre><code>x\n</code></pre>');
+  assert.equal(renderMarkdown('```foo_bar\nx\n```'), `<pre ${SCROLL}><code>x\n</code></pre>`);
   const ctx: Ctx = { pages: new Set(['a']), assets: new Set() };
   const r = renderDocument([{ slug: 'a', source: `# T\n\n\`\`\`Ada\n${ADA}\n\`\`\`\n\n\`\`\`foo_bar\nx\n\`\`\`\n` }], ctx, { index: false });
   assert.ok(r.html.includes('<pre class="shiki" tabindex="0"><code class="language-Ada">') && r.html.includes(KEYWORD), r.html);

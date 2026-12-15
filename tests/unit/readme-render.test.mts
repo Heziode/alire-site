@@ -106,7 +106,8 @@ test('R3 the benign README: structure kept, headings demoted, checkboxes as text
   const html = md(BENIGN_MD);
   assert.ok(html.startsWith('<h3 id="user-content-fixture-project">Fixture Project</h3>'));
   assert.ok(html.includes('<h4 id="user-content-usage">Usage</h4>') && html.includes('<h4 id="user-content-usage-1">Usage</h4>'), 'duplicate headings get distinct ids');
-  assert.ok(html.includes('<table>') && html.includes('<th>Feature</th>') && html.includes('<code class="language-ada">'));
+  // lot B5 review r2: the table is focusable and named (scrollable region)
+  assert.ok(html.includes('<table tabindex="0" aria-label="Table, scrollable">') && html.includes('<th>Feature</th>') && html.includes('<code class="language-ada">'));
   assert.ok(html.includes('<li>[x] a checked item</li>') && !html.includes('<input'));
   assert.ok(html.includes(`<a href="${B}docs/logo.png" ${EXT}>logo${HINT}</a>`));
   assert.ok(html.includes(`<a href="${B}docs/guide.md" ${EXT}>relative link${HINT}</a>`));
@@ -163,7 +164,8 @@ test('dette 007 (a): an address in a long description is a click-to-reveal butto
 
 test('dette 007 (a): output without an address is exactly what it was before the plugin', () => {
   // goldens taken from the pipeline as it was before obfuscateEmails was added (git show HEAD:src/lib/markdown.ts)
-  assert.equal(renderMarkdown('# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'), '<h3 id="user-content-t">T</h3>\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>');
+  // lot B5 review r2: the table is focusable and named (scrollable region); the rest is what it was
+  assert.equal(renderMarkdown('# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'), '<h3 id="user-content-t">T</h3>\n<table tabindex="0" aria-label="Table, scrollable">\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>');
   assert.equal(renderMarkdown('[x](https://example.org/a) `c` **b**'), `<p><a href="https://example.org/a" ${EXT}>x${HINT}</a> <code>c</code> <strong>b</strong></p>`); // + owner feedback #2 (new tab)
   assert.equal(renderMarkdown('<script>x</script>'), ''); // L6: raw HTML is sanitized like the README (was escaped to text)
   assert.equal(renderMarkdown('![i](docs/a.png)'), '<p>i</p>'); // L6: no forge origin -> the label (was a same-origin <img>)

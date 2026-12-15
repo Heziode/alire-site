@@ -421,6 +421,19 @@ Checked with `tools/dist-diff.mjs` against the `themes/base` build (`1092881`), 
   one intended visual change: they only show when a name is too long for its row (320 px); captures before and after are in the report.
 - The build clocks, as between any two builds (`api/v1/meta.json`, `api/v1/pending.json`, `status.html`).
 
+Lot B5, review r2: intended differences of 00-base (the socle defects the contract revealed, fixed in the socle):
+
+- `/crates.html`, the help "Query syntax" lists `os:` (the engine handles it).
+- `/crates.html`, each version of a row is a link to its release page (`/crates/<name>/<version>.html`), in the server rows and in the rows
+  the island builds (same markup).
+- `/crates.html`, a crate with more than five tags or maintainers shows the first five of each and a native `<details>` "Show N more tags
+  and maintainers" for the rest (same markup in the server rows and the island rows). A crate with at most five of each is unchanged.
+- README and long-description: a code block and a table are focusable (`tabindex="0"`) and named (`aria-label` "Code block, scrollable",
+  "Table, scrollable"): no visible change, a focus ring when reached by the keyboard. The highlighted code blocks of the docs pipeline are
+  unchanged.
+- Size of `/crates.html`: the release links add about 36 KB of raw HTML. The raw budget of `tests/e2e/crates-list.spec.ts` (450 000 bytes,
+  an owner decision) is exceeded by that amount: see the report of lot B5 (review r2), decision pending.
+
 Nothing else: the crate pages, the release pages, the tag pages and the 404 page differ from the base build only by the `data-req`
 attributes and the CSS name.
 
@@ -440,7 +453,7 @@ which runs for every theme too.
 | G3 top menu | every | navigation "Main" has Docs, Install, Crates, Tags, Publish | automatisé |
 | G4 search in header | crate (reading pages) | a `role=search` in the header | automatisé |
 | G5 no header search | home, list | no `role=search` in the header | automatisé |
-| G6 theme switch | every | group "Theme", Light/Dark/System, System pressed; visible without JS | automatisé — **écart 00-base** (hidden without JS) |
+| G6 theme switch | every | with JS: visible, group "Theme", Light/Dark/System, System pressed; without JS: hidden (decision 23) | automatisé (décision propriétaire n°23 : masqué sans JS est conforme, `ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206` ; la ligne 74 du CDC est périmée sur ce point) |
 | G7 status link | every | "Site status" links to status.html | automatisé |
 | G10 dates | home | `time[datetime]`, an exact day visible | automatisé |
 | G11 no e-mail in title/meta | every | no address in `<title>` or meta description | automatisé |
@@ -454,15 +467,15 @@ which runs for every theme too.
 | A6 tags | home | link "All tags" to tags.html | automatisé |
 | R1 h1 "Crates" | list | heading level 1 "Crates" + usage phrase | automatisé |
 | R2 no suggestion dropdown | list | no `listbox` after typing | automatisé |
-| R3 query syntax | list | details "Query syntax" lists the nine qualifiers | automatisé — **écart 00-base** (`os:` absent) |
+| R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it) | automatisé |
 | R4 URL and history | list | `?q=` in the URL, Back restores (JS) | automatisé |
 | R5 result count announced | list | a `role=status` with the count | automatisé |
 | R6 filters with counts | list | region "Filters" with numbers | automatisé |
 | R7 sort | list | combobox "Sort": relevance, name both ways, newest; sorts by name | automatisé |
 | R8 full list server-rendered | list (no JS) | one `data-name` row per crate | automatisé |
 | R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
-| R10 row content | list | name link, version link to its release, tag links, maintainer links | automatisé — **écart 00-base** (version not a link in a row) |
-| R12 many tags | list | a "more tags" disclosure on a crate with many tags (gid) | automatisé — **écart 00-base** (all tags shown) |
+| R10 row content | list | name link, version link to its release, tag links, maintainer links (version link added in lot B5, review r2) | automatisé |
+| R12 many tags | list | five tags and five maintainers, then a native disclosure "Show N more tags and maintainers" (lot B5, review r2) | automatisé |
 | R13 long names | list | the full name in the link (the cut after `_` is visual) | partiel: la coupure visuelle après `_` est manuelle (capture) |
 | R14 empty search | list | "no crates match", "Clear search", a link to the tags | automatisé |
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
@@ -487,5 +500,17 @@ which runs for every theme too.
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
 
-Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). Four automated rows fail on 00-base
-(G6, R3, R10, R12): those are socle defects, reported and not fixed in this round. The same contract is run on the other themes.
+Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
+(G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
+`scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
+differences of 00-base after lot B5".
+
+**Decision 23 (G6).** The Light / Dark / System switch stays hidden without JavaScript (it cannot work without it;
+`ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206`). The CAHIER line 74 is superseded on that point: without JS the switch is hidden and
+compliant; with JS it is visible, named, and announces its state (`aria-pressed`).
+
+**Transversal coverage of the page-specific specs (review r1, F3).** About thirty page specs also check, with `watch()`, that no request
+escapes the subpath and that the console is clean. That property is now checked by `tests/e2e/theme-transversal.spec.ts` for EVERY page type
+a theme may replace, under the subpath: home, crates list, a crate README, the crate sub-pages (versions, dependencies, dependents,
+builds), a release, the tags index and a tag page. Each one answers 200, has no escape and no console error. The page specs keep their own
+`watch()` calls; they are bound to their pages in the scope table, and the transversal spec runs whatever the theme.

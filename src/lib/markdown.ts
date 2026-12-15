@@ -241,6 +241,22 @@ function externalLinks() {
   };
 }
 
+/**
+ * A block that scrolls sideways (a code block, a wide table: overflow-x in global.css) takes the keyboard and has a name, so a reader without
+ * a pointer can read it (axe scrollable-region-focusable; WCAG 2.1.1, 1.3.1). Set after the sanitizer: the allow-list does not keep these.
+ */
+function focusableScrollers() {
+  return (tree: any) => {
+    const walk = (n: any) => {
+      if (n.type === 'element' && (n.tagName === 'pre' || n.tagName === 'table')) {
+        n.properties = { ...(n.properties ?? {}), tabIndex: 0, ariaLabel: n.tagName === 'pre' ? 'Code block, scrollable' : 'Table, scrollable' };
+      }
+      for (const c of n.children ?? []) walk(c);
+    };
+    walk(tree);
+  };
+}
+
 function readmeRel() {
   return (tree: any) => {
     visit(tree, 'element', (node: any) => {
@@ -269,6 +285,7 @@ function makeProcessor({ base, imageBase, unknown }: ProcessorOptions) {
     .use(headingIds) // README and long-description alike (the crate-page Sections menu links to them, D-UX2)
     .use(normalizeLanguageClass, { unknown })
     .use(rehypeSanitize, readmeSchema)
+  .use(focusableScrollers)
     .use(uniqueIds)
     .use(highlightCode, { unknown })
     .use(prefixFragments)

@@ -88,7 +88,8 @@ test('addresses never reach the output in plaintext, in Markdown text, in a mail
 });
 
 test('code blocks are still highlighted', () => {
-  assert.match(renderMarkdown('```ada\nprocedure P is begin null; end P;\n```', PINNED), /<pre class="shiki"><code class="language-ada"><span class="sd-/);
+  // lot B5 review r2: a code block is focusable and named (scrollable region), see SCROLL in highlight.test.mts
+  assert.match(renderMarkdown('```ada\nprocedure P is begin null; end P;\n```', PINNED), /<pre tabindex="0" aria-label="Code block, scrollable" class="shiki"><code class="language-ada"><span class="sd-/);
 });
 
 test('the synthetic long-description fixture: every rule above on one document', () => {

@@ -38,7 +38,8 @@ test('R2 other disallowed tags are removed, their text stays', () => {
 test('R2 on* handlers, style, class, align, target, title, srcset are stripped; rel is forced', () => {
   assert.equal(md('<p onclick="x()" onmouseover="y">t</p>'), '<p>t</p>');
   assert.equal(md('<a href="https://x.example" rel="opener" target="_blank" class="c" style="x" title="t">t</a>'), `<p><a href="https://x.example" ${EXT}>t${HINT}</a></p>`);
-  assert.equal(md('<table><tr><th align="left">h</th></tr></table>'), '<table><tbody><tr><th>h</th></tr></tbody></table>');
+  // lot B5 review r2: a table is a scrollable region: focusable and named
+  assert.equal(md('<table><tr><th align="left">h</th></tr></table>'), '<table tabindex="0" aria-label="Table, scrollable"><tbody><tr><th>h</th></tr></tbody></table>');
   assert.equal(md('<img src="https://github.com/a.png" alt="a" width="10" height="x" loading="eager" decoding="sync" referrerpolicy="unsafe-url" srcset="https://evil.example/x.png 2x" style="x" title="t" onerror="y()">'),
     `<img src="https://github.com/a.png" alt="a" ${IMG} width="10">`);
 });
@@ -55,7 +56,8 @@ test('R2 javascript:, vbscript: and data: URLs are removed', () => {
 test('R2 allowed tags and attributes are kept; the language class of a code block is the one class kept', () => {
   const src = '<table><thead><tr><th>h</th></tr></thead><tbody><tr><td>c</td></tr></tbody></table><blockquote>q</blockquote><ul><li>i</li></ul><ol><li>o</li></ol><hr><figure><figcaption>c</figcaption></figure><sup>1</sup><sub>2</sub><span>s</span><div>d</div><pre><code class="language-ada">x</code></pre>a<br>b';
   // the ada block is highlighted (lot 4A): the one token carries its light and dark class; the rest of the document is unchanged
-  assert.equal(md(src), src.replace('<pre><code class="language-ada">x</code></pre>', '<pre class="shiki"><code class="language-ada"><span class="sd-e1e4e8 sl-24292e">x</span></code></pre>'));
+  // lot B5 review r2: the table and the code block are focusable and named (scrollable regions)
+  assert.equal(md(src), src.replace('<table>', '<table tabindex="0" aria-label="Table, scrollable">').replace('<pre><code class="language-ada">x</code></pre>', '<pre tabindex="0" aria-label="Code block, scrollable" class="shiki"><code class="language-ada"><span class="sd-e1e4e8 sl-24292e">x</span></code></pre>'));
   assert.equal(md('<code class="foo">a</code><code class="language-A!">b</code><code class="language-c++">c</code>'), '<p><code>a</code><code>b</code><code class="language-c++">c</code></p>');
   assert.equal(md('<h1>t</h1><h6>s</h6>'), '<h3 id="user-content-t">t</h3><h6 id="user-content-s">s</h6>');
 });

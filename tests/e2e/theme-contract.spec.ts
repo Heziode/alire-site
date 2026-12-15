@@ -97,18 +97,21 @@ for (const p of Object.values(PAGES)) {
       await expect(page.getByRole('link', { name: 'Site status' })).toHaveAttribute('href', /status\.html$/);
     });
 
-    test('G6 the theme switch offers Light, Dark and System, System pressed by default', async ({ page }) => {
+    // G6, decision 23 (ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206): the Light / Dark / System switch stays HIDDEN without JS (it cannot
+    // work without it). With JS it is visible, named, and announces its state (aria-pressed). The CDC line 74 is superseded on that point.
+    test('G6 with JavaScript the switch is visible, named, with Light, Dark and System, System pressed by default', async ({ page }) => {
       await page.goto(SUB + p.path);
       const group = page.getByRole('group', { name: /Theme/ });
-      for (const c of ['Light', 'Dark', 'System']) await expect(group.getByRole('button', { name: c, includeHidden: true })).toHaveCount(1);
-      await expect(group.getByRole('button', { name: 'System', includeHidden: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(group).toBeVisible();
+      for (const c of ['Light', 'Dark', 'System']) await expect(group.getByRole('button', { name: c })).toHaveCount(1);
+      await expect(group.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('G6 without JavaScript the switch is visible (CDC: visible sans JS)', async ({ browser }) => {
+    test('G6 without JavaScript the switch is hidden (decision 23: it cannot work without JS)', async ({ browser }) => {
       const ctx = await browser.newContext({ javaScriptEnabled: false });
       const page = await ctx.newPage();
       await page.goto(SUB + p.path);
-      await expect(page.getByRole('group', { name: /Theme/ })).toBeVisible();
+      await expect(page.getByRole('group', { name: /Theme/ })).toBeHidden();
       await ctx.close();
     });
 

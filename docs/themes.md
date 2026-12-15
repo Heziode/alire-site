@@ -410,6 +410,8 @@ Checked with `tools/dist-diff.mjs` against the `themes/base` build (`1092881`), 
 - `data-req` attributes on the mandatory elements (listed above): no visible change.
 - `<div class="contents">` wrappers around the search island of the home page and around the search island and the server-rendered list of
   `/crates.html`: they keep the layout (`display: contents`), and carry the `data-req` hooks.
+- The CSS bundle is named `dates.<hash>.css` instead of `Base.<hash>.css` (Vite names the chunk after its first module); its content
+  is the old rules, minus the rules that only the smoke theme's hero and pages used.
 - Tailwind's sources are the project's, minus the theme templates of the other themes (`astro.config.mjs` writes
   `src/styles/theme-source.css`): the utilities that only another theme's templates use do not reach the bundle. So the 00-base CSS
   loses the rules of the smoke theme's own pages and hero, and keeps every rule of the socle.

@@ -1,33 +1,27 @@
-// Lot B5-4: the theme contract. It runs on ANY build (ALIRE_THEME=<id>, 00-base included) and never assumes the DOM of the socle: it checks
-// only the mandatory elements of CDC (data-req="<ID>" hooks), the h1 and the landmarks, the axe rules, the page weight, the overflow at
-// narrow widths and the internal links. Selectors used: [data-req], main h1, main, a[href]. No class of the socle is named here.
-// Pages: home, one source crate with a README (tzif, the shared capture crate), a system package and a toolchain (the crate list and the
-// 404 page too). The negative fixture (ALIRE_THEME=98-contract-broken, a home without the search) must make this spec fail.
+// Lot B5-4 and review r1 (F1, F2): the theme contract. It runs on EVERY build (00-base included, never ignored by the scope) and checks
+// every OBLIGATOIRE element of the CAHIER (CAHIER-DES-CHARGES.md, §1 to §4) on the pages a theme may replace, by behaviour, not by
+// structure: roles, accessible names, text, URLs, the data-req hooks, and the reference data read from src/generated at test time.
+// Selectors used: getByRole, getByText, URL/href, [data-req], [data-testid]. No class of the socle, no layout of the socle.
+// The coverage table (each OBLIGATOIRE row, its page, its assertion, and the rows not checked automatically with the reason) is in
+// docs/themes.md, section "Couverture du contrat".
+//
+// Reference data (review r1): tzif (common crate, README), hal (long-description), aflex (long-description and an executable), septum
+// (two executables, dependencies), curl (system package), gnat_native (toolchain, maintainers). A removed crate is checked on the fixture
+// site by tombstone.spec.ts (the demo build has none).
 import AxeBuilder from '@axe-core/playwright';
 import { gzipSync } from 'node:zlib';
-import { test, expect } from './base';
+import { readFileSync } from 'node:fs';
+import { test, expect, type Page } from './base';
 import { SUB } from './helpers';
 import { THEME } from './theme';
-import type { Page } from '@playwright/test';
 
-/** Mandatory on every page (CDC §1, G1–G7 that the socle renders in its envelope; a theme's Shell must keep them too). */
+const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
+const releases: any[] = JSON.parse(readFileSync(new URL('../../src/generated/releases.json', import.meta.url), 'utf8'));
+const byName = (n: string) => crates.find((c) => c.name === n)!;
+const latest = (n: string) => byName(n).versions[0];
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+
 const GLOBAL = ['G1', 'G2', 'G3', 'G6', 'G7'];
-
-/**
- * `budget`: the page is under the 160 KiB transfer budget (CDC §5, CAHIER:264–268: the README page of a crate and the search results). The
- * home page, the 404 page and the other crate pages are measured and reported only. A candidate theme (every theme but 00-base) must meet
- * the budget on the `budget` pages; 00-base is measured and reported, never asserted (docs/themes.md, "plafond appliqué aux thèmes candidats").
- */
-const PAGES: { name: string; path: string; req: string[]; crateName?: string; budget: boolean }[] = [
-  { name: 'home', path: '', req: ['A1', 'A2', 'A4', 'A5', 'A6'], budget: false },
-  { name: 'crate tzif (source)', path: 'crates/tzif.html', req: ['C2', 'C3', 'C6'], crateName: 'tzif', budget: true },
-  { name: 'crate hal (source)', path: 'crates/hal.html', req: ['C2', 'C3', 'C6'], crateName: 'hal', budget: true },
-  { name: 'crate curl (system package)', path: 'crates/curl.html', req: ['C2', 'C6'], crateName: 'curl', budget: false },
-  { name: 'crate gnat_native (toolchain)', path: 'crates/gnat_native.html', req: ['C2', 'C3'], crateName: 'gnat_native', budget: false },
-  { name: 'crates list', path: 'crates.html', req: ['R1', 'R2', 'R3', 'R8'], budget: true },
-  { name: '404', path: '404.html', req: [], budget: false },
-];
-
 const WIDTHS = [320, 390];
 const SCHEMES = ['light', 'dark'] as const;
 const MAX_LINKS = 80;
@@ -35,11 +29,9 @@ const BUDGET = 160 * 1024;
 /** 00-base is not a candidate for the vote: its weights are measured and written, never asserted. */
 const CANDIDATE = THEME !== '00-base';
 
-/**
- * Transferred bytes of a page (CDC §5, 160 KB): every same-origin resource the page loads, the HTML, the stylesheets, the scripts and the
- * fonts. Text resources count gzipped (node:zlib, default level, as the crate list's budget does); binary ones (woff2) count as they are,
- * since they are already compressed.
- */
+// ---- helpers ----------------------------------------------------------------------------------------------------------------------------
+
+/** Transferred bytes of a page with a cold cache (CDC §5): HTML, CSS, JS and fonts; text gzipped, binaries as transferred. */
 async function transferred(page: Page, url: string): Promise<number> {
   const origin = new URL(url).origin;
   const urls = new Set<string>([url]);
@@ -58,23 +50,460 @@ async function transferred(page: Page, url: string): Promise<number> {
   return total;
 }
 
-for (const p of PAGES) {
-  const url = SUB + p.path;
+/** The plain start of a long description (markdown marks removed), to find it on the page. */
+const snippet = (md: string) => md.replace(/[#*_`>\[\]()!-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
 
-  test(`${p.name}: every mandatory data-req of CDC is present`, async ({ page }) => {
-    await page.goto(url);
-    for (const id of [...GLOBAL, ...p.req]) {
-      const n = await page.locator(`[data-req="${id}"]`).count();
-      expect(n, `${p.name}: data-req "${id}" missing (CDC mandatory element)`).toBeGreaterThan(0);
+/** Every same-origin link of the page resolves (80 at most). */
+async function linksResolve(page: Page, request: import('@playwright/test').APIRequestContext, url: string) {
+  await page.goto(url);
+  const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => (a as HTMLAnchorElement).href));
+  const origin = new URL(url).origin;
+  const targets = [...new Set(hrefs.map((h) => h.split('#')[0]))].filter((h) => h.startsWith(origin + '/') && h !== url).slice(0, MAX_LINKS);
+  const broken: string[] = [];
+  for (const t of targets) {
+    const r = await request.get(t);
+    if (r.status() >= 400) broken.push(`${r.status()} ${t}`);
+  }
+  return broken;
+}
+
+// ---- pages -----------------------------------------------------------------------------------------------------------------------------
+
+const PAGES = {
+  home: { path: '', name: 'home' },
+  list: { path: 'crates.html', name: 'crates list' },
+  tzif: { path: 'crates/tzif.html', name: 'crate tzif (source, README)' },
+  hal: { path: 'crates/hal.html', name: 'crate hal (long description)' },
+  aflex: { path: 'crates/aflex.html', name: 'crate aflex (long description, executable)' },
+  septum: { path: 'crates/septum.html', name: 'crate septum (executables, dependencies)' },
+  curl: { path: 'crates/curl.html', name: 'crate curl (system package)' },
+  gnat: { path: 'crates/gnat_native.html', name: 'crate gnat_native (toolchain)' },
+  notFound: { path: '404.html', name: '404' },
+} as const;
+
+// ---- 1. global (every page, CDC §1) -----------------------------------------------------------------------------------------------------
+
+for (const p of Object.values(PAGES)) {
+  test.describe(`global, ${p.name}`, () => {
+    test('G1-G7 hooks are present; G1 is the first focus stop, G2 goes home, G3 has the five menu entries, G7 links the status', async ({ page }) => {
+      await page.goto(SUB + p.path);
+      for (const id of GLOBAL) expect(await page.locator(`[data-req="${id}"]`).count(), `${id} missing`).toBeGreaterThan(0);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+      const home = await page.getByRole('link', { name: 'Alire home' }).getAttribute('href');
+      expect(new URL(home!, page.url()).href).toBe(SUB);
+      const nav = page.getByRole('navigation', { name: 'Main' });
+      for (const label of ['Docs', 'Install', 'Crates', 'Tags', 'Publish']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Site status' })).toHaveAttribute('href', /status\.html$/);
+    });
+
+    test('G6 the theme switch offers Light, Dark and System, System pressed by default', async ({ page }) => {
+      await page.goto(SUB + p.path);
+      const group = page.getByRole('group', { name: /Theme/ });
+      for (const c of ['Light', 'Dark', 'System']) await expect(group.getByRole('button', { name: c, includeHidden: true })).toHaveCount(1);
+      await expect(group.getByRole('button', { name: 'System', includeHidden: true })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('G6 without JavaScript the switch is visible (CDC: visible sans JS)', async ({ browser }) => {
+      const ctx = await browser.newContext({ javaScriptEnabled: false });
+      const page = await ctx.newPage();
+      await page.goto(SUB + p.path);
+      await expect(page.getByRole('group', { name: /Theme/ })).toBeVisible();
+      await ctx.close();
+    });
+
+    test('G11 no e-mail address in the title or the meta description', async ({ page }) => {
+      await page.goto(SUB + p.path);
+      const title = await page.title();
+      const meta = page.locator('meta[name="description"]');
+      const desc = (await meta.count()) ? (await meta.getAttribute('content')) ?? '' : '';
+      expect(title).not.toMatch(EMAIL);
+      expect(desc).not.toMatch(EMAIL);
+    });
+
+    test('G12 every link that opens a new tab says so', async ({ page }) => {
+      await page.goto(SUB + p.path);
+      const names = await page.$$eval('a[target="_blank"]', (as) => as.map((a) => `${a.textContent} ${a.getAttribute('aria-label') ?? ''}`));
+      for (const n of names) expect(n, 'external link without its new-tab hint').toMatch(/new tab/i);
+    });
+
+    test('G13 the historic URLs answer: /crates/<name>.html and /search/?q=', async ({ page }) => {
+      const r1 = await page.goto(SUB + 'crates/tzif.html');
+      expect(r1?.status()).toBe(200);
+      const r2 = await page.goto(SUB + 'search/?q=hal');
+      expect(r2?.status()).toBeLessThan(400);
+    });
+
+    test('G15 when the build shows the vote-preview or demo line, its text is the CDC text', async ({ page }) => {
+      await page.goto(SUB + p.path);
+      const note = page.getByRole('note', { name: 'Theme preview' });
+      if ((await note.count()) === 0) return; // a production build has none (G15: absent en production)
+      await expect(note.first()).toContainText(/only \d+ sample crates are rendered|data frozen on \d{4}-\d{2}-\d{2}/);
+    });
+  });
+}
+
+// G4 / G5: the header search is on the reading pages (crate, release) and absent from the home page and the list
+test.describe('header search (G4, G5)', () => {
+  test('G4 a reading page (crate) has the search in its header', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.locator('header').getByRole('search')).toHaveCount(1);
+  });
+
+  test('G5 the home page and the crates list have no header search', async ({ page }) => {
+    for (const p of [PAGES.home, PAGES.list]) {
+      await page.goto(SUB + p.path);
+      expect(await page.locator('header').getByRole('search').count(), p.name).toBe(0);
+    }
+  });
+});
+
+// ---- 2. home (CDC §2) ----------------------------------------------------------------------------------------------------------------------
+
+test.describe('home (CDC §2)', () => {
+  test('A1 one h1 and the factual line', async ({ page }) => {
+    await page.goto(SUB);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByText(/package manager and crate registry for/).first()).toBeVisible();
+  });
+
+  test('A2 the main search is in the first view: a search box, and without JS a GET form to crates.html', async ({ page, browser }) => {
+    await page.goto(SUB);
+    await expect(page.getByRole('combobox', { name: 'Search crates' }).or(page.getByRole('searchbox', { name: 'Search crates' })).first()).toBeVisible();
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const nojs = await ctx.newPage();
+    await nojs.goto(SUB);
+    const action = await nojs.evaluate(() => [...document.forms].map((f) => f.getAttribute('action') ?? '').find((a) => a.endsWith('crates.html')) ?? null);
+    expect(action, 'a GET form to crates.html').not.toBeNull();
+    await ctx.close();
+  });
+
+  test('A4 the figures are links, each to the search (region "Index statistics" or "Index figures")', async ({ page }) => {
+    await page.goto(SUB);
+    // the figures are the links carrying a number (the tags link of the same block is not a figure)
+    const figures = page.getByRole('region', { name: /Index (statistics|figures)/ }).getByRole('link').filter({ hasText: /\d/ });
+    expect(await figures.count()).toBeGreaterThanOrEqual(5);
+    for (const h of await figures.evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href') ?? ''))) expect(h).toMatch(/crates\.html/);
+  });
+
+  test('A5 the as-of line: a date and the index commit (seven hex digits)', async ({ page }) => {
+    await page.goto(SUB);
+    await expect(page.getByText(/As of/).first()).toBeVisible();
+    await expect(page.getByText(/\d{4}-\d{2}-\d{2}/).first()).toBeVisible();
+    await expect(page.getByText(/index commit [0-9a-f]{7}/).first()).toBeVisible();
+  });
+
+  test('A6 the tags are reachable (All tags)', async ({ page }) => {
+    await page.goto(SUB);
+    await expect(page.getByRole('link', { name: /^All tags$/ }).first()).toHaveAttribute('href', /tags\.html$/);
+  });
+
+  test('G10 dates: an absolute day is visible, and the time element carries the datetime', async ({ page }) => {
+    await page.goto(SUB);
+    await expect(page.locator('time[datetime]').first()).toBeAttached();
+    await expect(page.getByText(/\d{4}-\d{2}-\d{2}/).first()).toBeVisible();
+  });
+});
+
+// ---- 3. list and search (CDC §3) ------------------------------------------------------------------------------------------------------------
+
+test.describe('crates list and search (CDC §3)', () => {
+  test('R1 h1 "Crates" with the usage phrase', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    await expect(page.getByRole('heading', { level: 1, name: 'Crates' })).toBeVisible();
+    await expect(page.getByText(/Every crate of the index/)).toBeVisible();
+  });
+
+  test('R2 the search box has no suggestion dropdown on the list page', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const box = page.getByRole('combobox', { name: /search crates/i }).or(page.getByRole('searchbox', { name: /search crates/i })).first();
+    await expect(box).toBeVisible();
+    await box.fill('hal');
+    await page.waitForTimeout(400);
+    expect(await page.getByRole('listbox').count()).toBe(0);
+  });
+
+  test('R3 the query syntax help lists every qualifier', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const details = page.locator('details').filter({ hasText: 'Query syntax' });
+    await details.locator('summary').click();
+    for (const q of ['#tag', '-#tag', '@login', 'depends:', 'target:', 'is:', 'state:', 'sort:', 'os:']) await expect(details).toContainText(q);
+  });
+
+  test('R4 the query is in the URL and Back restores the page without it (JS)', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const box = page.getByRole('combobox', { name: /search crates/i }).or(page.getByRole('searchbox', { name: /search crates/i })).first();
+    await box.fill('aws');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/[?&]q=aws/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/[?&]q=aws/);
+  });
+
+  test('R5 the result count is announced in a status region', async ({ page }) => {
+    await page.goto(SUB + 'crates.html?q=hal');
+    await expect(page.getByRole('status').filter({ hasText: /\d/ }).first()).toBeAttached();
+  });
+
+  test('R6 the filters region is there with counts', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(SUB + 'crates.html?q=%23spark');
+    const filters = page.getByRole('region', { name: 'Filters' });
+    await expect(filters).toBeAttached();
+    expect(await filters.getByText(/\d+/).count()).toBeGreaterThan(0);
+  });
+
+  test('R7 the sort control offers relevance, name in both orders and newest, and sorts by name', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const sort = page.getByRole('combobox', { name: 'Sort' });
+    await expect(sort).toBeVisible();
+    const labels = await sort.locator('option').allTextContents();
+    expect(labels.join('|')).toMatch(/relevance/i);
+    expect(labels.join('|')).toMatch(/name/i);
+    expect(labels.join('|')).toMatch(/new|recent/i);
+    await sort.selectOption({ label: labels.find((l) => /^name/i.test(l) && !/desc|↓/i.test(l)) ?? labels[1]! });
+    const first = await page.getByRole('row').nth(1).textContent();
+    expect(first).toContain(crates.map((c) => c.name).sort()[0]!);
+  });
+
+  test('R8 without JavaScript the full list is in the page (one row per crate)', async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    await page.goto(SUB + 'crates.html');
+    expect(await page.locator('[data-name]').count()).toBe(crates.length);
+    await ctx.close();
+  });
+
+  test('R9 cards and table are two views of one list, switched by a control (radios "Cards" and "Table")', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const group = page.getByRole('group', { name: 'View' });
+    const cards = group.getByRole('radio', { name: 'Cards' });
+    const table = group.getByRole('radio', { name: 'Table' });
+    await expect(cards).toBeAttached();
+    await table.check({ force: true });
+    await expect(table).toBeChecked();
+    await expect(page.getByRole('table').first()).toBeAttached();
+    expect(await page.getByRole('columnheader').count()).toBeGreaterThanOrEqual(3);
+    await cards.check({ force: true });
+    await expect(cards).toBeChecked();
+  });
+
+  test('R10 a row shows the name link, the version link to its release page, the tag links and the maintainer links', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const row = page.locator('[data-name="tzif"]');
+    await expect(row.getByRole('link', { name: 'tzif', exact: true }).first()).toHaveAttribute('href', /crates\/tzif\.html$/);
+    await expect(row.getByRole('link', { name: latest('tzif').version, exact: true })).toHaveAttribute('href', /tzif\/[^/]+\.html$/);
+    expect(await row.getByRole('link', { name: /^#/ }).count()).toBeGreaterThan(0);
+    expect(await row.getByRole('link', { name: /^@/ }).count()).toBeGreaterThan(0);
+  });
+
+  test('R12 a crate with many tags shows the first ones and a "more tags" disclosure', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const row = page.locator('[data-name="gid"]');
+    await expect(row).toBeAttached();
+    await expect(row.locator('details').filter({ hasText: /more tags?/i })).toHaveCount(1);
+  });
+
+  test('R13 a long crate name is shown whole (its link has the full name)', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const longest = crates.map((c) => c.name).sort((a, b) => b.length - a.length)[0]!;
+    await expect(page.locator(`[data-name="${longest}"]`).getByRole('link', { name: longest })).toBeAttached();
+  });
+
+  test('R14 an empty search explains it, offers "Clear search" and a link to the tags', async ({ page }) => {
+    await page.goto(SUB + 'crates.html?q=zz_no_such_crate_zz');
+    await expect(page.getByText(/no crates? (match|found|result)/i).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Clear search' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /tags/i }).first()).toBeVisible();
+  });
+});
+
+// ---- 4. crate page and its tabs (CDC §4) -----------------------------------------------------------------------------------------------------
+
+test.describe('crate page, README tab (CDC §4)', () => {
+  test('C2 the h1 is the crate name alone', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1).toHaveText('tzif');
+    expect(await h1.getByRole('link').count()).toBe(0);
+  });
+
+  test('C3 the install block: library (alr with + alr get), executable (alr install), toolchain (select), system package (none)', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.getByText('alr with tzif').first()).toBeVisible();
+    await expect(page.getByText('alr get tzif').first()).toBeVisible();
+    await page.goto(SUB + PAGES.aflex.path);
+    await expect(page.getByText('alr install aflex').first()).toBeVisible();
+    await page.goto(SUB + PAGES.gnat.path);
+    await expect(page.getByText('alr toolchain --select gnat_native').first()).toBeVisible();
+    await page.goto(SUB + PAGES.curl.path);
+    await expect(page.getByText(/alr (with|install|get|toolchain) curl/)).toHaveCount(0);
+  });
+
+  test('C4 each command has a Copy button that confirms "Copied" (JS)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(SUB).origin });
+    await page.goto(SUB + PAGES.tzif.path);
+    await page.getByRole('button', { name: /^Copy/ }).first().click();
+    await expect(page.getByText('Copied').first()).toBeVisible({ timeout: 2000 });
+  });
+
+  test('C5 the executables are listed (septum), and the toolchain note is shown', async ({ page }) => {
+    await page.goto(SUB + PAGES.septum.path);
+    for (const e of byName('septum').executables ?? []) await expect(page.getByText(e).first()).toBeVisible();
+    await page.goto(SUB + PAGES.gnat.path);
+    await expect(page.getByText(/toolchain/i).first()).toBeVisible();
+  });
+
+  test('C6 the key facts are an aside with the version, the licence and the dependents', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    // the facts are the element with the hook data-req="C6" (any layout, any theme); its name is not part of the contract
+    const facts = page.locator('[data-req="C6"]').first();
+    await expect(facts).toBeVisible();
+    await expect(facts).toContainText(latest('tzif').version);
+    await expect(facts).toContainText(/Used by|dependent/i);
+  });
+
+  test('C7 each licence identifier is a link to choosealicense.com or spdx.org', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    // licenses is the SPDX expression of the record ("BSD-3-Clause", or "A OR B"): each identifier of it is a link
+    const ids = String(byName('tzif').licenses).split(/\s+(?:OR|AND|WITH)\s+|[()]/).map((s) => s.trim()).filter(Boolean);
+    for (const id of ids) {
+      // the accessible name of the link also carries its "(opens in a new tab)" hint (G12): the identifier must start it
+      await expect(page.getByRole('link', { name: new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}\\b`) }).first()).toHaveAttribute('href', /choosealicense\.com|spdx\.org/);
     }
   });
 
-  if (p.crateName) {
-    test(`${p.name}: the first title of main is the crate name`, async ({ page }) => {
-      await page.goto(url);
-      await expect(page.locator('main h1').first()).toHaveText(p.crateName!);
-    });
-  }
+  test('C8 each version number is a link to its release page', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.getByRole('link', { name: latest('tzif').version }).first()).toHaveAttribute('href', /tzif\/[^/]+\.html$/);
+  });
+
+  test('C9 the source is pinned: a git commit, an archive hash or a stated origin (release page)', async ({ page }) => {
+    await page.goto(SUB + `crates/tzif/${latest('tzif').version}.html`);
+    await expect(page.getByRole('heading', { name: 'Source (pinned)' })).toBeVisible();
+    await expect(page.getByText(/Git commit|Archive|Per-platform origins|Unpinned origin/).first()).toBeVisible();
+  });
+
+  test('C10 the maintainers are links to the search by @login', async ({ page }) => {
+    await page.goto(SUB + `crates/tzif/${latest('tzif').version}.html`);
+    for (const login of latest('tzif').maintainers_logins ?? []) {
+      await expect(page.getByRole('link', { name: `@${login}` })).toHaveAttribute('href', /crates\.html\?q=/);
+    }
+  });
+
+  test('C11 each maintainer with an address has a "Show email" button that reveals a mailto link (JS)', async ({ page }) => {
+    // the address (email_obf) is in the release record, not in the crate record
+    const rel = releases.find((r: any) => r.crate === 'gnat_native' && r.version === latest('gnat_native').version);
+    const withMail = (rel?.maintainers ?? []).filter((m: any) => m.email_obf).length;
+    await page.goto(SUB + `crates/gnat_native/${latest('gnat_native').version}.html`);
+    expect(await page.getByRole('button', { name: /Show email/, includeHidden: true }).count()).toBe(withMail);
+    if (withMail > 0) {
+      await page.getByRole('button', { name: /Show email/ }).first().click();
+      await expect(page.locator('a[href^="mailto:"]').first()).toBeAttached();
+    }
+  });
+
+  test('C12 every tag of the crate is shown on its page', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    for (const t of byName('tzif').tags as string[]) {
+      await expect(page.getByRole('link', { name: new RegExp(`^#?${t}$`) }).first(), `tag ${t}`).toBeAttached();
+    }
+  });
+
+  test('C16 the sub-page navigation lists README, Versions (N), Dependencies (N), Dependents and Builds', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const nav = page.getByRole('navigation', { name: 'Crate pages' });
+    await expect(nav.getByRole('link', { name: /^README$/ })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Versions/ })).toContainText(String(byName('tzif').versions.length));
+    await expect(nav.getByRole('link', { name: /^Dependencies/ })).toContainText(String(byName('tzif').dependencies.length));
+    await expect(nav.getByRole('link', { name: /^Dependents/ })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Builds/ })).toBeVisible();
+  });
+
+  test('C17 the README shows the long description when the manifest has one (aflex, hal)', async ({ page }) => {
+    await page.goto(SUB + PAGES.aflex.path);
+    await expect(page.getByText(snippet(byName('aflex').long_description)).first()).toBeVisible();
+    await page.goto(SUB + PAGES.hal.path);
+    await expect(page.getByText(snippet(byName('hal').long_description)).first()).toBeVisible();
+  });
+
+  test('C18 the provenance line says which text is shown (long description or README)', async ({ page }) => {
+    // CAHIER C18: the provenance names the source of the text: the long-description of the manifest, or the README
+    await page.goto(SUB + PAGES.aflex.path);
+    await expect(page.getByText(/long-description/).first()).toBeVisible();
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.getByText(/README/).first()).toBeVisible();
+  });
+
+  test('C21 the images of the README each have an alternative text', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const imgs = await page.locator('main img').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).hasAttribute('alt')));
+    expect(imgs.every(Boolean)).toBe(true);
+  });
+
+  test('C22 the variants: a toolchain and a system package are labelled as such', async ({ page }) => {
+    await page.goto(SUB + PAGES.gnat.path);
+    await expect(page.getByText('toolchain', { exact: false }).first()).toBeVisible();
+    await page.goto(SUB + PAGES.curl.path);
+    await expect(page.getByText('system package', { exact: false }).first()).toBeVisible();
+  });
+
+  test('C29 the summary on the README page: the first dependencies (at most five) and a "Depends on" heading', async ({ page }) => {
+    await page.goto(SUB + PAGES.septum.path);
+    await expect(page.getByText(/depends on/i).first()).toBeVisible();
+    for (const d of (byName('septum').dependencies as any[]).slice(0, 5).map((x) => x.name)) {
+      await expect(page.getByRole('link', { name: d }).first(), `dependency ${d}`).toBeAttached();
+    }
+  });
+});
+
+test.describe('crate sub-pages (CDC §4)', () => {
+  test('C23 Versions: each version is a link to its page', async ({ page }) => {
+    await page.goto(SUB + 'crates/tzif/versions.html');
+    for (const r of byName('tzif').versions as any[]) await expect(page.getByRole('link', { name: r.version }).first()).toBeAttached();
+  });
+
+  test('C24 Dependencies: each dependency is named on the page', async ({ page }) => {
+    await page.goto(SUB + 'crates/septum/dependencies.html');
+    for (const d of byName('septum').dependencies as any[]) await expect(page.getByText(d.name).first()).toBeVisible();
+  });
+
+  test('C25 Dependents: the page has its heading and the direct and indirect counts', async ({ page }) => {
+    await page.goto(SUB + 'crates/hal/dependents.html');
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(page.getByText(/direct/i).first()).toBeVisible();
+    await expect(page.getByText(/indirect|transitive/i).first()).toBeVisible();
+  });
+
+  test('C26 Builds: the crate-CI matrix (or the sentence that the crate has no release)', async ({ page }) => {
+    await page.goto(SUB + 'crates/tzif/builds.html');
+    await expect(page.getByRole('heading', { name: /Crate-CI results|build/i }).first()).toBeVisible();
+  });
+});
+
+// ---- 5. 404 --------------------------------------------------------------------------------------------------------------------------------
+
+test.describe('404', () => {
+  test('the 404 page has a heading and links back to the crate list and the home page', async ({ page }) => {
+    await page.goto(SUB + '404.html');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'crate list' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'home page' })).toBeVisible();
+  });
+});
+
+// ---- 6. weight, axe, overflow, links (every page of the contract) ---------------------------------------------------------------------------
+
+const BUDGET_PAGES = new Set<string>(['tzif', 'hal', 'list']);
+for (const [key, p] of Object.entries(PAGES)) {
+  const url = SUB + p.path;
+
+  test(`${p.name}: transferred weight (cold cache, CDC budget 160 KiB where it applies)`, async ({ page }) => {
+    const bytes = await transferred(page, url);
+    const budget = BUDGET_PAGES.has(key);
+    console.log(`[weight] ${THEME} ${p.name}: ${bytes} B = ${(bytes / 1024).toFixed(1)} KiB${budget ? ' (budget page)' : ' (measured only)'}`);
+    if (CANDIDATE && budget) expect(bytes, `${p.name}: transferred weight over 160 KiB`).toBeLessThanOrEqual(BUDGET);
+  });
 
   for (const scheme of SCHEMES) {
     test(`${p.name}: axe has no serious or critical violation (${scheme})`, async ({ page }) => {
@@ -86,13 +515,6 @@ for (const p of PAGES) {
     });
   }
 
-  test(`${p.name}: transferred weight (cold cache, CDC budget 160 KiB where it applies)`, async ({ page }) => {
-    const bytes = await transferred(page, url);
-    // Written to the test output for every theme, so the figures reach the report (00-base included).
-    console.log(`[weight] ${THEME} ${p.name}: ${bytes} B = ${(bytes / 1024).toFixed(1)} KiB${p.budget ? ' (budget page)' : ' (measured only)'}`);
-    if (CANDIDATE && p.budget) expect(bytes, `${p.name}: transferred weight over 160 KiB`).toBeLessThanOrEqual(BUDGET);
-  });
-
   for (const w of WIDTHS) {
     test(`${p.name}: no horizontal overflow at ${w} px`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: 800 });
@@ -103,15 +525,6 @@ for (const p of PAGES) {
   }
 
   test(`${p.name}: internal links are not broken`, async ({ page, request }) => {
-    await page.goto(url);
-    const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => (a as HTMLAnchorElement).href));
-    const origin = new URL(url).origin;
-    const targets = [...new Set(hrefs.map((h) => h.split('#')[0]))].filter((h) => h.startsWith(origin + '/') && h !== url).slice(0, MAX_LINKS);
-    const broken: string[] = [];
-    for (const t of targets) {
-      const r = await request.get(t);
-      if (r.status() >= 400) broken.push(`${r.status()} ${t}`);
-    }
-    expect(broken, `${p.name}: internal links`).toEqual([]);
+    expect(await linksResolve(page, request, url), `${p.name}: internal links`).toEqual([]);
   });
 }

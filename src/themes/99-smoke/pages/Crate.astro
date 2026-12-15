@@ -25,6 +25,7 @@ const readme = data.readme!;
     <header>
       <Breadcrumb items={data.crumbs} />
       <h1 class="mt-1 text-4xl font-semibold [overflow-wrap:anywhere]" data-req="C2">{c.name}</h1>
+      <p class="mt-1 text-sm">{data.typeLabel}</p>
       {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
     </header>
     <nav aria-label="Crate pages" class="mt-4 border-b border-border" data-crate-tabs>
@@ -35,6 +36,13 @@ const readme = data.readme!;
         ))}
       </ul>
     </nav>
+    <!-- C29: the summary of the README page: the first dependencies (five at most), under a "Depends on" heading -->
+    <section class="mt-6" aria-labelledby="depends-h">
+      <h2 id="depends-h" class="text-sm font-semibold uppercase tracking-wider">Depends on</h2>
+      <ul class="mt-2 grid gap-1 text-sm">
+        {(c.dependencies ?? []).slice(0, 5).map((d: any) => <li><a class="link" href={`${data.base}crates/${encodeURIComponent(d.name)}.html`}>{d.name}</a></li>)}
+      </ul>
+    </section>
     <div class="mt-6">
       <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
         readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />

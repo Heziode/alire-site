@@ -1,0 +1,16 @@
+---
+// Negative fixture (review r1, F1): this list template shows every crate, but WITHOUT the cards/table switch (R9): one plain list, no view
+// control, no table semantics. The theme contract must fail on the R9 behaviour (tests/e2e/theme-contract.spec.ts, `ALIRE_THEME=97-contract-broken-list`).
+// Do not "fix" this file.
+import type { CratesIndexData } from '../../../lib/theme-data';
+
+interface Props { data: CratesIndexData }
+const { data } = Astro.props;
+---
+<h1 class="text-3xl font-semibold">Crates</h1>
+<p>Every crate of the index.</p>
+<ul>
+  {data.crates.map((c) => (
+    <li data-name={c.name}><a href={`${data.base}crates/${c.name}.html`}>{c.name}</a></li>
+  ))}
+</ul>

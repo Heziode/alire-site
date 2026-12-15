@@ -1,8 +1,10 @@
 # Themes
 
 The site can be built with one of several themes. A theme changes the look (colours, fonts, shape tokens), picks among the layout
-variants the socle offers, and may fill three free zones. It never changes the content: every mandatory element of the page is
-rendered by the socle (the shared code under `src/`), and a theme cannot remove it.
+variants the socle offers, may fill three free zones, and may replace the template of a page (`src/themes/<id>/pages/`, section "Pages de
+thème"). It never changes the data, which is the same for every theme. A theme may not drop a mandatory element: the theme contract
+(`tests/e2e/theme-contract.spec.ts`, run on every theme) checks each OBLIGATOIRE element of the CAHIER on the pages a theme can replace,
+by behaviour (section "Couverture du contrat").
 
 Themes exist for the theme vote (ux-analysis `ARCHITECTURE-THEMES.md`, `CAHIER-DES-CHARGES.md`, "CDC" below). Production builds use
 the default theme `00-base`, which is the site exactly as it was before themes existed (plus the cards/table switch of the socle).
@@ -11,7 +13,7 @@ Two kinds of theme build (owner decision 2026-12-14):
 
 - **Vote sub-sites are FULL builds**: `ALIRE_THEME=<id> npm run build`, every crate (about 12 000 files, one Cloudflare Pages
   project per theme).
-- **The demo mode (`ALIRE_DEMO=1`, 24 crates) is the fast dev loop** of theme coders and the build used for the vote screenshots.
+- **The demo mode (`ALIRE_DEMO=1`, 25 crates) is the fast dev loop** of theme coders and the build used for the vote screenshots.
   It is not published for the vote.
 
 ## Commands
@@ -21,7 +23,7 @@ Two kinds of theme build (owner decision 2026-12-14):
 | `npm run build` | Default theme `00-base` (production). |
 | `ALIRE_THEME=99-smoke npm run build` | The smoke theme (the test fixture of this mechanism). |
 | `ALIRE_THEME=<id> npm run build` | A theme vote sub-site: full build of that theme. |
-| `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build` | Dev loop and screenshots: demo mode, 24 crates rendered (see below). |
+| `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build` | Dev loop and screenshots: demo mode, 25 crates rendered (see below). |
 | `npm run test:demo` | Demo gate (`scripts/check-demo.mjs`, part of `test:gates`): builds `99-smoke` in demo mode in a scratch clone; every local link resolves, nothing outside the demo set, banner on every page, cards/table switch and R18 event in a browser. `-- --dist <dir>` checks an existing demo build of `99-smoke`. |
 | `node tools/dist-diff.mjs <distA> <distB>` | Compares two builds, asset hashes normalised (see "Proving 00-base"). |
 
@@ -164,15 +166,15 @@ is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
 Not what the vote publishes (vote sub-sites are full builds, see the top of this page): a fast build for theme work and for the vote
 screenshots, whose output must still have no broken link (`npm run test:demo`).
 
-`ALIRE_DEMO=1` renders only the 24 crates of `data/demo-crates.toml` (frozen on `themes/base`; the build fails if a name is not a
+`ALIRE_DEMO=1` renders only the 25 crates of `data/demo-crates.toml` (frozen on `themes/base`; the build fails if a name is not a
 live crate):
 
-- crate pages, their sub-tabs and their release pages exist for those 24 only (`demoPaths`, `src/lib/demo.ts`);
+- crate pages, their sub-tabs and their release pages exist for those 25 only (`demoPaths`, `src/lib/demo.ts`);
 - the data step is unchanged: counts, the home figures, `/crates.html` (every crate), tags, Used by and the search index are those
   of the whole registry;
 - every link to another crate or release goes to the current site and its text ends with "→ current site" (server-rendered
   lists, the search suggestions and rows built by the search island alike);
-- every page carries the banner of CDC G15: "Theme preview: only 24 sample crates are rendered in this theme. The full list is
+- every page carries the banner of CDC G15: "Theme preview: only 25 sample crates are rendered in this theme. The full list is
   real; other crates open on the current Alire site. This is intentional.";
 - after the build (`src/integrations/theme-demo.mjs`), the per-crate files outside the set are removed: JSON twins
   (`api/v1/crates/`, `api/v1/ci/`), badges (`badges/`) and raw READMEs (`readme-md/`); the Atom feed (`feeds/releases.xml`) and
@@ -360,14 +362,13 @@ that copies one owns the copy.
 
 ### Contract (`tests/e2e/theme-contract.spec.ts`)
 
-It runs on every build, 00-base included, and never assumes the DOM of the socle. It checks, on the home page, a source crate (`tzif`), a
-system package (`curl`), a toolchain (`gnat_native`), the crate list and the 404 page:
+It runs on every build, 00-base included, and is never ignored by the scope. It checks every OBLIGATOIRE row of the CAHIER on the pages a
+theme may replace, by behaviour (the table is section "Couverture du contrat" below), on the reference crates `tzif`, `hal`, `aflex`,
+`septum`, `curl` and `gnat_native`, and it does not assume the DOM of the socle (roles, names, text, URLs, the `data-req` hooks):
 
-- the mandatory elements, by their `data-req` hook: global `G1` skip link, `G2` home link, `G3` menu, `G6` theme switch, `G7` status link
-  (in every page); home `A1` h1, `A2` search, `A4` figures, `A5` as-of line, `A6` tags link; crate `C2` h1 (the name alone), `C3`
-  install block (not on a system package), `C6` facts; list `R1` h1, `R2` search, `R3` query syntax, `R8` server-rendered list; the list of a
-  theme is checked by the same hooks;
-- on a crate page, the first title of `main` is the crate name;
+- the global hooks `G1`, `G2`, `G3`, `G6`, `G7` are present on every page, and their behaviour is checked (skip link first, home link, menu);
+- the behaviour of each row: the list's view switch (`R9`), the filters (`R6`), the sort (`R7`), the SPDX links (`C7`), the contact buttons
+  (`C11`), the tags (`C12`), and so on;
 - axe-core: no serious or critical violation, in light and in dark;
 - the weight (CAHIER:264–268): the bytes transferred with a cold cache by the first render: HTML, stylesheets, scripts and fonts; text
   gzipped, binaries (fonts) as transferred. Asserted at most 160 KiB on the README page of a crate (`tzif`, `hal`) and the search results
@@ -381,8 +382,9 @@ candidate for the vote) the contract measures and writes each figure (`[weight] 
 theme (01–09, `99-smoke`, `98-contract-broken`) the budget pages must be at most 160 KiB. The figures of 00-base go to the backlog (a subset
 of the socle's fonts).
 
-A theme must keep the hooks on its own templates (`99-smoke` shows how). `ALIRE_THEME=98-contract-broken` is the negative fixture: its
-home has no search, so the contract must fail on `home: data-req "A2" missing`.
+A theme must keep the behaviour of its own templates (`99-smoke` shows how). Two negative fixtures prove the contract fails for the right reason:
+`ALIRE_THEME=98-contract-broken` (its home has no search: the A2 test fails) and `ALIRE_THEME=97-contract-broken-list` (its list has no
+cards/table switch: the R9 test fails). Both are demo builds; neither is submitted.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -421,3 +423,69 @@ Checked with `tools/dist-diff.mjs` against the `themes/base` build (`1092881`), 
 
 Nothing else: the crate pages, the release pages, the tag pages and the 404 page differ from the base build only by the `data-req`
 attributes and the CSS name.
+
+## Couverture du contrat (review r1, F1 et F2)
+
+`tests/e2e/theme-contract.spec.ts` runs on every build, 00-base included, and is never ignored by the scope (its row in
+`tests/e2e/theme-scope.ts` is empty). Each OBLIGATOIRE row of CAHIER-DES-CHARGES.md §1 to §4 is below, with the page it applies to and the
+assertion, by behaviour: roles, accessible names, text, URLs, the `data-req` hooks, and the reference data read from `src/generated` at test
+time (`tzif`, `hal`, `aflex`, `septum`, `curl`, `gnat_native`). Rows marked "partiel" or "manuel" are not fully automated, with the reason.
+Transversal checks (routes at the root and under the subpath, the 404 status, the meta CSP) are in `tests/e2e/theme-transversal.spec.ts`,
+which runs for every theme too.
+
+| Row | Page(s) | Assertion (test title) | Statut |
+| --- | --- | --- | --- |
+| G1 skip link | every | first Tab stop is "Skip to content" | automatisé |
+| G2 wordmark → home | every | link "Alire home" resolves to the site root | automatisé |
+| G3 top menu | every | navigation "Main" has Docs, Install, Crates, Tags, Publish | automatisé |
+| G4 search in header | crate (reading pages) | a `role=search` in the header | automatisé |
+| G5 no header search | home, list | no `role=search` in the header | automatisé |
+| G6 theme switch | every | group "Theme", Light/Dark/System, System pressed; visible without JS | automatisé — **écart 00-base** (hidden without JS) |
+| G7 status link | every | "Site status" links to status.html | automatisé |
+| G10 dates | home | `time[datetime]`, an exact day visible | automatisé |
+| G11 no e-mail in title/meta | every | no address in `<title>` or meta description | automatisé |
+| G12 new-tab hint | every | every `target=_blank` link says "new tab" | automatisé |
+| G13 historic URLs | crate, search | `crates/<name>.html` answers 200, `search/?q=` answers < 400 | automatisé |
+| G15 preview/demo line | every | if shown, its text is the CDC text | partiel: conditionnel au build (absent en production ; la ligne des sous-sites de vote n'est pas produite par ces passes) |
+| A1 h1 and factual line | home | one h1, "package manager and crate registry for…" | automatisé |
+| A2 main search | home | combobox "Search crates"; without JS a GET form to crates.html | automatisé |
+| A4 figures are links | home | region "Index statistics/figures", at least five links to crates.html | automatisé |
+| A5 as-of line | home | "As of", an exact date, "index commit" + seven hex digits | automatisé |
+| A6 tags | home | link "All tags" to tags.html | automatisé |
+| R1 h1 "Crates" | list | heading level 1 "Crates" + usage phrase | automatisé |
+| R2 no suggestion dropdown | list | no `listbox` after typing | automatisé |
+| R3 query syntax | list | details "Query syntax" lists the nine qualifiers | automatisé — **écart 00-base** (`os:` absent) |
+| R4 URL and history | list | `?q=` in the URL, Back restores (JS) | automatisé |
+| R5 result count announced | list | a `role=status` with the count | automatisé |
+| R6 filters with counts | list | region "Filters" with numbers | automatisé |
+| R7 sort | list | combobox "Sort": relevance, name both ways, newest; sorts by name | automatisé |
+| R8 full list server-rendered | list (no JS) | one `data-name` row per crate | automatisé |
+| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
+| R10 row content | list | name link, version link to its release, tag links, maintainer links | automatisé — **écart 00-base** (version not a link in a row) |
+| R12 many tags | list | a "more tags" disclosure on a crate with many tags (gid) | automatisé — **écart 00-base** (all tags shown) |
+| R13 long names | list | the full name in the link (the cut after `_` is visual) | partiel: la coupure visuelle après `_` est manuelle (capture) |
+| R14 empty search | list | "no crates match", "Clear search", a link to the tags | automatisé |
+| C2 h1 = name | crate | h1 is the name, no link | automatisé |
+| C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
+| C4 Copy + "Copied" | crate | a Copy button shows "Copied" (JS) | automatisé |
+| C5 executables, toolchain note | crate septum, toolchain | executable names listed; toolchain note | automatisé |
+| C6 key facts | crate | aside "Crate facts" with version and dependents | partiel: l'ordre (facts avant README) est un rendu de mise en page, manuel |
+| C7 SPDX links | crate | each identifier links to choosealicense.com or spdx.org | automatisé |
+| C8 version links | crate | the version links to its release page | automatisé |
+| C9 pinned source | release | "Source (pinned)" with a commit, an archive or an origin | automatisé |
+| C10 maintainers | release | `@login` links to the search | automatisé |
+| C11 contact | release | one "Show email" button per maintainer with an address; reveals a mailto (JS) | automatisé |
+| C12 all tags | crate | every tag of the crate is a link | automatisé |
+| C16 sub-page nav | crate | navigation "Crate pages": README, Versions (N), Dependencies (N), Dependents, Builds | automatisé |
+| C17 README source | crate aflex, hal | the long description when the manifest has one | automatisé |
+| C18 provenance | crate | "long-description" or "README" names the source | automatisé |
+| C21 badges as images | crate | each README image has an alternative text | partiel: le rendu des badges (images externes) n'est pas vérifié |
+| C22 variants | toolchain, system | labelled "toolchain", "system package"; removed crate: `noindex` | partiel: la crate retirée est vérifiée par `tombstone.spec.ts` (site fixture ; la démo n'en a pas) |
+| C23 Versions sub-page | crate | each version is a link | partiel: marqueurs pre-release et withdrawn non vérifiés |
+| C24 Dependencies sub-page | crate septum | each dependency is named | automatisé |
+| C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
+| C26 Builds sub-page | crate | the CI heading | automatisé |
+| C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
+
+Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). Four automated rows fail on 00-base
+(G6, R3, R10, R12): those are socle defects, reported and not fixed in this round. The same contract is run on the other themes.

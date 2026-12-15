@@ -1,0 +1,29 @@
+---
+// Socle template of /tags/<tag>.html: a static preset of the search `#<tag>` (D-J18): the crate list rendered at build time (ZERO JS: no
+// island), the crate count and a link to the interactive search. Used when the theme has no pages/Tag.astro (theme-pages.ts).
+// Data: TagData (src/lib/theme-data.ts). The envelope is the route's.
+import Parts from '../crate/Parts.astro';
+import { refineHref } from '../../lib/tags';
+import { crateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../theme/DemoMark.astro';
+import type { TagData } from '../../lib/theme-data';
+
+interface Props { data: TagData }
+const { data } = Astro.props;
+const r = data.base;
+const group = data.group;
+const n = group.crates.length;
+const count = `${n} ${n === 1 ? 'crate' : 'crates'}`;
+const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+---
+<p class="mb-2 text-sm"><a class={link} href={`${r}tags.html`}>All tags</a></p>
+<h1 class="mb-2 text-3xl heading-weight heading-tracking">Crates tagged <span class="font-mono">#{group.slug}</span></h1>
+<p class="mb-6 text-muted-foreground" data-testid="tag-count">{count} · <a class={link} href={refineHref(r, group.slug)}>Refine this search</a></p>
+<ul class="divide-border divide-y" data-testid="tag-crates">
+  {group.crates.map((c) => (
+    <li class="py-2">
+      <a class="font-semibold underline dark:text-primary" href={crateHref(r, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a>
+      {c.description && <span class="text-muted-foreground"> — <span data-user-content><Parts text={c.description} /></span></span>}
+    </li>
+  ))}
+</ul>

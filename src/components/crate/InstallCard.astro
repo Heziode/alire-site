@@ -20,7 +20,7 @@ const commands: { label: string; cmd: string }[] =
   : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy to build or try', cmd: `alr get ${name}` }];
 ---
 {commands.length > 0 && (
-  <section aria-labelledby="install" data-install>
+  <section aria-labelledby="install" data-install data-req="C3">
     <Card class={band ? 'gap-3 bg-primary text-primary-foreground ring-0' : 'gap-3'}>
       <CardHeader><CardTitle><h2 id="install" class="text-sm font-semibold uppercase tracking-wider">Install</h2></CardTitle></CardHeader>
       <CardContent class="flex flex-col gap-3">

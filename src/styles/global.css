@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+/* Utility sources: the socle and the active theme only (astro.config.mjs writes theme-source.css, lot B5-3). */
+@import "./theme-source.css";
 /* Theme tokens (docs/themes.md): src/themes/<ALIRE_THEME>/tokens.css, default src/themes/00-base/tokens.css (alias in astro.config.mjs).
    Colours light/dark, fonts and shape tokens; everything else in this file is the socle, shared by every theme. */
 @import "$theme/tokens.css";

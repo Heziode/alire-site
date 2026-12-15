@@ -1,0 +1,13 @@
+---
+// Negative fixture (lot B5-4): this home template OMITS the mandatory search (data-req A2 of CDC A2). The theme contract must fail on it
+// (tests/e2e/theme-contract.spec.ts, `ALIRE_THEME=98-contract-broken`). Do not "fix" this file.
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+---
+<section class="py-10">
+  <h1 class="text-4xl" data-req="A1">The registry of Ada and SPARK crates</h1>
+  <p><a href={`${data.base}crates.html`}>Browse the crates</a></p>
+  <p><a href={`${data.base}tags.html`} data-req="A6">All tags</a></p>
+</section>

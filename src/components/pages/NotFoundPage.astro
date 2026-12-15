@@ -1,0 +1,15 @@
+---
+// Socle template of the 404 page. Used when the theme has no pages/NotFound.astro (theme-pages.ts). Data: NotFoundData (src/lib/theme-data.ts).
+import Monogram from '../Monogram.astro';
+import type { NotFoundData } from '../../lib/theme-data';
+
+interface Props { data: NotFoundData }
+const { data } = Astro.props;
+const r = data.base;
+---
+<div class="py-12 text-center">
+  <Monogram class="mx-auto h-16 w-auto text-foreground" />
+  <h1 class="mt-8 text-3xl heading-weight">Page not found</h1>
+  <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr search --crates</code></pre>
+  <p class="mt-6">Try the <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}crates.html`}>crate list</a> or go back to the <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={r}>home page</a>.</p>
+</div>

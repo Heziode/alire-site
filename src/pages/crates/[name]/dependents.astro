@@ -2,17 +2,27 @@
 // Crate page, Dependents tab (D-UX1): /crates/<name>/dependents.html. Direct and indirect dependents (dependents.json, computed over
 // every crate: its entry is in the shared cacheKey, so a change in ANOTHER crate that adds or drops a dependent re-renders this page).
 // Registry section (no card). ZERO framework JS.
+// Data: CrateData of tab 'dependents' (src/lib/theme-data.ts). The page is the theme's pages/CrateDependents.astro when the theme has one.
+import Base from '../../../layouts/Base.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
 import UsedBy from '../../../components/crate/UsedBy.astro';
 import { rootPrefix } from '../../../lib/paths';
-import { ctx, subTabPaths, usedByOf } from '../../../lib/crate-view';
+import { subTabPaths } from '../../../lib/crate-view';
+import { crateData } from '../../../lib/theme-data';
+import { themePage, shellComponent } from '../../../lib/theme-pages';
 
 export function getStaticPaths() { return subTabPaths('dependents'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
-const usedBy = usedByOf(c.name);
+const data = await crateData({ crate: c, tab: 'dependents', base: r });
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('CrateDependents');
 ---
-<CrateLayout crate={c} tab="dependents">
-  <UsedBy name={c.name} direct={usedBy.direct} transitive={usedBy.transitive} method={ctx.dependents.method} rel={r} />
-</CrateLayout>
+<Envelope title={data.title} description={data.description} wide>
+  {Page ? <Page data={data} /> : (
+    <CrateLayout data={data}>
+      <UsedBy name={c.name} direct={data.usedBy.direct} transitive={data.usedBy.transitive} method={data.usedBy.method} rel={r} />
+    </CrateLayout>
+  )}
+</Envelope>

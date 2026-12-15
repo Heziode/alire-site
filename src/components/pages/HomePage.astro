@@ -1,0 +1,39 @@
+---
+// Socle template of the home page (/): the body of the page, inside the envelope the route gives (layouts/Base.astro, or the theme's Shell).
+// Data: HomeData (src/lib/theme-data.ts). Used when the theme has no pages/Home.astro (theme-pages.ts). Every figure comes from
+// home.json, computed at build time from ONE index commit, which the page prints (components/home/HomeStats.astro).
+import CrateSearch from '../search/CrateSearch.svelte';
+import HomeSections from '../home/HomeSections.astro';
+import HomeAside from '../home/HomeAside.astro';
+import { heroComponent, slotComponent, theme } from '../../lib/theme';
+import type { HomeData } from '../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+const r = data.base;
+// CDC A16 (optional per theme): a light hero from the theme's zones/Hero.astro, or nothing.
+const Hero = heroComponent();
+// B2-2 (layout.home.hero): 'split' = title, text and search on the left, the figures panel on the right. The panel is the socle's
+// HomeAside unless the theme has zones/HomeAside.astro.
+const split = theme.layout.home.hero === 'split';
+// B3-5 (layout.home.title): 'tagline' = the socle's English tagline as h1; 'wordmark' = "alire" (the site as it was).
+const tagline = theme.layout.home.title === 'tagline';
+const Aside = slotComponent('HomeAside') ?? HomeAside;
+const demo = data.demo ? { demo: data.demo } : {};
+---
+{Hero && <div class="mt-6"><Hero /></div>}
+<section aria-labelledby="hero-title" class={split ? 'grid items-center gap-8 py-8 text-left sm:py-14 md:grid-cols-2' : 'py-8 text-center sm:py-14'}>
+  <div class={split ? 'min-w-0' : 'contents'}>
+    {tagline
+      ? <h1 id="hero-title" class="text-4xl heading-weight heading-tracking text-foreground sm:text-5xl" data-req="A1">The registry of Ada and SPARK crates</h1>
+      : <h1 id="hero-title" class="text-7xl heading-weight heading-tracking text-foreground sm:text-8xl" data-req="A1">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>}
+    <p class={split ? 'mt-8 text-xl' : 'mx-auto mt-8 max-w-2xl text-xl'}>The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
+    <div data-req="A2" class="contents"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
+    <pre class={split ? 'mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm' : 'mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm'}><code class="prompt">alr init --bin my_project</code></pre>
+  </div>
+  {split && <div class="min-w-0"><Aside home={data.figures} freshness={data.freshness} /></div>}
+</section>
+
+<HomeSections home={data.figures} sections={data.layout.sections} columns={data.layout.columns}
+  newCrates={data.latestUpdates ? data.newCrates : undefined} latestUpdates={data.latestUpdates} updates={data.updates} releases={data.releases} stats={data.stats} base={r}
+  latestUpdatesGrid={data.layout.latestUpdates === 'grid'} blockStyle={data.layout.blockStyle} />

@@ -54,13 +54,13 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     <script is:inline src={`${r}assets/site.js`} defer></script>{PREVIEW && <link rel="stylesheet" href={`${r}assets/palettes.css`} />}{PREVIEW && <script is:inline src={`${r}assets/palette-preview.js`}></script>}
   </head>
   <body class="bg-background text-foreground antialiased">
-    <a class="skip-link" href="#main">Skip to content</a>{DEMO ? <DemoBanner /> : VOTE_PREVIEW && <PreviewBanner />}
+    <a class="skip-link" href="#main" data-req="G1">Skip to content</a>{DEMO ? <DemoBanner /> : VOTE_PREVIEW && <PreviewBanner />}
     <header class="site-header sticky top-0 z-40 bg-card">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-        <a href={r} class="flex items-center text-foreground" aria-label="Alire home">
+        <a href={r} class="flex items-center text-foreground" aria-label="Alire home" data-req="G2">
           <Mark class="h-6 w-auto" />
         </a>
-        <nav aria-label="Main">
+        <nav aria-label="Main" data-req="G3">
           <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
             {nav.map((n) => (
               <li>
@@ -84,7 +84,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
           <!-- Theme: Light / Dark / System (default). Hidden until assets/site.js runs (without JS the site follows the OS by CSS, and the
                note says so); the script sets the accessible name ("Theme: System (dark in use)") and aria-pressed. -->
           <p class="text-xs text-muted-foreground" data-theme-note>Theme: follows your system</p>
-          <div role="group" aria-label="Theme: System" data-theme-group hidden class="inline-flex shrink-0 rounded-md border border-border text-sm">
+          <div role="group" aria-label="Theme: System" data-theme-group data-req="G6" hidden class="inline-flex shrink-0 rounded-md border border-border text-sm">
             {[['light', 'Light'], ['dark', 'Dark'], ['system', 'System']].map(([v, l]) => (
               <button type="button" data-theme-choice={v} aria-pressed={v === 'system' ? 'true' : 'false'}
                       class="min-h-7 px-2.5 py-1 first:rounded-l-md last:rounded-r-md hover:bg-code aria-pressed:bg-code aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-[inset_0_-2px_0_var(--primary)]">{l}</button>
@@ -98,7 +98,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     </main>
     <footer class="site-footer text-sm text-muted-foreground">
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
-        <p>Data freshness and build information: <a class="inline-block py-0.5 link" href={`${r}status.html`}>Site status</a></p>
+        <p>Data freshness and build information: <a class="inline-block py-0.5 link" href={`${r}status.html`} data-req="G7">Site status</a></p>
         <p><a class="inline-block py-0.5 link" href={`${r}api/v1/index.json`}>JSON API</a></p>
         <p><a class="inline-block py-0.5 link" href={`${r}docs/`}>Docs</a></p>
         <p><ExternalLink class="inline-block py-0.5 link" href="https://github.com/alire-project/alire">Alire on GitHub</ExternalLink></p>

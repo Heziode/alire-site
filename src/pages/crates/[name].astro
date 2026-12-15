@@ -2,33 +2,24 @@
 // Crate page, README tab — legacy URL /crates/<name>.html (build.format 'file'). ZERO framework JS (D-UX3, D-UX10).
 // Variants: source crate, system package (external only), toolchain, tombstone (removed crate). The other tabs are static
 // sub-pages (D-UX1): crates/[name]/{versions,dependencies,dependents,builds}.astro; the frame (header, tabs, install, facts) is
-// components/crate/CrateLayout.astro. Old in-page anchors keep landing here: #install, #readme, #ci, #source, #toolchain,
-// #system-package are on this page, #versions / #deps / #rdeps are the ids of the matching tab links (or, when the theme inlines the
-// list, of the list itself further down this page).
+// components/crate/CrateLayout.astro, fed by the CrateData of src/lib/theme-data.ts. The page is the theme's pages/Crate.astro when the
+// theme has one, else components/pages/CrateReadmePage.astro. Old in-page anchors keep landing here: #install, #readme, #ci, #source,
+// #toolchain, #system-package are on this page, #versions / #deps / #rdeps are the ids of the matching tab links (or, when the theme
+// inlines the list, of the list itself further down this page).
 import Base from '../../layouts/Base.astro';
-import tombstones from '../../generated/tombstones.json';
-import { renderMarkdown } from '../../lib/markdown';
-import { pinnedBases } from '../../../scripts/lib/readme.mts';
-import { rootPrefix } from '../../lib/paths';
-import { hasEmail } from '../../../scripts/lib/diff-view.mts';
-import CrateLayout from '../../components/crate/CrateLayout.astro';
-import ReadmeCard from '../../components/crate/ReadmeCard.astro';
-import RelationsSummary from '../../components/crate/RelationsSummary.astro';
-import VersionsList from '../../components/crate/VersionsList.astro';
-import DependencyList from '../../components/crate/DependencyList.astro';
-import UsedBy from '../../components/crate/UsedBy.astro';
-import SystemPackages from '../../components/crate/SystemPackages.astro';
-import Toolchain from '../../components/crate/Toolchain.astro';
 import Tombstone from '../../components/crate/Tombstone.astro';
-import { pinnedReadme, readmeView, type ReadmeEntry } from '../../lib/readme';
+import CrateReadmePage from '../../components/pages/CrateReadmePage.astro';
+import tombstones from '../../generated/tombstones.json';
+import readmeMd from '../../generated/readme-md.json';
+import { pinnedReadme, type ReadmeEntry } from '../../lib/readme';
 import { README_DIR, readmeFiles } from '../../lib/readme-files';
 import { rawReadmeHref } from '../../lib/readme-raw';
-import readmeMd from '../../generated/readme-md.json';
+import { rootPrefix } from '../../lib/paths';
 import { pageKey } from '../../lib/page-key';
-import { sectionsOf } from '../../lib/sections';
-import { ctx, crateKeyInputs, isInline, usedByOf } from '../../lib/crate-view';
+import { ctx, crateKeyInputs } from '../../lib/crate-view';
 import { demoPaths } from '../../lib/demo';
-import Zone from '../../components/theme/Zone.astro';
+import { crateData, tombstoneData } from '../../lib/theme-data';
+import { themePage, shellComponent } from '../../lib/theme-pages';
 
 // Live crates and tombstones share the legacy URL space /crates/<name>.html (a removed crate keeps its URL: HTTP 200 + noindex).
 // cacheKey (D-J44, src/lib/page-key.ts): the inputs shared by every crate tab (src/lib/crate-view.ts) + the README of this tab.
@@ -52,43 +43,18 @@ export async function getStaticPaths() {
 // tagPages, readmeEntry: never passed by getStaticPaths (the build uses its own data); tests inject synthetic ones (D-J14).
 const { crate, tombstone, tagPages, readmeEntry } = Astro.props as { crate: any | null; tombstone: any | null; tagPages?: Set<string>; readmeEntry?: ReadmeEntry | null };
 const r = rootPrefix(Astro.url.pathname);
-const c = crate ?? {};
-const variant: 'source' | 'system' | 'toolchain' = c.variant ?? 'source';
-const latest = c.versions?.[0] ?? null;
-const origin = latest?.origin ?? null;
-// D-J36: the view is chosen from the SOURCE long-description (non-blank), never from what survives sanitizing: a long-description that
-// sanitizes to nothing still wins over the README (its card says it has no displayable content).
-const hasLong = typeof c.long_description === 'string' && c.long_description.trim() !== '';
-const longHtml = hasLong ? renderMarkdown(c.long_description, pinnedBases(origin)) : null;
-// README at the pinned commit (fallback chain: rendered README -> long description -> the "README at pinned commit" link).
-const readme = readmeEntry !== undefined ? readmeEntry : crate ? await pinnedReadme(readmeFiles, README_DIR, crate.name, latest?.origin?.commit) : null;
-const aboutView = readmeView(readme, hasLong ? c.long_description : null);
-const rawHref = aboutView === 'readme' && readme?.kind === 'markdown' ? rawReadmeHref(r, readmeMd as Record<string, string[]>, c.name, readme.commit) : null;
-const sections = aboutView === 'readme' ? sectionsOf(readme!.html) : aboutView === 'long' ? sectionsOf(longHtml!) : [];
-const readmeHref: string | null = origin?.readme_href ?? null;
-// C17 case 3: the repository is named under the "No description" message (a link only when it holds no address).
-const repoText: string | null = origin?.repository ?? origin?.url ?? null;
-const repoHref: string | null = origin?.source_href && !hasEmail(origin.source_href) && repoText && !hasEmail(repoText) ? origin.source_href : null;
-const title = tombstone ? `${tombstone.name} (removed) — Alire` : '';
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('Crate') ?? CrateReadmePage;
+const data = crate ? await crateData({ crate, tab: 'readme', base: r, tagPages, readmeEntry }) : null;
+const tomb = tombstone ? tombstoneData(tombstone, r) : null;
 ---
-{tombstone ? (
-  <Base title={title} description={`${tombstone.name} was removed from the Alire index`} noindex>
-    <Tombstone name={tombstone.name} removedOn={tombstone.removed_on} reason={tombstone.reason} incidentUrl={tombstone.incident_url}
-      incidentsUrl={tombstones.incidents_url} removedVersions={tombstone.removed_versions} rel={r} />
-  </Base>
+{tomb ? (
+  <Envelope title={tomb.title} description={tomb.description} noindex>
+    <Tombstone name={tomb.tombstone.name} removedOn={tomb.tombstone.removed_on} reason={tomb.tombstone.reason} incidentUrl={tomb.tombstone.incident_url}
+      incidentsUrl={tomb.incidentsUrl} removedVersions={tomb.tombstone.removed_versions} rel={r} />
+  </Envelope>
 ) : (
-  <CrateLayout crate={c} tab="readme" tagPages={tagPages}>
-    {variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} providedTo={c.provided_to} hasReleases={c.versions.length > 0} />}
-    {variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
-    <RelationsSummary crate={c} r={r} direct={usedByOf(c.name).direct} />
-    <ReadmeCard view={aboutView} entry={aboutView === 'readme' ? readme : null} longHtml={longHtml} rawHref={rawHref}
-      readmeHref={readmeHref} readmeLinkable={!!readmeHref && !hasEmail(readmeHref)} sections={sections} repoHref={repoHref} repoText={repoText} />
-    {/* The full lists, when the theme shows them on this page (manifest inlineOnReadme, CDC C23-C25): then their tabs do not exist. */}
-    {isInline('versions') && <div class="mb-8"><VersionsList crate={c} r={r} sectionId="versions" headingId="versions-h" /></div>}
-    {isInline('dependencies') && <div class="mb-8"><DependencyList crate={c} r={r} sectionId="deps" /></div>}
-    {isInline('dependents') && <div class="mb-8"><UsedBy name={c.name} direct={usedByOf(c.name).direct} transitive={usedByOf(c.name).transitive} method={ctx.dependents.method} rel={r} /></div>}
-    {variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
-    {/* Free zone C28, README position (CDC §0): after the README, never between the header and it. Static. Empty in 00-base. */}
-    <Zone name="crate.readme.after" class="mt-8" data={{ crate: c, base: r }} />
-  </CrateLayout>
+  <Envelope title={data!.title} description={data!.description} wide>
+    <Page data={data} />
+  </Envelope>
 )}

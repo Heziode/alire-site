@@ -2,19 +2,30 @@
 // Crate page, Versions tab (D-UX1): /crates/<name>/versions.html. Every release of the crate, newest first, with its date, state and
 // source link; each version links to its release page. Registry section (no card). ZERO framework JS. The list is VersionsList.astro,
 // shared with the README page when the theme inlines it (then this page does not exist: subTabPaths returns no path).
+// Data: CrateData of tab 'versions' (src/lib/theme-data.ts). The page is the theme's pages/CrateVersions.astro when the theme has one.
+import Base from '../../../layouts/Base.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
 import VersionsList from '../../../components/crate/VersionsList.astro';
 import { rootPrefix } from '../../../lib/paths';
 import { subTabPaths } from '../../../lib/crate-view';
+import { crateData } from '../../../lib/theme-data';
+import { themePage, shellComponent } from '../../../lib/theme-pages';
 import Zone from '../../../components/theme/Zone.astro';
 
 export function getStaticPaths() { return subTabPaths('versions'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
+const data = await crateData({ crate: c, tab: 'versions', base: r });
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('CrateVersions');
 ---
-<CrateLayout crate={c} tab="versions">
-  <VersionsList crate={c} r={r} />
-  {/* Free zone C28, Versions position (CDC §0): after the version list. Static. Empty in 00-base. */}
-  <Zone name="crate.versions.free" class="mt-8" data={{ crate: c, base: r }} />
-</CrateLayout>
+<Envelope title={data.title} description={data.description} wide>
+  {Page ? <Page data={data} /> : (
+    <CrateLayout data={data}>
+      <VersionsList crate={c} r={r} />
+      {/* Free zone C28, Versions position (CDC §0): after the version list. Static. Empty in 00-base. */}
+      <Zone name="crate.versions.free" class="mt-8" data={{ crate: c, base: r }} />
+    </CrateLayout>
+  )}
+</Envelope>

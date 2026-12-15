@@ -17,3 +17,6 @@ bare = ["ada_fuse"]
 empty_description = ["pkg_config"]
 # Many versions
 many_versions = ["adacl", "libsimpleio"]
+# Shared capture crate (lot B5-7): every theme's demo screenshots and comparisons use this one, which has no long description, so its
+# README is the text shown on the crate page. Added on themes/b5-data, not an existing case: the other categories are unchanged.
+shared = ["tzif"]

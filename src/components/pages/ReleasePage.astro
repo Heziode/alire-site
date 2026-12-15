@@ -1,0 +1,156 @@
+---
+// Socle template of the release page /crates/<name>/<version>.html: this release's manifest + previous/next/latest and the diff vs the
+// previous version, all as of the build (src/generated/releases.json). Used when the theme has no pages/Release.astro (theme-pages.ts).
+// Data: ReleaseData (src/lib/theme-data.ts). The envelope is the route's. ZERO JS beyond assets/site.js (click-to-reveal emails).
+import Breadcrumb from '../Breadcrumb.astro';
+import ExternalLink from '../ExternalLink.astro';
+import Time from '../Time.astro';
+import Parts from '../crate/Parts.astro';
+import License from '../crate/License.astro';
+import { hasEmail, maskAttr, toParts } from '../../../scripts/lib/diff-view.mts';
+import ReleaseDiff from '../crate/ReleaseDiff.astro';
+import CiMatrix from '../crate/CiMatrix.astro';
+import { chipHref } from '../../lib/tags';
+import { Button } from '../../lib/components/ui/button/index.ts';
+import { crateHref as demoCrateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../theme/DemoMark.astro';
+import type { ReleaseData } from '../../lib/theme-data';
+
+interface Props { data: ReleaseData }
+const { data } = Astro.props;
+const rel = data.release;
+const r = data.base;
+
+const LINK = 'link';
+// the same facts vocabulary as the crate page (components/crate/FactsCard.astro; UX audit R3)
+const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+const pages = data.tagPages;
+const known = data.known;
+// Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked; off, the same href as ever.
+const crateHref = (n: string) => demoCrateHref(r, n);
+const releaseHref = (v: string) => `${r}crates/${encodeURIComponent(rel.crate)}/${v}.html`;
+// Manifest strings: text through <Parts text> (shared detector, addresses -> click-to-reveal), attributes masked (Base.astro
+// masks <title>/<meta>), and a URL holding an address is not linked (its text is shown through Parts instead).
+const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
+const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
+const date = data.date;
+const origin = rel.origin;
+const isLatest = data.isLatest;
+---
+<article class="grid gap-10 break-words lg:grid-cols-[minmax(0,1fr)_18rem]" data-variant="release" data-cache-key={rel.cacheKey}>
+  <div class="min-w-0">
+    {!isLatest && (
+      <div role="note" aria-label="Not the latest version" class="mb-6 rounded-md border-2 border-foreground bg-card px-4 py-3" data-latest-banner>
+        <p><strong>Not the latest version.</strong> This page describes {rel.crate} {rel.version}. The latest version is <a class={LINK} href={releaseHref(rel.latest)} data-latest-link>{rel.crate} {rel.latest}</a>.</p>
+      </div>
+    )}
+    <header class="mb-6">
+      <Breadcrumb items={[{ label: "Crates", href: `${r}crates.html` }, { label: rel.crate, href: crateHref(rel.crate) }, { label: rel.version }]} />
+      <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl heading-weight heading-tracking">
+        <span class="min-w-0 [overflow-wrap:anywhere]">{rel.crate}</span>
+        <span class="font-mono text-lg font-semibold text-foreground">{rel.version}</span>
+        {rel.prerelease && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-prerelease>pre-release</span>}
+        {!rel.available && <span class="rounded border border-border px-2 py-0.5 text-sm font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
+      </h1>
+      {rel.description && <p class="mt-2 text-lg" data-user-content><Parts parts={toParts(rel.description)} /></p>}
+      <p class="mt-2 text-sm text-muted-foreground" data-release-date>Added to the index: {date.iso ? <Time iso={date.iso} text={date.text} relative={date.kind === 'date'} /> : <span>{date.text}</span>}</p>
+    </header>
+
+    <nav aria-label="Release navigation" class="mb-8 flex flex-wrap gap-x-6 gap-y-2 text-sm [overflow-wrap:anywhere] *:min-w-0">
+      {rel.prev ? <a class={LINK} rel="prev" href={releaseHref(rel.prev)}>← Previous release <span class="font-mono">{rel.prev}</span></a> : <span class="text-muted-foreground">First release of {rel.crate}</span>}
+      {rel.next ? <a class={LINK} rel="next" href={releaseHref(rel.next)}>Next release <span class="font-mono">{rel.next}</span> →</a> : <span class="text-muted-foreground" data-no-next>No newer release when this site was built</span>}
+      <a class={LINK} href={crateHref(rel.crate)}>All releases and the latest version of {rel.crate}</a>
+    </nav>
+
+    <section aria-labelledby="get" class="mb-8">
+      <h2 id="get" class="mb-2 text-lg subheading-weight">Get this release</h2>
+      <div data-install class="flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3">
+        <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">alr get {rel.crate}={rel.version}</code>
+        <Button type="button" hidden variant="outline" size="sm" data-copy={`alr get ${rel.crate}=${rel.version}`}>Copy<span class="sr-only"> “alr get {rel.crate}={rel.version}”</span></Button>
+        <!-- inside [data-install]: assets/site.js looks the status region up from the button's [data-install] ancestor (UX review R4) -->
+        <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+      </div>
+    </section>
+
+    {origin && (
+      <section aria-labelledby="source" class="mb-8">
+        <h2 id="source" class="mb-2 text-lg subheading-weight">Source (pinned)</h2>
+        <p>
+          {origin.kind === 'git' && origin.commit
+            ? <>Git commit <code class="font-mono"><Parts text={origin.commit.slice(0, 12)} /></code></>
+            : origin.kind === 'archive' ? <>Archive{origin.hashes.length > 0 && <> with hash <code class="break-all font-mono text-xs"><Parts text={origin.hashes[0]} /></code></>}</>
+            : origin.kind === 'platform-specific' ? <>Per-platform origins (see the crate JSON)</>
+            : <>Unpinned origin</>}
+          {origin.source_href && <> · {linkable(origin.source_href)
+            ? <ExternalLink ugc class={LINK} data-user-link href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></ExternalLink>
+            : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
+        </p>
+      </section>
+    )}
+
+    <section aria-labelledby="deps" class="mb-8">
+      <h2 id="deps" class="mb-2 text-lg subheading-weight">Dependencies <span class="font-normal text-muted-foreground">({rel.dependencies.length})</span></h2>
+      {rel.dependencies.length === 0 ? <p class="text-muted-foreground">No dependencies.</p> : (
+        <ul class="grid gap-1 sm:grid-cols-2">
+          {rel.dependencies.map((d: any) => (
+            <li class="font-mono text-sm">
+              {known.has(d.name) ? <a class={LINK} href={crateHref(d.name)}>{d.name}{offDemo(d.name) && <DemoMark />}</a> : <span><Parts text={d.name} /></span>}
+              {d.constraint.length > 0 && <span class="text-muted-foreground break-words"> <Parts parts={d.constraint} /></span>}
+              {condText(d.condition) && <span class="font-sans text-xs text-muted-foreground"> (when <Parts text={condText(d.condition)} />)</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <CiMatrix crate={rel.crate} version={rel.version} cells={data.ci.cells} snapshotAt={data.ci.snapshotAt} jsonHref={data.ci.crateHasCi ? `${r}api/v1/ci/${encodeURIComponent(rel.crate)}.json` : `${r}api/v1/ci.json`} />
+
+    <ReleaseDiff diff={rel.diff} prev={rel.prev} />
+  </div>
+
+  <aside aria-label="Release facts" class="min-w-0">
+    <div class="rounded-lg border border-border bg-card p-4">
+    <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider">Release facts</h2>
+    <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
+      {rel.licenses_list.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={rel.licenses_list} /></dd></div>}
+      {rel.executables.length > 0 && <div><dt class={DT}>Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
+      {rel.project_files.length > 0 && <div><dt class={DT}>Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
+      {rel.website && <div><dt class={DT}>Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
+        ? <ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link href={rel.website_href}>{bare(rel.website)}</ExternalLink>
+        : <span class="[overflow-wrap:anywhere]"><Parts text={rel.website} /></span>}</dd></div>}
+      {rel.maintainers_logins.length > 0 && (
+        <div><dt class={DT}>Maintainers</dt>
+          <dd><ul class="flex flex-wrap gap-2">{rel.maintainers_logins.map((l: string) => (
+            <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
+              : <a class="tag-chip pill pill-link bg-code" href={`${r}crates.html?q=${encodeURIComponent('@' + l)}`}>@{l}</a>}</li>
+          ))}</ul></dd></div>
+      )}
+      {rel.maintainers.length > 0 && (
+        <div><dt class={DT}>Contact</dt>
+          <dd><ul class="grid gap-1">{rel.maintainers.map((m: any) => (
+            <li>
+              {m.name && <span><Parts text={m.name} /> </span>}
+              {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
+                class="min-h-6 rounded border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+            </li>
+          ))}</ul></dd></div>
+      )}
+      {rel.authors.length > 0 && (
+        <div><dt class={DT}>Authors</dt>
+          <dd><ul class="grid gap-1">{rel.authors.map((a: any) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
+      )}
+      {rel.tags.length > 0 && (
+        <div><dt class={DT}>Tags</dt>
+          <dd><ul class="flex flex-wrap gap-2">{rel.tags.map((t: string) => (
+            <li>{hasEmail(t) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`#${t}`} /></span>
+              : <a class="tag-chip pill pill-link bg-code" href={chipHref(r, t, pages)}>#{t}</a>}</li>
+          ))}</ul></dd></div>
+      )}
+      {rel.other_keys.length > 0 && <div><dt class={DT}>Other manifest keys</dt><dd class="font-mono"><Parts text={rel.other_keys.join(', ')} /></dd></div>}
+      <div><dt class={DT}>Data</dt>
+        <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(rel.crate)}.json`}>crate JSON</a>{' · '}<a class={LINK} href={`${r}api/v1/releases.json`}>all releases</a>{' · '}<a class={LINK} href={`${r}feeds/releases.xml`}>feed</a></dd></div>
+    </dl>
+    </div>
+  </aside>
+</article>

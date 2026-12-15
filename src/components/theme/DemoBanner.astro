@@ -1,7 +1,8 @@
 ---
 // CDC G15: the permanent banner of every page of a theme vote sub-site (ALIRE_DEMO=1). Text, not an icon; never rendered otherwise.
-import { CURRENT_SITE } from '../../lib/demo';
+import { CURRENT_SITE, DEMO_NAMES } from '../../lib/demo';
+// The count is the demo set's own length (data/demo-crates.toml, B5-7 adds the shared capture crate): the sentence never goes stale.
 ---
 <div class="demo-banner" role="note" aria-label="Theme preview" data-req="G15">
-  <p>Theme preview: only 24 sample crates are rendered in this theme. The full list is real; other crates open on the <a class="link" href={CURRENT_SITE}>current Alire site</a>. This is intentional.</p>
+  <p>Theme preview: only {DEMO_NAMES.length} sample crates are rendered in this theme. The full list is real; other crates open on the <a class="link" href={CURRENT_SITE}>current Alire site</a>. This is intentional.</p>
 </div>

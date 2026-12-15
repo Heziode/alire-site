@@ -19,8 +19,8 @@ const crateHref = (n: string) => demoCrateHref(r, n);
   ) : (
     <ul class="grid gap-2" data-testid="home-recent">
       {recent.map((c) => (
-        <li class="flex items-baseline justify-between gap-2">
-          <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(c.name)}>{c.name}{offDemo(c.name) && <DemoMark />} <span class="text-muted-foreground">{c.version}</span></a>
+        <li class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <a class="min-w-0 font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(c.name)}>{c.name.split(/(?<=_)/).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}{offDemo(c.name) && <DemoMark />} <span class="text-muted-foreground">{c.version}</span></a>
           <Time class="text-sm text-muted-foreground" iso={c.date} text={c.date} />
         </li>
       ))}

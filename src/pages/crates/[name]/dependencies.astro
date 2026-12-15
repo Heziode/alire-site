@@ -2,16 +2,27 @@
 // Crate page, Dependencies tab (D-UX1): /crates/<name>/dependencies.html. The dependencies of the latest release, with each live
 // dependency's description and latest version (in the cacheKey: src/lib/crate-view.ts subTabPaths). The list is DependencyList.astro,
 // shared with the README page when the theme inlines it (then this page does not exist). Registry section (no card). ZERO framework JS.
+// Data: CrateData of tab 'dependencies' (src/lib/theme-data.ts). The page is the theme's pages/CrateDependencies.astro when the theme has one.
+import Base from '../../../layouts/Base.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
 import DependencyList from '../../../components/crate/DependencyList.astro';
 import { rootPrefix } from '../../../lib/paths';
 import { subTabPaths } from '../../../lib/crate-view';
+import { crateData } from '../../../lib/theme-data';
+import { themePage, shellComponent } from '../../../lib/theme-pages';
 
 export function getStaticPaths() { return subTabPaths('dependencies'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
+const data = await crateData({ crate: c, tab: 'dependencies', base: r });
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('CrateDependencies');
 ---
-<CrateLayout crate={c} tab="dependencies">
-  <DependencyList crate={c} r={r} />
-</CrateLayout>
+<Envelope title={data.title} description={data.description} wide>
+  {Page ? <Page data={data} /> : (
+    <CrateLayout data={data}>
+      <DependencyList crate={c} r={r} />
+    </CrateLayout>
+  )}
+</Envelope>

@@ -1,60 +1,17 @@
 ---
+// Home page (/). The data is built once here (src/lib/theme-data.ts, HomeData); the page is the theme's pages/Home.astro when the theme has
+// one (src/lib/theme-pages.ts), else the socle's components/pages/HomePage.astro. The envelope is the theme's Shell when it has one, else
+// the socle's layouts/Base.astro (the home page: wide, no header search, CDC G5).
 import Base from '../layouts/Base.astro';
-import CrateSearch from '../components/search/CrateSearch.svelte';
-import HomeSections from '../components/home/HomeSections.astro';
-import HomeAside from '../components/home/HomeAside.astro';
-import home from '../generated/home.json';
-import type { HomeFacts } from '../../scripts/lib/home.mts';
+import HomePage from '../components/pages/HomePage.astro';
 import { rootPrefix } from '../lib/paths';
-import releases from '../generated/releases.json';
-import stats from '../generated/stats.json';
-import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../lib/demo';
-import { theme, heroComponent, slotComponent } from '../lib/theme';
-import { splitReleases } from '../lib/home-updates';
-import freshnessJson from '../generated/freshness.json';
-import ciMeta from '../generated/ci-meta.json';
-import type { Freshness } from '../lib/home-freshness';
+import { homeData } from '../lib/theme-data';
+import { themePage, shellComponent } from '../lib/theme-pages';
 
-// B3-3: the data's freshness for the split hero's figures panel (components/home/HomeAside.astro): build time, index sync, CI copy.
-const freshness: Freshness = {
-  builtAt: freshnessJson.built_at,
-  indexSyncedAt: freshnessJson.index_synced_at ?? null,
-  ciSnapshotAt: ciMeta.snapshot_at ?? null,
-  ciSource: ciMeta.source as Freshness['ciSource'],
-};
-
-// Every figure below comes from src/generated/home.json (scripts/lib/home.mts): computed at build time from ONE index
-// commit, which the page prints. No figure is written by hand and none is undated (components/home/HomeStats.astro).
-const r = rootPrefix(Astro.url.pathname);
-// demo mode only (src/lib/demo.ts): suggestions outside the demo set open on the current site
-const demo = DEMO ? { demo: { names: DEMO_NAMES, site: CURRENT_SITE } } : {};
-// CDC A8 / A15 (optional per theme, docs/themes.md): when the theme takes latestUpdates, A8 lists the new crates and A15 the updates.
-const latestUpdates = theme.optional.latestUpdates;
-const { newCrates, updates } = splitReleases(releases);
-// CDC A16 (optional per theme): a light hero from the theme's zones/Hero.astro, or nothing.
-const Hero = heroComponent();
-// B2-2 (layout.home.hero): 'split' = title, text and search on the left, the figures panel on the right. The panel is the socle's
-// HomeAside unless the theme has zones/HomeAside.astro.
-const split = theme.layout.home.hero === 'split';
-// B3-5 (layout.home.title): 'tagline' = the socle's English tagline as h1; 'wordmark' = "alire" (the site as it was).
-const tagline = theme.layout.home.title === 'tagline';
-const Aside = slotComponent('HomeAside') ?? HomeAside;
+const data = homeData(rootPrefix(Astro.url.pathname));
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('Home') ?? HomePage;
 ---
-<Base title="Alire — the Ada & SPARK package registry" description="Browse Ada and SPARK crates in the Alire index." wide showHeaderSearch={false}>
-  {Hero && <div class="mt-6"><Hero /></div>}
-  <section aria-labelledby="hero-title" class={split ? 'grid items-center gap-8 py-8 text-left sm:py-14 md:grid-cols-2' : 'py-8 text-center sm:py-14'}>
-    <div class={split ? 'min-w-0' : 'contents'}>
-      {tagline
-        ? <h1 id="hero-title" class="text-4xl heading-weight heading-tracking text-foreground sm:text-5xl">The registry of Ada and SPARK crates</h1>
-        : <h1 id="hero-title" class="text-7xl heading-weight heading-tracking text-foreground sm:text-8xl">alire<span class="sr-only">, the Ada and SPARK package registry</span></h1>}
-      <p class={split ? 'mt-8 text-xl' : 'mx-auto mt-8 max-w-2xl text-xl'}>The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
-      <CrateSearch client:load compact indexUrl={`${r}api/v1/search-minisearch.json`} base={r} action={`${r}crates.html`} {...demo} />
-      <pre class={split ? 'mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm' : 'mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm'}><code class="prompt">alr init --bin my_project</code></pre>
-    </div>
-    {split && <div class="min-w-0"><Aside home={home as HomeFacts} freshness={freshness} /></div>}
-  </section>
-
-  <HomeSections home={home as HomeFacts} sections={theme.layout.home.sections} columns={theme.layout.home.columns}
-    newCrates={latestUpdates ? newCrates : undefined} latestUpdates={latestUpdates} updates={updates} releases={releases} stats={stats} base={r}
-    latestUpdatesGrid={theme.layout.home.latestUpdates === 'grid'} blockStyle={theme.layout.home.blockStyle} />
-</Base>
+<Envelope title="Alire — the Ada & SPARK package registry" description="Browse Ada and SPARK crates in the Alire index." wide showHeaderSearch={false}>
+  <Page data={data} />
+</Envelope>

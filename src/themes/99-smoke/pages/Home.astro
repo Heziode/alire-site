@@ -1,0 +1,46 @@
+---
+// Smoke theme, home page template (lot B5-5): a proof that the layout of a page is free. Another order than the socle's: the title and the
+// search first, then the figures as links, the as-of line and the tags, and the recent releases last. The data is the socle's HomeData
+// (src/lib/theme-data.ts), unchanged. The mandatory elements of CDC §2 are kept (contract: tests/e2e/theme-contract.spec.ts): A1 h1, A2 search,
+// A4 figures, A5 as-of line, A6 tags. The envelope (head, header, footer, skip link, theme switch) is the socle's, from the route.
+import CrateSearch from '../../../components/search/CrateSearch.svelte';
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+const r = data.base;
+const f = data.figures;
+const demo = data.demo ? { demo: data.demo } : {};
+// Figures as links to the search (CDC A4: each figure is a link).
+const tiles = [
+  { label: 'crates', figure: f.crates, href: `${r}crates.html` },
+  { label: 'releases', figure: f.releases, href: `${r}crates.html` },
+  { label: '% SPARK', figure: `${f.spark_pct} %`, href: `${r}crates.html?q=${encodeURIComponent('#spark')}` },
+  { label: 'Embedded', figure: f.embedded, href: `${r}crates.html?q=${encodeURIComponent('is:embedded')}` },
+  { label: 'SPARK + Embedded', figure: f.spark_embedded, href: `${r}crates.html?q=${encodeURIComponent('#spark #embedded')}` },
+];
+---
+<section aria-labelledby="hero-title" class="py-10">
+  <h1 id="hero-title" class="text-4xl font-semibold" data-req="A1">The registry of Ada and SPARK crates</h1>
+  <p class="mt-3 text-lg">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>.</p>
+  <div class="mt-6 contents" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
+</section>
+
+<section aria-label="Index figures" class="mb-10">
+  <ul class="grid grid-cols-2 gap-3 sm:grid-cols-5" data-req="A4">
+    {tiles.map((t) => (
+      <li class="rounded-md border border-border p-3"><a class="link" href={t.href}><span class="block text-2xl font-bold">{t.figure}</span><span class="text-sm">{t.label}</span></a></li>
+    ))}
+  </ul>
+  <p class="mt-3 text-sm text-muted-foreground" data-req="A5">As of {f.as_of} (index commit <code>{f.index_commit.slice(0, 7)}</code>). SPARK is declared by the maintainers, not proved.</p>
+  <p class="mt-2 text-sm"><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>
+</section>
+
+<section aria-labelledby="recent-h" class="mb-10">
+  <h2 id="recent-h" class="mb-3 text-lg font-semibold">Recent releases</h2>
+  <ul class="grid gap-1 text-sm">
+    {data.releases.slice(0, 5).map((rel: any) => (
+      <li><a class="link" href={`${r}crates/${encodeURIComponent(rel.crate)}/${rel.version}.html`}>{rel.crate} {rel.version}</a></li>
+    ))}
+  </ul>
+</section>

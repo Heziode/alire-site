@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { specsIgnoredFor } from './tests/e2e/theme-scope.ts';
 
 export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
 export const ROOT = 'http://127.0.0.1:4322/';
@@ -16,6 +18,13 @@ const serve = (port: number, prefix: string) => `node tests/support/serve.mjs ${
 
 const escapeSpec = /zz-escapes\.spec\.ts$/;
 
+// Lot B5-6 (tests/e2e/theme-scope.ts): the page templates the active theme provides (src/themes/<ALIRE_THEME>/pages/). A spec bound to one
+// of those pages tests the socle's DOM there, so it does not run for that theme. Under 00-base the directory does not exist: nothing ignored.
+const THEME = process.env.ALIRE_THEME || '00-base';
+const themePagesDir = `src/themes/${THEME}/pages`;
+const replacedPages = existsSync(themePagesDir) ? readdirSync(themePagesDir).filter((f) => f.endsWith('.astro')).map((f) => f.slice(0, -'.astro'.length)) : [];
+const scopeIgnored = specsIgnoredFor(replacedPages).map((file) => new RegExp(`/${file.replace(/\./g, '\\.')}$`));
+
 export default defineConfig({
   testDir: 'tests/e2e',
   snapshotPathTemplate: '{testDir}/__snapshots__/{testFilePath}/{arg}{ext}',
@@ -24,7 +33,7 @@ export default defineConfig({
   projects: [
     {
       name: 'site',
-      testIgnore: escapeSpec,
+      testIgnore: [escapeSpec, ...scopeIgnored],
       use: { ...devices['Desktop Chrome'], colorScheme: 'light', reducedMotion: 'no-preference', extraHTTPHeaders: { 'x-oracle-run': ORACLE_RUN } },
     },
     {

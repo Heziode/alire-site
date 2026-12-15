@@ -18,8 +18,8 @@ const crateHref = (n: string) => demoCrateHref(r, n);
     <h2 id="most-used-crates" class="mb-3 text-lg subheading-weight">Most used crates</h2>
     <ul class="grid gap-2">
       {home.most_used_crates.map((c) => (
-        <li class="flex items-baseline justify-between gap-2">
-          <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a>
+        <li class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <a class="min-w-0 font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(c.name)}>{c.name.split(/(?<=_)/).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}{offDemo(c.name) && <DemoMark />}</a>
           <span class="text-sm text-muted-foreground">{fmt(c.dependents)} direct dependents</span>
         </li>
       ))}

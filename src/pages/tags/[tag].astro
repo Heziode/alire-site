@@ -1,14 +1,15 @@
 ---
 // /tags/<tag>.html — static preset of the search `#<tag>` (D-J18): SEO title, the crate list rendered at build time
-// (ZERO JS: no island), the crate count and a link to the interactive search. One page per tag of the index.
+// (ZERO JS: no island), the crate count and a link to the interactive search. One page per tag of the index. The page is the theme's
+// pages/Tag.astro when the theme has one, else components/pages/TagPage.astro.
 import Base from '../../layouts/Base.astro';
-import Parts from '../../components/crate/Parts.astro';
+import TagPage from '../../components/pages/TagPage.astro';
 import crates from '../../generated/crates.json';
 import { rootPrefix } from '../../lib/paths';
-import { groupByTag, refineHref, warnSkipped } from '../../lib/tags';
+import { groupByTag, warnSkipped } from '../../lib/tags';
 import { pageKey } from '../../lib/page-key';
-import { crateHref, offDemo } from '../../lib/demo';
-import DemoMark from '../../components/theme/DemoMark.astro';
+import { tagData } from '../../lib/theme-data';
+import { themePage, shellComponent } from '../../lib/theme-pages';
 
 export function getStaticPaths() {
   const { tags, skipped } = groupByTag(crates as any[]);
@@ -19,20 +20,12 @@ export function getStaticPaths() {
 
 const { group } = Astro.props as { group: ReturnType<typeof groupByTag>['tags'][number] };
 const r = rootPrefix(Astro.url.pathname);
+const data = tagData(r, group);
 const n = group.crates.length;
 const count = `${n} ${n === 1 ? 'crate' : 'crates'}`;
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('Tag') ?? TagPage;
 ---
-<Base title={`Crates tagged #${group.slug} — Alire`} description={`${count} in the Alire index tagged #${group.slug}.`} wide>
-  <p class="mb-2 text-sm"><a class={link} href={`${r}tags.html`}>All tags</a></p>
-  <h1 class="mb-2 text-3xl heading-weight heading-tracking">Crates tagged <span class="font-mono">#{group.slug}</span></h1>
-  <p class="mb-6 text-muted-foreground" data-testid="tag-count">{count} · <a class={link} href={refineHref(r, group.slug)}>Refine this search</a></p>
-  <ul class="divide-border divide-y" data-testid="tag-crates">
-    {group.crates.map((c) => (
-      <li class="py-2">
-        <a class="font-semibold underline dark:text-primary" href={crateHref(r, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a>
-        {c.description && <span class="text-muted-foreground"> — <span data-user-content><Parts text={c.description} /></span></span>}
-      </li>
-    ))}
-  </ul>
-</Base>
+<Envelope title={`Crates tagged #${group.slug} — Alire`} description={`${count} in the Alire index tagged #${group.slug}.`} wide>
+  <Page data={data} />
+</Envelope>

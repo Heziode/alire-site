@@ -41,7 +41,7 @@ const badges = badgeImages(process.env.SITE_URL, c.name);
 const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
 ---
-<section aria-labelledby="facts" data-facts>
+<section aria-labelledby="facts" data-facts data-req="C6">
   <Card class={top ? 'gap-3 border-0 bg-transparent p-0 shadow-none ring-0' : 'gap-3'}>
     <CardHeader><CardTitle><h2 id="facts" class="text-sm font-semibold uppercase tracking-wider">Crate facts</h2></CardTitle></CardHeader>
     <CardContent>

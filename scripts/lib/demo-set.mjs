@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'smol-toml';
 
 export const DEMO_SET_FILE = 'data/demo-crates.toml';
-export const DEMO_SIZE = 24;
+// 25 since lot B5-7 (the shared capture crate `tzif` joined the set; the other 24 cases are unchanged).
+export const DEMO_SIZE = 25;
 // The current site (not the demo's own URL: SITE_URL keeps its meaning). Default: the project's GitHub Pages site (RUNBOOK 7b).
 export const DEFAULT_CURRENT_SITE_URL = 'https://heziode.github.io/alire-site/';
 

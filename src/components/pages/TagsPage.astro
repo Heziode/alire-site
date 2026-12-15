@@ -1,0 +1,14 @@
+---
+// Socle template of /tags.html: every tag with its crate count (popular chips, an A–Z strip, per-letter sections; src/lib/tags.ts browseTags).
+// Used when the theme has no pages/Tags.astro (theme-pages.ts). Data: TagsData (src/lib/theme-data.ts). The envelope is the route's.
+import TagList from '../tags/TagList.astro';
+import type { TagsData } from '../../lib/theme-data';
+
+interface Props { data: TagsData }
+const { data } = Astro.props;
+const r = data.base;
+---
+<h1 class="mb-2 text-3xl heading-weight heading-tracking">Tags</h1>
+<p class="mb-4 text-muted-foreground">Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}crates.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
+<TagList items={data.items} />
+<script is:inline src={`${r}assets/tags-filter.js`} defer></script>

@@ -1,14 +1,15 @@
 ---
+// The 404 page. The page is the theme's pages/NotFound.astro when the theme has one, else components/pages/NotFoundPage.astro.
 import Base from '../layouts/Base.astro';
-import Monogram from '../components/Monogram.astro';
+import NotFoundPage from '../components/pages/NotFoundPage.astro';
 import { rootPrefix } from '../lib/paths';
-const r = rootPrefix(Astro.url.pathname);
+import { notFoundData } from '../lib/theme-data';
+import { themePage, shellComponent } from '../lib/theme-pages';
+
+const data = notFoundData(rootPrefix(Astro.url.pathname));
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('NotFound') ?? NotFoundPage;
 ---
-<Base title="Page not found — Alire">
-  <div class="py-12 text-center">
-    <Monogram class="mx-auto h-16 w-auto text-foreground" />
-    <h1 class="mt-8 text-3xl heading-weight">Page not found</h1>
-    <pre class="mx-auto mt-6 inline-block rounded-md border border-border bg-code px-4 py-2 text-left text-sm"><code class="prompt">alr search --crates</code></pre>
-    <p class="mt-6">Try the <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={`${r}crates.html`}>crate list</a> or go back to the <a class="underline hover:underline hover:decoration-primary hover:decoration-2" href={r}>home page</a>.</p>
-  </div>
-</Base>
+<Envelope title="Page not found — Alire">
+  <Page data={data} />
+</Envelope>

@@ -1,19 +1,17 @@
 ---
-// /tags.html — every tag with its crate count: popular chips, an A–Z strip, per-letter sections (src/lib/tags.ts browseTags); each links to its static page /tags/<tag>.html (D-J18).
-// A tag with no page (not URL-safe, see src/lib/tags.ts) falls back to the search deep link, never to a broken URL.
+// /tags.html — every tag with its crate count: the page is the theme's pages/Tags.astro when the theme has one, else
+// components/pages/TagsPage.astro (popular chips, an A–Z strip, per-letter sections). Each tag links to its static page /tags/<tag>.html
+// (D-J18). A tag with no page (not URL-safe, see src/lib/tags.ts) falls back to the search deep link, never to a broken URL.
 import Base from '../layouts/Base.astro';
-import TagList from '../components/tags/TagList.astro';
-import crates from '../generated/crates.json';
+import TagsPage from '../components/pages/TagsPage.astro';
 import { rootPrefix } from '../lib/paths';
-import { listItems } from '../lib/tags';
-import { hasEmail } from '../../scripts/lib/diff-view.mts';
+import { tagsData } from '../lib/theme-data';
+import { themePage, shellComponent } from '../lib/theme-pages';
 
-const r = rootPrefix(Astro.url.pathname);
-const items = listItems(crates as any[], r, hasEmail);
+const data = tagsData(rootPrefix(Astro.url.pathname));
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('Tags') ?? TagsPage;
 ---
-<Base title="Tags — Alire" description={`All ${items.length} tags used by crates in the Alire index.`} wide>
-  <h1 class="mb-2 text-3xl heading-weight heading-tracking">Tags</h1>
-  <p class="mb-4 text-muted-foreground">Each tag page lists its crates. To combine several, use the <a class="underline" href={`${r}crates.html`}>search</a>: <code class="font-mono">#spark #embedded</code> lists crates carrying both.</p>
-  <TagList items={items} />
-  <script is:inline src={`${r}assets/tags-filter.js`} defer></script>
-</Base>
+<Envelope title="Tags — Alire" description={`All ${data.items.length} tags used by crates in the Alire index.`} wide>
+  <Page data={data} />
+</Envelope>

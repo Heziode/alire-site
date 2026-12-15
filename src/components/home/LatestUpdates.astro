@@ -17,8 +17,8 @@ const { updates, asOf, base } = Astro.props;
   ) : (
     <ul class="grid gap-2 sm:grid-cols-2">
       {updates.map((u) => (
-        <li class="flex items-baseline justify-between gap-2">
-          <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={releaseHref(base, u.name, u.version)}>{u.name} {u.version}{offDemo(u.name) && <DemoMark />}</a>
+        <li class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <a class="min-w-0 font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={releaseHref(base, u.name, u.version)}>{u.name.split(/(?<=_)/).map((p, i) => <>{i > 0 && <wbr />}{p}</>)} {u.version}{offDemo(u.name) && <DemoMark />}</a>
           <Time class="text-sm text-muted-foreground" iso={u.date} text={u.date} />
         </li>
       ))}

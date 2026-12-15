@@ -293,3 +293,121 @@ raw check: the HTML of `/crates.html` stays under 450 000 bytes. Under any other
 `crates.html` gzip (node:zlib, default level) is at most 160 KiB. A theme's own markup counts against that budget: `search.cardMeta:
 ['dependents']` adds one cell per row, and the 99-smoke fixture's zones add their own markup. A theme that goes over the budget is a
 decision for its owner, not a reason to change the test.
+
+## Pages de thème (lot B5)
+
+The socle keeps the data and the routes; a theme owns its pages and components. Owner decision of 2026-12-15: the socle is **data only**.
+It keeps the data pipeline (index, versions, dependencies, dependents, counters, the sanitised README, the computed install commands),
+the data frozen identically for every theme, the routes and `getStaticPaths`, the full build, the headers and the CSP. A theme may copy
+a socle component into its folder; it is never forced to use one. Each theme is a complete site (every crate); `ALIRE_DEMO=1` is only the
+dev loop and the captures.
+
+### Page templates
+
+A theme provides a template for a page by adding `src/themes/<id>/pages/<Name>.astro`. The route asks `themePage(name)`
+(`src/lib/theme-pages.ts`) at build time: the file is rendered with the page's typed data; without the file, the socle's own template is
+rendered, with the same data and the same markup as before lot B5 (`00-base` is proven identical, see "Expected differences" below).
+Any other file name in `pages/` stops the build (a typo would otherwise be ignored).
+
+| Name | Page | Socle template (`src/components/pages/`) | Data type |
+| --- | --- | --- | --- |
+| `Shell` | envelope of every page of the build (head, header, footer, skip link; same props as `layouts/Base.astro`) | `layouts/Base.astro` | the props only |
+| `Home` | `/` | `HomePage.astro` | `HomeData` |
+| `Crate` | `/crates/<name>.html` (README tab) | `CrateReadmePage.astro` | `CrateData`, tab `readme` |
+| `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds` | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
+| `Release` | `/crates/<name>/<version>.html` | `ReleasePage.astro` | `ReleaseData` |
+| `CratesIndex` | `/crates.html` (list and search) | `CratesIndexPage.astro` | `CratesIndexData` |
+| `Tags`, `Tag` | `/tags.html`, `/tags/<tag>.html` | `TagsPage.astro`, `TagPage.astro` | `TagsData`, `TagData` |
+| `NotFound` | `404.html` | `NotFoundPage.astro` | `NotFoundData` |
+
+The order of the crate page is suggested, not imposed: the title (the crate name, with its description) comes first, then the theme places
+the version, tags, facts and install block where it wants (before the README, in a left or right column). A tombstone (removed crate) keeps
+the socle's page. The socle pages that are not in the table (status, docs, install, publish) stay the socle's.
+
+### Data API (`src/lib/theme-data.ts`)
+
+The routes build each object once; the socle template and a theme template receive the same object. Every field is read by the socle
+template (a field nobody reads is a bug). Values are plain: text, links, lists, counts, the sanitised HTML.
+
+- `HomeData`: `base` (root prefix), `figures` (the `home.json` figures: `crates`, `releases`, `spark`, `spark_pct`, `embedded`,
+  `spark_embedded`, `as_of`, `index_commit`, facets), `freshness` (`builtAt`, `indexSyncedAt`, `ciSnapshotAt`, `ciSource`), `releases`,
+  `stats`, `newCrates` and `updates` (CDC A8 and A15, `splitReleases`), `latestUpdates` (`optional.latestUpdates`), `layout` (the manifest's
+  `layout.home`), `demo` (undefined outside demo mode: `names`, `site`), `search` (`indexUrl`, `action`).
+- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds`), `crate` (the crate record of `crates.json`:
+  `name`, `description`, `version`, `versions`, `dependencies`, `licenses`, `executables`, `system_packages`, `toolchain`, …), `variant`
+  (`source` · `system` · `toolchain`), `typeLabel` (library, executable, system package, toolchain), `latest` (the latest release record),
+  `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`),
+  `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed), `inline` (`versions`, `dependencies`,
+  `dependents`: the lists shown on the README page), `layout` (`facts`, `install`), `tagPages` (tags that have a page), `title`,
+  `description`, `crumbs`, `readme` (README tab only: `view` (`readme` · `long` · `none`), `entry`, `longHtml`, `rawHref`, `readmeHref`,
+  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `demo`.
+- `ReleaseData`: `base`, `release` (the release record of `releases.json`: `crate`, `version`, `latest`, `prev`, `next`, `available`,
+  `prerelease`, `description`, `website`, `origin`, `dependencies`, `licenses_list`, `maintainers`, `authors`, `tags`, `diff`, …), `tagPages`,
+  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `title`,
+  `description`, `demo`.
+- `CratesIndexData`: `base` (`./`), `crates` (sorted by name), `cardMeta` (`search.cardMeta`), `dependents` (direct dependents per crate,
+  only with `cardMeta: ['dependents']`), `demo`.
+- `TagsData`: `base`, `items` (the tag list with counts and A–Z groups). `TagData`: `base`, `group` (`slug`, `crates` with name and
+  description). `NotFoundData`: `base`.
+
+### Reusable behaviour (importable, never imposed)
+
+From `$lib` or `src/components`: the search island (`components/search/CrateSearch.svelte`, the list and the suggestions), the theme
+switch and the header search (`layouts/Base.astro`), the copy of a command (`components/crate/InstallCard.astro`), the README sanitiser and
+its view rule (`lib/markdown.ts`, `lib/readme.ts`, `readmeView`: the long description wins over the README, do not change it), and the
+links of demo mode (`crateHref`, `offDemo`, `DemoMark` in `lib/demo.ts`). A theme that uses one of them keeps the rule of CDC §0; a theme
+that copies one owns the copy.
+
+### Contract (`tests/e2e/theme-contract.spec.ts`)
+
+It runs on every build, 00-base included, and never assumes the DOM of the socle. It checks, on the home page, a source crate (`tzif`), a
+system package (`curl`), a toolchain (`gnat_native`), the crate list and the 404 page:
+
+- the mandatory elements, by their `data-req` hook: global `G1` skip link, `G2` home link, `G3` menu, `G6` theme switch, `G7` status link
+  (in every page); home `A1` h1, `A2` search, `A4` figures, `A5` as-of line, `A6` tags link; crate `C2` h1 (the name alone), `C3`
+  install block (not on a system package), `C6` facts; list `R1` h1, `R2` search, `R3` query syntax, `R8` server-rendered list; the list of a
+  theme is checked by the same hooks;
+- on a crate page, the first title of `main` is the crate name;
+- axe-core: no serious or critical violation, in light and in dark;
+- the weight: HTML, stylesheets, scripts and fonts of the page, text gzipped, binaries as transferred, at most 160 KiB;
+- no horizontal overflow at 320 and 390 px;
+- no broken internal link (80 at most per page).
+
+A theme must keep the hooks on its own templates (`99-smoke` shows how). `ALIRE_THEME=98-contract-broken` is the negative fixture: its
+home has no search, so the contract must fail on `home: data-req "A2" missing`.
+
+### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
+
+A spec that tests the socle's DOM of a page the theme replaces does not run for that theme: `playwright.config.ts` ignores it. The table
+`SPEC_PAGES` lists, per spec, the pages it is bound to (a spec with no page runs everywhere). A spec bound to a replaced page is "socle
+seulement"; the others are "tous thèmes". It is one table, not a skip per test; `tests/unit/theme-scope.test.mts` checks that every spec
+has a row. Under `00-base` nothing is replaced: the whole suite runs.
+
+### Shared capture crate
+
+The demo set (`data/demo-crates.toml`, `shared = ["tzif"]`, 25 crates) includes `tzif` for every theme's captures and comparisons: it has
+no long description, so its README is what the crate page shows. The banner's count comes from the demo set. `DEMO_SIZE` in
+`scripts/lib/demo-set.mjs` is the size the set must have.
+
+### Starting from a round-4 mockup
+
+Read the round-4 HTML of the direction (`ux-analysis/identity-synthesis-2026-12-12/<NN-slug>/*.html`), then write the templates above in
+the theme's `pages/` folder, reusing the data fields and, if needed, the socle components. Keep the `data-req` hooks of the contract and
+the first `h1` of the crate page; check with `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build && npm run test:e2e -- tests/e2e/theme-contract.spec.ts`.
+
+### Expected differences of 00-base after lot B5
+
+Checked with `tools/dist-diff.mjs` against the `themes/base` build (`1092881`), after normalising the hashes:
+
+- `data-req` attributes on the mandatory elements (listed above): no visible change.
+- `<div class="contents">` wrappers around the search island of the home page and around the search island and the server-rendered list of
+  `/crates.html`: they keep the layout (`display: contents`), and carry the `data-req` hooks.
+- Tailwind's sources are the project's, minus the theme templates of the other themes (`astro.config.mjs` writes
+  `src/styles/theme-source.css`): the utilities that only another theme's templates use do not reach the bundle. So the 00-base CSS
+  loses the rules of the smoke theme's own pages and hero, and keeps every rule of the socle.
+- The layout fixes of the home rows (a wrapping row, a shrinkable name link and a break after each underscore of a crate name) are the
+  one intended visual change: they only show when a name is too long for its row (320 px); captures before and after are in the report.
+- The build clocks, as between any two builds (`api/v1/meta.json`, `api/v1/pending.json`, `status.html`).
+
+Nothing else: the crate pages, the release pages, the tag pages and the 404 page differ from the base build only by the `data-req`
+attributes and the CSS name.

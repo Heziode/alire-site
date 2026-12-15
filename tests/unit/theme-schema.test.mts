@@ -150,10 +150,10 @@ test('cache identity: 00-base without demo = the directory of before; any other 
   for (const d of dirs) assert.ok(!d.startsWith(`${plain}/`));
 });
 
-test('demo set: 24 distinct names; the current-site URL must be https with a trailing slash', () => {
+test('demo set: 25 distinct names (24 + the shared capture crate tzif, lot B5-7); the current-site URL must be https with a trailing slash', () => {
   const set = readDemoSet(join(import.meta.dirname, '../../data/demo-crates.toml'));
-  assert.equal(set.size, 24);
-  for (const n of ['hal', 'aunit', 'gnat_native', 'pkg_config', 'libsimpleio']) assert.ok(set.has(n), n);
+  assert.equal(set.size, 25);
+  for (const n of ['hal', 'aunit', 'gnat_native', 'pkg_config', 'libsimpleio', 'tzif']) assert.ok(set.has(n), n);
   assert.equal(currentSiteUrl({}), 'https://heziode.github.io/alire-site/');
   assert.equal(currentSiteUrl({ ALIRE_DEMO_CURRENT_URL: 'https://alire.ada.dev/' }), 'https://alire.ada.dev/');
   for (const bad of ['http://x/', 'https://x', 'https://x/?q=1/']) assert.throws(() => currentSiteUrl({ ALIRE_DEMO_CURRENT_URL: bad }), /https URL/, bad);

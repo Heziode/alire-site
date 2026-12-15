@@ -20,6 +20,35 @@ const releases: any[] = JSON.parse(readFileSync(new URL('../../src/generated/rel
 const byName = (n: string) => crates.find((c) => c.name === n)!;
 const latest = (n: string) => byName(n).versions[0];
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+
+// Review r2 (F1): the reference orders of the list, computed from the data (src/generated), never read from the page. They mirror the
+// search engine (src/lib/search/grammar.ts): names compared by code unit; "recently released" = latest release's added_on, newest first,
+// no date last, ties A-Z.
+const NAMES_AZ = crates.map((c) => c.name as string).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const NEWEST = crates
+  .map((c) => ({ n: c.name as string, u: (c.versions[0]?.added_on ?? '') as string }))
+  .sort((a, b) => (a.u === b.u ? (a.n < b.n ? -1 : 1) : a.u < b.u ? 1 : -1))
+  .map((x) => x.n);
+/** The most frequent tag of the index (lower case, like the search grammar), and the crates that have it: the facet R6 clicks. */
+const FACET_TAG = (() => {
+  const m = new Map<string, number>();
+  for (const c of crates) for (const t of new Set((c.tags as string[]).map((x) => x.toLowerCase()))) m.set(t, (m.get(t) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1])[0]![0];
+})();
+const WITH_FACET_TAG = new Set(crates.filter((c) => (c.tags as string[]).some((t) => t.toLowerCase() === FACET_TAG)).map((c) => c.name as string));
+
+/** Review r2 (F2): the maintainer address as the build encodes it (rot18(base64(utf8(reverse(address))))), decoded here, independently of
+ * public/assets/site.js, to compare the address a "Show email" button reveals with the data. */
+function decodeEmail(obf: string): string {
+  const rot18 = obf.replace(/[A-Za-z0-9]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 48 && code <= 57) return String.fromCharCode(48 + ((code - 48 + 5) % 10));
+    const base = code >= 97 ? 97 : 65;
+    return String.fromCharCode(base + ((code - base + 13) % 26));
+  });
+  return [...Buffer.from(rot18, 'base64').toString('utf8')].reverse().join('');
+}
 
 const GLOBAL = ['G1', 'G2', 'G3', 'G6', 'G7'];
 const WIDTHS = [320, 390];
@@ -49,6 +78,21 @@ async function transferred(page: Page, url: string): Promise<number> {
   }
   return total;
 }
+
+/** The crates the list SHOWS, in their visual order: every `data-name` row that is rendered (a box), whatever the theme does with the
+ * others (removed from the DOM, `hidden`, `display: none`). */
+const shownNames = (page: Page) =>
+  page.locator('[data-name]').evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute('data-name')!));
+
+/** The search box of the list page (a combobox or a searchbox named "Search crates"). */
+const listBox = (page: Page) => page.getByRole('combobox', { name: /search crates/i }).or(page.getByRole('searchbox', { name: /search crates/i })).first();
+
+/** The facet button of a tag in the region "Filters" (its name starts with the tag, `#` optional, then its count). */
+const tagFacet = (page: Page, tag: string) =>
+  page.getByRole('region', { name: 'Filters' }).getByRole('button', { name: new RegExp(`^#?${esc(tag)}\\b`, 'i') }).first();
+
+/** The q parameter of the current URL. */
+const urlQuery = (page: Page) => new URL(page.url()).searchParams.get('q') ?? '';
 
 /** The plain start of a long description (markdown marks removed), to find it on the page. */
 const snippet = (md: string) => md.replace(/[#*_`>\[\]()!-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
@@ -256,6 +300,27 @@ test.describe('crates list and search (CDC §3)', () => {
     expect(await filters.getByText(/\d+/).count()).toBeGreaterThan(0);
   });
 
+  test('R6 clicking a tag facet filters: pressed, the query holds the term, the list shows exactly the crates with the tag (JS)', async ({ page }) => {
+    // review r2 (F1): the facet is exercised, its effect compared with the data (FACET_TAG = the most frequent tag of the index)
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(SUB + 'crates.html');
+    const facet = tagFacet(page, FACET_TAG);
+    await expect(facet, `facet #${FACET_TAG} in region "Filters"`).toBeVisible();
+    await expect(facet, 'the facet shows the count of the data').toContainText(String(WITH_FACET_TAG.size));
+    expect((await shownNames(page)).length, 'before the click: the full list').toBe(crates.length);
+    await facet.click();
+    await expect(facet, 'the clicked facet is pressed').toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => urlQuery(page), { message: 'R6: the URL query holds the facet term' }).toMatch(new RegExp(`#${esc(FACET_TAG)}\\b`, 'i'));
+    await expect(listBox(page), 'R6: the search box holds the facet term').toHaveValue(new RegExp(`#${esc(FACET_TAG)}\\b`, 'i'));
+    await expect.poll(async () => (await shownNames(page)).length, { message: `R6: the list shows the ${WITH_FACET_TAG.size} crates tagged #${FACET_TAG}` }).toBe(WITH_FACET_TAG.size);
+    const notTagged = (await shownNames(page)).filter((n) => !WITH_FACET_TAG.has(n));
+    expect(notTagged, `R6: every crate shown has the tag #${FACET_TAG}`).toEqual([]);
+    // a second click removes the filter: the full list is back
+    await facet.click();
+    await expect(facet).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => (await shownNames(page)).length, { message: 'R6: the second click removes the filter' }).toBe(crates.length);
+  });
+
   test('R7 the sort control offers relevance, name in both orders and newest, and sorts by name', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
     const sort = page.getByRole('combobox', { name: 'Sort' });
@@ -267,6 +332,44 @@ test.describe('crates list and search (CDC §3)', () => {
     await sort.selectOption({ label: labels.find((l) => /^name/i.test(l) && !/desc|↓/i.test(l)) ?? labels[1]! });
     const first = await page.getByRole('row').nth(1).textContent();
     expect(first).toContain(crates.map((c) => c.name).sort()[0]!);
+  });
+
+  test('R7 each sort orders the list as the data says: name A-Z, name Z-A, recently released; relevance puts the exact name first (JS)', async ({ page }) => {
+    // review r2 (F1): the four sorts of the CDC are applied and the first results compared with orders computed from src/generated
+    const TOP = 8;
+    const DESC = /desc|z\s*[–-]\s*a|↓/i;
+    /** The label of the option the test needs: `ok` says which (name A-Z, name Z-A, newest, relevance). */
+    const labelOf = async (what: string, ok: (l: string) => boolean) => {
+      const labels = (await sort.locator('option').allTextContents()).map((l) => l.trim());
+      const l = labels.find(ok);
+      expect(l, `R7: a sort option "${what}" among ${labels.join(' | ')}`).toBeTruthy();
+      return l!;
+    };
+    const AZ = (l: string) => /name/i.test(l) && !DESC.test(l);
+    const ZA = (l: string) => /name/i.test(l) && DESC.test(l);
+    await page.goto(SUB + 'crates.html');
+    const sort = page.getByRole('combobox', { name: 'Sort' });
+    await expect(sort).toBeVisible();
+    const pick = async (label: string, expected: string[], what: string) => {
+      await sort.selectOption({ label });
+      await expect.poll(async () => (await shownNames(page)).slice(0, TOP), { message: `R7 ${what}: the first ${TOP} crates` }).toEqual(expected.slice(0, TOP));
+    };
+    // the list starts A-Z (no query): Z-A first, then newest, then back to A-Z, so each sort is a real change of order
+    await pick(await labelOf('name Z-A', ZA), [...NAMES_AZ].reverse(), 'name Z-A');
+    await pick(await labelOf('recently released', (l) => /new|recent/i.test(l)), NEWEST, 'recently released');
+    await pick(await labelOf('name A-Z', AZ), NAMES_AZ, 'name A-Z');
+    // relevance needs a text query: "hal" matches several crates, one of them sorts A-Z before "hal"; relevance puts "hal" first
+    const box = listBox(page);
+    await box.fill('hal');
+    await box.press('Enter');
+    await expect.poll(async () => (await shownNames(page)).length, { message: 'R7: the query "hal" narrows the list' }).toBeLessThan(crates.length);
+    const isAz = (xs: string[]) => xs.every((x, i) => i === 0 || xs[i - 1]! < x);
+    await expect.poll(async () => isAz(await shownNames(page)), { message: 'R7 name A-Z on "hal": the shown crates are in A-Z order' }).toBe(true);
+    const az = await shownNames(page);
+    expect(az[0], 'reference data: a crate matching "hal" sorts before "hal"').not.toBe('hal');
+    await sort.selectOption({ label: await labelOf('relevance', (l) => /relevance/i.test(l)) });
+    await expect.poll(async () => (await shownNames(page))[0], { message: 'R7 relevance on "hal": the crate named "hal" is first' }).toBe('hal');
+    expect([...(await shownNames(page))].sort(), 'R7: a sort changes the order, not the set').toEqual([...az].sort());
   });
 
   test('R8 without JavaScript the full list is in the page (one row per crate)', async ({ browser }) => {
@@ -289,6 +392,61 @@ test.describe('crates list and search (CDC §3)', () => {
     expect(await page.getByRole('columnheader').count()).toBeGreaterThanOrEqual(3);
     await cards.check({ force: true });
     await expect(cards).toBeChecked();
+  });
+
+  test('R9 switching cards <-> table changes what is shown and keeps the query, the active filter and the results (JS)', async ({ page }) => {
+    // review r2 (F1): the switch is exercised. Same DOM for both views (CDC R9): what must change is the rendering. The table view shows
+    // its column headers, the cards view does not; the rows are laid out differently. The query, the pressed facet, the URL and the
+    // list of results are the same before and after each switch.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(SUB + 'crates.html');
+    const box = listBox(page);
+    await box.fill('hal');
+    await box.press('Enter');
+    const facet = tagFacet(page, FACET_TAG);
+    await facet.click();
+    await expect(facet).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => urlQuery(page)).toMatch(new RegExp(`hal.*#${esc(FACET_TAG)}|#${esc(FACET_TAG)}.*hal`, 'i'));
+    await expect.poll(async () => (await shownNames(page)).every((n) => WITH_FACET_TAG.has(n))).toBe(true);
+    const state = async () => ({ url: page.url(), box: await box.inputValue(), pressed: await facet.getAttribute('aria-pressed'), shown: await shownNames(page) });
+    const before = await state();
+    expect(before.shown.length, 'the query and the facet leave some results').toBeGreaterThan(0);
+    /** What the view renders: are the column headers drawn (more than a 1 px box), and the boxes of the first row's cells. */
+    const rendering = () => page.evaluate(() => {
+      // drawn = more than 1 px in both directions once cut by every ancestor that clips (overflow, clip, clip-path: the sr-only pattern)
+      const drawn = (e: Element) => {
+        if (getComputedStyle(e).visibility === 'hidden') return false;
+        let { left, top, right, bottom } = e.getBoundingClientRect();
+        for (let a = e.parentElement; a; a = a.parentElement) {
+          const s = getComputedStyle(a);
+          if (s.overflow === 'visible' && s.clip === 'auto' && s.clipPath === 'none') continue;
+          const r = a.getBoundingClientRect();
+          left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);
+        }
+        return right - left > 1 && bottom - top > 1;
+      };
+      const heads = [...document.querySelectorAll('[role="columnheader"]')];
+      const row = [...document.querySelectorAll('[data-name]')].find((e) => e.getClientRects().length > 0);
+      const cells = row ? [...row.querySelectorAll('[role="cell"]')].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y - row.getBoundingClientRect().y), Math.round(r.width)]; }) : [];
+      return { headsDrawn: heads.length > 0 && heads.every(drawn), anyHeadDrawn: heads.some(drawn), cells: JSON.stringify(cells) };
+    });
+    const group = page.getByRole('group', { name: 'View' });
+    const cards = group.getByRole('radio', { name: 'Cards' });
+    const table = group.getByRole('radio', { name: 'Table' });
+    const startsWithTable = await table.isChecked();
+    const views = startsWithTable ? [cards, table] : [table, cards];
+    const seen: Record<string, Awaited<ReturnType<typeof rendering>>> = {};
+    seen[startsWithTable ? 'table' : 'cards'] = await rendering();
+    for (const v of views) {
+      await v.check({ force: true });
+      await expect(v).toBeChecked();
+      const name = v === table ? 'table' : 'cards';
+      seen[name] = await rendering();
+      expect(await state(), `R9: switching to ${name} keeps the URL, the query, the pressed facet and the results`).toEqual(before);
+    }
+    expect(seen.table!.headsDrawn, 'R9: the table view shows its column headers').toBe(true);
+    expect(seen.cards!.anyHeadDrawn, 'R9: the cards view does not show the column headers').toBe(false);
+    expect(seen.cards!.cells, 'R9: the rows are laid out differently in the two views').not.toBe(seen.table!.cells);
   });
 
   test('R10 a row shows the name link, the version link to its release page, the tag links and the maintainer links', async ({ page }) => {
@@ -406,10 +564,57 @@ test.describe('crate page, README tab (CDC §4)', () => {
     }
   });
 
+  test('C11 without JS no maintainer address is in the page and no "Show email" button is shown', async ({ browser }) => {
+    // review r2 (F2): the addresses of the data, decoded, must not be in the HTML (anti-harvesting), and the buttons are hidden
+    const rel = releases.find((r: any) => r.crate === 'gnat_native' && r.version === latest('gnat_native').version);
+    const addrs = (rel?.maintainers ?? []).filter((m: any) => m.email_obf).map((m: any) => decodeEmail(m.email_obf));
+    expect(addrs.length, 'reference data: gnat_native has maintainers with an address').toBeGreaterThan(0);
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    const res = await page.goto(SUB + `crates/gnat_native/${latest('gnat_native').version}.html`);
+    const html = (await res!.text()).toLowerCase();
+    for (const a of addrs) expect(html.includes(a.toLowerCase()), `C11: the address of a maintainer is in the HTML without JS`).toBe(false);
+    expect(html.match(EMAIL)?.[0] ?? null, 'C11: no e-mail address in clear in the HTML').toBeNull();
+    expect(await page.locator('a[href^="mailto:"]').count(), 'C11: no mailto link without JS').toBe(0);
+    await expect(page.getByRole('button', { name: /Show email/ }), 'C11: the buttons are hidden without JS').toHaveCount(0);
+    await ctx.close();
+  });
+
+  test('C11 each "Show email" button reveals the address of ITS maintainer as a mailto link (JS)', async ({ page }) => {
+    // review r2 (F2): every button is clicked, the address shown and the mailto are compared with the data of that maintainer
+    const rel = releases.find((r: any) => r.crate === 'gnat_native' && r.version === latest('gnat_native').version);
+    const people = (rel?.maintainers ?? []).filter((m: any) => m.email_obf && m.name) as { name: string; email_obf: string }[];
+    expect(people.length, 'reference data: gnat_native has named maintainers with an address').toBeGreaterThan(1);
+    await page.goto(SUB + `crates/gnat_native/${latest('gnat_native').version}.html`);
+    for (const m of people) {
+      const addr = decodeEmail(m.email_obf);
+      expect(await page.content(), `C11: the address of ${m.name} is not in the page before its click`).not.toContain(addr);
+      const btn = page.getByRole('button', { name: new RegExp(`Show email.*\\bof ${esc(m.name)}$`) });
+      await expect(btn, `C11: a "Show email" button named "of ${m.name}"`).toBeVisible();
+      await btn.click();
+      const link = page.getByRole('link', { name: addr, exact: true });
+      await expect(link, `C11: the button of ${m.name} reveals ${m.name}'s address`).toBeVisible();
+      await expect(link, `C11: the address of ${m.name} is a mailto link to it`).toHaveAttribute('href', `mailto:${addr}`);
+    }
+  });
+
   test('C12 every tag of the crate is shown on its page', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     for (const t of byName('tzif').tags as string[]) {
       await expect(page.getByRole('link', { name: new RegExp(`^#?${t}$`) }).first(), `tag ${t}`).toBeAttached();
+    }
+  });
+
+  test('C12 each tag link goes to the page of THAT tag or to the search "#tag", and the page exists', async ({ page, request }) => {
+    // review r2 (F2): the destination of every tag link is compared with the tag of the data (CDC C12: tag page or `#tag` search)
+    await page.goto(SUB + PAGES.tzif.path);
+    for (const t of byName('tzif').tags as string[]) {
+      const href = await page.getByRole('link', { name: new RegExp(`^#?${esc(t)}$`) }).first().getAttribute('href');
+      const u = new URL(href ?? '', page.url());
+      const tagPage = u.href === new URL(`tags/${t.toLowerCase()}.html`, SUB).href;
+      const tagSearch = u.origin + u.pathname === new URL('crates.html', SUB).href && (u.searchParams.get('q') ?? '').toLowerCase() === `#${t.toLowerCase()}`;
+      expect(tagPage || tagSearch, `C12: tag ${t} links to ${u.href}, not to tags/${t.toLowerCase()}.html nor to crates.html?q=#${t}`).toBe(true);
+      expect((await request.get(u.href)).status(), `C12: the destination of tag ${t} exists`).toBe(200);
     }
   });
 

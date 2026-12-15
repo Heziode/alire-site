@@ -291,7 +291,8 @@ e2e suite (564 pass, 9 skipped by reasoned skips), not on a computed-style diff 
 ### Page-weight budget (decided by the owner)
 
 The unit of the budget is the byte transferred (compressed), not the raw byte. Under `00-base`, `tests/e2e/crates-list.spec.ts` keeps its
-raw check: the HTML of `/crates.html` stays under 450 000 bytes. Under any other theme, the same test checks the official budget:
+raw check: the HTML of `/crates.html` stays under 500 000 bytes (an internal guard, not the official budget; it was 450 000 bytes until
+lot B5, raised to 500 000 by decision because R10 adds the version links, about 36 KB raw). Under any other theme, the same test checks the official budget:
 `crates.html` gzip (node:zlib, default level) is at most 160 KiB. A theme's own markup counts against that budget: `search.cardMeta:
 ['dependents']` adds one cell per row, and the 99-smoke fixture's zones add their own markup. A theme that goes over the budget is a
 decision for its owner, not a reason to change the test.
@@ -382,9 +383,11 @@ candidate for the vote) the contract measures and writes each figure (`[weight] 
 theme (01–09, `99-smoke`, `98-contract-broken`) the budget pages must be at most 160 KiB. The figures of 00-base go to the backlog (a subset
 of the socle's fonts).
 
-A theme must keep the behaviour of its own templates (`99-smoke` shows how). Two negative fixtures prove the contract fails for the right reason:
+A theme must keep the behaviour of its own templates (`99-smoke` shows how). Three negative fixtures prove the contract fails for the right reason:
+`ALIRE_THEME=96-contract-broken-search` (review r2, F1: the socle's list page, but a click on a facet and a change of the sort select are
+stopped before the island sees them; every element a presence check looks at is there: the R6 and R7 behaviour tests fail),
 `ALIRE_THEME=98-contract-broken` (its home has no search: the A2 test fails) and `ALIRE_THEME=97-contract-broken-list` (its list has no
-cards/table switch: the R9 test fails). Both are demo builds; neither is submitted.
+cards/table switch: the R9 test fails). All three are demo builds; none is submitted.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -431,8 +434,8 @@ Lot B5, review r2: intended differences of 00-base (the socle defects the contra
 - README and long-description: a code block and a table are focusable (`tabindex="0"`) and named (`aria-label` "Code block, scrollable",
   "Table, scrollable"): no visible change, a focus ring when reached by the keyboard. The highlighted code blocks of the docs pipeline are
   unchanged.
-- Size of `/crates.html`: the release links add about 36 KB of raw HTML. The raw budget of `tests/e2e/crates-list.spec.ts` (450 000 bytes,
-  an owner decision) is exceeded by that amount: see the report of lot B5 (review r2), decision pending.
+- Size of `/crates.html`: the release links add about 36 KB of raw HTML. The raw guard of `tests/e2e/crates-list.spec.ts` under 00-base
+  was 450 000 bytes; it is now 500 000 bytes (decided in lot B5, review r2, for R10). The official budget (160 KiB transferred) is unchanged.
 
 Nothing else: the crate pages, the release pages, the tag pages and the 404 page differ from the base build only by the `data-req`
 attributes and the CSS name.
@@ -470,10 +473,10 @@ which runs for every theme too.
 | R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it) | automatisé |
 | R4 URL and history | list | `?q=` in the URL, Back restores (JS) | automatisé |
 | R5 result count announced | list | a `role=status` with the count | automatisé |
-| R6 filters with counts | list | region "Filters" with numbers | automatisé |
-| R7 sort | list | combobox "Sort": relevance, name both ways, newest; sorts by name | automatisé |
+| R6 filters with counts | list | region "Filters" with numbers; review r2: the facet of the most frequent tag of the data is clicked: pressed, the URL `q` and the box hold `#tag`, the list shows exactly the crates of the data with that tag; a second click restores the full list (JS) | automatisé (négatif : `96-contract-broken-search`) |
+| R7 sort | list | combobox "Sort": relevance, name both ways, newest; review r2: each option is applied and the first eight crates compared with the orders computed from `src/generated` (A–Z, Z–A, newest `added_on` first); on the query "hal", A–Z order, then relevance puts `hal` first, same set (JS) | automatisé (négatif : `96-contract-broken-search`) |
 | R8 full list server-rendered | list (no JS) | one `data-name` row per crate | automatisé |
-| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
+| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box, the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
 | R10 row content | list | name link, version link to its release, tag links, maintainer links (version link added in lot B5, review r2) | automatisé |
 | R12 many tags | list | five tags and five maintainers, then a native disclosure "Show N more tags and maintainers" (lot B5, review r2) | automatisé |
 | R13 long names | list | the full name in the link (the cut after `_` is visual) | partiel: la coupure visuelle après `_` est manuelle (capture) |
@@ -487,8 +490,8 @@ which runs for every theme too.
 | C8 version links | crate | the version links to its release page | automatisé |
 | C9 pinned source | release | "Source (pinned)" with a commit, an archive or an origin | automatisé |
 | C10 maintainers | release | `@login` links to the search | automatisé |
-| C11 contact | release | one "Show email" button per maintainer with an address; reveals a mailto (JS) | automatisé |
-| C12 all tags | crate | every tag of the crate is a link | automatisé |
+| C11 contact | release | one "Show email" button per maintainer with an address; review r2: without JS, no maintainer address (decoded from the data) and no address pattern in the HTML, no mailto, no button; with JS, each button named "of <name>" reveals THAT maintainer's address (decoded independently of `site.js`) as a link `mailto:<address>` | automatisé |
+| C12 all tags | crate | every tag of the crate is a link; review r2: each link goes to `tags/<tag>.html` or to `crates.html?q=#<tag>` for that very tag, and the destination answers 200 | automatisé |
 | C16 sub-page nav | crate | navigation "Crate pages": README, Versions (N), Dependencies (N), Dependents, Builds | automatisé |
 | C17 README source | crate aflex, hal | the long description when the manifest has one | automatisé |
 | C18 provenance | crate | "long-description" or "README" names the source | automatisé |

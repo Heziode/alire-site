@@ -1,0 +1,21 @@
+---
+// Negative fixture (lot B5, review r2, F1): the socle's list page as it is (search box, filters with counts, sort select, cards/table switch,
+// full list), but its filters and its sort DO NOTHING: a click on a facet button and a change of the sort select are stopped before the
+// island sees them. Everything a presence check looks at is there; the behaviour is not. The theme contract must fail on the R6 and R7
+// behaviour tests (tests/e2e/theme-contract.spec.ts, `ALIRE_THEME=96-contract-broken-search`). Do not "fix" this file.
+import CratesIndexPage from '../../../components/pages/CratesIndexPage.astro';
+import type { CratesIndexData } from '../../../lib/theme-data';
+
+interface Props { data: CratesIndexData }
+const { data } = Astro.props;
+---
+<CratesIndexPage data={data} />
+<script>
+  // Capture phase on window: runs before any listener of the page, so the island never receives these events.
+  window.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('[data-facets] button[aria-pressed]')) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+  window.addEventListener('change', (e) => {
+    if (e.target instanceof HTMLSelectElement) e.stopImmediatePropagation();
+  }, true);
+</script>

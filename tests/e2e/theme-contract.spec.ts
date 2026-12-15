@@ -2,6 +2,8 @@
 // every OBLIGATOIRE element of the CAHIER (CAHIER-DES-CHARGES.md, §1 to §4) on the pages a theme may replace, by behaviour, not by
 // structure: roles, accessible names, text, URLs, the data-req hooks, and the reference data read from src/generated at test time.
 // Selectors used: getByRole, getByText, URL/href, [data-req], [data-testid]. No class of the socle, no layout of the socle.
+// Review r3 (F5, F6): a list result is identified by its main link (role link, accessible name = the crate name, URL = crates/<name>.html),
+// its row and cells by the roles row / cell / columnheader, explicit or implicit (a native <table> qualifies). No `data-name`.
 // The coverage table (each OBLIGATOIRE row, its page, its assertion, and the rows not checked automatically with the reason) is in
 // docs/themes.md, section "Couverture du contrat".
 //
@@ -79,10 +81,26 @@ async function transferred(page: Page, url: string): Promise<number> {
   return total;
 }
 
-/** The crates the list SHOWS, in their visual order: every `data-name` row that is rendered (a box), whatever the theme does with the
- * others (removed from the DOM, `hidden`, `display: none`). */
+/** The crates the list SHOWS, in their order (review r3, F6: no hook of the socle): a result is identified by its main link, a rendered
+ * `link` whose URL is the crate page `crates/<name>.html` and whose accessible name starts with that name. Whatever the theme does with
+ * the other results (removed, `hidden`, `display: none`), they have no rendered link. Each crate counts once. */
 const shownNames = (page: Page) =>
-  page.locator('[data-name]').evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => e.getAttribute('data-name')!));
+  page.getByRole('link').evaluateAll((els) => {
+    const out: string[] = [];
+    for (const a of els as HTMLAnchorElement[]) {
+      if (a.getClientRects().length === 0) continue;
+      const m = /\/crates\/([^/]+)\.html$/.exec(new URL(a.href, location.href).pathname);
+      if (!m) continue;
+      const name = decodeURIComponent(m[1]!);
+      const text = (a.getAttribute('aria-label') ?? a.textContent ?? '').trim();
+      if (text.startsWith(name) && !/^[\w.-]/.test(text.slice(name.length)) && !out.includes(name)) out.push(name);
+    }
+    return out;
+  });
+
+/** The result row of a crate (role `row`, CDC R9), found by its main link, not by a hook of the socle (review r3, F6). */
+const resultRow = (page: Page, name: string) =>
+  page.getByRole('row').filter({ has: page.getByRole('link', { name: new RegExp(`^${esc(name)}(?![\\w.-])`) }) }).first();
 
 /** The search box of the list page (a combobox or a searchbox named "Search crates"). */
 const listBox = (page: Page) => page.getByRole('combobox', { name: /search crates/i }).or(page.getByRole('searchbox', { name: /search crates/i })).first();
@@ -376,7 +394,8 @@ test.describe('crates list and search (CDC §3)', () => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
     await page.goto(SUB + 'crates.html');
-    expect(await page.locator('[data-name]').count()).toBe(crates.length);
+    // one result per crate, each identified by its main link (review r3, F6), and the full set of the data
+    expect([...(await shownNames(page))].sort(), 'R8: every crate of the data has its result without JS').toEqual(NAMES_AZ);
     await ctx.close();
   });
 
@@ -411,10 +430,11 @@ test.describe('crates list and search (CDC §3)', () => {
     const state = async () => ({ url: page.url(), box: await box.inputValue(), pressed: await facet.getAttribute('aria-pressed'), shown: await shownNames(page) });
     const before = await state();
     expect(before.shown.length, 'the query and the facet leave some results').toBeGreaterThan(0);
-    /** What the view renders: are the column headers drawn (more than a 1 px box), and the boxes of the first row's cells. */
-    const rendering = () => page.evaluate(() => {
+    /** What the view renders: are the column headers drawn (more than a 1 px box), and the boxes of the first result row's cells. Headers,
+     * rows and cells are found by their accessible roles (review r3, F5): explicit `role=` or native `<table>`/`<th>`/`<td>` alike. */
+    const rendering = async () => {
       // drawn = more than 1 px in both directions once cut by every ancestor that clips (overflow, clip, clip-path: the sr-only pattern)
-      const drawn = (e: Element) => {
+      const drawn = await page.getByRole('columnheader').evaluateAll((els) => els.map((e) => {
         if (getComputedStyle(e).visibility === 'hidden') return false;
         let { left, top, right, bottom } = e.getBoundingClientRect();
         for (let a = e.parentElement; a; a = a.parentElement) {
@@ -424,12 +444,16 @@ test.describe('crates list and search (CDC §3)', () => {
           left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);
         }
         return right - left > 1 && bottom - top > 1;
-      };
-      const heads = [...document.querySelectorAll('[role="columnheader"]')];
-      const row = [...document.querySelectorAll('[data-name]')].find((e) => e.getClientRects().length > 0);
-      const cells = row ? [...row.querySelectorAll('[role="cell"]')].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y - row.getBoundingClientRect().y), Math.round(r.width)]; }) : [];
-      return { headsDrawn: heads.length > 0 && heads.every(drawn), anyHeadDrawn: heads.some(drawn), cells: JSON.stringify(cells) };
-    });
+      }));
+      const first = (await shownNames(page))[0]!;
+      // the cells' boxes relative to the first cell (x, y, width): the layout of the row, wherever the row is on the page
+      const cells = await resultRow(page, first).getByRole('cell').evaluateAll((els) => {
+        const o = els[0]?.getBoundingClientRect();
+        return els.map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.x - o!.x), Math.round(r.y - o!.y), Math.round(r.width)]; });
+      });
+      expect(cells.length, `R9: the result row of ${first} has cells`).toBeGreaterThan(0);
+      return { headsDrawn: drawn.length > 0 && drawn.every(Boolean), anyHeadDrawn: drawn.some(Boolean), cells: JSON.stringify(cells) };
+    };
     const group = page.getByRole('group', { name: 'View' });
     const cards = group.getByRole('radio', { name: 'Cards' });
     const table = group.getByRole('radio', { name: 'Table' });
@@ -451,7 +475,7 @@ test.describe('crates list and search (CDC §3)', () => {
 
   test('R10 a row shows the name link, the version link to its release page, the tag links and the maintainer links', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
-    const row = page.locator('[data-name="tzif"]');
+    const row = resultRow(page, 'tzif');
     await expect(row.getByRole('link', { name: 'tzif', exact: true }).first()).toHaveAttribute('href', /crates\/tzif\.html$/);
     await expect(row.getByRole('link', { name: latest('tzif').version, exact: true })).toHaveAttribute('href', /tzif\/[^/]+\.html$/);
     expect(await row.getByRole('link', { name: /^#/ }).count()).toBeGreaterThan(0);
@@ -460,7 +484,7 @@ test.describe('crates list and search (CDC §3)', () => {
 
   test('R12 a crate with many tags shows the first ones and a "more tags" disclosure', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
-    const row = page.locator('[data-name="gid"]');
+    const row = resultRow(page, 'gid');
     await expect(row).toBeAttached();
     await expect(row.locator('details').filter({ hasText: /more tags?/i })).toHaveCount(1);
   });
@@ -468,7 +492,7 @@ test.describe('crates list and search (CDC §3)', () => {
   test('R13 a long crate name is shown whole (its link has the full name)', async ({ page }) => {
     await page.goto(SUB + 'crates.html');
     const longest = crates.map((c) => c.name).sort((a, b) => b.length - a.length)[0]!;
-    await expect(page.locator(`[data-name="${longest}"]`).getByRole('link', { name: longest })).toBeAttached();
+    await expect(page.getByRole('link', { name: longest, exact: true }).first()).toHaveAttribute('href', new RegExp(`crates/${esc(longest)}\\.html$`));
   });
 
   test('R14 an empty search explains it, offers "Clear search" and a link to the tags', async ({ page }) => {

@@ -446,6 +446,12 @@ attributes and the CSS name.
 `tests/e2e/theme-scope.ts` is empty). Each OBLIGATOIRE row of CAHIER-DES-CHARGES.md §1 to §4 is below, with the page it applies to and the
 assertion, by behaviour: roles, accessible names, text, URLs, the `data-req` hooks, and the reference data read from `src/generated` at test
 time (`tzif`, `hal`, `aflex`, `septum`, `curl`, `gnat_native`). Rows marked "partiel" or "manuel" are not fully automated, with the reason.
+
+**How the list results are found (review r3, F5 and F6).** A theme's list template needs no hook of the socle on its results: the contract
+identifies each result by its main link, a rendered `link` whose URL is the crate page `crates/<name>.html` and whose accessible name starts
+with the crate name; the crates "shown" are those links, in document order, each crate once. A result row is the `row` (CDC R9) that holds
+that link; its cells and the column headers are found by their accessible roles `cell` and `columnheader`, explicit (`role=`) or implicit
+(a native `<table>` with `<th>`/`<td>` qualifies). `data-name` (the socle's row attribute) is not part of the contract.
 Transversal checks (routes at the root and under the subpath, the 404 status, the meta CSP) are in `tests/e2e/theme-transversal.spec.ts`,
 which runs for every theme too.
 
@@ -473,10 +479,10 @@ which runs for every theme too.
 | R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it) | automatisé |
 | R4 URL and history | list | `?q=` in the URL, Back restores (JS) | automatisé |
 | R5 result count announced | list | a `role=status` with the count | automatisé |
-| R6 filters with counts | list | region "Filters" with numbers; review r2: the facet of the most frequent tag of the data is clicked: pressed, the URL `q` and the box hold `#tag`, the list shows exactly the crates of the data with that tag; a second click restores the full list (JS) | automatisé (négatif : `96-contract-broken-search`) |
-| R7 sort | list | combobox "Sort": relevance, name both ways, newest; review r2: each option is applied and the first eight crates compared with the orders computed from `src/generated` (A–Z, Z–A, newest `added_on` first); on the query "hal", A–Z order, then relevance puts `hal` first, same set (JS) | automatisé (négatif : `96-contract-broken-search`) |
-| R8 full list server-rendered | list (no JS) | one `data-name` row per crate | automatisé |
-| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box, the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
+| R6 filters with counts | list | region "Filters" with numbers; review r2: the facet of the most frequent tag of the data is clicked: pressed, the URL `q` and the box hold `#tag`, the list shows exactly the crates of the data with that tag; a second click restores the full list (JS); results = main links (review r3, F6) | automatisé (négatif : `96-contract-broken-search`) |
+| R7 sort | list | combobox "Sort": relevance, name both ways, newest; review r2: each option is applied and the first eight crates compared with the orders computed from `src/generated` (A–Z, Z–A, newest `added_on` first); on the query "hal", A–Z order, then relevance puts `hal` first, same set (JS); order = order of the main links (review r3, F6) | automatisé (négatif : `96-contract-broken-search`) |
+| R8 full list server-rendered | list (no JS) | one result (main link to `crates/<name>.html`) per crate of the data, the full set (review r3, F6) | automatisé |
+| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box, the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS); headers, row and cells by accessible role, explicit or implicit (review r3, F5) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
 | R10 row content | list | name link, version link to its release, tag links, maintainer links (version link added in lot B5, review r2) | automatisé |
 | R12 many tags | list | five tags and five maintainers, then a native disclosure "Show N more tags and maintainers" (lot B5, review r2) | automatisé |
 | R13 long names | list | the full name in the link (the cut after `_` is visual) | partiel: la coupure visuelle après `_` est manuelle (capture) |

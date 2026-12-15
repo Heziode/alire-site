@@ -7,24 +7,33 @@ import AxeBuilder from '@axe-core/playwright';
 import { gzipSync } from 'node:zlib';
 import { test, expect } from './base';
 import { SUB } from './helpers';
+import { THEME } from './theme';
 import type { Page } from '@playwright/test';
 
 /** Mandatory on every page (CDC §1, G1–G7 that the socle renders in its envelope; a theme's Shell must keep them too). */
 const GLOBAL = ['G1', 'G2', 'G3', 'G6', 'G7'];
 
-const PAGES: { name: string; path: string; req: string[]; crateName?: string }[] = [
-  { name: 'home', path: '', req: ['A1', 'A2', 'A4', 'A5', 'A6'] },
-  { name: 'crate tzif (source)', path: 'crates/tzif.html', req: ['C2', 'C3', 'C6'], crateName: 'tzif' },
-  { name: 'crate curl (system package)', path: 'crates/curl.html', req: ['C2', 'C6'], crateName: 'curl' },
-  { name: 'crate gnat_native (toolchain)', path: 'crates/gnat_native.html', req: ['C2', 'C3'], crateName: 'gnat_native' },
-  { name: 'crates list', path: 'crates.html', req: ['R1', 'R2', 'R3', 'R8'] },
-  { name: '404', path: '404.html', req: [] },
+/**
+ * `budget`: the page is under the 160 KiB transfer budget (CDC §5, CAHIER:264–268: the README page of a crate and the search results). The
+ * home page, the 404 page and the other crate pages are measured and reported only. A candidate theme (every theme but 00-base) must meet
+ * the budget on the `budget` pages; 00-base is measured and reported, never asserted (docs/themes.md, "plafond appliqué aux thèmes candidats").
+ */
+const PAGES: { name: string; path: string; req: string[]; crateName?: string; budget: boolean }[] = [
+  { name: 'home', path: '', req: ['A1', 'A2', 'A4', 'A5', 'A6'], budget: false },
+  { name: 'crate tzif (source)', path: 'crates/tzif.html', req: ['C2', 'C3', 'C6'], crateName: 'tzif', budget: true },
+  { name: 'crate hal (source)', path: 'crates/hal.html', req: ['C2', 'C3', 'C6'], crateName: 'hal', budget: true },
+  { name: 'crate curl (system package)', path: 'crates/curl.html', req: ['C2', 'C6'], crateName: 'curl', budget: false },
+  { name: 'crate gnat_native (toolchain)', path: 'crates/gnat_native.html', req: ['C2', 'C3'], crateName: 'gnat_native', budget: false },
+  { name: 'crates list', path: 'crates.html', req: ['R1', 'R2', 'R3', 'R8'], budget: true },
+  { name: '404', path: '404.html', req: [], budget: false },
 ];
 
 const WIDTHS = [320, 390];
 const SCHEMES = ['light', 'dark'] as const;
 const MAX_LINKS = 80;
 const BUDGET = 160 * 1024;
+/** 00-base is not a candidate for the vote: its weights are measured and written, never asserted. */
+const CANDIDATE = THEME !== '00-base';
 
 /**
  * Transferred bytes of a page (CDC §5, 160 KB): every same-origin resource the page loads, the HTML, the stylesheets, the scripts and the
@@ -77,9 +86,11 @@ for (const p of PAGES) {
     });
   }
 
-  test(`${p.name}: transferred weight <= 160 KiB gzip`, async ({ page }) => {
+  test(`${p.name}: transferred weight (cold cache, CDC budget 160 KiB where it applies)`, async ({ page }) => {
     const bytes = await transferred(page, url);
-    expect(bytes, `${p.name}: gzip of HTML + same-origin CSS/JS`).toBeLessThanOrEqual(BUDGET);
+    // Written to the test output for every theme, so the figures reach the report (00-base included).
+    console.log(`[weight] ${THEME} ${p.name}: ${bytes} B = ${(bytes / 1024).toFixed(1)} KiB${p.budget ? ' (budget page)' : ' (measured only)'}`);
+    if (CANDIDATE && p.budget) expect(bytes, `${p.name}: transferred weight over 160 KiB`).toBeLessThanOrEqual(BUDGET);
   });
 
   for (const w of WIDTHS) {

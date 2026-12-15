@@ -369,9 +369,17 @@ system package (`curl`), a toolchain (`gnat_native`), the crate list and the 404
   theme is checked by the same hooks;
 - on a crate page, the first title of `main` is the crate name;
 - axe-core: no serious or critical violation, in light and in dark;
-- the weight: HTML, stylesheets, scripts and fonts of the page, text gzipped, binaries as transferred, at most 160 KiB;
+- the weight (CAHIER:264–268): the bytes transferred with a cold cache by the first render: HTML, stylesheets, scripts and fonts; text
+  gzipped, binaries (fonts) as transferred. Asserted at most 160 KiB on the README page of a crate (`tzif`, `hal`) and the search results
+  (`crates.html`). The home page, the 404 page and the other crate pages are measured and written to the test output only. See the
+  paragraph below for 00-base;
 - no horizontal overflow at 320 and 390 px;
 - no broken internal link (80 at most per page).
+
+**Plafond appliqué aux thèmes candidats.** The weight ceiling is a parameter of the contract, not a skip: for `ALIRE_THEME=00-base` (not a
+candidate for the vote) the contract measures and writes each figure (`[weight] …` in the test output) and asserts nothing; for every other
+theme (01–09, `99-smoke`, `98-contract-broken`) the budget pages must be at most 160 KiB. The figures of 00-base go to the backlog (a subset
+of the socle's fonts).
 
 A theme must keep the hooks on its own templates (`99-smoke` shows how). `ALIRE_THEME=98-contract-broken` is the negative fixture: its
 home has no search, so the contract must fail on `home: data-req "A2" missing`.

@@ -7,10 +7,13 @@ import type { HomeData } from '../../../lib/theme-data';
 interface Props { data: HomeData }
 const { data } = Astro.props;
 ---
-<HomePage data={data} />
-
-<section aria-labelledby="broken-h" class="mt-10 grid gap-6">
+<!-- The defects come first (the checks sample the page in document order); the socle's home page follows. Review r1: the tokens keep pill
+     tags while --radius is 0 (check d, R1-1), and a row with several links fills only its first link on hover (check e, R1-2). -->
+<section aria-labelledby="broken-h" class="mb-10 grid gap-6">
   <h2 id="broken-h" class="text-lg font-semibold">Visual defects on purpose (fixture 95)</h2>
+
+  <!-- (e, review r1) a row with several links (a crate row): the hover fill is the first link's only, not the row's -->
+  <ul class="border-border border"><li class="flex flex-wrap gap-3 p-2"><a class="hover:bg-hover px-1" href="crates/tzif.html">tzif</a><a href="tags.html">#time</a><a href="tags.html">#parser</a></li></ul>
 
   <!-- (a) a checked grid of three columns and four cells: the last row has one cell, two empty cells show -->
   <div data-grid-check class="border-border bg-border grid grid-cols-3 gap-px border">
@@ -35,6 +38,8 @@ const { data } = Astro.props;
   <!-- (e) a list item with a padding around its link: the hover fill of the link leaves a frame of the item uncovered -->
   <ul class="border-border border"><li class="p-3"><a class="hover:bg-hover block" href="crates.html">Hover me: the fill does not reach the edge</a></li></ul>
 </section>
+
+<HomePage data={data} />
 
 <style>
   .broken-round { border-radius: 12px; } /* token-exempt: negative fixture, check (d) must see a rounded control */

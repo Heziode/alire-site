@@ -4,12 +4,13 @@
 //   (a) no empty cell is visible in a grid (FactsGrid, `dl[data-facts-grid]`, any grid marked `data-grid-check`);
 //   (b) the head of a panel is flush with the frame: <= 1 px between its top and sides and the inner edge of the frame;
 //   (c) the focus ring covers the whole control, the search field AND its button when they are one group;
-//   (d) corners: every painted control has the theme's --radius (or 0 on a joined side), every tag the --radius-pill, and with
-//       --radius: 0 nothing painted is rounded anywhere;
-//   (e) the hover fill of a list item (nav, list, tile) covers the whole list item;
+//   (d) corners: every corner of a painted control is the theme's --radius (0 only inside a [data-joined] group), every tag the
+//       --radius-pill (0 when --radius is 0), and with --radius: 0 nothing painted is rounded anywhere;
+//   (e) the hover fill of a list item, a row (several links included) or a tile covers all of it;
 //   (f) the header is the same on every page type (Shell, B6-4): same links, nav, theme switch;
 //   (g) static lint: no literal colour and no px length but 0/1px/2px in src/themes/<id>/ outside tokens.css (tools/lint-theme-values.mjs).
-// The negative fixture `95-visual-broken` (demo build) breaks a, b, c, d and e: each of those tests must fail on it for its own reason.
+// The negative fixtures `95-visual-broken` (a to e) and `94-visual-broken-radius` (d: a square control while --radius > 0), demo builds,
+// make each of those tests fail for its own reason.
 // docs/themes.md, "Système de design", lists them.
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from './base';
@@ -180,25 +181,36 @@ async function checkFocus(page: Page): Promise<string[]> {
   return out;
 }
 
-/** (d) Corners: painted controls take --radius (0 allowed on the joined side of a group), tags take --radius-pill; with --radius: 0, no
- *  painted element of the page has a rounded corner. */
+/** (d) Corners (review r1, B6-R1-1 and R1-3): EVERY corner of a painted control is --radius; 0 is allowed only inside a joined group of the
+ *  kit (`[data-joined]`: SearchField, ThemeToggle), whose own painted frame takes --radius. A tag takes --radius-pill, and 0 when --radius
+ *  is 0 (a theme without corners has no rounded tag). With --radius: 0, no painted element of the page has a rounded corner. */
 const checkRadius = (page: Page) => page.evaluate(() => {
   const { px, shown, desc, painted, tokenPx } = (window as any).__v;
   const R = tokenPx('--radius');
   const P = tokenPx('--radius-pill');
   const out: string[] = [];
   const corners = (e: Element) => { const s = getComputedStyle(e); return [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(px); };
+  const NAMES = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
   const TAG = '.pill, [data-slot="tag"], [data-slot="badge"]';
   const CONTROL = 'button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, [role="button"]';
+  const tagR = R === 0 ? 0 : P;
   for (const e of document.querySelectorAll(TAG)) {
     if (!shown(e)) continue;
     const c = corners(e);
-    if (c.some((v) => Math.abs(v - P) > 0.5)) out.push(`${desc(e)}: tag corners ${c.join('/')} px, the token --radius-pill is ${P} px`);
+    if (c.some((v) => Math.abs(v - tagR) > 0.5)) out.push(R === 0
+      ? `${desc(e)}: tag corners ${c.join('/')} px while the theme's --radius is 0 (a tag must be square too)`
+      : `${desc(e)}: tag corners ${c.join('/')} px, the token --radius-pill is ${P} px`);
   }
   for (const e of document.querySelectorAll(CONTROL)) {
     if (!shown(e) || e.matches(TAG) || !painted(e)) continue;
-    const c = corners(e);
-    if (c.some((v) => v > 0.5 && Math.abs(v - R) > 0.5)) out.push(`${desc(e)}: control corners ${c.join('/')} px, the token --radius is ${R} px`);
+    const joined = !!e.parentElement?.closest('[data-joined]');
+    const bad = corners(e).map((v, k) => ({ v, k })).filter(({ v }) => Math.abs(v - R) > 0.5 && !(joined && v <= 0.5));
+    if (bad.length) out.push(`${desc(e)}: control corner(s) ${bad.map(({ v, k }) => `${NAMES[k]} ${v} px`).join(', ')}, the token --radius is ${R} px${joined ? ' (in a joined group: 0 allowed, nothing else)' : ' (0 is allowed only inside a joined group, [data-joined])'}`);
+  }
+  for (const g of document.querySelectorAll('[data-joined]')) {
+    if (!shown(g) || !painted(g)) continue;
+    const c = corners(g);
+    if (c.some((v) => Math.abs(v - R) > 0.5)) out.push(`${desc(g)}: joined group frame corners ${c.join('/')} px, the token --radius is ${R} px`);
   }
   if (R === 0) {
     let n = 0;
@@ -213,20 +225,24 @@ const checkRadius = (page: Page) => page.evaluate(() => {
   return [...new Set(out)].slice(0, 40);
 });
 
-/** (e) Hovering the one link or button of a list item: when a fill appears, it covers the whole list item. */
+/** (e) Hovering the main (first) link or button of a list item, a table row, a row with several links (review r1, B6-R1-2: the crate rows
+ *  of the list and the home page) or a tile (`[data-tile]`, a card that is a link `.card-link`): when a fill appears, it covers the whole
+ *  item, row or tile. */
 async function checkHover(page: Page): Promise<string[]> {
   const items = await page.evaluate(() => {
     const { shown } = (window as any).__v;
-    const list = [...document.querySelectorAll('li')].filter((li) => {
-      if (!shown(li)) return false;
-      const act = li.querySelectorAll('a[href], button');
-      return act.length === 1 && shown(act[0]!) && !li.closest('[role="listbox"]');
+    const ACT = 'a[href], button';
+    const list = [...document.querySelectorAll('li, tr, [role="row"], [data-tile], .card-link')].filter((c) => {
+      if (!shown(c) || c.closest('[role="listbox"]')) return false;
+      const act = c.matches(ACT) ? c : c.querySelector(ACT);
+      return !!act && shown(act);
     });
-    // nav items first, then the others in document order, 60 at most (a list row of /crates.html has several links: not a candidate)
-    const nav = list.filter((li) => li.closest('nav'));
-    const rest = list.filter((li) => !li.closest('nav'));
-    const pick = [...nav, ...rest].slice(0, 60);
-    pick.forEach((li, i) => li.setAttribute('data-v-hover', String(i)));
+    // nav items, then the rows with several links, then the single-link items and the tiles, in document order (40 of each at most)
+    const nav = list.filter((c) => c.closest('nav'));
+    const multi = list.filter((c) => !c.closest('nav') && !c.matches(ACT) && c.querySelectorAll(ACT).length > 1);
+    const single = list.filter((c) => !nav.includes(c) && !multi.includes(c));
+    const pick = [...nav.slice(0, 40), ...multi.slice(0, 40), ...single.slice(0, 40)];
+    pick.forEach((c, i) => c.setAttribute('data-v-hover', String(i)));
     return pick.length;
   });
   const out: string[] = [];
@@ -235,7 +251,7 @@ async function checkHover(page: Page): Promise<string[]> {
     await li.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     const before = await li.evaluate((e) => [e, ...e.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor));
-    const target = li.locator('a[href], button').first();
+    const target = (await li.evaluate((e) => e.matches('a[href], button'))) ? li : li.locator('a[href], button').first();
     const box = await target.boundingBox();
     if (!box) continue;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -249,7 +265,7 @@ async function checkHover(page: Page): Promise<string[]> {
       const u = changed.map((x) => x.getBoundingClientRect()).reduce((a, c) => ({ left: Math.min(a.left, c.left), top: Math.min(a.top, c.top), right: Math.max(a.right, c.right), bottom: Math.max(a.bottom, c.bottom) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
       const miss = { left: u.left - L.left, top: u.top - L.top, right: L.right - u.right, bottom: L.bottom - u.bottom };
       const bad = Object.entries(miss).filter(([, v]) => v > 1).map(([k, v]) => `${k} ${Math.round(v)} px`);
-      return bad.length ? `${desc(e)}: the hover fill covers ${Math.round(u.right - u.left)}x${Math.round(u.bottom - u.top)} of the item's ${Math.round(L.width)}x${Math.round(L.height)} (uncovered: ${bad.join(', ')})` : null;
+      return bad.length ? `${desc(e)}: the hover fill covers ${Math.round(u.right - u.left)}x${Math.round(u.bottom - u.top)} of the item (row, tile)'s ${Math.round(L.width)}x${Math.round(L.height)} (uncovered: ${bad.join(', ')})` : null;
     }, before);
     if (r) out.push(r);
   }
@@ -262,7 +278,7 @@ const CHECKS = [
   { id: 'b', title: 'the head of a panel is flush with its frame', run: checkPanels },
   { id: 'c', title: 'the focus ring covers the whole control (search field and button included)', run: checkFocus },
   { id: 'd', title: 'corners: controls = --radius, tags = --radius-pill, nothing rounded when --radius is 0', run: checkRadius },
-  { id: 'e', title: 'the hover fill of a list item covers the whole item', run: checkHover },
+  { id: 'e', title: 'the hover fill of a list item, a row or a tile covers all of it', run: checkHover },
 ] as const;
 
 for (const scheme of SCHEMES) {

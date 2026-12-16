@@ -57,6 +57,21 @@
   --shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-overlay: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 
+  /* Corner of a tag: derived from --radius, a pill when --radius > 0 and square when --radius is 0 (B6 r1: a theme without corners has
+     no rounded tag). A theme may set it on its own. */
+  --radius-pill: min(9999px, calc(var(--radius) * 99999));
+
+  /* State fills (B6 r1: no fixed opacity in the socle's states; each state is a token). */
+  --primary-hover: color-mix(in srgb, var(--primary) 80%, transparent);       /* hover of an accent fill (Button, Badge) */
+  --solid: var(--foreground);                                                 /* the solid button (home search) */
+  --solid-foreground: var(--background);
+  --solid-hover: color-mix(in srgb, var(--solid) 90%, var(--background));     /* its hover */
+  --control-bg: var(--background);                                            /* an outline control at rest */
+  --control-hover-bg: var(--hover-bg);                                        /* and hovered */
+  --row-hover-bg: color-mix(in srgb, var(--code-bg) 50%, transparent);        /* hover of a table row */
+  --active-count-bg: color-mix(in srgb, var(--primary) 15%, transparent);     /* count of the current tab */
+  --disabled-opacity: 0.5;                                                    /* a disabled control */
+
   /* Pressable controls (`pressable`: Button, the SearchField button): their shadow and their move on hover (both axes, up-left) and
      press (back to rest, shadow gone). Independent roles: a theme may give a shadow without a move, or the reverse. 00-base: none. */
   --shadow-pressable: 0 0 #0000;
@@ -65,5 +80,16 @@
   /* State colour: the "red" freshness banner (index older than its threshold). Light, then dark below. */
   --danger: #B42318;
 }
-[data-theme="dark"] { --danger: #FF8A80; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --danger: #FF8A80; } }
+/* Dark defaults of the state roles (the 00-base dark look of before: the solid button on the accent, the outline controls on a border tint). */
+[data-theme="dark"] {
+  --danger: #FF8A80;
+  --solid: var(--primary); --solid-foreground: var(--primary-foreground);
+  --control-bg: color-mix(in srgb, var(--border) 30%, transparent); --control-hover-bg: color-mix(in srgb, var(--border) 50%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --danger: #FF8A80;
+    --solid: var(--primary); --solid-foreground: var(--primary-foreground);
+    --control-bg: color-mix(in srgb, var(--border) 30%, transparent); --control-hover-bg: color-mix(in srgb, var(--border) 50%, transparent);
+  }
+}

@@ -14,7 +14,7 @@
 <tr
 	bind:this={ref}
 	data-slot="table-row"
-	class={cn("hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors has-aria-expanded:bg-muted/50", className)}
+	class={cn("hover:bg-row-hover data-[state=selected]:bg-muted border-b transition-colors has-aria-expanded:bg-row-hover", className)}
 	{...restProps}
 >
 	{@render children?.()}

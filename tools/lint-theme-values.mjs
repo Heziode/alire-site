@@ -77,6 +77,38 @@ export function lintTheme(id) {
   return { violations, exempt, files: list.length };
 }
 
+// ---- B6 review r1 (B6-R1-4): no fixed opacity in a STATE of the socle's components ---------------------------------------------------
+// A state (hover, focus, active, disabled, aria-*, has-*, data-*, group-/peer-) of a class in src/components, src/lib/components/ui and
+// src/layouts may not apply `opacity-NN` nor a colour with an opacity modifier (`bg-primary/80`): the state is a token (`hover:bg-primary-hover`,
+// `disabled:opacity-(--disabled-opacity)`, src/styles/tokens.css "State fills").
+const STATE = /(^|:)(hover|focus|focus-visible|focus-within|active|disabled|aria-[^:]+|has-[^:]+|data-[^:]+|group-[^:]+|peer-[^:]+)$/;
+const FIXED = /^!?(opacity-\d+|(bg|text|border|ring|outline|fill|stroke|decoration|shadow|from|via|to|divide|placeholder|caret|accent)-[\w-]+\/\d+)$/;
+const SOCLE_DIRS = ['src/components', 'src/lib/components/ui', 'src/layouts'];
+
+/** The state classes of one source that fix an opacity: [{ line, text }]. */
+export function scanStateOpacity(src) {
+  const out = [];
+  stripComments(src).split('\n').forEach((l, i) => {
+    for (const tok of l.split(/[\s"'`{}]+/)) {
+      const cut = tok.lastIndexOf(':');
+      if (cut <= 0) continue;
+      const variants = tok.slice(0, cut);
+      if (!variants.split(':').some((v) => STATE.test(v))) continue;
+      if (FIXED.test(tok.slice(cut + 1))) out.push({ line: i + 1, text: tok });
+    }
+  });
+  return out;
+}
+
+/** Lints the socle's components for fixed state opacities: { violations: [{ file, line, text }] }. */
+export function lintSocleStates() {
+  const violations = [];
+  for (const d of SOCLE_DIRS) {
+    for (const f of files(join(ROOT, d))) for (const v of scanStateOpacity(readFileSync(f, 'utf8'))) violations.push({ file: relative(ROOT, f), ...v });
+  }
+  return { violations };
+}
+
 /** One line per violation, `file:line  kind  text`, then the count of exemptions. */
 export function formatLint(id, r) {
   const head = `[lint:theme] ${id}: ${r.violations.length} hard-coded value(s) outside tokens.css, ${r.exempt} exempt (token-exempt), ${r.files} file(s)`;
@@ -91,5 +123,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(formatLint(id, r));
     bad += r.violations.length;
   }
+  const s = lintSocleStates();
+  console.log(`[lint:theme] socle states: ${s.violations.length} fixed opacity(ies) in a state class (${SOCLE_DIRS.join(', ')})`);
+  for (const v of s.violations) console.log(`  ${v.file}:${v.line}  state opacity  ${v.text}`);
+  bad += s.violations.length;
   process.exit(bad > 0 ? 1 : 0);
 }

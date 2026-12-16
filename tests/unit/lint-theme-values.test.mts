@@ -2,7 +2,18 @@
 // exemption comment, the comments that are not scanned; and the real themes of this branch (00-base and 99-smoke are clean).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scanSource, lintTheme } from '../../tools/lint-theme-values.mjs';
+import { scanSource, lintTheme, scanStateOpacity, lintSocleStates } from '../../tools/lint-theme-values.mjs';
+
+test('B6 r1 (R1-4): a state class with a fixed opacity is found; tokens and rest-state opacities are not', () => {
+  const t = (s: string) => scanStateOpacity(s).map((v: { text: string }) => v.text);
+  assert.deepEqual(t('class="bg-solid hover:opacity-90 hover:bg-primary/80 disabled:opacity-50"'), ['hover:opacity-90', 'hover:bg-primary/80', 'disabled:opacity-50']);
+  assert.deepEqual(t('class="dark:hover:bg-input/50 aria-[current=page]:[&_[data-tab-count]]:bg-primary/15 has-aria-expanded:bg-muted/50"'), ['dark:hover:bg-input/50', 'aria-[current=page]:[&_[data-tab-count]]:bg-primary/15', 'has-aria-expanded:bg-muted/50']);
+  assert.deepEqual(t('class="hover:bg-primary-hover disabled:opacity-(--disabled-opacity) opacity-80 bg-muted/50 dark:bg-primary md:w-1/2"'), []);
+});
+
+test('B6 r1 (R1-4): the socle components (src/components, src/lib/components/ui, src/layouts) fix no state opacity', () => {
+  assert.deepEqual(lintSocleStates().violations, []);
+});
 
 const kinds = (src: string) => scanSource(src).violations.map((v: { kind: string; text: string }) => `${v.kind}:${v.text}`);
 

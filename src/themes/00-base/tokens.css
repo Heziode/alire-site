@@ -13,7 +13,7 @@
    for a theme that does not declare it (before B2, the h1 font). Values here = the site as it was (docs/themes.md, "Tokens"). */
 :root {
   --radius: 0.375rem;
-  --radius-pill: 9999px;
+  --radius-pill: min(9999px, calc(var(--radius) * 99999)); /* B6 r1: a pill, square when --radius is 0 */
   --shadow-card: 0 0 #0000; /* no shadow (a transparent one: a valid box-shadow layer, see global.css `card-frame`) */
   --shadow-card-interactive: 0 0 #0000; /* B3-7: the shadow of a card that is a link (`card-link`); panels keep --shadow-card */
   --nav-item-border: none; /* B3-11: a border around each header nav link (none = as it was) */

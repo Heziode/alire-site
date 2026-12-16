@@ -459,7 +459,7 @@
     <SearchField
       class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-64' : 'bg-background h-10 items-center'}
       button={compact || (!header && !live) ? 'Search' : ''}
-      buttonClass={compact ? 'bg-foreground text-background dark:bg-primary dark:text-primary-foreground border-0 py-2.5 hover:opacity-90' : ''}
+      buttonClass={compact ? 'bg-solid text-solid-foreground hover:bg-solid-hover border-0 py-2.5' : ''}
     >
     <Input
       grouped

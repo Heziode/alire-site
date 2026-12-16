@@ -573,7 +573,8 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
-| `--radius-pill` | corner of a tag | `rounded-tag`, `pill` | `9999px` |
+| `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |
+| `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered, a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `hover:bg-solid-hover`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), `--code-bg` 50 %, `--primary` 15 %, `0.5` |
 | `--space-unit` | spacing unit (every `p-*`, `m-*`, `gap-*`) | `--spacing` | `0.25rem` |
 | `--space-panel`, `--space-panel-head-y/-x` | padding of a panel body / of its head | (kit rules) | `1rem`, `0.6rem` / `0.9rem` |
 | `--font-size-meta`, `-small`, `-body`, `-lead`, `-h3`, `-h2`, `-h1`, `-display` | type scale | `text-xs` ... `text-4xl` (`text-5xl`, `text-7xl` derived) | `.75`, `.875`, `1`, `1.125`, `1.25`, `1.5`, `1.875`, `2.25rem` |
@@ -585,8 +586,10 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--rule-header`, `--rule-footer`, `--nav-item-border`, `--nav-item-pad-x` | rules and nav frame (lot B3) | | see "Lot B3 options" |
 
 Corners, border width, focus ring, shadows and the hover move are independent roles: a theme may square its corners and keep thin borders,
-or give a shadow to its buttons without moving them. With `--radius: 0` no element of the socle is rounded (checked by d); a theme that wants
-square tags too sets `--radius-pill: 0`. `rounded-full` is not used: it would ignore the tokens.
+or give a shadow to its buttons without moving them. With `--radius: 0` no element of the socle is rounded, tags included (`--radius-pill`
+derives from `--radius`; checked by d, which also fails a theme that keeps pill tags with `--radius: 0`). `rounded-full` is not used: it
+would ignore the tokens. A state (hover, active, disabled, aria-*) of a socle component never fixes an opacity: it reads a state token
+(`npm run lint:theme` and `tests/unit/lint-theme-values.test.mts` check `src/components`, `src/lib/components/ui`, `src/layouts`).
 
 ### Kit of primitives (`src/lib/components/ui`)
 
@@ -627,14 +630,16 @@ They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on
 | (a) empty cell | a row of a `dl[data-facts-grid]` / FactsGrid / `[data-grid-check]` grid that stops before the right edge (or starts after the left one) by more than 1 px; a visible empty cell |
 | (b) flush panel head | the head of a Panel / `.home-panel` / `[data-panel-check]` more than 1 px away from the top, left or right inner edge of the frame |
 | (c) focus ring | a control (input, select, button) whose focus indicator (an outline or a box-shadow that appears on it or an ancestor) does not cover the control, or its whole group: the SearchField, or the form / `role=search` holding the field and its submit button; or no indicator at all |
-| (d) corners | a painted control whose corner is neither `--radius` nor 0 (the joined side of a group); a tag (`.pill`, `[data-slot=tag]`, `[data-slot=badge]`) whose corner is not `--radius-pill`; with `--radius: 0`, any painted element with a rounded corner |
-| (e) hover fill | the hover fill of the one link or button of a list item that does not cover the whole `<li>` (60 items per page, nav first) |
+| (d) corners | a corner of a painted control that is not `--radius`; 0 is allowed only inside a joined group of the kit, declared `data-joined` (SearchField, ThemeToggle), whose painted frame takes `--radius`; a tag (`.pill`, `[data-slot=tag]`, `[data-slot=badge]`) whose corner is not `--radius-pill`, or not 0 when `--radius` is 0; with `--radius: 0`, any painted element with a rounded corner |
+| (e) hover fill | hovering the main (first) link or button of a list item, a table row, a row with several links (the crate rows) or a tile (`[data-tile]`, `.card-link`): a fill that does not cover the whole item, row or tile (40 nav items, 40 multi-link rows, 40 others per page) |
 | (f) one header | the header (links and their URLs, navigations, the theme group, outside the search) differs between home, crate, list, release, tags, tag, docs and 404 |
 | (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside `tokens.css` and `fonts/`; exemptions counted |
 
 Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of
 `src/themes/95-visual-broken/pages/Home.astro` only (an incomplete checked grid, a panel with a padding, a ring on the field box only, a
-12 px corner with `--radius: 0`, a padded `<li>` around a filled link); (f) and (g) pass (one exemption counted).
+12 px corner with `--radius: 0`, a padded `<li>` around a filled link); since review r1 also pill tags kept with `--radius: 0` (d) and a
+row of three links whose first link alone is filled on hover (e); (f) and (g) pass (one exemption counted). Second fixture (review r1):
+`ALIRE_THEME=94-visual-broken-radius` (00-base tokens, an isolated square button): only (d) fails.
 
 **Tailwind sources (B6).** `astro.config.mjs` now excludes each OTHER theme from Tailwind's sources by name. Before, `@source not
 "../themes"` also excluded the active theme (a later `@source` does not bring an excluded path back), so a utility used only by a theme's
@@ -650,6 +655,8 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
   corner `--radius` (6 px instead of 4 px) and the focus ring of the controls (2 px on the border instead of the offset outline).
 - The Copy button of the install block: text `text-xs` (0.75rem instead of 0.8rem); it no longer moves down 1 px when pressed (the move is
   now the `--hover-lift` role, 0 in 00-base).
+- Review r1: the state fills are tokens with the values of before (accent hover, the home search button, the outline controls in dark, the
+  hovered table row, the current tab count, the disabled opacity): no visible change.
 - Markup only: the header nav items (`data-slot="nav-item"`, the link a block), the theme switch rendered by the kit, the facets, the
   search-term chips and the README section links (`rounded-sm` = 4 px as before) carry kit hooks; the CSS bundle has the token mapping.
   The colours, the type sizes, the spacing and the other corners compute to the values of before.

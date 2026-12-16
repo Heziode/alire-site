@@ -1,0 +1,11 @@
+---
+// Fixture 94-visual-broken-radius (B6 review r1, R1-3): an isolated painted button with square corners while the theme's --radius is
+// 0.375rem (00-base tokens). Check (d) must fail on it; the socle's home page follows and passes.
+import HomePage from '../../../components/pages/HomePage.astro';
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+---
+<p class="mb-6"><button type="button" class="border-border bg-card rounded-none border px-3 py-1">Square button, not in a joined group</button></p>
+<HomePage data={data} />

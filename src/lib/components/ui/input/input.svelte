@@ -20,7 +20,7 @@
   bind:value
   data-slot="input"
   class={cn(
-    'placeholder:text-muted-foreground flex h-10 w-full min-w-0 px-3 py-2 text-base outline-none transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+    'placeholder:text-muted-foreground flex h-10 w-full min-w-0 px-3 py-2 text-base outline-none transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-(--disabled-opacity) md:text-sm',
     grouped ? 'h-full flex-1 border-0 bg-transparent' : 'border-border bg-background focus-ring rounded-md border shadow-xs',
     className
   )}

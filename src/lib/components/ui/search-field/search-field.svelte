@@ -26,7 +26,7 @@
   }: HTMLAttributes<HTMLDivElement> & { button?: string; hideButton?: boolean; buttonClass?: string; children?: Snippet } = $props();
 </script>
 
-<div data-slot="search-field" class={cn(searchFieldClass, className)} {...restProps}>
+<div data-slot="search-field" data-joined class={cn(searchFieldClass, className)} {...restProps}>
   {@render children?.()}
   {#if button && !hideButton}
     <button type="submit" data-slot="search-field-button" class={cn(searchButtonClass, buttonClass)}>{button}</button>

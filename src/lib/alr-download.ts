@@ -25,6 +25,48 @@ export function alrPlatform(name: string): AlrPlatform | null {
   return null;
 }
 
+/** The visitor's system as far as the browser ESTABLISHES it; `arch` null = not established (never guessed). */
+export interface DetectedSystem { os: AlrOs; arch: 'x86_64' | 'aarch64' | null }
+
+/** From navigator.userAgentData high-entropy values (Chromium). A 64-bit architecture only when `bitness` is "64": an x86 or arm
+ * system with bitness "32" or none has no established 64-bit architecture (review B7-R1-1). An OS other than macOS, Windows, Linux: null. */
+export function systemFromUaData(v: { platform?: string; architecture?: string; bitness?: string }): DetectedSystem | null {
+  const os = ({ macOS: 'macos', Windows: 'windows', Linux: 'linux' } as Record<string, AlrOs>)[v.platform ?? ''];
+  if (!os) return null;
+  const arch = v.bitness !== '64' ? null : v.architecture === 'x86' ? 'x86_64' : v.architecture === 'arm' ? 'aarch64' : null;
+  return { os, arch };
+}
+
+/** From the user agent string (and navigator.platform when the string names no OS): Safari, Firefox. Only explicit 64-bit tokens give an
+ * architecture: Windows "Win64; x64" / "WOW64" (a 64-bit Windows) or "ARM64"; Linux "x86_64" / "aarch64" / "arm64". A Mac gives none
+ * (Safari reports Intel on Apple silicon). A phone or a tablet, or no known OS: null. */
+export function systemFromUa(ua: string, platform = ''): DetectedSystem | null {
+  if (/Android|iPhone|iPad|iPod/.test(ua)) return null;
+  const os: AlrOs | null = /Windows/.test(ua) ? 'windows' : /Mac OS X|Macintosh/.test(ua) ? 'macos' : /Linux|X11/.test(ua) ? 'linux'
+    : /^Win/.test(platform) ? 'windows' : /^Mac/.test(platform) ? 'macos' : /^Linux/.test(platform) ? 'linux' : null;
+  if (!os) return null;
+  const s = `${ua} ${platform}`;
+  if (os === 'macos') return { os, arch: null };
+  if (os === 'windows') return { os, arch: /\bARM64\b/i.test(ua) ? 'aarch64' : /\b(Win64|WOW64|x64)\b/.test(ua) ? 'x86_64' : null };
+  return { os, arch: /\b(aarch64|arm64)\b/i.test(s) ? 'aarch64' : /\bx86_64\b/.test(s) ? 'x86_64' : null };
+}
+
+/** The file to put first for a detected system, or null (then nothing is recommended: the full list is the choice). The exact OS and
+ * architecture, or the macOS universal build (it runs on every Mac alr supports, whatever the architecture); never another file of the
+ * same OS. Among several files of the pair, the lowest rank (Windows: the installer). */
+export function pickAlrAsset(system: DetectedSystem | null, names: readonly string[]): string | null {
+  if (!system) return null;
+  let best: string | null = null;
+  let score = Infinity;
+  for (const n of names) {
+    const p = alrPlatform(n);
+    if (!p || p.os !== system.os) continue;
+    const s = system.arch !== null && p.arch === system.arch ? p.rank : p.os === 'macos' && p.arch === 'universal' ? 10 + p.rank : -1;
+    if (s >= 0 && s < score) { best = n; score = s; }
+  }
+  return best;
+}
+
 /** Human name of an OS + architecture, as the pick line shows it ("macOS, Apple silicon (aarch64)"). */
 export function platformLabel(os: AlrOs, arch: AlrArch): string {
   const o = { linux: 'Linux', macos: 'macOS', windows: 'Windows' }[os];

@@ -366,13 +366,30 @@ test('B7-6 Publish page, userAgentData macOS arm: the Apple silicon build first'
   await ctx.close();
 });
 
+test('B7-6 a 32-bit Windows (userAgentData x86, bitness 32): nothing recommended, the whole list (review B7-R1-1)', async ({ browser }) => {
+  test.skip(assetNames.length === 0, 'no alr release in the data');
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'userAgentData', {
+    value: { mobile: false, platform: 'Windows', getHighEntropyValues: () => Promise.resolve({ platform: 'Windows', architecture: 'x86', bitness: '32' }) },
+    configurable: true,
+  }));
+  const page = await ctx.newPage();
+  await page.goto(SUB + 'install.html');
+  const box = page.locator('[data-alr-download]');
+  await expect(box.locator('[data-alr-nomatch]')).toHaveText('No build for your system detected — choose below.');
+  await expect(box.locator('[data-alr-pick]')).toBeHidden();
+  await expect(box.locator('[data-alr-head-all]')).toBeVisible();
+  await expect(box.locator('[data-alr-asset]:visible')).toHaveCount(assetNames.length);
+  await ctx.close();
+});
+
 test('B7-6 a phone: no match, said in words; without JS: the whole list under "All platforms"', async ({ browser }) => {
   test.skip(assetNames.length === 0, 'no alr release in the data');
   const phone = await browser.newContext({ userAgent: UA.iphone });
   await phone.addInitScript(noUaData);
   const p1 = await phone.newPage();
   await p1.goto(SUB + 'install.html');
-  await expect(p1.locator('[data-alr-nomatch]')).toBeVisible();
+  await expect(p1.locator('[data-alr-nomatch]')).toHaveText('No build for your system detected — choose below.');
   await expect(p1.locator('[data-alr-pick]')).toBeHidden();
   await phone.close();
   const nojs = await browser.newContext({ javaScriptEnabled: false });

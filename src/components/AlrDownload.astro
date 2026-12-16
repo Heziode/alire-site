@@ -1,9 +1,10 @@
 ---
 // B7-6: the alr download FIRST, for the visitor's system. The server renders every file of the latest alr release (src/generated/install.json:
 // the GitHub releases of alire-project/alire, allowlisted URLs only, scripts/lib/install.mts), each with its platform (src/lib/alr-download.ts).
-// public/assets/site.js ("alr download") detects the OS and architecture (navigator.userAgentData, else userAgent / platform), shows the
-// matching file as the main button above, and leaves the others under "Other platforms". Without JS, or when nothing matches (a phone), the
-// list is the whole choice ("All platforms"). Used at the top of /install.html and of the Publish page (docs/publishing.html, `compact`:
+// The script below detects the OS and architecture (navigator.userAgentData with its bitness, else the user agent; the rules are pure and
+// unit-tested in src/lib/alr-download.ts), shows the matching file as the main button above, and leaves the others under "Other
+// platforms". It never guesses (review B7-R1-1): a 32-bit system, an unknown architecture or an OS without a build gets no recommendation,
+// "No build for your system detected — choose below", and the whole list. Without JS the list is the whole choice ("All platforms"). Used at the top of /install.html and of the Publish page (docs/publishing.html, `compact`:
 // a link to the install page for the checksums and older releases).
 import install from '../generated/install.json';
 import { alrPlatform, platformLabel } from '../lib/alr-download';
@@ -26,7 +27,7 @@ const assets = (latest?.assets ?? []).map((a) => ({ ...a, p: alrPlatform(a.name)
         <span class="text-sm text-muted-foreground" data-alr-pick-size></span>
       </p>
     </div>
-    <p data-alr-nomatch hidden class="mt-3 text-sm">No alr build matches this device. Choose the file for the computer you will run it on.</p>
+    <p data-alr-nomatch hidden class="mt-3 text-sm">No build for your system detected — choose below.</p>
     <h3 class="mt-4 mb-1 text-sm font-semibold" data-alr-list-head><span data-alr-head-all>All platforms</span><span data-alr-head-other hidden>Other platforms</span></h3>
     <ul class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2" data-alr-assets>
       {assets.map((a) => (
@@ -38,3 +39,40 @@ const assets = (latest?.assets ?? []).map((a) => ({ ...a, p: alrPlatform(a.name)
     {compact && <p class="mt-3 text-sm"><a class="link" href={`${r}install.html`}>Checksums, earlier releases and first steps</a></p>}
   </section>
 )}
+
+<script>
+  import { pickAlrAsset, systemFromUa, systemFromUaData, type DetectedSystem } from '../lib/alr-download';
+
+  type UaData = { mobile?: boolean; getHighEntropyValues?: (h: string[]) => Promise<{ platform?: string; architecture?: string; bitness?: string }> };
+  async function detect(): Promise<DetectedSystem | null> {
+    const fromUa = () => systemFromUa(navigator.userAgent || '', navigator.platform || '');
+    const uad = (navigator as Navigator & { userAgentData?: UaData }).userAgentData;
+    if (!uad?.getHighEntropyValues) return fromUa();
+    try {
+      const v = await uad.getHighEntropyValues(['platform', 'architecture', 'bitness']);
+      // an OS the UA client hints do not name (ChromeOS, a phone): what the user agent string says, which is null for a phone
+      return systemFromUaData(v) ?? (uad.mobile ? null : fromUa());
+    } catch {
+      return fromUa();
+    }
+  }
+
+  for (const box of document.querySelectorAll<HTMLElement>('[data-alr-download]')) {
+    const items = [...box.querySelectorAll<HTMLElement>('[data-alr-asset][data-name]')];
+    detect().then((system) => {
+      const name = pickAlrAsset(system, items.map((li) => li.dataset.name!));
+      const best = items.find((li) => li.dataset.name === name);
+      if (!best) { box.querySelector<HTMLElement>('[data-alr-nomatch]')!.hidden = false; return; }
+      const pick = box.querySelector<HTMLElement>('[data-alr-pick]')!;
+      pick.querySelector('[data-alr-pick-label]')!.textContent = best.dataset.label ?? '';
+      pick.querySelector('[data-alr-pick-name]')!.textContent = best.dataset.name ?? '';
+      pick.querySelector('[data-alr-pick-size]')!.textContent = best.dataset.size ?? '';
+      pick.querySelector<HTMLAnchorElement>('[data-alr-pick-link]')!.href = best.querySelector('a')!.href;
+      pick.hidden = false;
+      best.hidden = true; // it is the button above; the list holds the others
+      box.dataset.alrPicked = best.dataset.name;
+      box.querySelector<HTMLElement>('[data-alr-head-all]')!.hidden = true;
+      box.querySelector<HTMLElement>('[data-alr-head-other]')!.hidden = false;
+    });
+  }
+</script>

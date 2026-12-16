@@ -398,15 +398,15 @@ theme may replace, by behaviour (the table is section "Couverture du contrat" be
   (`C11`), the tags (`C12`), and so on;
 - axe-core: no serious or critical violation, in light and in dark;
 - the weight (CAHIER:264–268): the bytes transferred with a cold cache by the first render: HTML, stylesheets, scripts and fonts; text
-  gzipped, binaries (fonts) as transferred. Asserted at most 160 KiB on the README page of a crate (`tzif`, `hal`) and the search results
-  (`crates.html`). The home page, the 404 page and the other crate pages are measured and written to the test output only. See the
-  paragraph below for 00-base;
+  gzipped, binaries (fonts) as transferred. Asserted at most 160 KiB on the README page of a crate (`tzif`, `hal`) only. The list and search page (`crates.html`), the home
+  page, the 404 page and the other crate pages are measured and written to the test output only (exception decided by the owner on
+  2026-12-16 for the list page). See the paragraph below for 00-base;
 - no horizontal overflow at 320 and 390 px;
 - no broken internal link (80 at most per page).
 
 **Plafond appliqué aux thèmes candidats.** The weight ceiling is a parameter of the contract, not a skip: for `ALIRE_THEME=00-base` (not a
 candidate for the vote) the contract measures and writes each figure (`[weight] …` in the test output) and asserts nothing; for every other
-theme (01–09, `99-smoke`, `98-contract-broken`) the budget pages must be at most 160 KiB. The figures of 00-base go to the backlog (a subset
+theme (01–09, `99-smoke`, `98-contract-broken`) the budget pages (the README of `tzif` and `hal`) must be at most 160 KiB. The figures of 00-base go to the backlog (a subset
 of the socle's fonts).
 
 A theme must keep the behaviour of its own templates (`99-smoke` shows how). Three negative fixtures prove the contract fails for the right reason:
@@ -534,6 +534,11 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
+
+**Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
+contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
+compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
+500 000 octets) est inchangé.
 
 Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe

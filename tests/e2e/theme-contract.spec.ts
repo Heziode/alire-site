@@ -745,7 +745,8 @@ test.describe('404', () => {
 
 // ---- 6. weight, axe, overflow, links (every page of the contract) ---------------------------------------------------------------------------
 
-const BUDGET_PAGES = new Set<string>(['tzif', 'hal', 'list']);
+// Décision du propriétaire (2026-12-16) : la liste /crates.html est mesurée, sans plafond. Seuls les READMEs de crate sont plafonnés.
+const BUDGET_PAGES = new Set<string>(['tzif', 'hal']);
 for (const [key, p] of Object.entries(PAGES)) {
   const url = SUB + p.path;
 

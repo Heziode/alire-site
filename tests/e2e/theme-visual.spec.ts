@@ -212,13 +212,17 @@ const checkRadius = (page: Page) => page.evaluate(() => {
     const c = corners(g);
     if (painted(g) && c.some((v) => Math.abs(v - R) > 0.5)) out.push(`${desc(g)}: joined group frame corners ${c.join('/')} px, the token --radius is ${R} px`);
     if (clips && c.every((v) => Math.abs(v - R) <= 0.5)) continue;
-    const kids = [...g.querySelectorAll(CONTROL)].filter((k) => shown(k) && painted(k)).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
-    kids.forEach((k, i) => {
-      const o = new Set<number>();
-      if (i === 0) { o.add(0); o.add(3); }
-      if (i === kids.length - 1) { o.add(1); o.add(2); }
+    // Review r3: the ends are the first and the last CHILD of the group in visual order (painted or not: a transparent field may open the
+    // group); only an end child that is a painted control must have --radius on its outer corners.
+    const kids = [...g.children].filter((k) => shown(k)).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+    const mark = (k: Element | undefined, ks: number[]) => {
+      if (!k || !k.matches(CONTROL) || !painted(k)) return;
+      const o = outer.get(k) ?? new Set<number>();
+      ks.forEach((x) => o.add(x));
       outer.set(k, o);
-    });
+    };
+    mark(kids[0], [0, 3]);
+    mark(kids[kids.length - 1], [1, 2]);
   }
   for (const e of document.querySelectorAll(CONTROL)) {
     if (!shown(e) || e.matches(TAG) || !painted(e)) continue;

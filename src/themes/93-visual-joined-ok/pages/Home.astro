@@ -1,0 +1,15 @@
+---
+// Fixture 93-visual-joined-ok (B6 review r3): a joined group WITHOUT clip (overflow-visible wins over the kit): a transparent field first,
+// then a painted button, square on its inner (left) side and --radius on its outer (right) side. Check (d) must pass: the ends of the group
+// are its first and last children in visual order, and the field (not painted) is the left end. The socle's home page follows.
+import HomePage from '../../../components/pages/HomePage.astro';
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+---
+<form role="search" aria-label="Joined, unclipped" action="crates.html" method="get" data-joined class="border-border focus-within-ring mb-6 inline-flex overflow-visible border">
+  <input name="q" aria-label="Search, joined field" class="bg-transparent px-3 py-1 outline-none" />
+  <button type="submit" class="bg-card border-border rounded-l-none rounded-r-md border-l px-3 py-1 outline-none">Go</button>
+</form>
+<HomePage data={data} />

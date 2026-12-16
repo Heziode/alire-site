@@ -17,6 +17,7 @@
     type SortKey,
   } from '../../lib/search/grammar.ts';
   import { computeFacets, facetLabel, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
+  import { MIGRATION_CUTOFF } from '../../lib/dates.ts';
 
   let {
     indexUrl,
@@ -107,8 +108,15 @@
     { key: 'os', label: 'OS (declared)' },
     { key: 'state', label: 'State' },
   ];
-  const FACET_LIMIT = 12;
-  let expanded = $state<Record<string, boolean>>({});
+  // B7-2 b: each group's list (owner: "the expanded tag lists scroll and can be searched, rather than lengthen the page") has a bounded
+  // height and scrolls; a group of more than FACET_SEARCH_MIN values has a text field that narrows its list ("Filter tags…"). A value
+  // already in the query always stays listed (it can be un-pressed). No "Show all" any more.
+  const FACET_SEARCH_MIN = 8;
+  // At most this many values of a group are in the page at once (the most used first, plus every value in the query): the Tags group has
+  // over a thousand, and every one of them as a button weighed on each keystroke and on assistive tech. The field reaches the others.
+  const FACET_RENDER_MAX = 100;
+  // every key set: a bind:value to a bindable prop with a fallback must never be undefined (Svelte 5)
+  let facetFilter = $state<Record<FacetGroup, string>>({ tags: '', is: '', target: '', os: '', state: '' });
   const rawFacets = $derived(facets && status === 'ready' ? computeFacets(results) : null);
   // Values already in the query always render (pressed, count 0 when no result has them), so an empty result set
   // never takes the controls away: the user can always un-press.
@@ -126,12 +134,13 @@
     }
     return out;
   });
-  // The first FACET_LIMIT values plus every value already in the query; the rest is behind "Show all".
   const showFacets = $derived(!!facetData && GROUPS.some((g) => facetData[g.key].length > 0));
+  // The values of a group that match its filter text (case-insensitive, on the shown label), plus every value already in the query.
   const shownFacets = (g: FacetGroup) => {
     const all = facetData ? facetData[g] : [];
-    if (expanded[g] || all.length <= FACET_LIMIT) return all;
-    return all.filter((f, i) => i < FACET_LIMIT || hasTerm(query, facetTerm(g, f.value)));
+    const needle = (facetFilter[g] ?? '').trim().toLowerCase();
+    if (needle === '') return all;
+    return all.filter((f) => facetLabel(g, f.value).toLowerCase().includes(needle) || hasTerm(query, facetTerm(g, f.value)));
   };
   function toggleFacet(g: FacetGroup, value: string) {
     query = toggleTerm(query, facetTerm(g, value));
@@ -202,6 +211,7 @@
   function openSearch() {
     const q = query.trim();
     if (q) location.assign(`${action}${writeQueryParam('', q)}`);
+    else if (header) location.assign(action); // the header's Search button with an empty box: the crates page, as the no-JS form does
   }
   function readUrl() {
     if (lite) return;
@@ -320,7 +330,11 @@
     name.append(link);
     // R10: the version links to its release page, the same markup as the server row (demo mode: the same href rule as the crate link)
     const version = el('div', null, { role: 'cell' });
-    if (c.version) version.append(el('a', c.version, { class: 'link font-mono', href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
+    if (c.version) version.append(el('a', c.version, { href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
+    // B7-2 c: the date of the latest release, as the server row (releaseDate, src/lib/dates.ts: the same day as `updated`, the key of the
+    // sort "Recently released"; none before the index migration)
+    const day = c.version && c.updated ? c.updated.slice(0, 10) : null;
+    if (day && day >= MIGRATION_CUTOFF) version.append(el('time', day));
     const info = el('div', null, { role: 'cell' });
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));
     if (c.tags.length || c.logins.length) {
@@ -441,25 +455,27 @@
 <!-- Page and home variants: the server renders a plain GET form that works without JS, and hydration ADOPTS that form and its input (the
      same nodes, never a replacement), so focus, caret and text typed before the island mounts stay; onMount makes typed text the query.
      Only what needs JS appears once mounted (`live`). The header variant is mounted client-side (src/lib/header-search.ts), always live. -->
-<svelte:element
-  this={header ? 'div' : 'form'}
-  method={header ? undefined : 'get'}
-  action={header ? undefined : action}
-  onsubmit={header ? undefined : onSubmit}
+<!-- B7-1: the header variant is a form too, so its Search button (always shown) submits like Enter does. -->
+<form
+  method="get"
+  {action}
+  onsubmit={onSubmit}
   data-needs-js={lite ? undefined : ''}
-  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'}
+  data-slot={header ? 'header-search' : undefined}
+  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? 'flex min-w-0 flex-1' : 'contents'}
   role={lite ? 'search' : undefined}
   onfocusout={onFocusOut}
 >
-  <div class={compact ? 'flex' : header ? '' : 'col-span-full flex'}>
+  <div class={compact ? 'flex' : header ? 'flex min-w-0 flex-1' : 'col-span-full flex'}>
   <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <!-- B6-2/B6-3: the field and its submit button are ONE SearchField (kit): the focus ring surrounds both. The button is the home's
          (compact) or, on the list page, the no-JS one, hidden once the list follows the box as you type (live). -->
+    <!-- B7-1: the header box keeps its Search button at all times (same frame and size as the kit's HeaderSearch it replaces). -->
     <SearchField
-      class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-64' : 'bg-background h-10 items-center'}
-      button={compact || (!header && !live) ? 'Search' : ''}
-      buttonClass={compact ? 'bg-solid text-solid-foreground hover:bg-solid-hover border-0 py-2.5' : ''}
+      class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'}
+      button={compact || header || !live ? 'Search' : ''}
+      buttonClass={compact ? 'bg-solid text-solid-foreground hover:bg-solid-hover border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
     <Input
       grouped
@@ -537,12 +553,14 @@
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 
-  {#if !lite && live}
-  <!-- Nothing above the list changes size when the index arrives (no layout shift to compensate): this line is as tall as the sort select
-       before it appears and says "Loading" in place of the count; the Filters disclosure is there from mount, filled once ready. -->
+  {#if !lite}
+  <!-- Nothing above the list changes size when the island mounts or the index arrives (no layout shift, B7-2 a): this line and the Filters
+       column are SERVER-rendered (hidden without JS with the whole form, [data-needs-js]), so the page grid has its two columns from the first
+       paint. The line is as tall as the sort select before it appears and says "Loading" in place of the count; the Filters disclosure is
+       filled once the index is ready. -->
   <div class="col-span-full flex min-h-9 flex-wrap items-center justify-between gap-3">
     <p class="text-muted-foreground text-sm" data-testid="result-count" aria-busy={status === 'loading'}>
-      {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{:else if status === 'loading'}Loading crates…{/if}
+      {#if status === 'ready'}{results.length} {results.length === 1 ? 'crate' : 'crates'}{:else if status === 'loading' && live}Loading crates…{/if}
     </p>
     {#if results.length > 0}
     <label class="text-muted-foreground flex items-center gap-2 text-sm">
@@ -563,16 +581,34 @@
 
   <!-- From md up the page grid gets its filters column as soon as this section exists ([data-facets]); it spans the status row and the list. -->
   {#if status === 'loading' || (facetData && showFacets)}
-    <section aria-labelledby="facets-h" data-facets class="md:col-start-1 md:row-span-2">
+    <!-- named (a region "Filters") once the values are there: the server-rendered placeholder only holds the place of the column -->
+    <section aria-labelledby={facetData ? 'facets-h' : undefined} aria-busy={facetData ? undefined : 'true'} data-facets class="md:col-start-1 md:row-span-2">
     <details bind:open={filtersOpen} ontoggle={keepFiltersOpenOnDesktop} class="space-y-4 max-md:border-border max-md:rounded-md max-md:border max-md:px-3 max-md:py-2" data-testid="facets">
       <summary class="text-lg font-semibold md:pointer-events-none md:list-none md:[&::-webkit-details-marker]:hidden"><h2 id="facets-h" class="inline">Filters{#if activeFilters > 0}<span class="text-muted-foreground ml-1.5 text-sm font-normal">({activeFilters} active)</span>{/if}</h2></summary>
       {#if facetData}
       {#each GROUPS as g (g.key)}
         {#if facetData[g.key].length > 0}
-          <div>
+          {@const all = facetData[g.key]}
+          {@const shown = shownFacets(g.key)}
+          {@const listed = shown.length > FACET_RENDER_MAX ? shown.filter((f, i) => i < FACET_RENDER_MAX || hasTerm(query, facetTerm(g.key, f.value))) : shown}
+          <!-- the whole list of the group, in a box of bounded height that scrolls (never a longer page), with its filter field -->
+          <div data-facet-group={g.key}>
             <h3 class="text-muted-foreground mb-1 text-sm font-medium">{g.label}</h3>
-            <ul class="flex flex-wrap gap-1.5">
-              {#each shownFacets(g.key) as f (f.value)}
+            {#if all.length > FACET_SEARCH_MIN}
+              <Input
+                type="search"
+                aria-label={`Filter ${g.label.toLowerCase()}`}
+                placeholder={`Filter ${g.label.toLowerCase()}…`}
+                autocomplete="off"
+                spellcheck="false"
+                bind:value={facetFilter[g.key]}
+                onkeydown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                class="mt-1.5 h-8 text-xs md:text-xs"
+              />
+            {/if}
+            <!-- bounded and scrolling; the padding keeps the focus ring of the first and last chips inside the scrollport -->
+            <ul class="mt-1.5 flex max-h-60 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain p-0.5" aria-label={`${g.label} values`}>
+              {#each listed as f (f.value)}
                 {@const on = hasTerm(query, facetTerm(g.key, f.value))}
                 <li>
                   <button
@@ -588,14 +624,10 @@
                 </li>
               {/each}
             </ul>
-            {#if facetData[g.key].length > FACET_LIMIT}
-              <button
-                type="button"
-                aria-expanded={!!expanded[g.key]}
-                onclick={() => (expanded[g.key] = !expanded[g.key])}
-                class="focus-ring text-muted-foreground mt-1 rounded-sm text-xs underline"
-                >{expanded[g.key] ? `Show fewer ${g.label.toLowerCase()}` : `Show all ${facetData[g.key].length} ${g.label.toLowerCase()}`}</button
-              >
+            {#if shown.length === 0}
+              <p class="text-muted-foreground mt-1 text-xs">No {g.label.toLowerCase()} match “{facetFilter[g.key]}”.</p>
+            {:else if listed.length < shown.length}
+              <p class="text-muted-foreground mt-1 text-xs" data-facet-more>The {FACET_RENDER_MAX} most used of {shown.length}; type in the field to find the others.</p>
             {/if}
           </div>
         {/if}
@@ -626,4 +658,4 @@
     </div>
   {/if}
   {/if}
-</svelte:element>
+</form>

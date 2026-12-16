@@ -79,15 +79,27 @@
 
   /* State colour: the "red" freshness banner (index older than its threshold). Light, then dark below. */
   --danger: #B42318;
+
+  /* Result states (B7-5, the Builds sub-page and the CI matrices): the colour of a result's glyph and label, always WITH a glyph and a
+     word (WCAG 1.4.1). Text colours: measured on --background, --card and --code-bg of 00-base, light / dark (docs/themes.md):
+     ok 5.54 5.78 5.11 / 10.60 9.69 · fail 6.30 6.57 5.82 / 8.43 7.70 · warn 6.52 6.80 6.02 / 10.49 9.58 · untested 5.78 6.03 5.34 / 7.72 7.05 ·
+     unknown 6.93 7.23 6.40 / 9.22 8.42 (all AA, 4.5:1). A theme that changes its surfaces checks them again. */
+  --status-ok: #1A7531;        /* pass */
+  --status-fail: #B42318;      /* fail */
+  --status-warn: #8A4B00;      /* missing dependencies, unavailable on the platform, alr or CI error */
+  --status-untested: #5F6461;  /* never tested */
+  --status-unknown: #4E5480;   /* no recent data (older than the staleness threshold), or running */
 }
 /* Dark defaults of the state roles (the 00-base dark look of before: the solid button on the accent, the outline controls on a border tint). */
 [data-theme="dark"] {
+  --status-ok: #6FD58D; --status-fail: #FF8A80; --status-warn: #F2B45A; --status-untested: #A3A59D; --status-unknown: #A9B0E8;
   --danger: #FF8A80;
   --solid: var(--primary); --solid-foreground: var(--primary-foreground);
   --control-bg: color-mix(in srgb, var(--border) 30%, transparent); --control-hover-bg: color-mix(in srgb, var(--border) 50%, transparent);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    --status-ok: #6FD58D; --status-fail: #FF8A80; --status-warn: #F2B45A; --status-untested: #A3A59D; --status-unknown: #A9B0E8;
     --danger: #FF8A80;
     --solid: var(--primary); --solid-foreground: var(--primary-foreground);
     --control-bg: color-mix(in srgb, var(--border) 30%, transparent); --control-hover-bg: color-mix(in srgb, var(--border) 50%, transparent);

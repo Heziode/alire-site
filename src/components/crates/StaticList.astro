@@ -11,8 +11,10 @@ import DemoMark from '../theme/DemoMark.astro';
 // and CSS (`.crate-results:has(...)`, src/styles/global.css) on the SAME rows, so a switch keeps the query, the filters, the counts and
 // the island's adopted nodes, and works without JS. The radios are outside the search form: they are never submitted.
 import { theme } from '../../lib/theme';
+import { ViewSwitch } from '../../lib/components/ui/view-switch/index.ts';
 interface Props {
-  crates: { name: string; version: string; description: string | null; tags: string[]; logins: string[] }[];
+  /** B7-2 c: `published` (the latest release's date) is shown after the version, so the sort "Recently released" has a visible key. */
+  crates: { name: string; version: string | null; description: string | null; tags: string[]; logins: string[]; published?: { iso: string; text: string } | null }[];
   rel: string;
   id: string;
   /** B2-6 (search.cardMeta of the theme): `dependents` shows each crate's direct dependents as `data-meta`. Empty (00-base): nothing. */
@@ -26,11 +28,9 @@ const showDependents = cardMeta.includes('dependents');
 const view = theme.layout.searchDefault;
 ---
 <div id={id} role="group" aria-label="Results" tabindex="-1" data-testid="results-region" class="crate-results outline-none md:group-has-[[data-facets]]/crates:col-start-2">
-  <fieldset class="view-switch" data-req="R9" data-testid="view-switch">
-    <legend>View</legend>
-    <label><input type="radio" name="crates-view" value="cards" checked={view === 'cards'} /> Cards</label>
-    <label><input type="radio" name="crates-view" value="table" checked={view === 'table'} /> Table</label>
-  </fieldset>
+  {/* B7-2 d: the kit's segmented control (radios without a visible dot, state announced) */}
+  <ViewSwitch name="crates-view" legend="View" value={view} options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} data-req="R9" data-testid="view-switch" />
+
   {/* Table semantics (CDC R9, MAJ 2026-12-14) in BOTH views: one role=row per crate, three columnheaders (visually hidden in the cards view, still in the
      accessibility tree), the caption is the sr-only text above. Same DOM for the two views; the island (CrateSearch.svelte) sets the same roles on the rows it builds. */}
   <span id={`${id}-caption`} class="sr-only">Crates</span>
@@ -43,8 +43,9 @@ const view = theme.layout.searchDefault;
     {crates.map((c) => (
       <li role="row" data-name={c.name}>
         <div role="cell"><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a></div>
-        {/* R10: the version links to its release page (demo mode: the current site for a crate outside the set). */}
-        <div role="cell">{c.version ? <a class="link font-mono" href={releaseHref(rel, c.name, c.version)}>{c.version}</a> : null}</div>
+        {/* R10: the version links to its release page (demo mode: the current site for a crate outside the set). B7-2 c: then its date; no class
+           on either (global.css styles the cell: 870 rows, the raw-size guard of tests/e2e/crates-list.spec.ts). */}
+        <div role="cell">{c.version ? <a href={releaseHref(rel, c.name, c.version)}>{c.version}</a> : null}{c.version && c.published ? <time>{c.published.text}</time> : null}</div>
         <div role="cell">
           {c.description && <p data-user-content>{c.description}</p>}
           {(c.tags.length > 0 || c.logins.length > 0) && (

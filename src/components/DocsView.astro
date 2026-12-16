@@ -6,6 +6,8 @@ import Base from '../layouts/Envelope.astro'; // B6-4: the theme's Shell when it
 import DocsTocNav from './DocsTocNav.astro';
 import DocsNotice from './DocsNotice.astro';
 import ExternalLink from './ExternalLink.astro';
+import AlrDownload from './AlrDownload.astro';
+import { docsHome } from '../lib/nav';
 import docs from '../generated/docs.json';
 import { buildToc, pageToc } from '../lib/toc';
 
@@ -19,7 +21,7 @@ const title = page ? page.title : 'Documentation';
 const tocLabel = page ? 'Contents of this page' : 'Documentation contents';
 ---
 <Base root={r} title={`${title} — Alire documentation`} description={page ? `Alire documentation: ${page.title}` : 'The Alire user documentation.'} wide>
-  {page && <p class="mb-2 text-sm"><a class="underline" href={`${r}docs/`}>All documentation</a></p>}
+  {page && <p class="mb-2 text-sm"><a class="underline" href={docsHome(r)}>All documentation</a></p>}
   {(!page || !page.has_h1) && <h1 class="mb-2 text-3xl heading-weight heading-tracking">{title}</h1>}
   {!page && (
     <p class="mb-6 text-sm text-muted-foreground">
@@ -29,6 +31,8 @@ const tocLabel = page ? 'Contents of this page' : 'Documentation contents';
     </p>
   )}
   <DocsNotice />
+  {/* B7-6: the Publish page (menu "Publish") puts the alr download for the visitor's system first */}
+  {slug === 'publishing' && <AlrDownload r={r} compact />}
   <div class="docs-layout">
     <!-- TOC, rendered twice (one is display:none at any width, global.css): below 60em a closed <details> above the content (the
          contents no longer push the document down), from 60em the sticky column. No JS. -->

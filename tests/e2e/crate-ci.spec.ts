@@ -95,7 +95,15 @@ test('crate Builds tab: the summary of the latest release, the aria structure of
   // the card of the tab: 'recent' wording, the whole mention/caveat, the snapshot <time> — the branch aria.spec.ts takes on the live build,
   // pinned here to the synthetic data the fixture writes
   await assertCiCard(page, request, { base: FIX, crate: fx.recent.name, version: fx.recent.version, expectState: 'recent' });
-  await expect(page.locator('table[data-ci-matrix]')).toBeVisible();
+  // B7-5: the tab lists the results by OS and distribution (no wide matrix): every result of the latest release (5 recent, 2 stale, 1
+  // untested), each a word and an icon, the stale ones "No recent data"
+  const results = section.locator('[data-builds-latest] [data-ci-result]');
+  await expect(results).toHaveCount(8);
+  await expect(section.locator('[data-builds-latest] [data-ci-result="recent"]')).toHaveCount(5);
+  await expect(section.locator('[data-builds-latest] [data-ci-result="stale"]')).toHaveCount(2);
+  await expect(section.locator('[data-builds-latest] [data-ci-result="stale"]').first()).toContainText('No recent data');
+  await expect(section.locator('[data-builds-latest] [data-ci-result="untested"]')).toHaveCount(1);
+  for (const r of await results.all()) await expect(r.locator('[data-slot="status"] svg use')).toHaveCount(1);
   await expect(section.getByRole('link', { name: 'CI results JSON' })).toHaveAttribute('href', `../../api/v1/ci/${fx.recent.name}.json`);
 });
 

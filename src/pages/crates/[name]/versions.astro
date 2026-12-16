@@ -23,7 +23,7 @@ const Page = themePage('CrateVersions');
 <Envelope title={data.title} description={data.description} wide>
   {Page ? <Page data={data} /> : (
     <CrateLayout data={data}>
-      <VersionsList crate={c} r={r} />
+      <VersionsList crate={c} r={r} versions={data.versions} />
       {/* Free zone C28, Versions position (CDC §0): after the version list. Static. Empty in 00-base. */}
       <Zone name="crate.versions.free" class="mt-8" data={{ crate: c, base: r }} />
     </CrateLayout>

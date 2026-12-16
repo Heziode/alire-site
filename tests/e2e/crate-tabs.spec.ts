@@ -30,7 +30,7 @@ test('tabs are plain links with aria-current; each sub-page has its own URL, the
   // the tab counts are the lengths of what each tab lists
   await page.goto(SUB + 'crates/hal/versions.html');
   const n = Number(await page.locator('[data-tab-link="versions"] [data-tab-count]').innerText());
-  await expect(page.locator('tr[data-release]')).toHaveCount(n);
+  await expect(page.locator('[data-release]')).toHaveCount(n); // B7-4: one entry per release (a list, no longer table rows)
   w.assertClean();
 });
 

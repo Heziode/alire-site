@@ -199,6 +199,10 @@
 
 /* `js` on <html> is set before the first paint by assets/theme-init.js: what only works with JS is hidden without it, and the reverse. */
 html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; }
+/* B7-2 a: the Filters column of /crates.html is server-rendered (no layout shift when the island mounts), inside the JS-only search form.
+   Without JS it is hidden, and the page grid (`group/crates`, which opens its filters column when it holds [data-facets]) keeps one column. */
+html:not(.js) .group\/crates { grid-template-columns: minmax(0, 1fr) !important; }
+html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important; }
 
 /* The crate list of /crates.html (src/components/crates/StaticList.astro, adopted in place by the search island): 870 rows, so the rows
    carry no utility classes (they tripled the page weight) and are styled here. A row: name + version, description, tag/maintainer chips. */
@@ -207,6 +211,9 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   /* A row = three cells in the header's order (B1b-1): name, version, description + chips. Cards: name and version on one line, the third cell below. */
   .crate-rows > li { @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]; }
   .crate-rows > li > div:nth-child(2) { @apply text-muted-foreground font-mono text-sm; }
+  /* the version link (R10) and the date of that release (B7-2 c): styled here, the rows carry no class */
+  .crate-rows > li > div:nth-child(2) > a { @apply link; color: var(--link); }
+  .crate-rows > li > div:nth-child(2) > time { @apply ml-2 whitespace-nowrap font-sans text-xs; }
   .crate-rows > li > div:nth-child(1) { @apply min-w-0; } /* the name cell may shrink below an unbroken name (B1b-r2-3) */
   .crate-rows > li > div:nth-child(3) { @apply w-full min-w-0; }
   /* B3-2 (search.cardMeta dependents): its own cell, right-aligned in the cards (a sibling of the link, outside it). */
@@ -221,20 +228,17 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-ring; }
   /* Cards / table switch (CDC R9, StaticList.astro): radios + :has() on the same rows, no JS. Cards = the rows above; table = one line per
      crate in columns under a visual header (name | version | description, then tags and maintainers). */
-  .view-switch { @apply mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm; }
-  .view-switch legend { @apply text-muted-foreground float-left mr-1; }
-  .view-switch label { @apply inline-flex min-h-6 items-center gap-1.5; }
-  .view-switch input { accent-color: var(--primary); }
+  /* B7-2 d: the switch is the kit's ViewSwitch (data-slot="view-switch", rules in the kit layer below). */
   /* The header stays in the accessibility tree in both views (R9): visually hidden in cards, a grid line in table. */
   .crate-table-head { @apply sr-only; }
   /* The three columns need ~40rem: below `sm` the table view keeps the stacked rows above (the header stays hidden, still in the tree).
      Without this, a long crate name made the name column wider than a 320-390 px screen (B1b-r2-3). */
   @media (min-width: 40rem) {
     .crate-results:has(input[value="table"]:checked) .crate-table-head {
-      @apply not-sr-only border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
+      @apply not-sr-only border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_11rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
     }
     .crate-results:has(input[value="table"]:checked) .crate-rows > li {
-      @apply grid grid-cols-[minmax(8rem,16rem)_7rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];
+      @apply grid grid-cols-[minmax(8rem,16rem)_11rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];
     }
     .crate-results:has(input[value="table"]:checked) .crate-rows > li > * { margin: 0; }
     .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { @apply text-base; }
@@ -242,7 +246,7 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
     /* B3-2: with the dependents column, a fourth track (auto) on the header and on the rows that have it. */
     .crate-results:has(input[value="table"]:checked) .crate-table-head:has([data-meta-head]),
     .crate-results:has(input[value="table"]:checked):has([data-meta-head]) .crate-rows > li {
-      grid-template-columns: minmax(8rem,16rem) 7rem minmax(0,1fr) auto;
+      grid-template-columns: minmax(8rem,16rem) 11rem minmax(0,1fr) auto;
     }
     .crate-results:has(input[value="table"]:checked) .crate-rows > li > [data-meta="dependents"] { @apply whitespace-nowrap ml-0; }
   }
@@ -406,4 +410,67 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="nav-item"] > a { flex: 1 1 auto; }
 [data-slot="nav-item"] > a:hover { background: var(--nav-hover-bg); }
 .nav-item { border: var(--nav-item-border, none); border-radius: var(--radius); padding-inline: var(--nav-item-pad-x, 0); }
+
+/* Status (B7-5): a result = an icon (StatusSprite) + a word, in its state token (--status-*). The CI matrix cells of the release pages
+   (CiMatrix, data-status) take the same colours. */
+[data-tone="ok"], [data-ci-cell="recent"][data-status="success"] { --tone: var(--status-ok); }
+[data-tone="fail"], [data-ci-cell="recent"][data-status="failing"] { --tone: var(--status-fail); }
+[data-tone="warn"], [data-ci-cell="recent"]:is([data-status="missing-dependencies"], [data-status="unavailable"], [data-status="alr-error"], [data-status="internal-ci-error"]) { --tone: var(--status-warn); }
+[data-tone="untested"], [data-ci-cell="untested"] { --tone: var(--status-untested); }
+[data-tone="unknown"], [data-ci-cell="stale"] { --tone: var(--status-unknown); }
+[data-slot="status"] { display: inline-flex; align-items: center; gap: .375rem; color: var(--tone); font-weight: 600; }
+[data-slot="status"] > svg { width: 1em; height: 1em; flex: none; }
+[data-ci-cell][data-status] { color: var(--tone); }
+
+/* Versions sub-page (B7-4, VersionsList.astro): one ruled entry per release (version, marks, date on the right; then its dependencies and
+   source), groups by major version under a small heading. */
+.versions-group + .versions-group { margin-top: 1.75rem; }
+.versions-group-head { margin: 0 0 .25rem; font-size: var(--font-size-small); font-weight: 600; }
+.versions-list { border-top: var(--border-w) solid var(--border); }
+.versions-list > li { padding: .6rem 0; border-bottom: var(--border-w) solid var(--border); }
+.versions-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.versions-date { margin-left: auto; font-size: var(--font-size-small); color: var(--muted-foreground); white-space: nowrap; }
+.versions-mark { display: inline-flex; align-items: center; gap: .3rem; font-size: var(--font-size-meta); font-weight: 600; color: var(--muted-foreground); }
+.versions-mark > svg { width: 1em; height: 1em; flex: none; }
+.versions-mark[data-mark="latest"] { border: var(--border-w) solid var(--border); border-radius: var(--radius-pill); padding: 0 .5rem; color: var(--foreground); }
+.versions-mark[data-mark="withdrawn"] { color: var(--status-fail); }
+.versions-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1.25rem; margin-top: .25rem; font-size: var(--font-size-small); }
+.versions-deps { margin: .4rem 0 .2rem 1.5rem; display: grid; gap: .15rem; font-family: var(--font-mono); font-size: var(--font-size-small); }
+[data-state="withdrawn"] .versions-row > a { text-decoration-style: dashed; }
+
+/* Builds sub-page (B7-5, BuildsView.astro / BuildsGrid.astro): the summary counts, then per OS a grid of distribution cards (auto-fill:
+   as many columns as fit, never a horizontal scroll), one line per toolchain: version | result | date. Earlier releases are <details>. */
+.builds-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .75rem; font-size: var(--font-size-small); }
+.builds-summary > li { display: inline-flex; align-items: baseline; gap: .375rem; }
+.builds-summary [data-slot="status"] { font-size: var(--font-size-lead); font-variant-numeric: tabular-nums; }
+.builds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.builds-card { border: var(--border-w) solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+.builds-card-head { margin: 0; padding: .4rem .75rem; background: var(--panel-head-bg); border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); overflow-wrap: anywhere; }
+.builds-card > ul > li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: baseline; gap: .5rem; padding: .3rem .75rem; font-size: var(--font-size-small); }
+.builds-card > ul > li + li { border-top: var(--border-w) solid var(--border); }
+.builds-card > ul > li > :first-child { overflow-wrap: anywhere; }
+.builds-card > ul > li > :last-child { font-size: var(--font-size-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.builds-older > details { border-top: var(--border-w) solid var(--border); }
+.builds-older > details:last-child { border-bottom: var(--border-w) solid var(--border); }
+.builds-older > details > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 0; }
+.builds-older > details > summary:hover { background: var(--row-hover-bg); }
+.builds-summary-inline { display: inline-flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: var(--font-size-small); }
+
+/* CopyButton (B7-3): the copy icon, a check while the copy is confirmed (`data-copied`, assets/site.js, 2 s). */
+[data-slot="copy-button"] [data-icon="check"], [data-slot="copy-button"][data-copied] [data-icon="copy"] { display: none; }
+[data-slot="copy-button"][data-copied] [data-icon="check"] { display: inline; }
+
+/* ViewSwitch (B7-2 d): a segmented control of radios, a joined group. The radio dot is not drawn (the input covers its segment, transparent,
+   still focusable and announced as a radio of its group); the checked segment takes the pressed fill and its indicator, the focused one an
+   inner focus ring. */
+[data-slot="view-switch"] { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; border: 0; margin: 0 0 .5rem; padding: 0; font-size: var(--font-size-small); }
+[data-slot="view-switch"] > legend { float: left; margin-right: .25rem; color: var(--muted-foreground); }
+[data-slot="view-switch-group"] { display: inline-flex; border: var(--border-w) solid var(--border); background: var(--control-bg); }
+[data-slot="view-switch-group"] > label { position: relative; display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 .75rem; color: var(--muted-foreground); }
+[data-slot="view-switch-group"] > label + label { border-left: var(--border-w) solid var(--border); }
+[data-slot="view-switch-group"] > label:hover { background: var(--control-hover-bg); color: var(--foreground); }
+[data-slot="view-switch-group"] > label:has(:checked) { background: var(--active-bg); color: var(--foreground); font-weight: 600; box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) 0 var(--active-indicator); }
+[data-slot="view-switch-group"] > label:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--ring); outline-offset: calc(-1 * var(--focus-ring-width)); }
+[data-slot="view-switch-group"] input { appearance: none; position: absolute; inset: 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
+[data-slot="view-switch-group"] input:focus-visible { outline: none; }
 } /* @layer components (kit) */

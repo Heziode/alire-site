@@ -1,0 +1,40 @@
+---
+// B7-6: the alr download FIRST, for the visitor's system. The server renders every file of the latest alr release (src/generated/install.json:
+// the GitHub releases of alire-project/alire, allowlisted URLs only, scripts/lib/install.mts), each with its platform (src/lib/alr-download.ts).
+// public/assets/site.js ("alr download") detects the OS and architecture (navigator.userAgentData, else userAgent / platform), shows the
+// matching file as the main button above, and leaves the others under "Other platforms". Without JS, or when nothing matches (a phone), the
+// list is the whole choice ("All platforms"). Used at the top of /install.html and of the Publish page (docs/publishing.html, `compact`:
+// a link to the install page for the checksums and older releases).
+import install from '../generated/install.json';
+import { alrPlatform, platformLabel } from '../lib/alr-download';
+import { buttonVariants } from '../lib/components/ui/button/button.svelte';
+interface Props { r: string; compact?: boolean }
+const { r, compact = false } = Astro.props;
+const data = install as { status: string; releases: { version: string; assets: { name: string; url: string; kind: string; size: number | null }[] }[] };
+const latest = data.status === 'unavailable' ? undefined : data.releases[0];
+const mb = (n: number | null) => (n === null ? '' : `${(n / 1048576).toFixed(1)} MiB`);
+const assets = (latest?.assets ?? []).map((a) => ({ ...a, p: alrPlatform(a.name) }));
+---
+{latest && assets.length > 0 && (
+  <section aria-labelledby="alr-download-h" data-alr-download class="card-frame mb-8 rounded-md border border-border bg-card p-4 sm:p-5">
+    <h2 id="alr-download-h" class="text-lg subheading-weight">Download alr {latest.version}</h2>
+    {compact && <p class="mt-1 text-sm text-muted-foreground">Publishing a crate starts with <code class="font-mono">alr</code>, the Alire command-line tool.</p>}
+    <div data-alr-pick hidden class="mt-3">
+      <p class="text-sm text-muted-foreground">For your system, <span class="font-semibold text-foreground" data-alr-pick-label></span> <span>(detected by your browser)</span></p>
+      <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a class={`${buttonVariants({ size: 'lg' })} h-auto min-h-9 max-w-full flex-wrap justify-start py-1.5 text-left whitespace-normal`} href={`${r}install.html`} data-alr-pick-link>Download <span class="font-mono [overflow-wrap:anywhere]" data-alr-pick-name></span></a>
+        <span class="text-sm text-muted-foreground" data-alr-pick-size></span>
+      </p>
+    </div>
+    <p data-alr-nomatch hidden class="mt-3 text-sm">No alr build matches this device. Choose the file for the computer you will run it on.</p>
+    <h3 class="mt-4 mb-1 text-sm font-semibold" data-alr-list-head><span data-alr-head-all>All platforms</span><span data-alr-head-other hidden>Other platforms</span></h3>
+    <ul class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2" data-alr-assets>
+      {assets.map((a) => (
+        <li data-alr-asset data-os={a.p?.os} data-arch={a.p?.arch} data-rank={a.p?.rank} data-label={a.p ? platformLabel(a.p.os, a.p.arch) : undefined} data-name={a.name} data-size={mb(a.size) || undefined}>
+          <a class="link" href={a.url}>{a.kind}</a> <span class="text-muted-foreground">{mb(a.size)}</span>
+        </li>
+      ))}
+    </ul>
+    {compact && <p class="mt-3 text-sm"><a class="link" href={`${r}install.html`}>Checksums, earlier releases and first steps</a></p>}
+  </section>
+)}

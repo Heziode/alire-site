@@ -1,42 +1,68 @@
 ---
-// The full release list of a crate (CDC C23): newest first, date, state and source link, each version linking to its release page.
-// Rendered by the Versions sub-page, or on the README page when the theme sets inlineOnReadme.versions (then `sectionId` is the anchor).
-// No JS.
+// The full release list of a crate (CDC C23, lot B7-4): newest first. Each release is one entry: its version (a link to its release page),
+// its state when it is not a plain stable release (latest, pre-release, withdrawn: an icon AND a word, never colour alone), the date it
+// entered the index, then its own dependencies folded in a Disclosure (the kit's native <details>) and its pinned source. More than ten
+// releases are grouped by major version ("8.x"; below 1.0 the minor: "0.6.x"), each group a headed section. Data: VersionsPart
+// (src/lib/theme-data.ts, data.versions). Rendered by the Versions sub-page, or on the README page when the theme sets
+// inlineOnReadme.versions (then `sectionId` is the anchor). No JS.
 import Time from '../Time.astro';
 import Parts from './Parts.astro';
 import ExternalLink from '../ExternalLink.astro';
-import * as Table from '../../lib/components/ui/table/index.ts';
-import { releaseDate } from '../../lib/dates';
-import { hasEmail } from '../../../scripts/lib/diff-view.mts';
-interface Props { crate: any; r: string; headingId?: string; sectionId?: string }
+import DemoMark from '../theme/DemoMark.astro';
+import { Disclosure } from '../../lib/components/ui/disclosure/index.ts';
+import { offDemo } from '../../lib/demo';
+import { versionsPart, type VersionsPart, type VersionEntry } from '../../lib/theme-data';
+interface Props { crate: any; r: string; versions?: VersionsPart | null; headingId?: string; sectionId?: string }
 const { crate: c, r, headingId = 'versions-h', sectionId } = Astro.props;
-const LINK = 'link';
-const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
+const v: VersionsPart = Astro.props.versions ?? versionsPart(c, r);
+const groups = v.groups ?? [{ major: '', label: '', versions: v.list }];
+const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const hid = (major: string) => `${headingId}-${major}`.replace(/[^A-Za-z0-9_-]/g, '-');
 ---
 <section aria-labelledby={headingId} id={sectionId} data-registry="versions">
-  <h2 id={headingId} class="mb-3 text-xl subheading-weight">Releases <span class="font-normal text-muted-foreground">({c.versions.length})</span></h2>
-  {c.versions.length === 0 ? <p class="text-muted-foreground">{c.name} has no release in the index: Alire only detects an installation that is already on your system.</p> : (
-    <Table.Root class="text-sm">
-      <Table.Caption class="sr-only">Releases of {c.name}, newest first</Table.Caption>
-      <Table.Header><Table.Row><Table.Head>Version</Table.Head><Table.Head>Released</Table.Head><Table.Head>Source</Table.Head></Table.Row></Table.Header>
-      <Table.Body>
-        {c.versions.map((v: any) => {
-          const d = releaseDate(v.added_on);
-          return (
-            <Table.Row data-release={v.version}>
-              <Table.Cell class="font-mono">
-                <a class={LINK} href={`${r}crates/${encodeURIComponent(c.name)}/${v.version}.html`}>{v.version}</a>
-                {v.prerelease && <span class="ml-2 font-sans text-xs text-muted-foreground">pre-release</span>}
-                {!v.available && <span class="ml-2 font-sans text-xs font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
-              </Table.Cell>
-              <Table.Cell>{d.iso ? <Time iso={d.iso} text={d.text} relative={d.kind === 'date'} /> : d.text}</Table.Cell>
-              <Table.Cell>{v.origin?.source_href ? (linkable(v.origin.source_href)
-                ? <ExternalLink ugc class={LINK} data-user-link href={v.origin.source_href}>source<span class="sr-only"> of {c.name} {v.version}</span></ExternalLink>
-                : <span class="break-all"><Parts text={v.origin.source_href} /></span>) : <span class="text-muted-foreground">—</span>}</Table.Cell>
-            </Table.Row>
-          );
-        })}
-      </Table.Body>
-    </Table.Root>
+  <h2 id={headingId} class="mb-1 text-xl subheading-weight">Releases <span class="font-normal text-muted-foreground">({v.list.length})</span></h2>
+  {v.list.length === 0 ? <p class="text-muted-foreground">{c.name} has no release in the index: Alire only detects an installation that is already on your system.</p> : (
+    <>
+      <p class="mb-4 text-sm text-muted-foreground">Newest first{v.groups ? ', grouped by major version' : ''}. Each version opens its release page; the dependencies are those of that release.</p>
+      {groups.map((g) => (
+        <section aria-labelledby={g.major ? hid(g.major) : undefined} class="versions-group" data-version-group={g.major || undefined}>
+          {g.major && <h3 id={hid(g.major)} class="versions-group-head"><span class="font-mono">{g.label}</span> <span class="font-normal text-muted-foreground">· {count(g.versions.length, 'release')}</span></h3>}
+          <ol class="versions-list">
+            {g.versions.map((x: VersionEntry) => (
+              <li data-release={x.version} data-state={x.state}>
+                <div class="versions-row">
+                  <a class="link font-mono font-semibold" href={x.href}>{x.version}</a>
+                  {x.latest && <span class="versions-mark" data-mark="latest">latest</span>}
+                  {x.state === 'prerelease' && (
+                    <span class="versions-mark" data-mark="prerelease"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="8" cy="8" r="6.25" /><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" stroke="none" /></svg>pre-release</span>
+                  )}
+                  {x.state === 'withdrawn' && (
+                    <span class="versions-mark" data-mark="withdrawn" data-withdrawn><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="8" cy="8" r="6.25" /><path d="M3.6 12.4l8.8-8.8" /></svg>withdrawn<span class="sr-only"> (available = false)</span></span>
+                  )}
+                  <span class="versions-date">{x.date.iso ? <Time iso={x.date.iso} text={x.date.text} relative={x.date.kind === 'date'} /> : x.date.text}</span>
+                </div>
+                <div class="versions-meta">
+                  {x.dependencies.length === 0 ? <span class="text-muted-foreground">No dependencies</span> : (
+                    <Disclosure summary={`Dependencies (${x.dependencies.length})`}>
+                      <ul class="versions-deps">
+                        {x.dependencies.map((d) => (
+                          <li>
+                            {d.href ? <a class="link" href={d.href}>{d.name}{offDemo(d.name) && <DemoMark />}</a> : <Parts text={d.name} />}
+                            {d.constraint.length > 0 && <span class="text-muted-foreground"> <Parts parts={d.constraint} /></span>}
+                            {d.when && <span class="font-sans text-xs text-muted-foreground"> (when <Parts text={d.when} />)</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </Disclosure>
+                  )}
+                  {x.sourceMasked && <span class="break-all"><Parts text={x.sourceMasked} /></span>}
+                  {x.sourceHref && <ExternalLink ugc class="link" data-user-link href={x.sourceHref}>source<span class="sr-only"> of {c.name} {x.version}</span></ExternalLink>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </>
   )}
 </section>

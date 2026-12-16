@@ -1,13 +1,13 @@
 ---
-// Crate page, Builds tab (CDC C26): /crates/<name>/builds.html. The crate-CI matrix of the LATEST release (GNAT x OS / distribution),
-// dated, with the snapshot date of the data. The per-release matrix stays on each release page. Static HTML, no JS.
-// The results come from the build-time snapshot (ci.json), so the page says when it was taken (CiMatrix).
+// Crate page, Builds tab (CDC C26, lot B7-5): /crates/<name>/builds.html. The crate-CI results of the LATEST release first (a summary, then
+// by OS and distribution, each run dated), the earlier releases folded below, with the snapshot date of the data (BuildsView.astro). The
+// per-release matrix stays on each release page (CiMatrix). Static HTML, no JS. The results come from the build-time snapshot (ci.json).
 // Data: CrateData of tab 'builds' (src/lib/theme-data.ts). The page is the theme's pages/CrateBuilds.astro when the theme has one.
 import Base from '../../../layouts/Base.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
-import CiMatrix from '../../../components/crate/CiMatrix.astro';
+import BuildsView from '../../../components/crate/BuildsView.astro';
 import { rootPrefix } from '../../../lib/paths';
-import { ctx, subTabPaths } from '../../../lib/crate-view';
+import { subTabPaths } from '../../../lib/crate-view';
 import { crateData } from '../../../lib/theme-data';
 import { themePage, shellComponent } from '../../../lib/theme-pages';
 
@@ -15,26 +15,16 @@ export function getStaticPaths() { return subTabPaths('builds'); }
 
 const { crate: c } = Astro.props as { crate: any };
 const r = rootPrefix(Astro.url.pathname);
+// B7-5: data.builds (BuildsPart): the latest release's results by OS and distribution, then the earlier releases that have results. The CI
+// JSON link is ci/<crate>.json when the crate has results (scripts/lib/crate-ci.mts ciOutputs writes it only then), else the summary ci.json.
 const data = await crateData({ crate: c, tab: 'builds', base: r });
-const latest = c.versions?.[0] ?? null;
-const cells = latest ? ctx.ci.crates[c.name]?.[latest.version] : undefined;
-// ci/<crate>.json is written only for a crate that has results (scripts/lib/crate-ci.mts ciOutputs); otherwise the summary ci.json is the target.
-const crateCiFile = Boolean(ctx.ci.crates[c.name]);
 const Envelope = shellComponent() ?? Base;
 const Page = themePage('CrateBuilds');
 ---
 <Envelope title={data.title} description={data.description} wide>
   {Page ? <Page data={data} /> : (
     <CrateLayout data={data}>
-      {latest ? (
-        <CiMatrix crate={c.name} version={latest.version} cells={cells} snapshotAt={ctx.ci.snapshot_at}
-          jsonHref={crateCiFile ? `${r}api/v1/ci/${encodeURIComponent(c.name)}.json` : `${r}api/v1/ci.json`} />
-      ) : (
-        <section aria-labelledby="ci" data-registry="builds">
-          <h2 id="ci" class="mb-2 text-lg subheading-weight">Crate-CI results</h2>
-          <p class="text-muted-foreground">{c.name} has no release in the index, so there is no build matrix to show.</p>
-        </section>
-      )}
+      <BuildsView crate={c.name} builds={data.builds!} />
     </CrateLayout>
   )}
 </Envelope>

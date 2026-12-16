@@ -3,7 +3,7 @@
 // enhancement (D-UX3): `hidden` in the HTML, revealed and wired by assets/site.js when the Clipboard API exists; the command text
 // itself is always selectable. A system package has no alr command (its distro packages are on the README tab).
 import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
-import { Button } from '../../lib/components/ui/button/index.ts';
+import { CopyButton } from '../../lib/components/ui/copy-button/index.ts';
 import Parts from './Parts.astro';
 /** B3-11 (layout.crate.install 'band'): the card is a full band in --primary with --primary-foreground text (AA: 5.3:1 light, the dark
  * primary is brighter than its foreground). Default: the card as it was. */
@@ -24,12 +24,13 @@ const commands: { label: string; cmd: string }[] =
     <Card class={band ? 'gap-3 bg-primary text-primary-foreground ring-0' : 'gap-3'}>
       <CardHeader><CardTitle><h2 id="install" class="text-sm font-semibold uppercase tracking-wider">Install</h2></CardTitle></CardHeader>
       <CardContent class="flex flex-col gap-3">
-        {commands.map((c) => (
+        {commands.map((c, i) => (
           <div data-install-command>
             <p class={`mb-1 text-sm ${muted}`}>{c.label}</p>
             <div class={inner ? 'flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3 text-foreground' : 'flex items-center gap-2 rounded-md border border-border bg-code py-1.5 pr-1.5 pl-3'}>
-              <code class="prompt min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">{c.cmd}</code>
-              <Button type="button" hidden variant="outline" size="sm" class={inner || undefined} data-copy={c.cmd}>Copy<span class="sr-only"> “{c.cmd}”</span></Button>
+              {/* B7-3: one click selects the whole command without JS (select-all); the kit's CopyButton selects it too when the clipboard refuses */}
+              <code id={`install-cmd-${i}`} class="prompt min-w-0 flex-1 select-all font-mono text-sm [overflow-wrap:anywhere]">{c.cmd}</code>
+              <CopyButton text={c.cmd} target={`install-cmd-${i}`} status={false} class={inner || undefined} />
             </div>
           </div>
         ))}

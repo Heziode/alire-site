@@ -1,0 +1,75 @@
+---
+// Builds sub-page (CDC C26, lot B7-5): the crate-CI results of the LATEST release first, as a summary (n pass / n fail / n not tested…) then
+// grouped by OS: one card per distribution, one line per GNAT toolchain (BuildsGrid.astro). No wide table, so nothing scrolls sideways even
+// for the crate with the most results on its latest release (tiled_code_gen: 110 results over 25 GNAT versions and 32 distributions). The
+// earlier releases that have results follow, each folded in a native <details>. Every result is an icon, a word and its state colour (kit
+// Status, tokens --status-*), never the colour alone. Static HTML, no JS. Data: BuildsPart (src/lib/theme-data.ts).
+// The hooks of the crate-CI tests stay (data-ci, data-ci-state, data-ci-summary, data-ci-empty, data-ci-mention, data-ci-json).
+import Time from '../Time.astro';
+import BuildsGrid from './BuildsGrid.astro';
+import { Status, StatusSprite } from '../../lib/components/ui/status/index.ts';
+import { CI_CAVEAT, CI_MENTION, STALE_AFTER_DAYS, noRecentDetail, summaryText, type CiSummary } from '../../lib/ci';
+import { humanUtc } from '../../lib/pending';
+import type { BuildRelease, BuildsPart } from '../../lib/theme-data';
+interface Props { crate: string; builds: BuildsPart; headingId?: string }
+const { crate, builds, headingId = 'ci' } = Astro.props;
+const { latest, older, snapshotAt, jsonHref } = builds;
+// The sentence of src/lib/ci.ts (summaryText / noRecentDetail), from the results of the latest release.
+function ciSummary(r: BuildRelease): CiSummary {
+  const s: CiSummary = { pass: r.summary.ok, fail: r.summary.fail, unsupported: 0, error: 0, stale: r.summary.unknown, untested: r.summary.untested, recent: 0 };
+  for (const o of r.os) for (const d of o.distros) for (const x of d.results) {
+    if (x.tone === 'warn') { if (x.status === 'alr-error' || x.status === 'internal-ci-error') s.error++; else s.unsupported++; }
+  }
+  s.recent = s.pass + s.fail + s.unsupported + s.error;
+  return s;
+}
+const cis = latest ? ciSummary(latest) : null;
+const recent = cis?.recent ?? 0;
+const state = recent > 0 ? 'recent' : latest && latest.summary.total > 0 && snapshotAt ? 'stale' : 'none';
+const TONES = [
+  ['ok', 'pass'], ['fail', 'fail'], ['warn', 'missing dependencies, unavailable or CI error'], ['untested', 'not tested'],
+  ['unknown', `no recent data (older than ${STALE_AFTER_DAYS} days)`],
+] as const;
+---
+<section aria-labelledby={headingId} class="mb-8" data-ci data-ci-state={state} data-registry="builds">
+  <StatusSprite />
+  <h2 id={headingId} class="mb-2 text-lg subheading-weight">Crate-CI results</h2>
+  {!latest ? (
+    <p class="text-muted-foreground">{crate} has no release in the index, so there is no build matrix to show.</p>
+  ) : (
+    <>
+      {recent === 0 && <p class="mb-2" data-ci-empty>No recent CI data for {crate} {latest.version}.{noRecentDetail(cis, 'below')}</p>}
+      <p class="mb-5 text-sm text-muted-foreground" data-ci-mention>{CI_MENTION} {snapshotAt ? <>Snapshot of <Time iso={snapshotAt} text={humanUtc(snapshotAt)} />. </> : ''}{CI_CAVEAT} <a class="link" href={jsonHref} data-ci-json>{latest.summary.total > 0 || older.length > 0 ? 'CI results JSON' : 'CI summary JSON'}</a></p>
+      <div data-builds-release={latest.version} data-builds-latest>
+        <h3 class="font-semibold">Latest release, <a class="link font-mono" href={latest.href}>{latest.version}</a></h3>
+        {/* the counts at a glance (icons, words, colours); the sentence below says the same to assistive tech, so the list is hidden from it */}
+        {latest.summary.total > 0 && (
+          <ul class="builds-summary" aria-hidden="true" data-builds-summary>
+            {TONES.filter(([t]) => latest.summary[t] > 0).map(([t, w]) => <li><Status tone={t} label={String(latest.summary[t])} /><span>{w}</span></li>)}
+          </ul>
+        )}
+        {recent > 0 && <p class="mt-1 text-sm text-muted-foreground" data-ci-summary>{summaryText(cis!)}.</p>}
+        <BuildsGrid release={latest} level={4} />
+      </div>
+      {older.length > 0 && (
+        <>
+          <h3 class="mt-10 mb-1 font-semibold">Earlier releases <span class="font-normal text-muted-foreground">· {older.length} with results</span></h3>
+          <div class="builds-older">
+            {older.map((rel) => (
+              <details data-builds-release={rel.version}>
+                <summary>
+                  <span class="font-mono font-semibold">{rel.version}</span>
+                  <span class="builds-summary-inline">{TONES.filter(([t]) => rel.summary[t] > 0).map(([t, w]) => <Status tone={t} label={String(rel.summary[t])}><span class="sr-only"> {w}</span></Status>)}</span>
+                </summary>
+                <div class="pb-4">
+                  <p class="mt-1 text-sm"><a class="link" href={rel.href}>Release page of {rel.version}</a></p>
+                  <BuildsGrid release={rel} level={4} />
+                </div>
+              </details>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )}
+</section>

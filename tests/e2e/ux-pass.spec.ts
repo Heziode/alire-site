@@ -145,9 +145,9 @@ test.describe('top menu and footer Docs link (D1, owner item 11)', () => {
       await page.goto(SUB + path);
       const nav = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
       await expect(nav.first()).toHaveText('Docs');
-      await expect(nav.first()).toHaveAttribute('href', `${up}docs/`);
+      await expect(nav.first()).toHaveAttribute('href', `${up}docs/index.html`); // B7-7: the file, not the folder
       const foot = page.locator('footer').getByRole('link', { name: 'Docs', exact: true });
-      await expect(foot).toHaveAttribute('href', `${up}docs/`);
+      await expect(foot).toHaveAttribute('href', `${up}docs/index.html`);
       expect((await request.get(await foot.evaluate((e) => (e as HTMLAnchorElement).href))).status()).toBe(200);
     }
   });

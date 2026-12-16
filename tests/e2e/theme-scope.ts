@@ -13,6 +13,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'a11y.spec.ts': ['Home', 'Crate', 'CrateVersions', 'CrateDependencies', 'CrateDependents', 'CratesIndex', 'Tags'],
   'aria.spec.ts': ['Home', 'Crate', 'CrateBuilds'],
   'autocomplete.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
+  'b7-pages.spec.ts': ['Crate', 'CrateVersions', 'CrateBuilds', 'CratesIndex'], // B7: the socle's list page, sub-pages, copy button, alr download
   'badges.spec.ts': ['Crate'],
   'crate-b1a.spec.ts': ['Crate'],
   'crate-ci.spec.ts': ['Crate', 'CrateBuilds', 'Release'],
@@ -34,6 +35,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'legacy-pages.spec.ts': ['Crate', 'CrateDependents', 'CratesIndex'],
   'license.spec.ts': ['Crate'],
   'logo.spec.ts': ['Home'],
+  'menu-links.spec.ts': [], // B7-7: every menu link answers, build, dev and preview, every theme
   'overflow.spec.ts': ['Crate', 'Release', 'CratesIndex'],
   'polish.spec.ts': ['Home', 'Crate', 'CrateBuilds', 'Release', 'CratesIndex'],
   'readme.spec.ts': ['Crate', 'Release'],

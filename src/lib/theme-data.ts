@@ -16,7 +16,10 @@ import { ctx, isInline, tabHref, usedByOf, type Tab } from './crate-view';
 import { licenseList } from './license';
 import { theme } from './theme';
 import { groupByTag, listItems, tagPageSet } from './tags';
-import { DEMO, DEMO_NAMES, CURRENT_SITE } from './demo';
+import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref } from './demo';
+import { CI_STATUS, compareDotted, isStale, type CiCell, type CiGroup, type CiStatus } from './ci';
+import type { Part } from '../../scripts/lib/diff-view.mts';
+import { VERSION_GROUP_AT, majorOf } from './versions';
 import { splitReleases } from './home-updates';
 import { releaseDate } from './dates';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
@@ -52,6 +55,64 @@ export interface ReadmePart {
   repoText: string | null;
 }
 
+/** B7-4: one release of the Versions sub-page, newest first. */
+export interface VersionEntry {
+  version: string;
+  /** Its release page (demo mode: the current site when the crate is not rendered). */
+  href: string;
+  /** releaseDate (src/lib/dates.ts): `date` (a real day), `migration` (before Sep 2020) or `unknown`. */
+  date: { iso: string | null; text: string; kind: 'date' | 'migration' | 'unknown' };
+  /** `withdrawn` (available = false) wins over `prerelease`. */
+  state: 'stable' | 'prerelease' | 'withdrawn';
+  /** The latest release of the crate (versions[0]). */
+  latest: boolean;
+  /** Its pinned source, when it is a link that holds no address. */
+  sourceHref: string | null;
+  /** The pinned source URL when it holds an address: shown as text with the address masked (Parts), never a link. */
+  sourceMasked: string | null;
+  /** The dependencies of THIS release (releases.json): name, link to the crate page when it is a crate of the build, the version
+   * constraint as text parts (an address in it is a Parts button), the condition as text. */
+  dependencies: { name: string; href: string | null; constraint: Part[]; when: string | null }[];
+}
+
+/** B7-4: the releases of a crate, and their groups by major version ("8.x") when there are more than VERSION_GROUP_AT. */
+export interface VersionsPart {
+  list: VersionEntry[];
+  groups: { major: string; label: string; versions: VersionEntry[] }[] | null;
+}
+
+/** B7-5: one CI result of the Builds sub-page. Colour (status token), glyph and label, never colour alone. */
+export interface BuildResult {
+  gnat: string;
+  /** CI_STATUS of src/lib/ci.ts */
+  status: CiStatus;
+  label: string;
+  glyph: string;
+  /** The status token group (--status-ok, --status-fail, --status-warn, --status-untested, --status-unknown): `unknown` = no recent data. */
+  tone: 'ok' | 'fail' | 'warn' | 'untested' | 'unknown';
+  /** Date of the run (YYYY-MM-DD) and its instant, null when never tested. */
+  day: string | null;
+  at: string | null;
+  /** True when older than STALE_AFTER_DAYS before the snapshot ("No recent data"). */
+  stale: boolean;
+}
+/** B7-5: the CI results of one release, grouped by OS, then distribution. */
+export interface BuildRelease {
+  version: string;
+  href: string;
+  /** Counts by tone: ok, fail, warn, untested, unknown (stale), and the total. */
+  summary: Record<BuildResult['tone'], number> & { total: number };
+  os: { os: string; label: string; distros: { distro: string; results: BuildResult[] }[] }[];
+}
+/** B7-5: the Builds sub-page. `latest` is the latest release (null when the crate has none); `older` the earlier releases that have results. */
+export interface BuildsPart {
+  snapshotAt: string | null;
+  /** The crate's CI JSON when it has results, else the CI summary. */
+  jsonHref: string;
+  latest: BuildRelease | null;
+  older: BuildRelease[];
+}
+
 /** Every crate page (the README tab and its sub-tabs) reads this object. `crate` is the crate record of crates.json. */
 export interface CrateData {
   /** Root prefix of the site from this page (`../../` on a sub-tab). */
@@ -85,6 +146,10 @@ export interface CrateData {
   crumbs: { label: string; href?: string }[];
   /** The README part; null on the other tabs. */
   readme: ReadmePart | null;
+  /** B7-4: the releases (Versions tab, and the README tab when the theme inlines the versions); null elsewhere. */
+  versions: VersionsPart | null;
+  /** B7-5: the CI results (Builds tab); null elsewhere. */
+  builds: BuildsPart | null;
   demo: DemoLinks | undefined;
 }
 
@@ -107,10 +172,28 @@ export interface HomeData {
   search: { indexUrl: string; action: string };
 }
 
+/** B7-2 c: what a card of /crates.html may show, for every crate (the same values for every theme). */
+export interface CrateCard {
+  name: string;
+  /** The latest version (null: no release). */
+  version: string | null;
+  description: string | null;
+  tags: string[];
+  /** Maintainers' logins (`@login` chips). */
+  logins: string[];
+  /** The manifest's licence expression as text, null when none. */
+  license: string | null;
+  /** Direct dependents of the latest release (the "Used by" count of the crate page). */
+  usedBy: number;
+  /** Date the latest release was published in the index (the key of the sort "Recently released"); null when unknown or no release. */
+  published: { iso: string; text: string } | null;
+  [k: string]: any;
+}
+
 export interface CratesIndexData {
   base: string;
   /** Every crate, sorted by name (the server-rendered list and the island rows). */
-  crates: { name: string; [k: string]: any }[];
+  crates: CrateCard[];
   /** `search.cardMeta` of the manifest. */
   cardMeta: string[];
   /** Direct dependents per crate, only when cardMeta asks for them (else empty). */
@@ -246,8 +329,92 @@ export async function crateData(opts: {
     description,
     crumbs,
     readme,
+    versions: tab === 'versions' || (tab === 'readme' && isInline('versions')) ? versionsPart(c, r) : null,
+    builds: tab === 'builds' ? buildsPart(c, r) : null,
     demo: demoLinks(),
   };
+}
+
+// ---- versions (B7-4) ----
+
+const releaseByKey = new Map((releases as any[]).map((x) => [`${x.crate}@${x.version}`, x]));
+const knownCrates = new Set((crates as any[]).map((x) => x.name));
+const condText = (c?: { on: string; is: string }[]) => (c && c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
+
+export function versionsPart(c: any, r: string): VersionsPart {
+  const list: VersionEntry[] = (c.versions ?? []).map((v: any, i: number) => {
+    const rel = releaseByKey.get(`${c.name}@${v.version}`);
+    const src: string | null = v.origin?.source_href ?? null;
+    return {
+      version: v.version,
+      href: releaseHref(r, c.name, v.version),
+      date: releaseDate(v.added_on ?? null),
+      state: !v.available ? 'withdrawn' : v.prerelease ? 'prerelease' : 'stable',
+      latest: i === 0,
+      sourceHref: src && !hasEmail(src) ? src : null,
+      sourceMasked: src && hasEmail(src) ? src : null,
+      dependencies: (rel?.dependencies ?? []).map((d: any) => ({
+        name: d.name,
+        href: knownCrates.has(d.name) ? demoCrateHref(r, d.name) : null,
+        constraint: Array.isArray(d.constraint) ? d.constraint : [],
+        when: condText(d.condition),
+      })),
+    };
+  });
+  if (list.length <= VERSION_GROUP_AT) return { list, groups: null };
+  const groups: NonNullable<VersionsPart['groups']> = [];
+  for (const v of list) {
+    const major = majorOf(v.version);
+    const last = groups[groups.length - 1];
+    if (last && last.major === major) last.versions.push(v);
+    else groups.push({ major, label: `${major}.x`, versions: [v] });
+  }
+  return { list, groups };
+}
+
+// ---- builds (B7-5) ----
+
+const TONE: Record<CiGroup, BuildResult['tone']> = { pass: 'ok', fail: 'fail', unsupported: 'warn', error: 'warn', untested: 'untested' };
+const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows', freebsd: 'FreeBSD' };
+
+function buildRelease(c: any, r: string, version: string, cells: CiCell[], snapshotAt: string): BuildRelease {
+  const summary = { ok: 0, fail: 0, warn: 0, untested: 0, unknown: 0, total: cells.length };
+  const byOs = new Map<string, Map<string, BuildResult[]>>();
+  for (const cell of cells) {
+    const [gnat, os, distro, status, at] = cell;
+    const info = CI_STATUS[status];
+    const stale = isStale(at, snapshotAt);
+    const tone: BuildResult['tone'] = stale ? 'unknown' : TONE[info.group];
+    summary[tone]++;
+    const distros = byOs.get(os) ?? byOs.set(os, new Map()).get(os)!;
+    const results = distros.get(distro) ?? distros.set(distro, []).get(distro)!;
+    results.push({ gnat, status, label: info.label, glyph: info.glyph, tone, at, day: at ? at.slice(0, 10) : null, stale });
+  }
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const os = [...byOs.entries()].sort(([a], [b]) => cmp(a, b)).map(([name, distros]) => ({
+    os: name,
+    label: OS_LABEL[name] ?? name,
+    distros: [...distros.entries()].sort(([a], [b]) => cmp(a, b)).map(([distro, results]) => ({
+      distro,
+      // newest toolchain first: the reader looks for the GNAT they use, usually a recent one
+      results: results.sort((x, y) => compareDotted(y.gnat, x.gnat)),
+    })),
+  }));
+  return { version, href: releaseHref(r, c.name, version), summary, os };
+}
+
+export function buildsPart(c: any, r: string): BuildsPart {
+  const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, CiCell[]>> };
+  const mine = ci.crates[c.name];
+  const jsonHref = mine ? `${r}api/v1/ci/${encodeURIComponent(c.name)}.json` : `${r}api/v1/ci.json`;
+  const snap = ci.snapshot_at;
+  const versions: string[] = (c.versions ?? []).map((v: any) => v.version);
+  if (versions.length === 0 || snap === null) {
+    return { snapshotAt: snap, jsonHref, latest: null, older: [] };
+  }
+  const latest = buildRelease(c, r, versions[0]!, mine?.[versions[0]!] ?? [], snap);
+  const older = versions.slice(1).filter((v) => (mine?.[v] ?? []).length > 0).map((v) => buildRelease(c, r, v, mine![v]!, snap));
+  return { snapshotAt: snap, jsonHref, latest, older };
 }
 
 /** Data of a removed crate (its legacy URL answers HTTP 200 + noindex, the tombstone page). */
@@ -264,12 +431,22 @@ export function tombstoneData(t: any, r: string) {
 // ---- crates list ----
 
 export function cratesIndexData(cardMeta: string[]): CratesIndexData {
-  const list = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const byName = new Map((crates as any[]).map((c) => [c.name, c]));
+  const list: CrateCard[] = [...index.crates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((c) => {
+    const full = byName.get(c.name);
+    // the same date as the search index's `updated` (src/lib/search/derive.ts): the first commit of the latest release
+    const d = releaseDate(full?.versions?.[0]?.added_on ?? null);
+    const lic = full?.licenses;
+    return {
+      ...c,
+      license: typeof lic === 'string' && lic !== '' ? lic : Array.isArray(lic) && lic.length > 0 ? lic.join(', ') : null,
+      usedBy: usedByOf(c.name).direct.length,
+      published: d.kind === 'date' && d.iso ? { iso: d.iso, text: d.text } : null,
+    };
+  });
   // B2-6 (search.cardMeta): the direct dependents, only when the theme shows them (empty in 00-base: no attribute, no data).
-  const dependents: Record<string, number> = cardMeta.includes('dependents')
-    ? Object.fromEntries(list.map((c) => [c.name, usedByOf(c.name).direct.length]))
-    : {};
-  return { base: './', crates: list as any, cardMeta, dependents, demo: demoLinks() };
+  const dependents: Record<string, number> = cardMeta.includes('dependents') ? Object.fromEntries(list.map((c) => [c.name, c.usedBy])) : {};
+  return { base: './', crates: list, cardMeta, dependents, demo: demoLinks() };
 }
 
 // ---- release ----

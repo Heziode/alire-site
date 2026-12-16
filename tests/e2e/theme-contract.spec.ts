@@ -215,6 +215,25 @@ test.describe('header search (G4, G5)', () => {
     await expect(page.locator('header').getByRole('search')).toHaveCount(1);
   });
 
+  // B7-1 (review of pilot 05: a theme lost the autocomplete when it wanted the button, and this contract did not see it). With JS: typing
+  // "gnat" in the header search shows suggestions (a listbox with options), and the submit button of the search stays visible at focus.
+  test('G4 with JS, the header search suggests crates as you type and keeps its button visible', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const search = page.locator('header').getByRole('search');
+    const box = search.getByRole('searchbox').or(search.getByRole('combobox')).or(search.getByRole('textbox')).first();
+    await box.click();
+    // the focused search keeps a visible submit button (the header search may be swapped for its live version on the first focus)
+    await expect(page.locator('header').getByRole('search').getByRole('button', { name: /search/i }).first()).toBeVisible();
+    await page.keyboard.type('gnat', { delay: 30 });
+    const list = page.locator('header').getByRole('listbox');
+    await expect(list, 'a listbox of suggestions under the header search').toBeVisible({ timeout: 10_000 });
+    const options = list.getByRole('option');
+    await expect(options.first()).toBeVisible();
+    expect(await options.count(), 'suggestions for "gnat"').toBeGreaterThan(0);
+    await expect(options.first(), 'the first suggestion names a crate matching "gnat"').toContainText(/gnat/i);
+    await expect(page.locator('header').getByRole('search').getByRole('button', { name: /search/i }).first(), 'the button stays visible while suggesting').toBeVisible();
+  });
+
   test('G5 the home page and the crates list have no header search', async ({ page }) => {
     for (const p of [PAGES.home, PAGES.list]) {
       await page.goto(SUB + p.path);

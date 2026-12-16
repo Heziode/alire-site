@@ -23,14 +23,14 @@ test('docs index: deep link to a kramdown anchor scrolls to its heading; TOC lin
 test('docs page: relative links stay under the mount, cross-page .md link works, AEP page has one h1', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'docs/private-crates.html');
-  await expect(page.getByRole('link', { name: 'All documentation' })).toHaveAttribute('href', '../docs/');
+  await expect(page.getByRole('link', { name: 'All documentation' })).toHaveAttribute('href', '../docs/index.html'); // B7-7: the file, not the folder
   const cross = page.locator('a[href^="settings.html"]').first();
   await expect(cross).toBeVisible();
   await cross.click();
   await expect(page).toHaveURL(new RegExp(`${SUB}docs/settings\\.html`));
   await page.goto(SUB + 'docs/AEPs/aep-0001.html');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'All documentation' })).toHaveAttribute('href', '../../docs/');
+  await expect(page.getByRole('link', { name: 'All documentation' })).toHaveAttribute('href', '../../docs/index.html');
   w.assertClean();
 });
 

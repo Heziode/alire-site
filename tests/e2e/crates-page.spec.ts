@@ -260,8 +260,10 @@ for (const th of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', th.expected);
     const box = await hydrated(page);
     await box.fill('');
-    await page.getByRole('button', { name: /^Show all \d+ tags$/ }).click();
-    await expect(page.getByRole('button', { name: /^Show fewer tags$/ })).toHaveAttribute('aria-expanded', 'true');
+    // B7-2 b: every tag value is rendered in the bounded, scrolling list of the Tags group (no "Show all" any more), with its filter field
+    const tags = page.locator('[data-facet-group="tags"]');
+    await expect(tags.getByRole('searchbox', { name: 'Filter tags' })).toBeVisible();
+    expect(await tags.getByRole('button').count(), 'every tag value is listed').toBeGreaterThan(12);
     // target-size (tags): the rows are content-visibility:auto, so a row outside the viewport is not rendered and its chips cannot be
     // clicked by a user. Bring the controlled row into view before the scan; 'center' keeps the sticky header from covering it.
     await page.locator('li[data-name="pico_xbsp"]').evaluate((e) => e.scrollIntoView({ block: 'center' }));

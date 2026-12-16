@@ -361,7 +361,19 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `title`,
   `description`, `demo`.
 - `CratesIndexData`: `base` (`./`), `crates` (sorted by name), `cardMeta` (`search.cardMeta`), `dependents` (direct dependents per crate,
-  only with `cardMeta: ['dependents']`), `demo`.
+  only with `cardMeta: ['dependents']`), `demo`. Since lot B7 each crate is a `CrateCard`: `name`, `version` (latest), `description`,
+  `tags`, `logins` (maintainers), `license` (the manifest's expression as text, or null), `usedBy` (direct dependents of the latest release,
+  the "Used by" count), `published` (`iso`, `text` = YYYY-MM-DD: the date the latest release entered the index, the key of the sort
+  "Recently released"; null when unknown or before the index migration). The socle's rows show `published` after the version; `usedBy`
+  with `cardMeta: ['dependents']`; `license` is for the themes' cards (the socle's rows stay under the size guard of `/crates.html`).
+- `CrateData.versions` (B7-4; Versions tab, and the README tab when `inlineOnReadme.versions`; else null): `list` (newest first; each
+  `version`, `href` (its release page), `date` (`iso`, `text`, `kind`), `state` (`stable` · `prerelease` · `withdrawn`), `latest`,
+  `sourceHref`, `sourceMasked` (a source URL holding an address: text for `Parts`, never a link), `dependencies` (of THAT release: `name`, `href` or null, `constraint` (text parts), `when`)) and `groups` (by major version,
+  `major`, `label` ("8.x", "0.6.x"), `versions`; null at ten releases or fewer: `VERSION_GROUP_AT`, `src/lib/versions.ts`).
+- `CrateData.builds` (B7-5; Builds tab, else null): `snapshotAt`, `jsonHref`, `latest` (the latest release, null without release) and
+  `older` (the earlier releases that have results). A release: `version`, `href`, `summary` (counts by tone `ok`, `fail`, `warn`,
+  `untested`, `unknown` and `total`), `os` (sorted: `os`, `label`, `distros` [{ `distro`, `results` }]); a result: `gnat`, `status`, `label`,
+  `glyph`, `tone`, `day`, `at`, `stale` (older than 90 days before the snapshot: tone `unknown`, "No recent data").
 - `TagsData`: `base`, `items` (the tag list with counts and A–Z groups). `TagData`: `base`, `group` (`slug`, `crates` with name and
   description). `NotFoundData`: `base`.
 
@@ -571,6 +583,7 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--primary` | accent | `bg-primary`, `text-primary` | `#9A5E00` / dark `#FFB224` |
 | `--link` / `--link-hover` | link colour / underline of a hovered link | `text-link`, `link` utility | `currentColor` / = `--primary` |
 | `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
+| `--status-ok`, `--status-fail`, `--status-warn`, `--status-untested`, `--status-unknown` | colour of a result (B7-5: kit `Status`, the Builds page, the CI cells of the release pages): pass; fail; missing dependencies, unavailable, alr or CI error; never tested; no recent data. Always with an icon and a word | `[data-tone]` (kit rule) | `#1A7531` `#B42318` `#8A4B00` `#5F6461` `#4E5480` / dark `#6FD58D` `#FF8A80` `#F2B45A` `#A3A59D` `#A9B0E8`. Contrast as text, light on `--background` / `--card` / `--code-bg`: 5.54 5.78 5.11 · 6.30 6.57 5.82 · 6.52 6.80 6.02 · 5.78 6.03 5.34 · 6.93 7.23 6.40; dark on `--background` / `--card`: 10.60 9.69 · 8.43 7.70 · 10.49 9.58 · 7.72 7.05 · 9.22 8.42 (AA everywhere). A theme that changes its surfaces measures them again |
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
 | `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |
@@ -612,6 +625,10 @@ native `<details>`, not Bits UI.
 | `ThemeToggle` | `theme-toggle` | none (static markup driven by `public/assets/site.js`) | `<ThemeToggle />` |
 | `NavItem` | `nav-item` | `href`, `current`; the link fills the `<li>`, so the hover fill covers the item | `<ul><NavItem href="…" current>Crates</NavItem></ul>` |
 | `Card`, `Badge`, `Table` | `card`, `badge`, `table` | the vendored shadcn components, tokenised (lot B6-2) | |
+| `HeaderSearch` (B7-1) | `header-search` | `base` (root prefix), `class`; server-rendered only (reads the demo set): never in an island | `<HeaderSearch base={r} />` in a Shell's header |
+| `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
+| `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
+| `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -660,3 +677,57 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
 - Markup only: the header nav items (`data-slot="nav-item"`, the link a block), the theme switch rendered by the kit, the facets, the
   search-term chips and the README section links (`rounded-sm` = 4 px as before) carry kit hooks; the CSS bundle has the token mapping.
   The colours, the type sizes, the spacing and the other corners compute to the values of before.
+
+## Socle des pages (lot B7)
+
+Owner feedback on pilot 05b (2026-12-16, "Tous thèmes / socle"). Every theme gets these behaviours from the socle and the kit; the layout
+stays the theme's.
+
+- **Header search (B7-1, CDC G4).** The kit's `HeaderSearch` (`$lib/components/ui/header-search`) is the header search of `layouts/Base.astro`
+  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame, the button always visible. Without JS a GET form
+  to `crates.html?q=`; with JS the first focus, pointer press or key loads the suggestions (`public/assets/site.js` imports
+  `src/lib/header-search.ts`, which mounts the `CrateSearch` island in its place: same frame and button, plus the listbox "Crate
+  suggestions"). Enter or the button opens `crates.html?q=`. Nothing to copy by hand: a hand-written form loses the suggestions (fixture 92).
+  The contract checks it (test "G4 with JS, the header search suggests crates as you type and keeps its button visible").
+- **List page (B7-2).** (a) The Filters column and the status line ("Loading crates…", then the count and the sort) are server-rendered
+  inside the JS-only form, so the page grid has its two columns from the first paint: the results column keeps its width when the island
+  mounts (no layout shift; `tests/e2e/b7-pages.spec.ts` measures the width before and after hydration and the CLS). Without JS they are
+  hidden with the form and the grid keeps one column (`global.css`, `html:not(.js) .group\/crates`). (b) Each filter group (Tags, Type,
+  Target, OS, State) shows its list in a box of bounded height that scrolls (no "Show all", the page never grows); a group of more than
+  eight values has a text field ("Filter tags…") that narrows the list (a value in the query always stays). At most the 100 most used
+  values of a group are in the page at once (Tags has over a thousand); the field reaches the others, and a line says so. (c) The card data (`CrateCard`, above); the socle's rows
+  show the date of the latest release after its version. (d) Cards / Table is the kit's `ViewSwitch`.
+- **Copy (B7-3).** The kit's `CopyButton` (icon, "Copy", the command in the accessible name): "Copied" and a check icon for 2 s, announced in
+  its live region; hidden without JS or without the Clipboard API; when the clipboard refuses, the command is selected and the region says
+  to press Cmd+C / Ctrl+C. Without JS the command selects whole in one click (`select-all`). The install block and the SHA-256 of
+  `/install.html` use it.
+- **Versions (B7-4).** `components/crate/VersionsList.astro`: newest first, one ruled entry per release (version link, "latest" /
+  pre-release / withdrawn as an icon and a word, the date on the right), its dependencies in a closed Disclosure, its source; beyond ten
+  releases, grouped by major version under a small heading. Data: `CrateData.versions`.
+- **Builds (B7-5).** `components/crate/BuildsView.astro` and `BuildsGrid.astro`: the latest release first (counts by state, the summary
+  sentence of `src/lib/ci.ts`), then per OS a grid of distribution cards, one line per GNAT version (newest first): version, result (kit
+  `Status`: icon + word + `--status-*`), date of the run. No wide table: no horizontal scroll at 1440 px nor at 390 px, even for the crate
+  with the most results on its latest release (`tiled_code_gen` 0.1.0: 110 results over 25 GNAT versions and 32 distributions); the crate
+  with the most results in all (`hp41cx_tools`: 272 over 15 releases) shows its 14 earlier releases folded. Data: `CrateData.builds`.
+- **alr download (B7-6).** `components/AlrDownload.astro`, at the top of `/install.html` and of the Publish page (`docs/publishing.html`):
+  the server lists every file of the latest alr release (`install.json`, platforms from `src/lib/alr-download.ts`); `site.js` detects the
+  OS and architecture (`navigator.userAgentData`, else `userAgent` / `platform`; Safari and Firefox on a Mac give no architecture: the
+  universal build), shows that file as the main button and leaves the others under "Other platforms". Without JS, or on a phone, the list
+  is the whole choice ("All platforms"). No URL is invented: the links are those of the build's data.
+- **Docs link (B7-7).** The menu links `docs/` (the legacy folder URL; the build moves `docs.html` to `docs/index.html`). `astro dev`
+  (trailingSlash 'never') answered 404 to it: `src/integrations/docs-index.mjs` now serves `/docs/` and `/docs/index.html` with the `/docs`
+  route in dev. `tests/e2e/menu-links.spec.ts` loads every menu target on the build (root and subpath) and with `astro dev` and
+  `astro preview` (ports 4411 and 4412), for every theme.
+- **Fixture 92.** `ALIRE_THEME=92-contract-broken-header ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the G4
+  suggestions test fails (its Shell's header search has a button but no suggestions).
+
+### Expected differences of 00-base after lot B7
+
+- Header of the reading pages: the search has its "Search" button joined to the field (18 rem wide from `sm`).
+- `/crates.html`: the Filters column and the status line are in the HTML (no shift when the island mounts); the filter groups have
+  scrolling lists and filter fields (no "Show all N tags"); each row shows the date of its latest release; the version link
+  has no class (styled from `global.css`; the raw size of the page stays under the guard of `crates-list.spec.ts`); the table view's
+  version column is 11 rem; Cards / Table is a segmented control.
+- Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
+  Release pages: the recent CI cells take the colour of their state.
+- `/install.html` and `docs/publishing.html`: the download box first.

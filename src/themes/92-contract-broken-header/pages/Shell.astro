@@ -1,0 +1,74 @@
+---
+// Negative fixture of the theme contract (lot B7-1): the socle's envelope (layouts/Base.astro, copied, without the palette preview) whose
+// header search is a hand-written GET form WITH a Search button and WITHOUT suggestions: the form names the header-search module but the
+// field lacks the `data-site-search` marker, so assets/site.js never loads the suggestions (the "marker tinkering" of pilot 05). The
+// contract test "G4 with JS, the header search suggests crates as you type and keeps its button visible" must FAIL on it (no listbox); the
+// presence test G4 passes (a role=search in the header). Never submitted, never built for the vote.
+import '../../../styles/global.css';
+import Wordmark from '../../../components/Wordmark.astro';
+import ExternalLink from '../../../components/ExternalLink.astro';
+import { NavItem } from '../../../lib/components/ui/nav-item/index.ts';
+import { ThemeToggle } from '../../../lib/components/ui/theme-toggle/index.ts';
+import { rootPrefix } from '../../../lib/paths';
+import { docsHome, mainNav } from '../../../lib/nav';
+import { maskAttr } from '../../../../scripts/lib/diff-view.mts';
+import DemoBanner from '../../../components/theme/DemoBanner.astro';
+import { DEMO } from '../../../lib/demo';
+
+interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
+const { root, wide = false, showHeaderSearch = true, noindex = false } = Astro.props;
+const title = maskAttr(Astro.props.title);
+const description = maskAttr(Astro.props.description ?? '');
+const r = root ?? rootPrefix(Astro.url.pathname);
+const nav = mainNav(r, Astro.url.pathname);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline src={`${r}assets/theme-init.js`}></script>
+    <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
+    <script is:inline src={`${r}assets/site.js`} defer></script>
+  </head>
+  <body class="bg-background text-foreground antialiased">
+    <a class="skip-link" href="#main" data-req="G1">Skip to content</a>{DEMO && <DemoBanner />}
+    <header class="site-header sticky top-0 z-40 bg-card">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+        <a href={r} class="flex items-center text-foreground" aria-label="Alire home" data-req="G2"><Wordmark class="h-6 w-auto" /></a>
+        <nav aria-label="Main" data-req="G3">
+          <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
+            {nav.map((n) => <NavItem href={n.href} current={n.current}>{n.label}</NavItem>)}
+          </ul>
+        </nav>
+        <div class:list={['flex items-center gap-3', showHeaderSearch ? 'w-full sm:ml-auto sm:w-auto' : 'ml-auto']}>
+          {/* THE DEFECT: the field has no data-site-search marker, so the suggestions never load (B7-1). */}
+          {showHeaderSearch && (
+            <form role="search" method="get" action={`${r}crates.html`} class="focus-within-ring flex min-w-0 flex-1 gap-2 rounded-md sm:flex-none"
+                  data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__">
+              <label for="site-search" class="sr-only">Search crates</label>
+              <input id="site-search" name="q" type="search" placeholder="Search crates" class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm outline-none sm:w-64" />
+              <button type="submit" class="h-9 rounded-md border border-border bg-card px-3 text-sm font-semibold outline-none">Search</button>
+            </form>
+          )}
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1" class:list={['mx-auto w-full px-4 py-8', wide ? 'max-w-6xl' : 'max-w-4xl']}>
+      <slot />
+    </main>
+    <footer class="site-footer text-sm text-muted-foreground">
+      <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
+        <p>Data freshness and build information: <a class="inline-block py-0.5 link" href={`${r}status.html`} data-req="G7">Site status</a></p>
+        <p><a class="inline-block py-0.5 link" href={`${r}api/v1/index.json`}>JSON API</a></p>
+        <p><a class="inline-block py-0.5 link" href={docsHome(r)}>Docs</a></p>
+        <p><ExternalLink class="inline-block py-0.5 link" href="https://github.com/alire-project/alire">Alire on GitHub</ExternalLink></p>
+      </div>
+    </footer>
+  </body>
+</html>

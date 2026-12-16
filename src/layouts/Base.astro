@@ -4,14 +4,16 @@ import Wordmark from '../components/Wordmark.astro';
 import ExternalLink from '../components/ExternalLink.astro';
 import { NavItem } from '../lib/components/ui/nav-item/index.ts';
 import { ThemeToggle } from '../lib/components/ui/theme-toggle/index.ts';
+import { HeaderSearch } from '../lib/components/ui/header-search/index.ts';
 import { slotComponent } from '../lib/theme';
 // B2-5: the theme's visual of the wordmark (zones/Wordmark.astro) or the socle's. The home link and its name stay in this layout.
 const Mark = slotComponent('Wordmark') ?? Wordmark;
 import { rootPrefix } from '../lib/paths';
+import { docsHome, mainNav } from '../lib/nav';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 import DemoBanner from '../components/theme/DemoBanner.astro';
 import PreviewBanner from '../components/theme/PreviewBanner.astro';
-import { DEMO, DEMO_NAMES, CURRENT_SITE } from '../lib/demo';
+import { DEMO } from '../lib/demo';
 import { votePreviewEnabled } from '../../scripts/lib/theme-env.mjs';
 // CDC G15 (full vote build, ALIRE_PREVIEW=1): the "data frozen on" line. The demo banner wins when both flags are set.
 const VOTE_PREVIEW = votePreviewEnabled();
@@ -28,14 +30,8 @@ const r = root ?? rootPrefix(Astro.url.pathname);
 // scripts/check-determinism.mjs), and a page restored by the incremental build (D-J44) is exactly what a full build renders.
 // Top menu = the previous site's menu (Documentation, Add a Crate, Browse Crates, Tags) with the targets this site has. Exactly one
 // item is the current page (aria-current): a page belongs to the first item whose `current` accepts its path.
-const path = Astro.url.pathname.replace(/\.html$/, '').replace(/(?<=.)\/$/, '');
-const nav: { href: string; label: string; current: (p: string) => boolean }[] = [
-  { href: `${r}docs/`, label: 'Docs', current: (p) => (p === '/docs' || p.startsWith('/docs/')) && p !== '/docs/publishing' },
-  { href: `${r}install.html`, label: 'Install', current: (p) => p === '/install' },
-  { href: `${r}crates.html`, label: 'Crates', current: (p) => p === '/crates' },
-  { href: `${r}tags.html`, label: 'Tags', current: (p) => p === '/tags' },
-  { href: `${r}docs/publishing.html`, label: 'Publish', current: (p) => p === '/docs/publishing' || p.startsWith('/publish/') },
-];
+// B7-7: src/lib/nav.ts (shared with the themes' Shells); "Docs" is the file docs/index.html, which works in dev, preview and the build.
+const nav = mainNav(r, Astro.url.pathname);
 // PREVIEW ONLY (build env PUBLIC_PALETTE_PREVIEW=1, src/integrations/palette-preview.mjs): palette switcher. Off: nothing is emitted.
 const PREVIEW = import.meta.env.PUBLIC_PALETTE_PREVIEW === '1';
 const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p2', 'P2 Mono + Ultramarine'], ['p3', 'P3 Warm Editorial'], ['p0a', 'P0 + a11y fixes']];
@@ -64,20 +60,12 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
         </a>
         <nav aria-label="Main" data-req="G3">
           <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
-            {nav.map((n) => <NavItem href={n.href} current={n.current(path)}>{n.label}</NavItem>)}
+            {nav.map((n) => <NavItem href={n.href} current={n.current}>{n.label}</NavItem>)}
           </ul>
         </nav>
         <div class:list={['flex items-center gap-3', showHeaderSearch ? 'w-full sm:ml-auto sm:w-auto' : 'ml-auto']}>
-          {showHeaderSearch && (
-            <form role="search" method="get" action={`${r}crates.html`} class="flex min-w-0 flex-1 sm:flex-none"
-                  data-search-index={`${r}api/v1/search-minisearch.json`} data-search-base={r} data-search-module="__HEADER_SEARCH_MODULE__"
-                  data-demo-names={DEMO_NAMES?.join(' ')} data-demo-site={DEMO ? CURRENT_SITE : undefined}>
-              <label for="site-search" class="sr-only">Search crates</label>
-              <input id="site-search" name="q" type="search" placeholder="Search crates ( / )"
-                     data-site-search
-                     class="h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-64" />
-            </form>
-          )}
+          {/* B7-1: the kit's HeaderSearch (field + Search button joined; suggestions loaded on first interaction), the same in a theme's Shell */}
+          {showHeaderSearch && <HeaderSearch base={r} />}
           <!-- Theme: Light / Dark / System (default). Hidden until assets/site.js runs (without JS the site follows the OS by CSS, and the
                note says so); the script sets the accessible name ("Theme: System (dark in use)") and aria-pressed. -->
           <ThemeToggle />
@@ -91,7 +79,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
       <div class="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-6">
         <p>Data freshness and build information: <a class="inline-block py-0.5 link" href={`${r}status.html`} data-req="G7">Site status</a></p>
         <p><a class="inline-block py-0.5 link" href={`${r}api/v1/index.json`}>JSON API</a></p>
-        <p><a class="inline-block py-0.5 link" href={`${r}docs/`}>Docs</a></p>
+        <p><a class="inline-block py-0.5 link" href={docsHome(r)}>Docs</a></p>
         <p><ExternalLink class="inline-block py-0.5 link" href="https://github.com/alire-project/alire">Alire on GitHub</ExternalLink></p>
       </div>
     </footer>{PREVIEW && (

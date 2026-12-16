@@ -226,26 +226,102 @@
   // The command is in data-copy (the same text as the <code> next to it). Feedback: the button reads "Copied" for 2 s and the card's
   // role=status region announces the result (success and failure).
   // Also the badge Markdown buttons of the crate facts (FactsCard.astro, data-copy-scope): same feedback, the scope holds the status region.
+  // B7-3, the kit's CopyButton (data-slot="copy-button"): its label is the [data-copy-label] span, its status region the span right after it
+  // (else the scope's), the icon becomes a check while `data-copied` is set (global.css). When the clipboard refuses (no permission), the
+  // element named by data-copy-target is selected so the reader copies it by hand.
   document.querySelectorAll('button[data-copy]').forEach(function (btn) {
     if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-    // the visible text node (server-rendered markup may hold comment nodes around it); the sr-only span with the command stays
-    var label = Array.prototype.filter.call(btn.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim() !== ''; })[0];
+    // the visible text: the kit's label span, else the first text node (server-rendered markup may hold comment nodes around it); the
+    // sr-only span with the command stays
+    var span = btn.querySelector('[data-copy-label]');
+    var label = span ? span.firstChild : Array.prototype.filter.call(btn.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim() !== ''; })[0];
     var original = label ? label.nodeValue : 'Copy';
+    var next = btn.nextElementSibling;
     var card = btn.closest('[data-install], [data-copy-scope]');
-    var status = card && card.querySelector('[data-copy-status]');
+    var status = next && next.hasAttribute('data-copy-status') ? next : card && card.querySelector('[data-copy-status]');
     var timer = null;
-    function done(text, msg) {
-      if (label && label.nodeType === 3) label.nodeValue = text;
+    function done(ok, msg) {
+      if (label && label.nodeType === 3) label.nodeValue = ok ? 'Copied' : original;
+      btn.toggleAttribute('data-copied', ok);
       if (status) status.textContent = msg;
       clearTimeout(timer);
-      timer = setTimeout(function () { if (label && label.nodeType === 3) label.nodeValue = original; }, 2000);
+      timer = setTimeout(function () {
+        if (label && label.nodeType === 3) label.nodeValue = original;
+        btn.removeAttribute('data-copied');
+      }, 2000);
+    }
+    function selectTarget() {
+      var id = btn.getAttribute('data-copy-target');
+      var el = id && document.getElementById(id);
+      if (!el || !window.getSelection) return false;
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
     }
     btn.hidden = false;
     btn.addEventListener('click', function () {
       var cmd = btn.getAttribute('data-copy') || '';
       navigator.clipboard.writeText(cmd).then(
-        function () { done('Copied', 'Copied: ' + cmd); },
-        function () { done(original, 'Could not copy the command.'); });
+        function () { done(true, 'Copied: ' + cmd); },
+        function () {
+          done(false, selectTarget()
+            ? 'Could not copy automatically. The text is selected: press ' + (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘C' : 'Ctrl+C') + ' to copy it.'
+            : 'Could not copy the command.');
+        });
+    });
+  });
+
+  // ---- alr download (B7-6, components/AlrDownload.astro): the file for the visitor's OS and architecture first ----
+  // navigator.userAgentData (Chromium: platform + architecture, high-entropy values) when it exists, else userAgent / platform. Safari and
+  // Firefox on a Mac report Intel even on Apple silicon: with no reliable architecture the universal macOS build is chosen. A phone or a
+  // tablet matches nothing: the list stays the whole choice and a line says so.
+  function fromUa() {
+    // the user agent string first (the more specific), navigator.platform when the string names no OS
+    var ua = navigator.userAgent || '', plat = navigator.platform || '';
+    if (/Android|iPhone|iPad|iPod/.test(ua)) return null;
+    var os = /Windows/.test(ua) ? 'windows' : /Mac OS X|Macintosh/.test(ua) ? 'macos' : /Linux|X11/.test(ua) ? 'linux'
+      : /Win/.test(plat) ? 'windows' : /Mac/.test(plat) ? 'macos' : /Linux/.test(plat) ? 'linux' : null;
+    if (os === 'macos') return { os: os, arch: null };
+    if (os === 'windows') return { os: os, arch: /ARM64|aarch64/i.test(ua) ? 'aarch64' : 'x86_64' };
+    if (os === 'linux') return { os: os, arch: /aarch64|arm64|armv8/i.test(ua + ' ' + plat) ? 'aarch64' : 'x86_64' };
+    return null;
+  }
+  function detectPlatform() {
+    var uad = navigator.userAgentData;
+    if (!uad || !uad.getHighEntropyValues) return Promise.resolve(fromUa());
+    return uad.getHighEntropyValues(['architecture', 'bitness', 'platform']).then(function (v) {
+      var os = { macOS: 'macos', Windows: 'windows', Linux: 'linux' }[v.platform];
+      if (!os) return uad.mobile ? null : fromUa();
+      return { os: os, arch: v.architecture === 'arm' ? 'aarch64' : v.architecture === 'x86' ? 'x86_64' : null };
+    }, fromUa);
+  }
+  document.querySelectorAll('[data-alr-download]').forEach(function (box) {
+    var items = Array.prototype.slice.call(box.querySelectorAll('[data-alr-asset][data-os]'));
+    detectPlatform().then(function (p) {
+      var best = null, bestScore = Infinity;
+      if (p) items.forEach(function (li) {
+        if (li.getAttribute('data-os') !== p.os) return;
+        var arch = li.getAttribute('data-arch');
+        // the exact architecture, then the universal build; with no known architecture, the universal build then any
+        var a = arch === p.arch ? 0 : arch === 'universal' ? 1 : p.arch === null ? 2 : -1;
+        if (a < 0) return;
+        var score = a * 10 + Number(li.getAttribute('data-rank') || 0);
+        if (score < bestScore) { best = li; bestScore = score; }
+      });
+      if (!best) { box.querySelector('[data-alr-nomatch]').hidden = false; return; }
+      var pick = box.querySelector('[data-alr-pick]');
+      pick.querySelector('[data-alr-pick-label]').textContent = best.getAttribute('data-label');
+      pick.querySelector('[data-alr-pick-name]').textContent = best.getAttribute('data-name');
+      pick.querySelector('[data-alr-pick-size]').textContent = best.getAttribute('data-size') || '';
+      pick.querySelector('[data-alr-pick-link]').href = best.querySelector('a').href;
+      pick.hidden = false;
+      best.hidden = true; // it is the button above; the list holds the others
+      box.setAttribute('data-alr-picked', best.getAttribute('data-name'));
+      box.querySelector('[data-alr-head-all]').hidden = true;
+      box.querySelector('[data-alr-head-other]').hidden = false;
     });
   });
 

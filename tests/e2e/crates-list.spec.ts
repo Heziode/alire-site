@@ -44,7 +44,8 @@ test.describe('top menu', () => {
     for (const [path, up] of [['', './'], ['docs/getting-started.html', '../']] as const) {
       await page.goto(SUB + path);
       const hrefs = await mainNav(page).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-      expect(hrefs).toEqual([`${up}docs/`, `${up}install.html`, `${up}crates.html`, `${up}tags.html`, `${up}docs/publishing.html`]);
+      // B7-7: Docs is the file docs/index.html (a folder URL 404s in `astro preview` with trailingSlash 'never')
+      expect(hrefs).toEqual([`${up}docs/index.html`, `${up}install.html`, `${up}crates.html`, `${up}tags.html`, `${up}docs/publishing.html`]);
       for (const a of await mainNav(page).getByRole('link').all()) {
         const res = await request.get((await a.evaluate((e) => (e as HTMLAnchorElement).href)));
         expect(res.status(), await a.innerText()).toBe(200);

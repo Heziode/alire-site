@@ -39,7 +39,8 @@ test('crates page: typed and focused before the island mounts: the same input ke
   await page.keyboard.press('ArrowLeft'); // caret between h and l
   await page.keyboard.type('a');
   expect(await state(page)).toEqual({ probe: 'server-input', value: 'hal', caret: [2, 2] });
-  await expect(page.getByTestId('result-count')).toHaveCount(0); // not mounted yet
+  // not mounted yet: no count (B7-2 a: the status line is server-rendered to hold its place, empty until the island mounts)
+  await expect(page.getByTestId('result-count')).not.toHaveText(/\d/);
   release();
   await expect(page.getByTestId('result-count')).toHaveText(`${expected.length} ${expected.length === 1 ? 'crate' : 'crates'}`);
   expect(await state(page), 'the very same node, focused, value and caret untouched').toEqual({ probe: 'server-input', value: 'hal', caret: [2, 2] });

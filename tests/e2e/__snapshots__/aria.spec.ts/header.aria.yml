@@ -5,7 +5,7 @@
     - list:
       - listitem:
         - link "Docs":
-          - /url: ./docs/
+          - /url: ./docs/index.html
       - listitem:
         - link "Install":
           - /url: ./install.html

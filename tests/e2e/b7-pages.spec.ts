@@ -1,0 +1,362 @@
+// Lot B7 (socle): the header search with its button, the list page without layout shift and with searchable filter groups, the card date,
+// the segmented Cards/Table switch, the Copy button, the Versions and Builds sub-pages, the alr download for the visitor's system.
+// Socle templates (scope row in tests/e2e/theme-scope.ts); the contract's part (G4 suggestions) is in theme-contract.spec.ts.
+import { readFileSync } from 'node:fs';
+import { test, expect, type Page } from './base';
+import { SUB, hydrated, watch } from './helpers';
+
+const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
+const ci: { snapshot_at: string; crates: Record<string, Record<string, unknown[]>> } = JSON.parse(readFileSync(new URL('../../src/generated/ci.json', import.meta.url), 'utf8'));
+const install: { releases: { assets: { name: string }[] }[] } = JSON.parse(readFileSync(new URL('../../src/generated/install.json', import.meta.url), 'utf8'));
+const byName = (n: string) => crates.find((c) => c.name === n)!;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// ---- B7-1 header search ----------------------------------------------------------------------------------------------------------------
+
+test('B7-1 header search: field and Search button joined, the button visible before and after the suggestions load; the button opens the list page', async ({ page }) => {
+  const w = watch(page, SUB);
+  await page.goto(SUB + 'crates/tzif.html');
+  const search = page.locator('header').getByRole('search');
+  await expect(search.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+  // one frame (the kit's SearchField): the button is inside the joined group of the field
+  await expect(search.locator('[data-slot="search-field"]').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+  await search.getByRole('searchbox', { name: 'Search crates' }).click();
+  await page.keyboard.type('gnat', { delay: 30 });
+  await expect(page.locator('header').getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
+  const live = page.locator('header').getByRole('search');
+  await expect(live.getByRole('combobox')).toHaveValue('gnat');
+  await expect(live.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+  await live.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.waitForURL(/crates\.html\?q=gnat$/);
+  w.assertClean();
+});
+
+test('B7-1 header search without JS: a GET form with its visible Search button', async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto(SUB + 'crates/tzif.html');
+  const search = page.locator('header').getByRole('search');
+  await expect(search.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+  await search.getByRole('searchbox', { name: 'Search crates' }).fill('hal');
+  await search.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.waitForURL(/crates\.html\?q=hal$/);
+  await ctx.close();
+});
+
+// ---- B7-2 list page --------------------------------------------------------------------------------------------------------------------
+
+/** Width of the results column, left edge of the filters column, and the CLS so far (layout shifts without recent input). */
+async function layout(page: Page) {
+  return page.evaluate(() => new Promise<{ results: number; facetsLeft: number | null; cls: number }>((resolve) => {
+    let cls = 0;
+    new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) if (!e.hadRecentInput) cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const r = document.querySelector('[data-testid="results-region"]')!.getBoundingClientRect();
+      const f = document.querySelector('[data-facets]');
+      resolve({ results: r.width, facetsLeft: f ? f.getBoundingClientRect().left : null, cls });
+    }));
+  }));
+}
+
+test('B7-2 a: the filters column and the results are in the first HTML: same results width before and after hydration, CLS about 0', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // before hydration: the island's scripts never run (the server HTML, JS on: the `js` class is set)
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const before = await ctx.newPage();
+  await before.route(/\/_astro\/.*\.js$/, (r) => r.abort());
+  await before.goto(SUB + 'crates.html');
+  await expect(before.locator('[data-facets]')).toBeVisible();
+  const b = await layout(before);
+  await ctx.close();
+  await page.goto(SUB + 'crates.html');
+  await hydrated(page);
+  await expect(page.locator('[data-facet-group="tags"]')).toBeVisible();
+  const a = await layout(page);
+  console.log(`[B7-2 a] results width before hydration ${b.results}px, after ${a.results}px; CLS of the hydrated page ${a.cls.toFixed(4)}`);
+  expect(a.results, 'results column width unchanged by hydration').toBe(b.results);
+  expect(a.facetsLeft, 'filters column in place before hydration').toBe(b.facetsLeft);
+  expect(a.cls, 'cumulative layout shift').toBeLessThan(0.01);
+});
+
+test('B7-2 a: without JS, no empty filters column (one column, the full list)', async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(SUB + 'crates.html');
+  await expect(page.locator('[data-facets]')).toBeHidden();
+  const { grid, results } = await page.evaluate(() => ({
+    grid: document.querySelector('.group\\/crates')!.getBoundingClientRect().width,
+    results: document.querySelector('[data-testid="results-region"]')!.getBoundingClientRect().width,
+  }));
+  expect(results).toBe(grid);
+  await ctx.close();
+});
+
+test('B7-2 b: each filter group is a disclosure with a bounded, scrolling list; a long group has a filter field that narrows it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(SUB + 'crates.html');
+  await hydrated(page);
+  const groups = page.locator('[data-facets] [data-facet-group]');
+  expect(await groups.count()).toBeGreaterThanOrEqual(4);
+  for (const g of await groups.all()) {
+    await expect(g.getByRole('heading', { level: 3 })).toBeVisible();
+    const box = await g.locator('ul').evaluate((e) => ({ max: getComputedStyle(e).maxHeight, overflow: getComputedStyle(e).overflowY }));
+    expect(box.max, 'a bounded list').not.toBe('none');
+    expect(box.overflow, 'that scrolls').toBe('auto');
+  }
+  await expect(page.getByRole('button', { name: /^Show all / })).toHaveCount(0);
+  const tags = page.locator('[data-facet-group="tags"]');
+  const list = tags.locator('ul');
+  expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight), 'the tags list scrolls').toBe(true);
+  const field = tags.getByRole('searchbox', { name: 'Filter tags' });
+  await expect(field).toHaveAttribute('placeholder', 'Filter tags…');
+  await field.fill('spark');
+  const shown = await list.getByRole('button').allInnerTexts();
+  expect(shown.length).toBeGreaterThan(0);
+  for (const t of shown) expect(t.toLowerCase()).toContain('spark');
+  // nothing matches: said in words
+  await field.fill('zzzz-no-such-tag');
+  await expect(tags.getByText('No tags match “zzzz-no-such-tag”.')).toBeVisible();
+  // the filter field leaves the query alone; a click on a value still presses it, and a pressed value stays listed whatever the filter
+  await field.fill('spark');
+  await list.getByRole('button').first().click();
+  await expect(page).toHaveURL(/q=%23/);
+  await field.fill('zzzz-no-such-tag');
+  await expect(list.getByRole('button', { pressed: true })).toHaveCount(1);
+});
+
+test('B7-2 c: a card shows the date of the latest release, so the sort "Recently released" has a visible key', async ({ page }) => {
+  // server rows (the page as served): hal's version cell holds the release link then its date
+  await page.goto(SUB + 'crates.html');
+  const hal = byName('hal');
+  const cell = page.locator('li[data-name="hal"] > [role="cell"]').nth(1);
+  await expect(cell.getByRole('link', { name: hal.version })).toBeVisible();
+  await expect(cell.locator('time')).toHaveText(hal.versions[0].added_on.slice(0, 10));
+  // sorted by date: the first eight rows show dates, newest first
+  await hydrated(page);
+  await page.getByRole('combobox', { name: 'Sort' }).selectOption('updated');
+  await expect(page).toHaveURL(/sort=updated/);
+  const days = await page.locator('[data-testid="results"] > li').evaluateAll((lis) => lis.slice(0, 8).map((li) => li.querySelector('time')?.textContent ?? ''));
+  expect(days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), days.join(',')).toBe(true);
+  expect([...days].sort().reverse()).toEqual(days);
+});
+
+test('B7-2 d: Cards / Table is a segmented control: no radio dot drawn, the state is a checked radio of the group "View"', async ({ page }) => {
+  await page.goto(SUB + 'crates.html');
+  const group = page.getByRole('group', { name: 'View' });
+  const cards = group.getByRole('radio', { name: 'Cards' });
+  const table = group.getByRole('radio', { name: 'Table' });
+  await expect(cards).toBeChecked();
+  for (const r of [cards, table]) {
+    const s = await r.evaluate((e) => ({ appearance: getComputedStyle(e).appearance, bg: getComputedStyle(e).backgroundColor, border: getComputedStyle(e).borderTopWidth }));
+    expect(s.appearance, 'the native radio dot is not drawn').toBe('none');
+    expect(s.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(s.border).toBe('0px');
+  }
+  await group.getByText('Table', { exact: true }).click();
+  await expect(table).toBeChecked();
+  await expect(cards).not.toBeChecked();
+  await page.keyboard.press('ArrowLeft');
+  await expect(cards).toBeChecked();
+});
+
+// ---- B7-3 copy -------------------------------------------------------------------------------------------------------------------------
+
+test('B7-3 Copy: icon and label, "Copied" for at least 1.5 s, announced; then back to "Copy"', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(SUB + 'crates/hal.html');
+  const btn = page.locator('[data-install] [data-slot="copy-button"]').first();
+  await expect(btn).toBeVisible();
+  await expect(btn.locator('svg[data-icon="copy"]')).toBeVisible();
+  await expect(btn).toHaveAccessibleName('Copy “alr with hal”');
+  await btn.click();
+  await expect(btn).toContainText('Copied');
+  await expect(btn.locator('svg[data-icon="check"]')).toBeVisible();
+  await expect(page.locator('[data-install] [data-copy-status]')).toHaveText('Copied: alr with hal');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('alr with hal');
+  await page.waitForTimeout(1500);
+  await expect(btn).toContainText('Copied');
+  await expect(btn).not.toContainText('Copied', { timeout: 3000 });
+  await expect(btn).toContainText('Copy');
+});
+
+test('B7-3 Copy refused by the clipboard: the command is selected and the status says how to copy it', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+  });
+  await page.goto(SUB + 'crates/hal.html');
+  await page.locator('[data-install] [data-slot="copy-button"]').first().click();
+  await expect(page.locator('[data-install] [data-copy-status]')).toContainText(/The text is selected: press (⌘C|Ctrl\+C)/);
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('alr with hal');
+});
+
+test('B7-3 Copy without JS: no button, the command selects whole in one click (user-select: all)', async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto(SUB + 'crates/hal.html');
+  await expect(page.locator('[data-install] [data-slot="copy-button"]').first()).toBeHidden();
+  expect(await page.locator('[data-install] code').first().evaluate((e) => getComputedStyle(e).userSelect)).toBe('all');
+  await ctx.close();
+});
+
+// ---- B7-4 versions ---------------------------------------------------------------------------------------------------------------------
+
+// the crate with the most releases in the data (more than ten: grouped by major version)
+const many = [...crates].sort((a, b) => b.versions.length - a.versions.length || (a.name < b.name ? -1 : 1))[0];
+
+test(`B7-4 Versions: newest first, grouped by major version beyond ten releases (${many.name}, ${many.versions.length})`, async ({ page }) => {
+  const w = watch(page, SUB);
+  await page.goto(SUB + `crates/${many.name}/versions.html`);
+  const entries = page.locator('[data-release]');
+  await expect(entries).toHaveCount(many.versions.length);
+  expect(await entries.evaluateAll((es) => es.map((e) => e.getAttribute('data-release')))).toEqual(many.versions.map((v: any) => v.version));
+  const groups = page.locator('[data-version-group]');
+  expect(await groups.count()).toBeGreaterThan(1);
+  for (const g of await groups.all()) {
+    const major = (await g.getAttribute('data-version-group'))!;
+    await expect(g.getByRole('heading', { level: 3 })).toContainText(`${major}.x`);
+    for (const v of await g.locator('[data-release]').evaluateAll((es) => es.map((e) => e.getAttribute('data-release')!))) {
+      expect(v === major || v.startsWith(`${major}.`), `${v} in group ${major}`).toBe(true);
+    }
+  }
+  // each entry: the version links to its release page, a date; the latest is marked
+  const first = entries.first();
+  const v0 = many.versions[0].version;
+  await expect(first.getByRole('link', { name: v0, exact: true })).toHaveAttribute('href', new RegExp(`crates/${esc(many.name)}/${esc(v0)}\\.html$`));
+  await expect(first.locator('[data-mark="latest"]')).toHaveText('latest');
+  await expect(first.locator('.versions-date')).not.toBeEmpty();
+  w.assertClean();
+});
+
+test('B7-4 Versions: a withdrawn release is an icon and a word; the dependencies of a release fold in a closed disclosure', async ({ page }) => {
+  const withdrawn = crates.find((c) => c.versions.some((v: any) => !v.available))!;
+  await page.goto(SUB + `crates/${withdrawn.name}/versions.html`);
+  const wd = page.locator('[data-release][data-state="withdrawn"]').first();
+  await expect(wd.locator('[data-withdrawn]')).toContainText('withdrawn');
+  await expect(wd.locator('[data-withdrawn] svg')).toHaveCount(1);
+  await page.goto(SUB + `crates/${many.name}/versions.html`);
+  const d = page.locator('[data-release] details[data-slot="disclosure"]').first();
+  await expect(d).toHaveJSProperty('open', false);
+  await expect(d.locator('summary')).toHaveText(/^Dependencies \(\d+\)$/);
+  await d.locator('summary').click();
+  await expect(d.locator('li').first()).toBeVisible();
+});
+
+// ---- B7-5 builds -----------------------------------------------------------------------------------------------------------------------
+
+// the crate with the most CI results on its latest release, and the one with the most results overall
+const latestCells = (n: string) => ((ci.crates[n] ?? {})[byName(n)?.versions[0]?.version] ?? []).length;
+const withCrate = Object.keys(ci.crates).filter((n) => byName(n));
+const mostLatest = [...withCrate].sort((a, b) => latestCells(b) - latestCells(a) || (a < b ? -1 : 1))[0]!;
+const total = (n: string) => Object.values(ci.crates[n]!).reduce((s, a) => s + a.length, 0);
+const mostTotal = [...withCrate].sort((a, b) => total(b) - total(a) || (a < b ? -1 : 1))[0]!;
+
+for (const width of [1440, 390]) {
+  test(`B7-5 Builds of the crate with the most results on its latest release, at ${width}px: no horizontal scroll, every result an icon, a word and a state colour`, async ({ page }) => {
+    test.skip(!mostLatest, 'no CI results in the data');
+    console.log(`[B7-5] most results on a latest release: ${mostLatest} (${latestCells(mostLatest)}); most results in all: ${mostTotal} (${total(mostTotal)})`);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(SUB + `crates/${mostLatest}/builds.html`);
+    const results = page.locator('[data-builds-latest] [data-ci-result]');
+    await expect(results).toHaveCount(latestCells(mostLatest));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no horizontal scroll').toBe(true);
+    const shown = await results.evaluateAll((lis) => lis.map((li) => {
+      const s = li.querySelector('[data-slot="status"]') as HTMLElement;
+      return { icon: !!s.querySelector('svg use'), word: s.textContent!.trim(), tone: s.dataset.tone!, color: getComputedStyle(s).color };
+    }));
+    const tokens = await page.evaluate(() => Object.fromEntries(['ok', 'fail', 'warn', 'untested', 'unknown'].map((t) => {
+      const probe = document.createElement('span');
+      probe.style.color = `var(--status-${t})`;
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return [t, c];
+    })));
+    for (const t of shown) {
+      expect(t.icon).toBe(true);
+      expect(t.word.length).toBeGreaterThan(0);
+      expect(t.color, `${t.word}: the colour of --status-${t.tone}`).toBe(tokens[t.tone]);
+    }
+    await expect(page.locator('[data-builds-summary] [data-slot="status"]').first()).toBeVisible();
+  });
+}
+
+test('B7-5 Builds of the crate with the most results in all: the latest release open, the earlier ones folded', async ({ page }) => {
+  test.skip(!mostTotal, 'no CI results in the data');
+  await page.goto(SUB + `crates/${mostTotal}/builds.html`);
+  const withResults = byName(mostTotal).versions.slice(1).filter((v: any) => (ci.crates[mostTotal]![v.version] ?? []).length > 0);
+  const older = page.locator('.builds-older > details');
+  await expect(older).toHaveCount(withResults.length);
+  for (const d of await older.all()) await expect(d).toHaveJSProperty('open', false);
+  await older.first().locator('summary').click();
+  await expect(older.first().locator('[data-ci-result]').first()).toBeVisible();
+});
+
+// ---- B7-6 alr download -----------------------------------------------------------------------------------------------------------------
+
+const assetNames = install.releases[0]?.assets.map((a) => a.name) ?? [];
+const UA = {
+  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+  linux: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+  mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15',
+  iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1',
+};
+// the fallback path: a browser without navigator.userAgentData (Safari, Firefox)
+const noUaData = () => Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true });
+
+for (const [os, ua, expected] of [
+  ['Windows', UA.windows, /-installer-x86_64-windows\.exe$/],
+  ['Linux x86_64', UA.linux, /-bin-x86_64-linux\.zip$/],
+  ['macOS (Safari: architecture unknown)', UA.mac, /-bin-universal-macos\.zip$/],
+] as const) {
+  test(`B7-6 install.html for ${os}: the matching file first, the others under "Other platforms"`, async ({ browser }) => {
+    test.skip(assetNames.length === 0, 'no alr release in the data');
+    const ctx = await browser.newContext({ userAgent: ua });
+    await ctx.addInitScript(noUaData);
+    const page = await ctx.newPage();
+    await page.goto(SUB + 'install.html');
+    const box = page.locator('[data-alr-download]');
+    const pick = box.locator('[data-alr-pick]');
+    await expect(pick).toBeVisible();
+    await expect(pick.getByRole('link', { name: /^Download / })).toHaveAttribute('href', expected);
+    await expect(box.locator('[data-alr-head-other]')).toBeVisible();
+    await expect(box.locator('[data-alr-head-all]')).toBeHidden();
+    await expect(box.locator('[data-alr-asset]:visible')).toHaveCount(assetNames.length - 1);
+    // the box comes before the tables of every release
+    expect(await page.evaluate(() => !!(document.querySelector('[data-alr-download]')!.compareDocumentPosition(document.querySelector('main table')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    await ctx.close();
+  });
+}
+
+test('B7-6 Publish page, userAgentData macOS arm: the Apple silicon build first', async ({ browser }) => {
+  test.skip(assetNames.length === 0, 'no alr release in the data');
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'userAgentData', {
+    value: { mobile: false, platform: 'macOS', getHighEntropyValues: () => Promise.resolve({ platform: 'macOS', architecture: 'arm', bitness: '64' }) },
+    configurable: true,
+  }));
+  const page = await ctx.newPage();
+  await page.goto(SUB + 'docs/publishing.html');
+  const pick = page.locator('[data-alr-download] [data-alr-pick]');
+  await expect(pick.getByRole('link', { name: /^Download / })).toHaveAttribute('href', /-bin-aarch64-macos\.zip$/);
+  await expect(pick).toContainText('macOS, Apple silicon (aarch64)');
+  await ctx.close();
+});
+
+test('B7-6 a phone: no match, said in words; without JS: the whole list under "All platforms"', async ({ browser }) => {
+  test.skip(assetNames.length === 0, 'no alr release in the data');
+  const phone = await browser.newContext({ userAgent: UA.iphone });
+  await phone.addInitScript(noUaData);
+  const p1 = await phone.newPage();
+  await p1.goto(SUB + 'install.html');
+  await expect(p1.locator('[data-alr-nomatch]')).toBeVisible();
+  await expect(p1.locator('[data-alr-pick]')).toBeHidden();
+  await phone.close();
+  const nojs = await browser.newContext({ javaScriptEnabled: false });
+  const p2 = await nojs.newPage();
+  await p2.goto(SUB + 'install.html');
+  await expect(p2.locator('[data-alr-head-all]')).toBeVisible();
+  await expect(p2.locator('[data-alr-pick]')).toBeHidden();
+  await expect(p2.locator('[data-alr-asset]')).toHaveCount(assetNames.length);
+  for (const a of await p2.locator('[data-alr-asset] a').all()) await expect(a).toBeVisible();
+  await nojs.close();
+});

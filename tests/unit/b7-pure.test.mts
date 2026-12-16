@@ -33,6 +33,9 @@ test('detection, userAgentData (Chromium): a 64-bit architecture only with bitne
   assert.equal(pickUaData({ platform: 'Windows', architecture: 'arm', bitness: '64' }), null); // no Windows arm64 build
   assert.equal(pickUaData({ platform: 'Chrome OS', architecture: 'x86', bitness: '64' }), null); // OS without a build (unknown)
   assert.equal(pickUaData({}), null); // unknown
+  // macOS (arbitration B7-r2): architecture unknown -> the universal build; a 32-bit macOS explicitly signalled -> nothing
+  assert.equal(pickUaData({ platform: 'macOS' }), 'alr-9.9.9-bin-universal-macos.zip');
+  assert.equal(pickUaData({ platform: 'macOS', architecture: 'x86', bitness: '32' }), null);
 });
 
 test('detection, user agent string (Safari, Firefox): only explicit 64-bit tokens; a Mac gets the universal build', () => {

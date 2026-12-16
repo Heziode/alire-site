@@ -719,13 +719,17 @@ stays the theme's.
   `tiled_code_gen` 0.1.0 (110 results, 89 older than 90 days): 1 250 px above the footer at 1440, no horizontal scroll at 1440 nor 390;
   `hp41cx_tools` (272 results over 15 releases): 14 earlier releases folded. Data: `CrateData.builds` (`matrix`, `byState`, `staleOs`).
 - **alr download (B7-6).** `components/AlrDownload.astro`, at the top of `/install.html` and of the Publish page (`docs/publishing.html`):
-  the server lists every file of the latest alr release (`install.json`, platforms from `src/lib/alr-download.ts`); `site.js` detects the
-  OS and architecture (`navigator.userAgentData`, else `userAgent` / `platform`; Safari and Firefox on a Mac give no architecture: the
-  universal build), shows that file as the main button and leaves the others under "Other platforms". Without JS, or on a phone, the list
-  is the whole choice ("All platforms"). No URL is invented: the links are those of the build's data.
-- **Docs link (B7-7).** The menu links `docs/` (the legacy folder URL; the build moves `docs.html` to `docs/index.html`). `astro dev`
-  (trailingSlash 'never') answered 404 to it: `src/integrations/docs-index.mjs` now serves `/docs/` and `/docs/index.html` with the `/docs`
-  route in dev. `tests/e2e/menu-links.spec.ts` loads every menu target on the build (root and subpath) and with `astro dev` and
+  the server lists every file of the latest alr release (`install.json`, platforms from `src/lib/alr-download.ts`); the component's script detects the
+  OS and architecture (`navigator.userAgentData` with its `bitness`, else `userAgent` / `platform`; the rules are pure and unit-tested in
+  `src/lib/alr-download.ts`, `pickAlrAsset`), shows that file as the main button and leaves the others under "Other platforms". Rule
+  (review B7-r1/r2): a file is recommended only for an established OS and 64-bit architecture (Windows: the installer first); macOS with an
+  UNKNOWN architecture (Safari, Firefox) gets the universal build, which runs on arm64 and x86_64 (every macOS alr supports is 64-bit); a
+  32-bit system explicitly signalled (bitness "32"), macOS included, an unknown architecture elsewhere, an OS without a build or a phone
+  get no recommendation: "No build for your system detected — choose below" and the whole list. Without JS the list is the whole choice
+  ("All platforms"). No URL is invented: the links are those of the build's data.
+- **Docs link (B7-7).** The menu (`mainNav`, `src/lib/nav.ts`) links the file `docs/index.html` (the build moves `docs.html` there): `astro
+  preview` answers 404 to any folder URL with trailingSlash 'never'. In dev, `src/integrations/docs-index.mjs` serves `/docs/` (the legacy
+  URL) and `/docs/index.html` with the `/docs` route. `tests/e2e/menu-links.spec.ts` loads every menu target on the build (root and subpath) and with `astro dev` and
   `astro preview` (ports 4411 and 4412), for every theme.
 - **Fixture 92.** `ALIRE_THEME=92-contract-broken-header ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the G4
   suggestions test fails (its Shell's header search has a button but no suggestions).

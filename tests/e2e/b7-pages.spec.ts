@@ -376,8 +376,10 @@ test('B7-6 a 32-bit Windows (userAgentData x86, bitness 32): nothing recommended
   const page = await ctx.newPage();
   await page.goto(SUB + 'install.html');
   const box = page.locator('[data-alr-download]');
+  await expect(box.locator('[data-alr-nomatch]')).toBeVisible();
   await expect(box.locator('[data-alr-nomatch]')).toHaveText('No build for your system detected — choose below.');
   await expect(box.locator('[data-alr-pick]')).toBeHidden();
+  await expect(page.getByRole('link', { name: /^Download / }), 'no big download button').toHaveCount(0);
   await expect(box.locator('[data-alr-head-all]')).toBeVisible();
   await expect(box.locator('[data-alr-asset]:visible')).toHaveCount(assetNames.length);
   await ctx.close();
@@ -389,8 +391,10 @@ test('B7-6 a phone: no match, said in words; without JS: the whole list under "A
   await phone.addInitScript(noUaData);
   const p1 = await phone.newPage();
   await p1.goto(SUB + 'install.html');
+  await expect(p1.locator('[data-alr-nomatch]')).toBeVisible();
   await expect(p1.locator('[data-alr-nomatch]')).toHaveText('No build for your system detected — choose below.');
   await expect(p1.locator('[data-alr-pick]')).toBeHidden();
+  await expect(p1.getByRole('link', { name: /^Download / }), 'no big download button').toHaveCount(0);
   await phone.close();
   const nojs = await browser.newContext({ javaScriptEnabled: false });
   const p2 = await nojs.newPage();

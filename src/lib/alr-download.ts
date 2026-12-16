@@ -25,15 +25,16 @@ export function alrPlatform(name: string): AlrPlatform | null {
   return null;
 }
 
-/** The visitor's system as far as the browser ESTABLISHES it; `arch` null = not established (never guessed). */
-export interface DetectedSystem { os: AlrOs; arch: 'x86_64' | 'aarch64' | null }
+/** The visitor's system as far as the browser ESTABLISHES it; `arch` null = not established (never guessed); '32-bit' = a 32-bit system
+ * explicitly signalled (bitness "32"): no alr build runs there. */
+export interface DetectedSystem { os: AlrOs; arch: 'x86_64' | 'aarch64' | '32-bit' | null }
 
 /** From navigator.userAgentData high-entropy values (Chromium). A 64-bit architecture only when `bitness` is "64": an x86 or arm
  * system with bitness "32" or none has no established 64-bit architecture (review B7-R1-1). An OS other than macOS, Windows, Linux: null. */
 export function systemFromUaData(v: { platform?: string; architecture?: string; bitness?: string }): DetectedSystem | null {
   const os = ({ macOS: 'macos', Windows: 'windows', Linux: 'linux' } as Record<string, AlrOs>)[v.platform ?? ''];
   if (!os) return null;
-  const arch = v.bitness !== '64' ? null : v.architecture === 'x86' ? 'x86_64' : v.architecture === 'arm' ? 'aarch64' : null;
+  const arch = v.bitness === '32' ? '32-bit' : v.bitness !== '64' ? null : v.architecture === 'x86' ? 'x86_64' : v.architecture === 'arm' ? 'aarch64' : null;
   return { os, arch };
 }
 
@@ -51,11 +52,14 @@ export function systemFromUa(ua: string, platform = ''): DetectedSystem | null {
   return { os, arch: /\b(aarch64|arm64)\b/i.test(s) ? 'aarch64' : /\bx86_64\b/.test(s) ? 'x86_64' : null };
 }
 
-/** The file to put first for a detected system, or null (then nothing is recommended: the full list is the choice). The exact OS and
- * architecture, or the macOS universal build (it runs on every Mac alr supports, whatever the architecture); never another file of the
- * same OS. Among several files of the pair, the lowest rank (Windows: the installer). */
+/** The file to put first for a detected system, or null (then nothing is recommended: "No build for your system detected — choose below" and
+ * the full list). Rule (owner arbitration, review B7-r2):
+ *  - the exact OS and 64-bit architecture when the browser establishes them (Windows: the installer first);
+ *  - macOS with an UNKNOWN architecture: the universal build (it runs on arm64 and x86_64, and every macOS alr supports is 64-bit);
+ *  - a 32-bit system explicitly signalled (bitness "32"), macOS included: nothing;
+ *  - any other case (unknown architecture off macOS, an OS without a build, a phone): nothing. Never another file of the same OS. */
 export function pickAlrAsset(system: DetectedSystem | null, names: readonly string[]): string | null {
-  if (!system) return null;
+  if (!system || system.arch === '32-bit') return null;
   let best: string | null = null;
   let score = Infinity;
   for (const n of names) {

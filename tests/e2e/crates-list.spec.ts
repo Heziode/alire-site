@@ -130,12 +130,13 @@ test.describe('crate list page', () => {
       // is also guarded internally (an orchestrator choice at lot B3, not an owner decision): 500 000 B. The guard was 450 000 B; lot B5
       // (review r2) raised it because R10 (CAHIER: each version of a row is a link to its release page) adds ~36 KB of version links
       // (about 870 rows). The markup of the list is not reduced. R9 table semantics add ~41 KB raw on top. Any other theme is measured by
-      // the official budget instead: crates.html gzip <= 160 KiB (node:zlib gzip, default level), and a theme's own markup counts against it.
+      // Decision of the owner (2026-12-16): the crate list is an exception to the 160 KiB ceiling. For every other theme its gzip weight
+      // is measured and written to the test output, not asserted (theme-contract.spec.ts does the same).
       if (THEME === '00-base') {
         expect(html.length, 'raw HTML of the crate list (00-base)').toBeLessThan(500_000);
       } else {
         const gz = gzipSync(html).length;
-        expect(gz, `gzip of the crate list (${THEME}): official budget 160 KiB`).toBeLessThanOrEqual(160 * 1024);
+        console.log(`[weight] ${THEME} crates list (gzip): ${gz} B = ${(gz / 1024).toFixed(1)} KiB (measured only)`);
       }
     });
     test('an old page URL still lands on the list (meta refresh works without JS)', async ({ page }) => {

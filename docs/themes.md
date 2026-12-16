@@ -304,10 +304,9 @@ e2e suite (564 pass, 9 skipped by reasoned skips), not on a computed-style diff 
 
 The unit of the budget is the byte transferred (compressed), not the raw byte. Under `00-base`, `tests/e2e/crates-list.spec.ts` keeps its
 raw check: the HTML of `/crates.html` stays under 500 000 bytes (an internal guard, not the official budget; it was 450 000 bytes until
-lot B5, raised to 500 000 by decision because R10 adds the version links, about 36 KB raw). Under any other theme, the same test checks the official budget:
-`crates.html` gzip (node:zlib, default level) is at most 160 KiB. A theme's own markup counts against that budget: `search.cardMeta:
-['dependents']` adds one cell per row, and the 99-smoke fixture's zones add their own markup. A theme that goes over the budget is a
-decision for its owner, not a reason to change the test.
+lot B5, raised to 500 000 by decision because R10 adds the version links, about 36 KB raw). Under any other theme, the same test does not assert the list's weight: since 2026-12-16 (owner decision) `crates.html` is an
+exception to the 160 KiB ceiling. Its gzip weight (node:zlib, default level) is measured and written to the test output (`[weight] … (measured only)`),
+as in the contract. The 160 KiB ceiling stays on the README pages of `tzif` and `hal`.
 
 ## Pages de thème (lot B5)
 

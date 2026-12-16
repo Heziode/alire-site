@@ -1,0 +1,10 @@
+---
+// B6-4: the envelope of a page the theme does not template (docs, install, status, pending submissions): the theme's Shell when it has one
+// (src/themes/<id>/pages/Shell.astro, src/lib/theme-pages.ts), else the socle's layouts/Base.astro. Same props as Base, same slot. With it
+// the header, the nav, the theme switch and the footer of a theme are the same on EVERY page of its build, templated or not.
+import Base from './Base.astro';
+import { shellComponent } from '../lib/theme-pages';
+
+const Shell = shellComponent() ?? Base;
+---
+<Shell {...Astro.props}><slot /></Shell>

@@ -44,8 +44,10 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
 <section aria-labelledby="facts" data-facts data-req="C6">
   <Card class={top ? 'gap-3 border-0 bg-transparent p-0 shadow-none ring-0' : 'gap-3'}>
     <CardHeader><CardTitle><h2 id="facts" class="text-sm font-semibold uppercase tracking-wider">Crate facts</h2></CardTitle></CardHeader>
-    <CardContent>
-      <dl class={top ? 'text-sm' : 'grid grid-cols-[minmax(0,1fr)] gap-3 text-sm'} data-facts-grid={top ? '' : undefined}>
+    <!-- top: the kit's FactsGrid markup (B6-3, src/lib/components/ui/facts-grid): the host is the container of the grid's columns, the
+         tags are the last cell, a full row (data-fact-wide), and the last fact fills its row, so no empty cell shows (global.css). -->
+    <CardContent data-slot={top ? 'facts-grid-host' : undefined}>
+      <dl class={top ? 'text-sm' : 'grid grid-cols-[minmax(0,1fr)] gap-3 text-sm'} data-facts-grid={top ? '' : undefined} data-slot={top ? 'facts-grid' : undefined}>
         {licenses.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
         {latest && (
           <div data-latest><dt class={DT}>Latest release</dt>
@@ -97,7 +99,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
               <li>
                 {m.name && <span><Parts text={m.name} /> </span>}
                 {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="min-h-6 rounded border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+                  class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
               </li>
             ))}</ul></dd></div>
         )}
@@ -105,7 +107,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
           <div><dt class={DT}>Authors</dt>
             <dd><ul class="grid gap-1">{authors.map((a) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
         )}
-        {c.tags.length > 0 && (
+        {!top && c.tags.length > 0 && (
           <div><dt class={DT}>Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
               <li>{hasEmail(t) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`#${t}`} /></span>
@@ -121,14 +123,21 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
             <dd class="grid min-w-0 gap-3">
               {badges.map((b) => (
                 <div class="grid min-w-0 gap-1" data-copy-scope data-badge={b.kind}>
-                  <pre class="max-w-full overflow-x-auto rounded border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label={b.kind === 'version' ? 'Badge Markdown' : 'State badge Markdown'} data-badge-markdown={b.kind}><code>{b.markdown}</code></pre>
+                  <pre class="max-w-full overflow-x-auto rounded-sm border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label={b.kind === 'version' ? 'Badge Markdown' : 'State badge Markdown'} data-badge-markdown={b.kind}><code>{b.markdown}</code></pre>
                   <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" hidden class="min-h-7 rounded border border-border px-2 py-1 text-xs hover:border-primary" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
+                    <button type="button" hidden class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs hover:border-primary" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
                     <span role="status" aria-live="polite" class="text-xs text-muted-foreground" data-copy-status></span>
                   </div>
                 </div>
               ))}
             </dd></div>
+        )}
+        {top && c.tags.length > 0 && (
+          <div data-fact-wide><dt class={DT}>Tags</dt>
+            <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (
+              <li>{hasEmail(t) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`#${t}`} /></span>
+                : <a class="tag-chip pill pill-link bg-code" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
+            ))}</ul></dd></div>
         )}
       </dl>
     </CardContent>

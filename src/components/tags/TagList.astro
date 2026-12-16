@@ -10,7 +10,7 @@ const present = new Set(sections.map((s) => s.key));
 const crates = (n: number) => (n === 1 ? '1 crate' : `${n} crates`);
 // styles of the entries, set once per list (descendant variants) instead of on each of the ~1 200 links
 const base = '[&_a]:font-mono [&_a]:text-sm [&_a>span]:text-muted-foreground [&_a:hover]:underline';
-const chips = `flex flex-wrap gap-2 ${base} [&_a]:inline-block [&_a]:rounded-full [&_a]:border [&_a]:border-border [&_a]:px-2.5 [&_a]:py-1 [&_a:hover]:border-primary`;
+const chips = `flex flex-wrap gap-2 ${base} [&_a]:inline-block [&_a]:rounded-tag [&_a]:border [&_a]:border-border [&_a]:px-2.5 [&_a]:py-1 [&_a:hover]:border-primary`;
 const cols = `grid gap-x-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${base} [&_a]:inline-block [&_a]:py-0.5`;
 const heading = 'mb-3 scroll-mt-20 text-xl subheading-weight tracking-tight';
 ---

@@ -1,0 +1,72 @@
+/* Fixture 95-visual-broken (B6-5): the tokens of 00-base with square corners (--radius: 0, --radius-pill: 0). Comment of 00-base follows.
+   through the $theme alias (astro.config.mjs); a theme overrides THESE names only (docs/themes.md). Terminal Light is the DEFAULT. */
+@import "@fontsource/schibsted-grotesk/400.css";
+@import "@fontsource/schibsted-grotesk/500.css";
+@import "@fontsource/schibsted-grotesk/700.css";
+@import "@fontsource/schibsted-grotesk/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+/* Shape and type tokens (same in light and dark). Consumed by the socle (src/styles/global.css): --radius (every `rounded-md`),
+   --radius-pill (tag pills), --font-sans (body), --font-mono (code, `font-mono`), --measure (README text), --font-heading (h1–h3),
+   --border-w (every border of the socle, width), --shadow-card (every `card-frame`). --font-display is the fallback of --font-heading
+   for a theme that does not declare it (before B2, the h1 font). Values here = the site as it was (docs/themes.md, "Tokens"). */
+:root {
+  --radius: 0; /* B6-5 fixture 95: square corners everywhere (check d) */
+  --radius-pill: 0;
+  --shadow-card: 0 0 #0000; /* no shadow (a transparent one: a valid box-shadow layer, see global.css `card-frame`) */
+  --shadow-card-interactive: 0 0 #0000; /* B3-7: the shadow of a card that is a link (`card-link`); panels keep --shadow-card */
+  --nav-item-border: none; /* B3-11: a border around each header nav link (none = as it was) */
+  --border-w: 1px;
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --heading-weight: 800; /* the h1 of the home and the crate pages (was font-extrabold) */
+  --heading-tracking: -0.025em; /* the same h1 (was tracking-tight) */
+  --subheading-weight: 700; /* the h2 that were font-bold (the h2 with font-semibold keep theirs) */
+  --measure: 75ch;
+}
+
+:root {
+  color-scheme: light;
+  --background: #FBFAF7;
+  --card: #FFFFFF;
+  --foreground: #1A1C1B;
+  --muted-foreground: #6E7370;
+  --border: #E2E1DB;
+  --primary: #9A5E00;
+  --primary-foreground: #FFFFFF;
+  --ring: #9A5E00;
+  --code-bg: #F3F1EA;
+}
+
+/* Terminal Dark (owner palette). */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0D0F0E;
+  --card: #161A18;
+  --foreground: #E6E3D8;
+  --muted-foreground: #9A9C94;
+  --border: #2A2F2C;
+  --primary: #FFB224;
+  --primary-foreground: #0D0F0E;
+  --ring: #FFB224;
+  --code-bg: #161A18;
+}
+
+/* No JS = System: the same dark tokens when the OS prefers dark and no theme was resolved (assets/theme-init.js sets data-theme). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #0D0F0E;
+    --card: #161A18;
+    --foreground: #E6E3D8;
+    --muted-foreground: #9A9C94;
+    --border: #2A2F2C;
+    --primary: #FFB224;
+    --primary-foreground: #0D0F0E;
+    --ring: #FFB224;
+    --code-bg: #161A18;
+  }
+}

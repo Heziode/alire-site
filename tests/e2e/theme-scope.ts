@@ -45,6 +45,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'status.spec.ts': ['Home'],
   'subpath.spec.ts': ['Home', 'CratesIndex'],
   'theme-transversal.spec.ts': [],
+  'theme-visual.spec.ts': [], // B6-5: the visual checks of the contract, every theme
   'tags.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
   'theme-b2.spec.ts': ['Home', 'Crate', 'CratesIndex'],
   'theme-b3.spec.ts': ['Home', 'Crate', 'CratesIndex'],

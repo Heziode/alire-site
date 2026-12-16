@@ -3,7 +3,7 @@
 // Data: src/generated/pending.json (scripts/lib/pending.mts; also public/api/v1/pending.json). Every string is
 // escaped by Astro; only crate/version/enums/PR number and github.com URLs of fixed shape exist in the snapshot.
 import Time from '../../components/Time.astro';
-import Base from '../../layouts/Base.astro';
+import Base from '../../layouts/Envelope.astro'; // B6-4: the theme's Shell when it has one
 import pending from '../../generated/pending.json';
 import { rootPrefix } from '../../lib/paths';
 import { KIND_TEXT, humanUtc, stateText } from '../../lib/pending';

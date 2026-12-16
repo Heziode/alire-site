@@ -1,25 +1,28 @@
 ---
-// Smoke theme, crate page template (README tab; lot B5-5): a proof that the layout of a crate page is free. The socle puts the header, the
-// tabs, the install block and the facts (aside) and then the README; this template puts the name and the install block in a left column,
-// the tabs and the README on the right, the facts under the README. The data is the socle's CrateData (src/lib/theme-data.ts), unchanged.
-// The mandatory elements (contract, tests/e2e/theme-contract.spec.ts): C2 (the h1 is the crate name alone), C3 (install), C6 (facts).
-// The socle's components (InstallCard, FactsCard, ReadmeCard) are reused as they are: a theme may copy them instead.
+// Smoke theme, crate page template (README tab; lot B5-5, migrated to the kit in lot B6-6): a proof that the layout of a crate page is free.
+// The socle puts the header, the tabs, the install block and the facts (aside) and then the README; this template puts the install block in
+// a left column, the name, the kit's Tabs (joined to their panel: the summary and the README) on the right, and the facts under them as the
+// kit's FactsGrid (FactsCard layout "top": the last fact fills its row, the tags are the last line). The data is the socle's CrateData
+// (src/lib/theme-data.ts), unchanged. The mandatory elements (contract, tests/e2e/theme-contract.spec.ts): C2 (the h1 is the crate name
+// alone), C3 (install), C6 (facts), C16 (navigation "Crate pages"), C29 (the summary). The socle's components (InstallCard, FactsCard,
+// ReadmeCard) are reused as they are: a theme may copy them instead.
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import InstallCard from '../../../components/crate/InstallCard.astro';
 import FactsCard from '../../../components/crate/FactsCard.astro';
 import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
 import Parts from '../../../components/crate/Parts.astro';
+import { Tabs } from '../../../lib/components/ui/tabs/index.ts';
 import type { CrateData } from '../../../lib/theme-data';
 
 interface Props { data: CrateData }
 const { data } = Astro.props;
 const c = data.crate;
 const readme = data.readme!;
+const tabs = data.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, current: t.current, count: t.count }));
 ---
 <article class="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 break-words lg:grid-cols-[18rem_minmax(0,1fr)]" data-variant={data.variant} data-tab={data.tab} data-theme-page="Crate">
-  <aside class="min-w-0 lg:row-span-2 lg:self-start" aria-label="Install and facts">
+  <aside class="min-w-0 lg:row-span-2 lg:self-start" aria-label="Install">
     <InstallCard name={c.name} variant={data.variant} executables={data.executables} band />
-    <div class="mt-6"><FactsCard crate={c} r={data.base} tagPages={data.tagPages} layout="right" /></div>
   </aside>
   <div class="min-w-0">
     <header>
@@ -28,24 +31,19 @@ const readme = data.readme!;
       <p class="mt-1 text-sm">{data.typeLabel}</p>
       {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
     </header>
-    <nav aria-label="Crate pages" class="mt-4 border-b border-border" data-crate-tabs>
-      <ul class="-mb-px flex flex-wrap gap-x-1">
-        {data.tabs.map((t) => (
-          <li><a href={t.href} aria-current={t.current ? 'page' : undefined} data-tab-link={t.id}
-            class="inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">{t.label}{t.count !== undefined ? ` (${t.count})` : ''}</a></li>
-        ))}
-      </ul>
-    </nav>
-    <!-- C29: the summary of the README page: the first dependencies (five at most), under a "Depends on" heading -->
-    <section class="mt-6" aria-labelledby="depends-h">
-      <h2 id="depends-h" class="text-sm font-semibold uppercase tracking-wider">Depends on</h2>
-      <ul class="mt-2 grid gap-1 text-sm">
-        {(c.dependencies ?? []).slice(0, 5).map((d: any) => <li><a class="link" href={`${data.base}crates/${encodeURIComponent(d.name)}.html`}>{d.name}</a></li>)}
-      </ul>
-    </section>
-    <div class="mt-6">
-      <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
-        readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
-    </div>
+    <Tabs label="Crate pages" items={tabs} class="mt-4">
+      <!-- C29: the summary of the README page: the first dependencies (five at most), under a "Depends on" heading -->
+      <section aria-labelledby="depends-h">
+        <h2 id="depends-h" class="text-sm font-semibold tracking-wider uppercase">Depends on</h2>
+        <ul class="mt-2 grid gap-1 text-sm">
+          {(c.dependencies ?? []).slice(0, 5).map((d: any) => <li><a class="link" href={`${data.base}crates/${encodeURIComponent(d.name)}.html`}>{d.name}</a></li>)}
+        </ul>
+      </section>
+      <div class="mt-6">
+        <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
+          readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
+      </div>
+    </Tabs>
+    <div class="mt-6"><FactsCard crate={c} r={data.base} tagPages={data.tagPages} layout="top" /></div>
   </div>
 </article>

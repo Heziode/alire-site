@@ -1,0 +1,69 @@
+/* Semantic design tokens: THE reference (lot B6-1, docs/themes.md "Système de design"). One set of names governs the whole rendering: the
+   vendored shadcn-svelte components (src/lib/components/ui), the socle's components and islands, and the themes' pages. global.css maps
+   them into Tailwind's @theme, so the utilities read them (`bg-card`, `rounded-md`, `shadow-xs`, `text-sm`, `p-4`, `focus-ring`...).
+
+   Order of the cascade: this file first (the derived defaults below), then the theme's tokens.css (src/themes/<id>/tokens.css, the
+   values). A theme changes its base look by changing tokens only; a theme that declares only the palette (the names of lot B1) gets every
+   other token derived from it here. A derived default is a var() of another token: it is resolved on <html>, where the theme's light and
+   dark palettes are set ([data-theme] is on <html>), so the dark palette is followed.
+
+   Palette (no default here: the theme's tokens.css declares them, light, dark and no-JS dark; 00-base = BRAND-TOKENS.md):
+     --background        surface of the page
+     --card              surface of a panel or a card
+     --foreground        main text
+     --muted-foreground  secondary text (meta lines, labels)
+     --border            colour of every border and rule
+     --primary           accent (active tab, focus, hover rules, the install band)
+     --primary-foreground text on the accent
+     --ring              colour of the focus ring
+     --code-bg           surface of code, chips, the hover and active fills (unless overridden below)
+   Shape and type (declared by 00-base, see its tokens.css): --radius, --radius-pill, --border-w, --shadow-card, --shadow-card-interactive,
+   --font-sans, --font-mono, --font-heading, --font-display, --heading-weight, --heading-tracking, --subheading-weight, --measure. */
+:root {
+  /* Surfaces. */
+  --panel-head-bg: var(--code-bg);     /* the band at the top of a panel (Panel, .home-panel) */
+  --popover: var(--card);              /* elevated surface: dropdowns, the suggestion list */
+  --hover-bg: var(--code-bg);          /* hover fill of a control, a list item, a nav item that has one */
+  --active-bg: var(--code-bg);         /* pressed / selected fill (theme switch, active option) */
+  --active-indicator: var(--primary);  /* the bar that marks the pressed or selected item */
+  --nav-hover-bg: transparent;         /* hover fill of a header nav item (NavItem): it covers the whole list item */
+
+  /* Text and links. */
+  --link: currentColor;                /* colour of a link (`link` utility); currentColor = the text it sits in */
+  --link-hover: var(--primary);        /* underline colour of a hovered link */
+
+  /* Spacing: one unit (Tailwind's --spacing, every p-*, m-*, gap-*), and the padding of a panel and of its head. */
+  --space-unit: 0.25rem;
+  --space-panel: 1rem;
+  --space-panel-head-y: 0.6rem;
+  --space-panel-head-x: 0.9rem;
+
+  /* Type scale (Tailwind's text-xs ... text-4xl read these; the line heights stay Tailwind's). */
+  --font-size-meta: 0.75rem;     /* text-xs: counts, dates, chips */
+  --font-size-small: 0.875rem;   /* text-sm: secondary text, controls */
+  --font-size-body: 1rem;        /* text-base: running text */
+  --font-size-lead: 1.125rem;    /* text-lg: lead lines, crate names in lists */
+  --font-size-h3: 1.25rem;       /* text-xl */
+  --font-size-h2: 1.5rem;        /* text-2xl */
+  --font-size-h1: 1.875rem;      /* text-3xl: page titles */
+  --font-size-display: 2.25rem;  /* text-4xl: the home title */
+
+  /* Focus ring: every control (the `focus-ring` / `focus-within-ring` utilities, and the base :focus-visible outline). */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;                     /* offset of the base outline (links); the control rings sit on the border */
+  --focus-ring-radius: min(var(--radius), 2px); /* corner of the base outline: 0 when the theme's --radius is 0 */
+
+  /* Shadows: a control (shadow-xs) and an overlay (shadow-md). --shadow-card / --shadow-card-interactive are the theme's. */
+  --shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-overlay: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+
+  /* Pressable controls (`pressable`: Button, the SearchField button): their shadow and their move on hover (both axes, up-left) and
+     press (back to rest, shadow gone). Independent roles: a theme may give a shadow without a move, or the reverse. 00-base: none. */
+  --shadow-pressable: 0 0 #0000;
+  --hover-lift: 0px;
+
+  /* State colour: the "red" freshness banner (index older than its threshold). Light, then dark below. */
+  --danger: #B42318;
+}
+[data-theme="dark"] { --danger: #FF8A80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --danger: #FF8A80; } }

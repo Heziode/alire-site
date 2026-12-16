@@ -1,0 +1,41 @@
+---
+// Fixture 95-visual-broken (B6-5): the socle's home page, then one deliberate defect per visual check of tests/e2e/theme-visual.spec.ts.
+// Each block below must make ITS check fail, with its own message; the rest of the site is the socle's, which passes every check.
+import HomePage from '../../../components/pages/HomePage.astro';
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+---
+<HomePage data={data} />
+
+<section aria-labelledby="broken-h" class="mt-10 grid gap-6">
+  <h2 id="broken-h" class="text-lg font-semibold">Visual defects on purpose (fixture 95)</h2>
+
+  <!-- (a) a checked grid of three columns and four cells: the last row has one cell, two empty cells show -->
+  <div data-grid-check class="border-border bg-border grid grid-cols-3 gap-px border">
+    <div class="bg-card p-3">One</div><div class="bg-card p-3">Two</div><div class="bg-card p-3">Three</div><div class="bg-card p-3">Four</div>
+  </div>
+
+  <!-- (b) a kit panel whose frame got a padding: its head no longer touches the frame -->
+  <section data-slot="panel" class="p-4">
+    <div data-slot="panel-head"><h3 class="text-sm font-semibold">Inset head</h3></div>
+    <div data-slot="panel-body">The head of this panel floats inside its frame.</div>
+  </section>
+
+  <!-- (c) a search form whose ring is on the box of the field only: the button is outside the ring -->
+  <form role="search" aria-label="Broken search" action="crates.html" method="get" class="flex gap-2">
+    <div class="border-border focus-within:ring-ring border focus-within:ring-2"><input name="q" aria-label="Broken search box" class="px-3 py-2 outline-none" /></div>
+    <button type="submit" class="border-border bg-card focus-visible:ring-ring border px-3 outline-none focus-visible:ring-2">Go</button>
+  </form>
+
+  <!-- (d) a painted button with rounded corners while the theme's --radius is 0 -->
+  <p><button type="button" class="broken-round border-border bg-card border px-3 py-1">Rounded button</button></p>
+
+  <!-- (e) a list item with a padding around its link: the hover fill of the link leaves a frame of the item uncovered -->
+  <ul class="border-border border"><li class="p-3"><a class="hover:bg-hover block" href="crates.html">Hover me: the fill does not reach the edge</a></li></ul>
+</section>
+
+<style>
+  .broken-round { border-radius: 12px; } /* token-exempt: negative fixture, check (d) must see a rounded control */
+</style>

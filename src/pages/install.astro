@@ -1,7 +1,7 @@
 ---
 // /install.html — alr downloads from the GitHub releases API (scripts/lib/install.mts: allowlisted URLs only).
 import Time from '../components/Time.astro';
-import Base from '../layouts/Base.astro';
+import Base from '../layouts/Envelope.astro'; // B6-4: the theme's Shell when it has one
 import ExternalLink from '../components/ExternalLink.astro';
 import install from '../generated/install.json';
 import { humanUtc } from '../lib/pending';
@@ -42,7 +42,7 @@ const [latest, ...older] = data.releases;
                            and on touch; the Copy button is progressive enhancement and never the only way to get it. -->
                       <div data-install class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         {a.sha256
-                          ? <><span class="text-xs text-muted-foreground">SHA-256</span> <code class="font-mono text-xs [overflow-wrap:anywhere]">{a.sha256}</code><button type="button" hidden data-copy={a.sha256} class="min-h-6 rounded border border-border px-2 py-0.5 text-xs hover:border-primary">Copy<span class="sr-only"> SHA-256 of {a.name}</span></button><span class="sr-only" role="status" aria-live="polite" data-copy-status></span></>
+                          ? <><span class="text-xs text-muted-foreground">SHA-256</span> <code class="font-mono text-xs [overflow-wrap:anywhere]">{a.sha256}</code><button type="button" hidden data-copy={a.sha256} class="focus-ring min-h-6 rounded-md border border-border px-2 py-0.5 text-xs hover:border-primary">Copy<span class="sr-only"> SHA-256 of {a.name}</span></button><span class="sr-only" role="status" aria-live="polite" data-copy-status></span></>
                           : <span class="text-xs text-muted-foreground">SHA-256: not published</span>}
                       </div>
                     </td>

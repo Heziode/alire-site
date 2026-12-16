@@ -50,8 +50,8 @@ const isLatest = data.isLatest;
       <h1 class="mt-1 flex flex-wrap items-baseline gap-3 text-3xl heading-weight heading-tracking">
         <span class="min-w-0 [overflow-wrap:anywhere]">{rel.crate}</span>
         <span class="font-mono text-lg font-semibold text-foreground">{rel.version}</span>
-        {rel.prerelease && <span class="rounded border border-border px-2 py-0.5 text-sm font-medium" data-prerelease>pre-release</span>}
-        {!rel.available && <span class="rounded border border-border px-2 py-0.5 text-sm font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
+        {rel.prerelease && <span class="rounded-sm border border-border px-2 py-0.5 text-sm font-medium" data-prerelease>pre-release</span>}
+        {!rel.available && <span class="rounded-sm border border-border px-2 py-0.5 text-sm font-semibold" data-withdrawn><span aria-hidden="true">⊘</span> withdrawn<span class="sr-only"> (available = false)</span></span>}
       </h1>
       {rel.description && <p class="mt-2 text-lg" data-user-content><Parts parts={toParts(rel.description)} /></p>}
       <p class="mt-2 text-sm text-muted-foreground" data-release-date>Added to the index: {date.iso ? <Time iso={date.iso} text={date.text} relative={date.kind === 'date'} /> : <span>{date.text}</span>}</p>
@@ -132,7 +132,7 @@ const isLatest = data.isLatest;
             <li>
               {m.name && <span><Parts text={m.name} /> </span>}
               {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                class="min-h-6 rounded border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+                class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
             </li>
           ))}</ul></dd></div>
       )}

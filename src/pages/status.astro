@@ -7,7 +7,7 @@
 // is a BUILD-TIME INPUT: the index head, a snapshot's own time, the instant the build attempted the fetch. Ages are "age of the
 // data when the build fetched it" (a difference of two inputs), never "age now": a static page cannot know "now".
 import Time from '../components/Time.astro';
-import Base from '../layouts/Base.astro';
+import Base from '../layouts/Envelope.astro'; // B6-4: the theme's Shell when it has one
 import ExternalLink from '../components/ExternalLink.astro';
 import index from '../generated/index.json';
 import install from '../generated/install.json';

@@ -1,6 +1,8 @@
 @import "tailwindcss" source(none);
 /* Utility sources: the socle and the active theme only (astro.config.mjs writes theme-source.css, lot B5-3). */
 @import "./theme-source.css";
+/* Semantic tokens (lot B6-1): the reference names and their derived defaults (src/styles/tokens.css), then the theme's values. */
+@import "./tokens.css";
 /* Theme tokens (docs/themes.md): src/themes/<ALIRE_THEME>/tokens.css, default src/themes/00-base/tokens.css (alias in astro.config.mjs).
    Colours light/dark, fonts and shape tokens; everything else in this file is the socle, shared by every theme. */
 @import "$theme/tokens.css";
@@ -31,9 +33,78 @@
   --color-secondary-foreground: var(--foreground);
   --color-accent: var(--code-bg);
   --color-input: var(--border);
+  /* B6-1: the other semantic surfaces (src/styles/tokens.css). */
+  --color-panel-head: var(--panel-head-bg);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-hover: var(--hover-bg);
+  --color-active: var(--active-bg);
+  --color-active-indicator: var(--active-indicator);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
   /* Fonts: --font-sans and --font-mono are the theme's (tokens.css :root, which wins over Tailwind's defaults), so the base font and
-     `font-mono` follow the theme. Shape: the `rounded-md` of every component is the theme's --radius. */
+     `font-mono` follow the theme.
+     Shape (B6-1): every radius step is a multiple of the theme's --radius (00-base 0.375rem gives Tailwind's own values: sm .25rem,
+     lg .5rem, xl .75rem...), so `--radius: 0` removes every rounded corner. `rounded-md` is --radius itself: the controls. `rounded-tag`
+     is the tag pill (--radius-pill). `rounded-full` is not used by the socle (it would ignore the tokens). */
+  --radius-xs: calc(var(--radius) / 3);
+  --radius-sm: calc(var(--radius) * 2 / 3);
   --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 4 / 3);
+  --radius-xl: calc(var(--radius) * 2);
+  --radius-2xl: calc(var(--radius) * 8 / 3);
+  --radius-3xl: calc(var(--radius) * 4);
+  --radius-4xl: calc(var(--radius) * 16 / 3);
+  --radius-tag: var(--radius-pill);
+  /* Shadows: shadow-xs = a control, shadow-md = an overlay; the cards take --shadow-card through `card-frame`. */
+  --shadow-xs: var(--shadow-control);
+  --shadow-md: var(--shadow-overlay);
+  /* Spacing unit and type scale (line heights stay Tailwind's). */
+  --spacing: var(--space-unit);
+  --text-xs: var(--font-size-meta);
+  --text-sm: var(--font-size-small);
+  --text-base: var(--font-size-body);
+  --text-lg: var(--font-size-lead);
+  --text-xl: var(--font-size-h3);
+  --text-2xl: var(--font-size-h2);
+  --text-3xl: var(--font-size-h1);
+  --text-4xl: var(--font-size-display);
+  --text-5xl: calc(var(--font-size-display) * 4 / 3);
+  --text-7xl: calc(var(--font-size-display) * 2);
+}
+
+/* Focus ring of a control (B6-1/B6-2): the ring Tailwind's `ring-2` drew, but its width and colour are the tokens. `focus-ring` rings the
+   focused control itself; `focus-within-ring` rings a GROUP (a field and its button) while anything inside it has the focus, so the ring
+   covers the whole group (B6-5 c). Both sit on the border box (no offset) and keep the element's corner (--radius). */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    --tw-ring-shadow: 0 0 0 var(--focus-ring-width) var(--ring);
+    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+  }
+}
+@utility focus-within-ring {
+  /* the group draws the ring when the field OR its button has the KEYBOARD focus (a text field always matches :focus-visible) */
+  &:has(:focus-visible) {
+    --tw-ring-shadow: 0 0 0 var(--focus-ring-width) var(--ring);
+    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+  }
+}
+/* A pressable control (Button, the SearchField button): its own shadow (--shadow-pressable), lifted by --hover-lift on both axes on hover
+   and pushed back flat on press (the shadow goes). 00-base: no shadow, no lift, nothing moves. Independent of --radius, --border-w and
+   the focus ring (roles of their own, docs/themes.md). */
+@utility pressable {
+  --tw-shadow: var(--shadow-pressable);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  &:hover:not(:disabled) { translate: calc(-1 * var(--hover-lift)) calc(-1 * var(--hover-lift)); }
+  &:active:not(:disabled) { translate: 0 0; --tw-shadow: 0 0 #0000; }
+}
+/* The bar that marks a pressed or selected item (theme switch, active suggestion): under it, or on its left. */
+@utility indicator-b {
+  box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) 0 var(--active-indicator);
+}
+@utility indicator-l {
+  box-shadow: inset calc(2 * var(--focus-ring-width)) 0 0 var(--active-indicator);
 }
 
 @layer base {
@@ -42,7 +113,7 @@
   body { min-height: 100vh; display: flex; flex-direction: column; }
   main { flex: 1; }
   a { color: inherit; }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
+  :focus-visible { outline: var(--focus-ring-width) solid var(--ring); outline-offset: var(--focus-ring-offset); border-radius: var(--focus-ring-radius); }
   code, kbd, pre, samp { font-family: var(--font-mono); }
   /* Headings take --font-heading (theme token; 00-base: the body font). A theme without it keeps the h1 font of before, --font-display. */
   h1, h2, h3 { font-family: var(--font-heading, var(--font-display)); }
@@ -60,17 +131,19 @@
 
 /* One hover language for links and pills (UX audit G4/G5/H4). `link`: underlined, the underline turns amber and thicker on hover.
    `pill`: a rounded tag, at least 24px tall; `pill-link` is the bordered, linked variant: the border turns amber on hover. */
+@layer components { :where(.link) { color: var(--link); } } /* a colour class on the link (text-*) wins */
 @utility link {
   text-decoration: underline; text-underline-offset: 2px;
-  &:hover { text-decoration-color: var(--primary); text-decoration-thickness: 2px; }
+  &:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
 }
+/* B6-3 `Tag`: a pill is the tag of the kit (src/lib/components/ui/tag); its corner is --radius-pill (B6-5 d). */
 @utility pill {
   display: inline-flex; align-items: center; gap: .375rem; min-height: 1.5rem; border-radius: var(--radius-pill); padding: .125rem .5rem; /* gap: a flex container drops the space between a label and its count (UX review H4) */
-  font-family: var(--font-mono); font-size: .75rem; line-height: 1rem;
+  font-family: var(--font-mono); font-size: var(--font-size-meta); line-height: 1rem;
 }
 @utility pill-link {
   border: var(--border-w, 1px) solid var(--border);
-  &:hover { border-color: var(--primary); }
+  &:hover { border-color: var(--link-hover); }
 }
 /* Theme shape (docs/themes.md, "Tokens"): a card or a panel takes the theme's shadow (--shadow-card; 00-base: 0 0 #0000, invisible).
    The box-shadow list is Tailwind's own (ring, inset, offset, then the shadow), so a card that also has a ring keeps it (shadcn Card). */
@@ -129,10 +202,10 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
      needs no label: its column header is "Direct dependents". data-one marks a count of 1 (singular). */
   .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"]::after { content: " direct dependents"; }
   .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"][data-one]::after { content: " direct dependent"; }
-  .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-visible:ring-ring min-w-0 rounded-sm text-lg font-semibold underline outline-none [overflow-wrap:anywhere] focus-visible:ring-2; }
+  .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-ring min-w-0 rounded-sm text-lg font-semibold underline [overflow-wrap:anywhere]; }
   .crate-rows > li > div:nth-child(3) > p { @apply text-foreground text-sm; }
   .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }
-  .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2; }
+  .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-ring; }
   /* Cards / table switch (CDC R9, StaticList.astro): radios + :has() on the same rows, no JS. Cards = the rows above; table = one line per
      crate in columns under a visual header (name | version | description, then tags and maintainers). */
   .view-switch { @apply mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm; }
@@ -164,14 +237,14 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
 
 /* Demo mode only (ALIRE_DEMO=1, CDC G15): the permanent banner and the "→ current site" mark of links to crates the demo does not render. */
 .preview-line { color: var(--muted-foreground); font-size: .75rem; text-align: center; padding: .25rem 1rem; }
-.demo-banner { background: var(--code-bg); color: var(--foreground); border-bottom: 1px solid var(--border); padding: .5rem 1rem; font-size: .875rem; text-align: center; }
+.demo-banner { background: var(--code-bg); color: var(--foreground); border-bottom: var(--border-w) solid var(--border); padding: .5rem 1rem; font-size: .875rem; text-align: center; }
 .demo-ext { font-weight: 400; white-space: nowrap; }
 
 /* The `$` prompt motif — accent signature for install commands and code blocks. */
 .prompt::before { content: "$ "; color: var(--primary); font-weight: 600; user-select: none; }
 
 .skip-link { position: absolute; left: -9999px; top: 0; }
-.skip-link:focus { left: 1rem; top: 1rem; z-index: 50; background: var(--card); color: var(--foreground); padding: .5rem 1rem; border: 1px solid var(--border); }
+.skip-link:focus { left: 1rem; top: 1rem; z-index: 50; background: var(--card); color: var(--foreground); padding: .5rem 1rem; border: var(--border-w) solid var(--border); }
 
 /* Light --primary (#9A5E00) is 5.06:1 on --background, 5.28:1 on white/primary-foreground, 4.67:1 on --code-bg (BRAND-TOKENS.md); prose links keep ink in light, amber only in dark. */
 [data-theme="dark"] .prose-md a { color: var(--primary); }
@@ -189,19 +262,17 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
 .prose-md img { max-width: 100%; height: auto; display: inline-block; vertical-align: middle; }
 /* a link around an image (a clickable badge) is a 24x24 px target at least (WCAG 2.5.8), even before its lazy image has loaded */
 .prose-md a:has(> img) { display: inline-block; min-width: 24px; min-height: 24px; }
-.prose-md code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
-.prose-md pre { background: var(--code-bg); border: 1px solid var(--border); padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.prose-md code { background: var(--code-bg); padding: .1em .35em; border-radius: var(--radius-sm); font-size: .9em; }
+.prose-md pre { background: var(--code-bg); border: var(--border-w) solid var(--border); padding: 1rem; border-radius: var(--radius); overflow-x: auto; }
 .prose-md pre code { background: none; padding: 0; }
-.prose-md blockquote { border-left: 3px solid var(--border); padding-left: 1rem; color: var(--muted-foreground); }
+.prose-md blockquote { border-left: calc(3 * var(--border-w)) solid var(--border); padding-left: 1rem; color: var(--muted-foreground); }
 .prose-md table { border-collapse: collapse; display: block; overflow-x: auto; }
-.prose-md th, .prose-md td { border: 1px solid var(--border); padding: .3rem .6rem; }
+.prose-md th, .prose-md td { border: var(--border-w) solid var(--border); padding: .3rem .6rem; }
 .prose-md img { max-width: 100%; }
 
 /* Freshness banner (assets/site.js): bordered, ink-on-card text so contrast never depends on the accent colour. */
-.freshness-banner { background: var(--card); color: var(--foreground); border-bottom: 1px solid var(--border); border-left: 8px solid var(--primary); padding: .6rem 1rem; font-size: .875rem; }
-.freshness-banner[data-level="red"] { border-left-color: #B42318; border-bottom-color: #B42318; font-weight: 600; }
-[data-theme="dark"] .freshness-banner[data-level="red"] { border-left-color: #FF8A80; border-bottom-color: #FF8A80; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .freshness-banner[data-level="red"] { border-left-color: #FF8A80; border-bottom-color: #FF8A80; } }
+.freshness-banner { background: var(--card); color: var(--foreground); border-bottom: var(--border-w) solid var(--border); border-left: calc(8 * var(--border-w)) solid var(--primary); padding: .6rem 1rem; font-size: var(--font-size-small); }
+.freshness-banner[data-level="red"] { border-left-color: var(--danger); border-bottom-color: var(--danger); font-weight: 600; }
 .freshness-banner[hidden] { display: none; }
 
 /* /docs/: TOC column + content (legacy layout: sticky TOC on wide screens). Below 60em the TOC is a closed <details> above the content
@@ -222,7 +293,7 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
 /* Author content of the crate README tab (ReadmeCard.astro). The markup is demoted (author h1 -> h3 ... h6), and its scale sits
    BELOW the page headings (h1 1.875rem, h2 1.25rem): author h1 1.125rem with a rule under it, h2 1rem, smaller ones .9375rem
    (UX audit C1/C3). Running text is capped at a readable measure; code, tables and images may use the card's full width. */
-.prose-author h3 { font-size: 1.125rem; font-weight: 800; padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+.prose-author h3 { font-size: 1.125rem; font-weight: 800; padding-bottom: .3em; border-bottom: var(--border-w) solid var(--border); }
 .prose-author h4 { font-size: 1rem; font-weight: 700; }
 .prose-author h5, .prose-author h6 { font-size: .9375rem; font-weight: 600; }
 .prose-author > :first-child { margin-top: 0; }
@@ -234,19 +305,87 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
   .docs-toc-column { display: block; flex: 0 0 16rem; position: sticky; top: 4.5rem; max-height: calc(100vh - 4.5rem); overflow-y: auto; padding: 1rem 0; }
 }
 
-/* B3-9 (layout.crate.facts 'top', FactsCard layout="top"): the facts as a grid of bordered cells, 16 rem or more each, so 2 to 4 columns on
-   a wide page and one column on a phone. The rules are the gaps (--border-w) over a --border background, the cells on --card: the same
-   width for every line. The reading order is the DOM order (row by row). */
-dl[data-facts-grid] { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--border-w, 1px); background: var(--border); border: var(--border-w, 1px) solid var(--border); }
-dl[data-facts-grid] > div { background: var(--card); padding: .75rem; min-width: 0; }
+/* ---- Kit of primitives (lot B6-3, src/lib/components/ui, docs/themes.md "Système de design"). The rules are keyed on data-slot, so a
+   theme template that writes the same markup gets the same rendering. Tokens only. In the components layer: a utility class of a theme
+   template (p-*, rounded-*, bg-*...) wins over them. ------------------------------------------------------------------------------- */
+@layer components {
 
-/* B3-10 (layout.home.blockStyle 'panel', HomeSections.astro): each list block of the home page in a bordered panel. The head is the
-   block's h2 on --panel-head-bg (00-base: unset, so the --code-bg fallback), the rows are ruled, the value of a row sits on the right. */
-.home-panel { border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; margin-bottom: 1.5rem; }
-.home-panel h2 { margin: 0; padding: .6rem .9rem; background: var(--panel-head-bg, var(--code-bg)); border-bottom: var(--border-w, 1px) solid var(--border); }
-.home-panel li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; padding: .5rem .9rem; }
-.home-panel li + li { border-top: var(--border-w, 1px) solid var(--border); }
-.home-panel li > :last-child { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+/* FactsGrid (and B3-9, layout.crate.facts 'top'): the facts as a grid of bordered cells. 1 column on a phone, then 2, 3 and 4 by the width
+   of the grid's host (a container query), never auto-fit: the number of columns is known, so the LAST fact fills the rest of its row and
+   no empty cell is ever visible (owner decision 2026-12-16). A wide cell ([data-fact-wide], the tags) is a full row of its own, after the
+   facts. The rules are the gaps (--border-w) over a --border background, the cells on --card. */
+[data-slot="facts-grid-host"] { container-type: inline-size; }
+dl[data-facts-grid] { --facts-cols: 1; display: grid; grid-template-columns: repeat(var(--facts-cols), minmax(0, 1fr)); gap: var(--border-w); background: var(--border); border: var(--border-w) solid var(--border); }
+dl[data-facts-grid] > * { background: var(--card); padding: .75rem; min-width: 0; }
+dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
+@container (min-width: 30rem) {
+  dl[data-facts-grid] { --facts-cols: 2; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(2n+1 of :not([data-fact-wide])) { grid-column: span 2; }
+}
+@container (min-width: 48rem) {
+  dl[data-facts-grid] { --facts-cols: 3; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(3n+1 of :not([data-fact-wide])) { grid-column: span 3; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(3n+2 of :not([data-fact-wide])) { grid-column: span 2; }
+}
+@container (min-width: 64rem) {
+  dl[data-facts-grid] { --facts-cols: 4; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+1 of :not([data-fact-wide])) { grid-column: span 4; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+2 of :not([data-fact-wide])) { grid-column: span 3; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+3 of :not([data-fact-wide])) { grid-column: span 2; }
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+4 of :not([data-fact-wide])) { grid-column: span 1; }
+}
+@container (min-width: 48rem) and (max-width: 63.999rem) {
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(3n of :not([data-fact-wide])) { grid-column: span 1; }
+}
+@container (min-width: 30rem) and (max-width: 47.999rem) {
+  dl[data-facts-grid] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(2n of :not([data-fact-wide])) { grid-column: span 1; }
+}
 
-/* B3-11 (--nav-item-border, header nav): a border around each nav link. Default none: the links as they were (no padding added). */
+/* Panel (and B3-10, layout.home.blockStyle 'panel', `.home-panel`): a bordered frame whose head is a band flush with its top and sides
+   (no padding on the frame, the head carries its own; B6-5 b), the body padded, or ruled rows ([data-ruled]) with the value on the right. */
+[data-slot="panel"], .home-panel { border: var(--border-w) solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+.home-panel { margin-bottom: 1.5rem; }
+[data-slot="panel-head"], .home-panel h2 { margin: 0; padding: var(--space-panel-head-y) var(--space-panel-head-x); background: var(--panel-head-bg); border-bottom: var(--border-w) solid var(--border); }
+[data-slot="panel-body"] { padding: var(--space-panel); }
+[data-slot="panel"][data-ruled] > [data-slot="panel-body"] { padding: 0; }
+[data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li, .home-panel li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; padding: .5rem var(--space-panel-head-x); }
+[data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li + li, .home-panel li + li { border-top: var(--border-w) solid var(--border); }
+[data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li > :last-child:not(:first-child), .home-panel li > :last-child { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Tabs: a row of tabs joined to the panel of their content (the current tab takes the panel's surface and opens into it). On a narrow
+   screen the row scrolls sideways, and says so: a shadow at the edge that has more tabs (backgrounds `local` over `scroll`, no script). */
+[data-slot="tabs-list"] {
+  display: flex; overflow-x: auto; scrollbar-width: thin; border-bottom: var(--border-w) solid var(--border);
+  background:
+    linear-gradient(to right, var(--background) 40%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--background) 40%, transparent) right / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--muted-foreground), transparent) left / .75rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--muted-foreground), transparent) right / .75rem 100% no-repeat scroll;
+}
+[data-slot="tabs-list"] > li { display: flex; flex: none; }
+[data-slot="tab"] {
+  display: inline-flex; align-items: baseline; gap: .375rem; white-space: nowrap; padding: .5rem .75rem; margin-bottom: calc(-1 * var(--border-w));
+  border: var(--border-w) solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0;
+  font-size: var(--font-size-small); font-weight: 500; color: var(--muted-foreground); text-decoration: none;
+}
+[data-slot="tab"]:hover { color: var(--foreground); background: var(--hover-bg); }
+[data-slot="tab"][aria-current="page"] { color: var(--foreground); background: var(--card); border-color: var(--border); box-shadow: inset 0 var(--focus-ring-width) 0 var(--active-indicator); }
+[data-slot="tabs-panel"] { background: var(--card); border: var(--border-w) solid var(--border); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); padding: var(--space-panel); }
+
+/* Disclosure ("Show N more"): a native <details>; the summary is a "+" / "−" box and its text in the link colour. */
+[data-slot="disclosure"] > summary { display: inline-flex; align-items: center; gap: .375rem; list-style: none; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+[data-slot="disclosure"] > summary::-webkit-details-marker { display: none; }
+[data-slot="disclosure"] > summary::before {
+  content: "+"; display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; flex: none; font-family: var(--font-mono); line-height: 1;
+  border: var(--border-w) solid currentColor; border-radius: var(--radius-sm); text-decoration: none;
+}
+[data-slot="disclosure"][open] > summary::before { content: "−"; }
+[data-slot="disclosure"] > summary:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+
+/* NavItem (B3-11 `nav-item` on the header links): the link fills its list item, so the hover fill (--nav-hover-bg) covers the whole item
+   (B6-5 e). --nav-item-border: a border around each nav link (00-base none, no padding added). */
+[data-slot="nav-item"] { display: flex; }
+[data-slot="nav-item"] > a { flex: 1 1 auto; }
+[data-slot="nav-item"] > a:hover { background: var(--nav-hover-bg); }
 .nav-item { border: var(--nav-item-border, none); border-radius: var(--radius); padding-inline: var(--nav-item-pad-x, 0); }
+} /* @layer components (kit) */

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { Input } from '../../lib/components/ui/input/index.ts';
+  import { SearchField } from '../../lib/components/ui/search-field/index.ts';
   import {
     allDocs,
     parseQueryFull,
@@ -450,17 +451,18 @@
   role={lite ? 'search' : undefined}
   onfocusout={onFocusOut}
 >
-  <div class={compact ? 'flex gap-2' : header ? '' : 'col-span-full flex gap-2'}>
+  <div class={compact ? 'flex' : header ? '' : 'col-span-full flex'}>
   <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
-    <div
-      class="border-border focus-within:ring-ring flex items-center rounded-md border shadow-xs focus-within:ring-2 {compact
-        ? 'bg-card'
-        : header
-          ? 'bg-background h-9 w-full sm:w-64'
-          : 'bg-background h-10'}"
+    <!-- B6-2/B6-3: the field and its submit button are ONE SearchField (kit): the focus ring surrounds both. The button is the home's
+         (compact) or, on the list page, the no-JS one, hidden once the list follows the box as you type (live). -->
+    <SearchField
+      class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-64' : 'bg-background h-10 items-center'}
+      button={compact || (!header && !live) ? 'Search' : ''}
+      buttonClass={compact ? 'bg-foreground text-background dark:bg-primary dark:text-primary-foreground border-0 py-2.5 hover:opacity-90' : ''}
     >
     <Input
+      grouped
       bind:ref={inputEl}
       bind:value={query}
       name="q"
@@ -475,28 +477,28 @@
       autocomplete="off"
       spellcheck="false"
       placeholder="Search crates, #tag, @maintainer"
-      class="h-full flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 {compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : header ? 'px-3 py-1.5 text-sm md:text-sm' : ''}"
+      class={compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : header ? 'px-3 py-1.5 text-sm md:text-sm' : ''}
       oninput={onInput}
       onkeydown={onKeydown}
       onfocus={() => (open = true)}
       onblur={commit}
     />
-    <!-- Shown only while this is the last child (no clear button): the hint gives way to the x as soon as there is text. -->
-    {#if !header && live}
-    <span class="text-muted-foreground mr-3 hidden text-xs md:last:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
+    <!-- Shown only while the box is empty (no clear button): the hint gives way to the x as soon as there is text. -->
+    {#if !header && live && query === ''}
+    <span class="text-muted-foreground mr-3 hidden self-center text-xs md:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
     {/if}
     {#if query !== ''}
       <button
         type="button"
         aria-label="Clear search"
-        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+        class="text-muted-foreground hover:text-foreground focus-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center self-center rounded-sm"
         onmousedown={(e) => e.preventDefault()}
         onclick={clearQuery}
       >
         <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
       </button>
     {/if}
-    </div>
+    </SearchField>
     {#if lite && live}
     <ul
       id={listId}
@@ -504,7 +506,7 @@
       aria-label="Crate suggestions"
       tabindex="-1"
       hidden={!showPanel}
-      class="bg-card border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
+      class="bg-popover text-popover-foreground border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
     >
       {#each dropdown as c, i (c.name)}
         <li
@@ -512,7 +514,7 @@
           role="option"
           aria-selected={i === active}
           class="px-3 py-2 text-sm {i === active
-            ? 'bg-code text-foreground shadow-[inset_4px_0_0_var(--primary)]'
+            ? 'bg-active text-foreground indicator-l'
             : ''}"
           onmousedown={(e) => e.preventDefault()}
           onclick={() => location.assign(href(c.name))}
@@ -531,16 +533,6 @@
     </ul>
     {/if}
   </div>
-  {#if compact}
-    <button
-      type="submit"
-      class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground focus-visible:ring-ring rounded-md px-4 py-2.5 font-semibold outline-none hover:opacity-90 focus-visible:ring-2"
-      >Search</button
-    >
-  {:else if !header && !live}
-    <!-- no-JS submit; once mounted the list follows the box as you type -->
-    <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-10 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
-  {/if}
   </div>
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
@@ -558,7 +550,7 @@
       <select
         value={shownSort}
         onchange={(e) => setSort(e.currentTarget.value as SortKey)}
-        class="border-border bg-background text-foreground focus-visible:ring-ring h-9 rounded-md border px-2 outline-none focus-visible:ring-2"
+        class="border-border bg-background text-foreground focus-ring h-9 rounded-md border px-2"
       >
         <option value="relevance" disabled={!relevanceAvailable}>Relevance</option>
         <option value="name-asc">Name A–Z</option>
@@ -587,7 +579,8 @@
                     type="button"
                     aria-pressed={on}
                     onclick={() => toggleFacet(g.key, f.value)}
-                    class="focus-visible:ring-ring min-h-6 rounded-full border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-2 {on
+                    data-slot="tag"
+                    class="focus-ring rounded-tag min-h-6 border px-2.5 py-0.5 text-xs {on
                       ? 'border-primary bg-code text-foreground font-semibold'
                       : 'border-border text-muted-foreground hover:text-foreground'}"
                     >{facetLabel(g.key, f.value)} <span class="font-mono">{f.count}<span class="sr-only">{' '}crates</span></span></button
@@ -600,7 +593,7 @@
                 type="button"
                 aria-expanded={!!expanded[g.key]}
                 onclick={() => (expanded[g.key] = !expanded[g.key])}
-                class="focus-visible:ring-ring text-muted-foreground mt-1 rounded-sm text-xs underline outline-none focus-visible:ring-2"
+                class="focus-ring text-muted-foreground mt-1 rounded-sm text-xs underline"
                 >{expanded[g.key] ? `Show fewer ${g.label.toLowerCase()}` : `Show all ${facetData[g.key].length} ${g.label.toLowerCase()}`}</button
               >
             {/if}
@@ -622,12 +615,12 @@
       {#if removable.length > 0}
         <ul class="flex flex-wrap gap-2" aria-label="Terms of the search">
           {#each removable as t, ti (`${ti}:${t}`)}
-            <li><button type="button" onclick={() => dropTerm(t)} class="pill border-border bg-code text-foreground focus-visible:ring-ring gap-1 border outline-none focus-visible:ring-2">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
+            <li><button type="button" onclick={() => dropTerm(t)} data-slot="tag" class="pill border-border bg-code text-foreground focus-ring gap-1 border">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
           {/each}
         </ul>
       {/if}
       <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-visible:ring-ring min-h-8 rounded-md border px-3 outline-none focus-visible:ring-2">Clear search</button>
+        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-ring min-h-8 rounded-md border px-3">Clear search</button>
         <a class="link" href={`${base}tags.html`}>Browse the tags</a>
       </p>
     </div>

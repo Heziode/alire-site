@@ -2,7 +2,7 @@
 // Shared by /docs/ (the legacy single page) and /docs/<name>.html. `r` is the page's root prefix.
 // `data-upstream-content` marks the rendered body as alire-project prose: tools/lint-claims.mjs (and only it) skips that
 // subtree. Everything else on the page is our wording and stays linted.
-import Base from '../layouts/Base.astro';
+import Base from '../layouts/Envelope.astro'; // B6-4: the theme's Shell when it has one
 import DocsTocNav from './DocsTocNav.astro';
 import DocsNotice from './DocsNotice.astro';
 import ExternalLink from './ExternalLink.astro';

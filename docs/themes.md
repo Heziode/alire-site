@@ -161,6 +161,15 @@ Links from a zone to a crate or a release go through `crateHref(base, name)` / `
 `src/lib/demo.ts`, followed by `{offDemo(name) && <DemoMark />}`: in demo mode they then point to the current site when the crate
 is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
 
+## Développement (`npm run dev`)
+
+- `npm run dev` lance `astro dev` (`scripts/dev.mjs`) et affiche une ligne : thème choisi et sa source.
+- Thème : 1) `ALIRE_THEME` si défini ; 2) sinon la branche git `themes/<id>` si `src/themes/<id>/` existe ; 3) sinon `00-base`.
+- Hôte : IP Tailscale de la machine (100.64.0.0/10) si présente, sinon `localhost`. Port : `PORT` ou 4400 (4321 reste aux e2e).
+- `npm run dev:demo` : même chose avec `ALIRE_DEMO=1` (25 crates, démarrage rapide).
+- Arguments passés à `astro dev` : `npm run dev -- --port 4500`.
+- `astro dev` tourne en arrière-plan (détaché) : arrêter `npm run dev:stop`, état `npm run dev:status`, logs `npm run dev:logs`.
+
 ## Demo mode (dev loop and screenshots)
 
 Not what the vote publishes (vote sub-sites are full builds, see the top of this page): a fast build for theme work and for the vote

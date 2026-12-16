@@ -201,16 +201,31 @@ const checkRadius = (page: Page) => page.evaluate(() => {
       ? `${desc(e)}: tag corners ${c.join('/')} px while the theme's --radius is 0 (a tag must be square too)`
       : `${desc(e)}: tag corners ${c.join('/')} px, the token --radius-pill is ${P} px`);
   }
+  // Review r2 (B6-R2-1): in a joined group, a child may have square corners on its JOINED sides only. When the frame clips its children
+  // (computed overflow not visible) and has --radius, their fills follow its corners: any 0 corner is fine. When it does not clip, the
+  // OUTER corners of the first child (left) and of the last child (right) must be --radius.
+  const outer = new Map<Element, Set<number>>();
+  for (const g of document.querySelectorAll('[data-joined]')) {
+    if (!shown(g)) continue;
+    const s = getComputedStyle(g);
+    const clips = s.overflowX !== 'visible' && s.overflowY !== 'visible';
+    const c = corners(g);
+    if (painted(g) && c.some((v) => Math.abs(v - R) > 0.5)) out.push(`${desc(g)}: joined group frame corners ${c.join('/')} px, the token --radius is ${R} px`);
+    if (clips && c.every((v) => Math.abs(v - R) <= 0.5)) continue;
+    const kids = [...g.querySelectorAll(CONTROL)].filter((k) => shown(k) && painted(k)).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+    kids.forEach((k, i) => {
+      const o = new Set<number>();
+      if (i === 0) { o.add(0); o.add(3); }
+      if (i === kids.length - 1) { o.add(1); o.add(2); }
+      outer.set(k, o);
+    });
+  }
   for (const e of document.querySelectorAll(CONTROL)) {
     if (!shown(e) || e.matches(TAG) || !painted(e)) continue;
     const joined = !!e.parentElement?.closest('[data-joined]');
-    const bad = corners(e).map((v, k) => ({ v, k })).filter(({ v }) => Math.abs(v - R) > 0.5 && !(joined && v <= 0.5));
-    if (bad.length) out.push(`${desc(e)}: control corner(s) ${bad.map(({ v, k }) => `${NAMES[k]} ${v} px`).join(', ')}, the token --radius is ${R} px${joined ? ' (in a joined group: 0 allowed, nothing else)' : ' (0 is allowed only inside a joined group, [data-joined])'}`);
-  }
-  for (const g of document.querySelectorAll('[data-joined]')) {
-    if (!shown(g) || !painted(g)) continue;
-    const c = corners(g);
-    if (c.some((v) => Math.abs(v - R) > 0.5)) out.push(`${desc(g)}: joined group frame corners ${c.join('/')} px, the token --radius is ${R} px`);
+    const mustR = outer.get(e) ?? new Set<number>();
+    const bad = corners(e).map((v, k) => ({ v, k })).filter(({ v, k }) => Math.abs(v - R) > 0.5 && !(joined && !mustR.has(k) && v <= 0.5));
+    if (bad.length) out.push(`${desc(e)}: control corner(s) ${bad.map(({ v, k }) => `${NAMES[k]} ${v} px`).join(', ')}, the token --radius is ${R} px${joined ? (mustR.size ? ' (an OUTER corner of a joined group that does not clip its children: it must be --radius)' : ' (in a joined group: 0 allowed on a joined side, nothing else)') : ' (0 is allowed only inside a joined group, [data-joined])'}`);
   }
   if (R === 0) {
     let n = 0;

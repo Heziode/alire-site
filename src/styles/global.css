@@ -99,6 +99,10 @@
     box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
   }
 }
+/* Focus ring INSIDE the control (an outline with a negative offset): for the children of a joined group, which clips them (review r2). */
+@utility focus-ring-inset {
+  &:focus-visible { outline: var(--focus-ring-width) solid var(--ring); outline-offset: calc(-1 * var(--focus-ring-width)); }
+}
 /* A pressable control (Button, the SearchField button): its own shadow (--shadow-pressable), lifted by --hover-lift on both axes on hover
    and pushed back flat on press (the shadow goes). 00-base: no shadow, no lift, nothing moves. Independent of --radius, --border-w and
    the focus ring (roles of their own, docs/themes.md). */
@@ -390,6 +394,11 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 }
 [data-slot="disclosure"][open] > summary::before { content: "−"; }
 [data-slot="disclosure"] > summary:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+
+/* Joined group (review r2, B6-R2-1): SearchField, ThemeToggle and any group declared `data-joined`. The frame takes --radius and CLIPS its
+   children, so their fills follow its corners whatever the theme's CSS. A child's focus ring is drawn inside it (`focus-ring-inset`) or by
+   the frame (`focus-within-ring`), never clipped. */
+[data-joined] { border-radius: var(--radius); overflow: hidden; }
 
 /* NavItem (B3-11 `nav-item` on the header links): the link fills its list item, so the hover fill (--nav-hover-bg) covers the whole item
    (B6-5 e). --nav-item-border: a border around each nav link (00-base none, no padding added). */

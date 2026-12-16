@@ -8,4 +8,9 @@ interface Props { data: HomeData }
 const { data } = Astro.props;
 ---
 <p class="mb-6"><button type="button" class="border-border bg-card rounded-none border px-3 py-1">Square button, not in a joined group</button></p>
+<!-- Review r2 (B6-R2-1): a joined group whose frame does NOT clip (overflow-visible wins over the kit) and whose buttons have a fill and
+     square OUTER corners: check (d) must fail on the first and the last button. -->
+<div data-joined role="group" aria-label="Unclipped segments" class="border-border mb-6 inline-flex overflow-visible border text-sm">
+  <button type="button" class="bg-card px-2.5 py-1">One</button><button type="button" class="bg-card px-2.5 py-1">Two</button><button type="button" class="bg-card px-2.5 py-1">Three</button>
+</div>
 <HomePage data={data} />

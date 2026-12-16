@@ -550,7 +550,7 @@ site. The LAYOUT stays free per theme (decision B5): the kit fixes no compositio
 ### Tokens
 
 Reference file: `src/styles/tokens.css` (the names, their role and the derived defaults), imported by `src/styles/global.css` BEFORE the
-theme's `tokens.css`. The chain is role (CSS custom property) → Tailwind alias (`@theme inline` in `src/styles/global.css:17–80`) → utility
+theme's `tokens.css`. The chain is role (CSS custom property) → Tailwind alias (`@theme inline` in `src/styles/global.css:19–74`) → utility
 or variant (`bg-card`, `rounded-md`, `shadow-xs`, `text-sm`, `p-4`, `focus-ring`...). A token without a 00-base value in the table is derived
 from another one: a theme that declares only the palette of lot B1 gets every other role from it.
 

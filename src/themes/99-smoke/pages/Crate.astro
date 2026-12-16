@@ -1,8 +1,8 @@
 ---
 // Smoke theme, crate page template (README tab; lot B5-5, migrated to the kit in lot B6-6): a proof that the layout of a crate page is free.
 // The socle puts the header, the tabs, the install block and the facts (aside) and then the README; this template puts the install block in
-// a left column, the name, the kit's Tabs (joined to their panel: the summary and the README) on the right, and the facts under them as the
-// kit's FactsGrid (FactsCard layout "top": the last fact fills its row, the tags are the last line). The data is the socle's CrateData
+// a left column; on the right the name, the facts as the kit's FactsGrid (FactsCard layout "top": the last fact fills its row, the tags are
+// the last line), then the kit's Tabs joined to their panel (the summary and the README). The data is the socle's CrateData
 // (src/lib/theme-data.ts), unchanged. The mandatory elements (contract, tests/e2e/theme-contract.spec.ts): C2 (the h1 is the crate name
 // alone), C3 (install), C6 (facts), C16 (navigation "Crate pages"), C29 (the summary). The socle's components (InstallCard, FactsCard,
 // ReadmeCard) are reused as they are: a theme may copy them instead.
@@ -31,7 +31,8 @@ const tabs = data.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, cur
       <p class="mt-1 text-sm">{data.typeLabel}</p>
       {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
     </header>
-    <Tabs label="Crate pages" items={tabs} class="mt-4">
+    <div class="mt-4"><FactsCard crate={c} r={data.base} tagPages={data.tagPages} layout="top" /></div>
+    <Tabs label="Crate pages" items={tabs} class="mt-6">
       <!-- C29: the summary of the README page: the first dependencies (five at most), under a "Depends on" heading -->
       <section aria-labelledby="depends-h">
         <h2 id="depends-h" class="text-sm font-semibold tracking-wider uppercase">Depends on</h2>
@@ -44,6 +45,5 @@ const tabs = data.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, cur
           readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
       </div>
     </Tabs>
-    <div class="mt-6"><FactsCard crate={c} r={data.base} tagPages={data.tagPages} layout="top" /></div>
   </div>
 </article>

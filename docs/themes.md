@@ -68,6 +68,9 @@ Start by copying `src/themes/00-base/` and renaming the `id`.
 
 ### tokens.css
 
+Since lot B6 the full list of token names, their role and their 00-base value is section "Système de design" at the end of this page
+(reference file `src/styles/tokens.css`). A theme may set any of them; the list below is the minimum it must declare.
+
 Same names as `00-base/tokens.css`, nothing else:
 
 - colours, light (`:root` with `color-scheme: light`), dark (`[data-theme="dark"]`) and no-JS dark
@@ -532,3 +535,121 @@ escapes the subpath and that the console is clean. That property is now checked 
 a theme may replace, under the subpath: home, crates list, a crate README, the crate sub-pages (versions, dependencies, dependents,
 builds), a release, the tags index and a tag page. Each one answers 200, has no escape and no console error. The page specs keep their own
 `watch()` calls; they are bound to their pages in the scope table, and the transversal spec runs whatever the theme.
+
+## Système de design (lot B6)
+
+Owner decision of 2026-12-16: one set of semantic tokens and a kit of shadcn-svelte components driven by those tokens, applied to the whole
+site. The LAYOUT stays free per theme (decision B5): the kit fixes no composition. A theme changes its look in this order:
+
+1. **Tokens first** (`src/themes/<id>/tokens.css`): colours, corners, borders, focus ring, shadows, spacing, type scale. The socle, the kit
+   and the theme's own templates all read them; a theme that only changes tokens already gets its base look everywhere.
+2. **Composition next** (`pages/*.astro`): place the kit's primitives and the socle's components where the theme wants them.
+3. **Free CSS last**, without hard-coded values: a theme's files other than `tokens.css` hold no literal colour and no px length but
+   0/1px/2px (check g below). An exception is written `/* token-exempt: <reason> */` on the line or the line above, and is counted.
+
+### Tokens
+
+Reference file: `src/styles/tokens.css` (the names, their role and the derived defaults), imported by `src/styles/global.css` BEFORE the
+theme's `tokens.css`. The chain is role (CSS custom property) → Tailwind alias (`@theme inline` in `src/styles/global.css:17–80`) → utility
+or variant (`bg-card`, `rounded-md`, `shadow-xs`, `text-sm`, `p-4`, `focus-ring`...). A token without a 00-base value in the table is derived
+from another one: a theme that declares only the palette of lot B1 gets every other role from it.
+
+| Token | Role | Tailwind | 00-base |
+| --- | --- | --- | --- |
+| `--background` | surface of the page | `bg-background` | `#FBFAF7` / dark `#0D0F0E` |
+| `--card` | surface of a panel or a card | `bg-card` | `#FFFFFF` / dark `#161A18` |
+| `--panel-head-bg` | band at the top of a panel | `bg-panel-head` | = `--code-bg` |
+| `--popover` | elevated surface (suggestion list) | `bg-popover` | = `--card` |
+| `--code-bg` | code, chips | `bg-code` | `#F3F1EA` / dark `#161A18` |
+| `--hover-bg` | hover fill of a control or an item | `bg-hover` | = `--code-bg` |
+| `--active-bg` | pressed / selected fill | `bg-active` | = `--code-bg` |
+| `--active-indicator` | bar of the pressed / selected item | `indicator-b`, `indicator-l` | = `--primary` |
+| `--nav-hover-bg` | hover fill of a header nav item (NavItem) | (kit rule) | `transparent` |
+| `--foreground` | main text | `text-foreground` | `#1A1C1B` / dark `#E6E3D8` |
+| `--muted-foreground` | secondary text | `text-muted-foreground` | `#6E7370` / dark `#9A9C94` |
+| `--primary-foreground` | text on the accent | `text-primary-foreground` | `#FFFFFF` / dark `#0D0F0E` |
+| `--primary` | accent | `bg-primary`, `text-primary` | `#9A5E00` / dark `#FFB224` |
+| `--link` / `--link-hover` | link colour / underline of a hovered link | `text-link`, `link` utility | `currentColor` / = `--primary` |
+| `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
+| `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
+| `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
+| `--radius-pill` | corner of a tag | `rounded-tag`, `pill` | `9999px` |
+| `--space-unit` | spacing unit (every `p-*`, `m-*`, `gap-*`) | `--spacing` | `0.25rem` |
+| `--space-panel`, `--space-panel-head-y/-x` | padding of a panel body / of its head | (kit rules) | `1rem`, `0.6rem` / `0.9rem` |
+| `--font-size-meta`, `-small`, `-body`, `-lead`, `-h3`, `-h2`, `-h1`, `-display` | type scale | `text-xs` ... `text-4xl` (`text-5xl`, `text-7xl` derived) | `.75`, `.875`, `1`, `1.125`, `1.25`, `1.5`, `1.875`, `2.25rem` |
+| `--font-sans`, `--font-mono`, `--font-heading`, `--heading-weight`, `--heading-tracking`, `--subheading-weight`, `--measure` | fonts and headings (lot B2) | `font-mono`, `heading-weight`... | see `00-base/tokens.css` |
+| `--ring`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring: colour, width, offset of the outline, its corner | `focus-ring`, `focus-within-ring`, base `:focus-visible` | `#9A5E00`, `2px`, `2px`, `min(--radius, 2px)` |
+| `--shadow-control`, `--shadow-overlay` | shadow of a control / of an overlay | `shadow-xs` / `shadow-md` | Tailwind's values |
+| `--shadow-card`, `--shadow-card-interactive` | shadow of a card / of a card that is a link (lot B3) | `card-frame`, `card-link` | none |
+| `--shadow-pressable`, `--hover-lift` | shadow of a pressable control; its move up-left on hover (it comes back flat on press) | `pressable` | none, `0px` |
+| `--rule-header`, `--rule-footer`, `--nav-item-border`, `--nav-item-pad-x` | rules and nav frame (lot B3) | | see "Lot B3 options" |
+
+Corners, border width, focus ring, shadows and the hover move are independent roles: a theme may square its corners and keep thin borders,
+or give a shadow to its buttons without moving them. With `--radius: 0` no element of the socle is rounded (checked by d); a theme that wants
+square tags too sets `--radius-pill: 0`. `rounded-full` is not used: it would ignore the tokens.
+
+### Kit of primitives (`src/lib/components/ui`)
+
+Svelte components on the shadcn-svelte base (nova style, `tailwind-variants` + `cn`), usable from an Astro template (rendered statically,
+no `client:*`) and from the islands. Each reads tokens only; the rules of the kit are in `src/styles/global.css`, layer `components`,
+keyed on `data-slot` (a utility class of a theme template wins over them). No new npm dependency: Tabs and Disclosure are links and a
+native `<details>`, not Bits UI.
+
+| Primitive | Import (`$lib/components/ui/…`) | API | Example |
+| --- | --- | --- | --- |
+| `Button` | `button` | `variant` default · outline · secondary · ghost · link; `size`; `href` makes a link | `<Button variant="outline" size="sm">Copy</Button>` |
+| `SearchField` | `search-field` | children (an `<Input grouped>`), `button` (label, `''` = none), `hideButton` (live filtering), `buttonClass` | `<SearchField button="Search"><Input grouped name="q" aria-label="Search crates" /></SearchField>` |
+| `Input` | `input` | the shadcn input; `grouped` inside a SearchField (no frame, no ring of its own) | `<Input aria-label="Filter" />` |
+| `Tag` | `tag` | children, `href` (a link: bordered, hover border) | `<Tag href={`${base}tags.html`}>All tags</Tag>` |
+| `Panel` | `panel` | `title`, `level` (2), `ruled` (ruled rows, last cell on the right), `id`, `bodyClass` | `<Panel title="Recent releases" ruled><ul><li><a href="…">hal</a><span>1.2</span></li></ul></Panel>` |
+| `Tabs` | `tabs` | `label`, `items` [{ label, href, current, count, id }], children = the panel joined to the tabs | `<Tabs label="Crate pages" items={tabs}>…README…</Tabs>` |
+| `Disclosure` | `disclosure` | `summary`, `open`, children ("+"/"−" box, text in the link colour) | `<Disclosure summary="Show 3 more tags">…</Disclosure>` |
+| `DataTable` | `data-table` | `columns` [{ key, label, align, mono }], `rows` (text or { text, href }), `caption` | `<DataTable columns={cols} rows={rows} caption="Releases" />` |
+| `FactsGrid`, `Fact` | `facts-grid` | `<Fact term wide>`; the last fact fills its row, a `wide` fact is the last full row (the tags) | `<FactsGrid><Fact term="License">MIT</Fact><Fact term="Tags" wide>…</Fact></FactsGrid>` |
+| `ThemeToggle` | `theme-toggle` | none (static markup driven by `public/assets/site.js`) | `<ThemeToggle />` |
+| `NavItem` | `nav-item` | `href`, `current`; the link fills the `<li>`, so the hover fill covers the item | `<ul><NavItem href="…" current>Crates</NavItem></ul>` |
+| `Card`, `Badge`, `Table` | `card`, `badge`, `table` | the vendored shadcn components, tokenised (lot B6-2) | |
+
+The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
+`components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
+
+**Shell (B6-4).** A theme's `pages/Shell.astro` wraps EVERY page of its build: the routes with a theme template (`shellComponent()`) and
+the socle pages without one (docs, install, status, pending submissions) through `src/layouts/Envelope.astro`. Check f compares the header
+of the page types.
+
+### Visual checks (`tests/e2e/theme-visual.spec.ts`, part of the contract)
+
+They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on the home page, `crates/tzif.html`,
+`crates/tzif/versions.html` and `crates.html`; each failure names the page, the element and the measure.
+
+| Check | What fails |
+| --- | --- |
+| (a) empty cell | a row of a `dl[data-facts-grid]` / FactsGrid / `[data-grid-check]` grid that stops before the right edge (or starts after the left one) by more than 1 px; a visible empty cell |
+| (b) flush panel head | the head of a Panel / `.home-panel` / `[data-panel-check]` more than 1 px away from the top, left or right inner edge of the frame |
+| (c) focus ring | a control (input, select, button) whose focus indicator (an outline or a box-shadow that appears on it or an ancestor) does not cover the control, or its whole group: the SearchField, or the form / `role=search` holding the field and its submit button; or no indicator at all |
+| (d) corners | a painted control whose corner is neither `--radius` nor 0 (the joined side of a group); a tag (`.pill`, `[data-slot=tag]`, `[data-slot=badge]`) whose corner is not `--radius-pill`; with `--radius: 0`, any painted element with a rounded corner |
+| (e) hover fill | the hover fill of the one link or button of a list item that does not cover the whole `<li>` (60 items per page, nav first) |
+| (f) one header | the header (links and their URLs, navigations, the theme group, outside the search) differs between home, crate, list, release, tags, tag, docs and 404 |
+| (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside `tokens.css` and `fonts/`; exemptions counted |
+
+Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of
+`src/themes/95-visual-broken/pages/Home.astro` only (an incomplete checked grid, a panel with a padding, a ring on the field box only, a
+12 px corner with `--radius: 0`, a padded `<li>` around a filled link); (f) and (g) pass (one exemption counted).
+
+**Tailwind sources (B6).** `astro.config.mjs` now excludes each OTHER theme from Tailwind's sources by name. Before, `@source not
+"../themes"` also excluded the active theme (a later `@source` does not bring an excluded path back), so a utility used only by a theme's
+own templates was not generated.
+
+### Expected differences of 00-base after lot B6
+
+Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/before-*.png`, `after-*.png`.
+
+- Home and `/crates.html` without JS: the search field and its button are ONE frame (SearchField), the focus ring surrounds both; the
+  home button keeps its colours. With JS the list page's button is hidden as before.
+- The small bordered buttons ("Show email", "Copy badge Markdown", "Copy as Markdown", the SHA-256 copy of /install.html) take the controls'
+  corner `--radius` (6 px instead of 4 px) and the focus ring of the controls (2 px on the border instead of the offset outline).
+- The Copy button of the install block: text `text-xs` (0.75rem instead of 0.8rem); it no longer moves down 1 px when pressed (the move is
+  now the `--hover-lift` role, 0 in 00-base).
+- Markup only: the header nav items (`data-slot="nav-item"`, the link a block), the theme switch rendered by the kit, the facets, the
+  search-term chips and the README section links (`rounded-sm` = 4 px as before) carry kit hooks; the CSS bundle has the token mapping.
+  The colours, the type sizes, the spacing and the other corners compute to the values of before.

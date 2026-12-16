@@ -65,6 +65,7 @@ astroArgs.push(...passthrough);
 const shownHost = host ?? '(--host fourni)';
 const shownPort = hasFlag('--port') ? '(--port fourni)' : port;
 console.log(`[dev] thème ${id} (${source})${demo ? ' · démo' : ''} → http://${shownHost}:${shownPort}/`);
+console.log('[dev] arrêter : npm run dev:stop · logs : npm run dev:logs');
 
 const astroBin = join(root, 'node_modules', '.bin', 'astro');
 const child = spawn(astroBin, astroArgs, { cwd: root, env, stdio: 'inherit' });

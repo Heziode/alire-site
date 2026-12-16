@@ -168,6 +168,7 @@ is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
 - Hôte : IP Tailscale de la machine (100.64.0.0/10) si présente, sinon `localhost`. Port : `PORT` ou 4400 (4321 reste aux e2e).
 - `npm run dev:demo` : même chose avec `ALIRE_DEMO=1` (25 crates, démarrage rapide).
 - Arguments passés à `astro dev` : `npm run dev -- --port 4500`.
+- `astro dev` tourne en arrière-plan (détaché) : arrêter `npm run dev:stop`, état `npm run dev:status`, logs `npm run dev:logs`.
 
 ## Demo mode (dev loop and screenshots)
 

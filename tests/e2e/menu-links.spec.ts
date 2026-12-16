@@ -34,7 +34,7 @@ for (const [where, base] of [['build under a subpath', SUB], ['build at the root
 
 /** Starts `astro <cmd>` in the foreground on `port` (--ignore-lock: never a background server) and resolves once it answers. */
 async function startAstro(cmd: 'dev' | 'preview', port: number): Promise<ChildProcess> {
-  const child = spawn('node_modules/.bin/astro', [cmd, '--port', String(port), '--host', '127.0.0.1', ...(cmd === 'dev' ? ['--ignore-lock'] : [])], {
+  const child = spawn('node_modules/.bin/astro', [cmd, '--port', String(port), '--host', '127.0.0.1', '--ignore-lock'], { // --ignore-lock: in the foreground (under an AI agent, astro otherwise detaches the server)
     env: { ...process.env, ALIRE_THEME: process.env.ALIRE_THEME || '00-base' },
     stdio: 'ignore',
     detached: true,
@@ -42,12 +42,18 @@ async function startAstro(cmd: 'dev' | 'preview', port: number): Promise<ChildPr
   const deadline = Date.now() + 90_000;
   for (;;) {
     try { if ((await fetch(`http://127.0.0.1:${port}/`)).status < 500) return child; } catch { /* not up yet */ }
-    if (Date.now() > deadline) { stop(child); throw new Error(`astro ${cmd} did not answer on port ${port}`); }
+    if (Date.now() > deadline) { await stop(child); throw new Error(`astro ${cmd} did not answer on port ${port}`); }
     await new Promise((r) => setTimeout(r, 500));
   }
 }
-function stop(child: ChildProcess) {
+/** Stops the server: its process group, then the process itself, and waits for it to exit (a preview server survived the group signal). */
+async function stop(child: ChildProcess) {
+  const exited = child.exitCode !== null ? Promise.resolve() : new Promise<void>((r) => child.once('exit', () => r()));
   try { process.kill(-child.pid!, 'SIGTERM'); } catch { /* already gone */ }
+  try { child.kill('SIGTERM'); } catch { /* already gone */ }
+  const t = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } }, 5000);
+  await exited;
+  clearTimeout(t);
 }
 
 for (const [cmd, port] of [['dev', 4411], ['preview', 4412]] as const) {
@@ -67,7 +73,7 @@ for (const [cmd, port] of [['dev', 4411], ['preview', 4412]] as const) {
       await expect(list.getByRole('option').first()).toContainText(/gnat/i);
       await expect(page.locator('header').getByRole('search').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
     } finally {
-      stop(server);
+      await stop(server);
     }
   });
 }

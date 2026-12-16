@@ -277,6 +277,30 @@ for (const width of [1440, 390]) {
       expect(t.color, `${t.word}: the colour of --status-${t.tone}`).toBe(tokens[t.tone]);
     }
     await expect(page.locator('[data-builds-summary] [data-slot="status"]').first()).toBeVisible();
+    // default view = the recent results only: a matrix on a wide screen, a list by state (fails first) on a narrow one
+    const latest = page.locator('[data-builds-latest]');
+    const matrix = latest.locator('[data-builds-matrix]').first();
+    const list = latest.locator('[data-builds-bystate]').first();
+    if (width === 1440) {
+      await expect(matrix).toBeVisible();
+      await expect(list).toBeHidden();
+      // the page holds in about a screen and a half (footer excluded)
+      const top = await page.evaluate(() => document.querySelector('footer')!.getBoundingClientRect().top + window.scrollY);
+      console.log(`[B7-5] ${mostLatest} at 1440: ${Math.round(top)} px above the footer`);
+      expect(top, 'page height above the footer').toBeLessThanOrEqual(1.6 * 900);
+    } else {
+      await expect(list).toBeVisible();
+      await expect(matrix).toBeHidden();
+      const first = list.locator('section').first().locator('[data-slot="status"]').first();
+      if ((await latest.locator('[data-ci-result][data-status="failing"]').count()) > 0) await expect(first).toHaveAttribute('data-tone', 'fail');
+    }
+    // the results with no recent data are folded, counted in the summary of the disclosure
+    const stale = await latest.locator('[data-ci-result="stale"]').count();
+    if (stale > 0) {
+      const older = latest.locator('[data-builds-older-results]').first();
+      await expect(older).toHaveJSProperty('open', false);
+      await expect(older.locator('summary')).toContainText(`Older results (${stale})`);
+    }
   });
 }
 
@@ -287,8 +311,8 @@ test('B7-5 Builds of the crate with the most results in all: the latest release 
   const older = page.locator('.builds-older > details');
   await expect(older).toHaveCount(withResults.length);
   for (const d of await older.all()) await expect(d).toHaveJSProperty('open', false);
-  await older.first().locator('summary').click();
-  await expect(older.first().locator('[data-ci-result]').first()).toBeVisible();
+  await older.first().locator('summary').first().click();
+  await expect(older.first().locator('[data-builds-view]')).toBeVisible();
 });
 
 // ---- B7-6 alr download -----------------------------------------------------------------------------------------------------------------

@@ -372,8 +372,10 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `major`, `label` ("8.x", "0.6.x"), `versions`; null at ten releases or fewer: `VERSION_GROUP_AT`, `src/lib/versions.ts`).
 - `CrateData.builds` (B7-5; Builds tab, else null): `snapshotAt`, `jsonHref`, `latest` (the latest release, null without release) and
   `older` (the earlier releases that have results). A release: `version`, `href`, `summary` (counts by tone `ok`, `fail`, `warn`,
-  `untested`, `unknown` and `total`), `os` (sorted: `os`, `label`, `distros` [{ `distro`, `results` }]); a result: `gnat`, `status`, `label`,
-  `glyph`, `tone`, `day`, `at`, `stale` (older than 90 days before the snapshot: tone `unknown`, "No recent data").
+  `untested`, `unknown` and `total`), `os` (every result, sorted: `os`, `label`, `distros` [{ `distro`, `results` }]), `matrix` (`majors`,
+  `groups` [{ `os`, `label`, `rows` [{ `distro`, `cells` [{ `result`, `others` } or null] }] }], recent results only), `byState` (recent
+  results by tone, fails first), `staleOs` (the stale results, grouped as `os`); a result: `gnat`, `major`, `status`, `label`, `short`,
+  `glyph`, `tone`, `day`, `at`, `stale` (older than 90 days before the snapshot: tone `unknown`, "No recent data"), `os`, `osLabel`, `distro`.
 - `TagsData`: `base`, `items` (the tag list with counts and A–Z groups). `TagData`: `base`, `group` (`slug`, `crates` with name and
   description). `NotFoundData`: `base`.
 
@@ -708,11 +710,14 @@ stays the theme's.
 - **Versions (B7-4).** `components/crate/VersionsList.astro`: newest first, one ruled entry per release (version link, "latest" /
   pre-release / withdrawn as an icon and a word, the date on the right), its dependencies in a closed Disclosure, its source; beyond ten
   releases, grouped by major version under a small heading. Data: `CrateData.versions`.
-- **Builds (B7-5).** `components/crate/BuildsView.astro` and `BuildsGrid.astro`: the latest release first (counts by state, the summary
-  sentence of `src/lib/ci.ts`), then per OS a grid of distribution cards, one line per GNAT version (newest first): version, result (kit
-  `Status`: icon + word + `--status-*`), date of the run. No wide table: no horizontal scroll at 1440 px nor at 390 px, even for the crate
-  with the most results on its latest release (`tiled_code_gen` 0.1.0: 110 results over 25 GNAT versions and 32 distributions); the crate
-  with the most results in all (`hp41cx_tools`: 272 over 15 releases) shows its 14 earlier releases folded. Data: `CrateData.builds`.
+- **Builds (B7-5).** `components/crate/BuildsView.astro`, `BuildsRelease.astro`, `BuildsGrid.astro`: the latest release first (counts by
+  state, the summary sentence of `src/lib/ci.ts`), then its RECENT results only (pass, fail, missing dependencies or error, not run) as a
+  matrix: rows = distributions grouped by OS, columns = GNAT major versions; a cell = the most recent result of the pair (kit `Status`: icon
+  + short word + `--status-*`, the exact toolchain under it; the day and the other results of the pair in the title and in the text read by
+  assistive tech); empty = no data. In a container narrower than 40 rem the matrix gives way to a list by state, fails first. The results
+  older than 90 days before the snapshot are folded in "Older results (N)" (distribution cards). Then the earlier releases, each folded.
+  `tiled_code_gen` 0.1.0 (110 results, 89 older than 90 days): 1 250 px above the footer at 1440, no horizontal scroll at 1440 nor 390;
+  `hp41cx_tools` (272 results over 15 releases): 14 earlier releases folded. Data: `CrateData.builds` (`matrix`, `byState`, `staleOs`).
 - **alr download (B7-6).** `components/AlrDownload.astro`, at the top of `/install.html` and of the Publish page (`docs/publishing.html`):
   the server lists every file of the latest alr release (`install.json`, platforms from `src/lib/alr-download.ts`); `site.js` detects the
   OS and architecture (`navigator.userAgentData`, else `userAgent` / `platform`; Safari and Firefox on a Mac give no architecture: the

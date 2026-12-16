@@ -1,0 +1,76 @@
+---
+// The CI results of ONE release on the Builds sub-page (B7-5, owner review of the first version: efficient when there are many builds).
+// Default view = the RECENT results only (pass, fail, missing dependencies or error, never tested):
+//  - wide container (40 rem and more): a compact MATRIX, rows = distributions grouped by OS, columns = GNAT major versions; a cell = the
+//    most recent result of the pair: icon + colour + short word, the exact toolchain under it, the day of the run in the title and in the
+//    text read by assistive tech; "+N" when the pair has other results (listed in its title). An empty cell = no data;
+//  - narrow container: the same results as a list grouped by state, fails first (the matrix would not fit).
+// The results older than the staleness threshold ("No recent data") are folded in a <details> "Older results (N)", as distribution cards.
+// Both views are in the page; CSS (a container query, global.css "Builds") shows one. Static HTML, no JS.
+import Time from '../Time.astro';
+import BuildsGrid from './BuildsGrid.astro';
+import { Status } from '../../lib/components/ui/status/index.ts';
+import { STALE_AFTER_DAYS } from '../../lib/ci';
+import type { BuildRelease, BuildResult } from '../../lib/theme-data';
+interface Props { release: BuildRelease }
+const { release } = Astro.props;
+const { matrix, byState, staleOs, summary } = release;
+const recentCount = summary.total - summary.unknown;
+const detail = (x: BuildResult) => `GNAT ${x.gnat} on ${x.osLabel} ${x.distro}: ${x.label}${x.day ? `, ${x.day}` : ', never run'}`;
+---
+<div class="builds-release" data-builds-view>
+  {recentCount === 0 ? <p class="mt-3 text-sm text-muted-foreground" data-builds-no-recent>No recent result for {release.version}.</p> : (
+    <>
+      <div class="builds-matrix-wrap" data-builds-matrix>
+        <table class="builds-matrix">
+          <caption class="sr-only">Recent crate-CI results of {release.version}: rows are distributions by OS, columns are GNAT major versions; each cell is the most recent result of the pair</caption>
+          <thead>
+            <tr><th scope="col">OS / distribution</th>{matrix.majors.map((m) => <th scope="col"><span class="font-sans font-normal text-muted-foreground">GNAT </span>{m}</th>)}</tr>
+          </thead>
+          {matrix.groups.map((g) => (
+            <tbody>
+              <tr class="builds-matrix-os"><th scope="colgroup" colspan={matrix.majors.length + 1}>{g.label}</th></tr>
+              {g.rows.map((row) => (
+                <tr>
+                  <th scope="row" class="font-mono">{row.distro}</th>
+                  {row.cells.map((cell) => cell === null
+                    ? <td data-cell="empty"><span class="sr-only">no data</span></td>
+                    : (
+                      <td data-cell={cell.result.tone} title={[cell.result, ...cell.others].map(detail).join('\n')}>
+                        <Status tone={cell.result.tone} label={cell.result.short}><span class="sr-only">{`: ${cell.result.label}, GNAT ${cell.result.gnat}${cell.result.day ? `, ${cell.result.day}` : ', never run'}`}</span></Status>
+                        <span class="builds-cell-meta font-mono" aria-hidden="true">{cell.result.gnat}{cell.others.length > 0 && <> +{cell.others.length}</>}</span>
+                        {cell.others.length > 0 && <span class="sr-only">{`; ${cell.others.length} other result${cell.others.length === 1 ? '' : 's'}: ${cell.others.map((o) => `${o.label}, GNAT ${o.gnat}${o.day ? `, ${o.day}` : ''}`).join('; ')}`}</span>}
+                      </td>
+                    ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <div class="builds-bystate" data-builds-bystate>
+        {byState.map((s) => (
+          <section aria-label={`${s.label}: ${s.results.length}`} class="mt-3">
+            <p class="mb-1 text-sm font-semibold"><Status tone={s.tone} label={`${s.label} · ${s.results.length}`} /></p>
+            <ul>
+              {s.results.map((x) => (
+                <li data-ci-result={x.status === 'untested' ? 'untested' : 'recent'} data-status={x.status}>
+                  <Status tone={x.tone} label={x.short} />
+                  <span>{x.osLabel} <span class="font-mono">{x.distro}</span></span>
+                  <span class="font-mono"><span class="sr-only">GNAT </span>{x.gnat}</span>
+                  {x.at ? <Time class="text-muted-foreground" iso={x.at} text={x.day!} relative={false} /> : <span class="text-muted-foreground">never run</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  )}
+  {summary.unknown > 0 && (
+    <details class="builds-older-results" data-builds-older-results>
+      <summary>Older results ({summary.unknown}) <span class="text-muted-foreground">· more than {STALE_AFTER_DAYS} days before the snapshot</span></summary>
+      <BuildsGrid version={release.version} os={staleOs} level={5} />
+    </details>
+  )}
+</div>

@@ -455,6 +455,30 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 .builds-older > details > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 0; }
 .builds-older > details > summary:hover { background: var(--row-hover-bg); }
 .builds-summary-inline { display: inline-flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: var(--font-size-small); }
+/* BuildsRelease.astro: the recent results as a matrix in a container of 40 rem and more, else as a list by state (one of the two shown). */
+.builds-release { container-type: inline-size; margin-top: 1rem; }
+.builds-matrix-wrap { display: none; }
+.builds-bystate { display: block; }
+@container (min-width: 40rem) {
+  .builds-matrix-wrap { display: block; }
+  .builds-bystate { display: none; }
+}
+.builds-matrix { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--font-size-small); }
+.builds-matrix th, .builds-matrix td { border: var(--border-w) solid var(--border); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+.builds-matrix thead th { background: var(--panel-head-bg); font-family: var(--font-mono); font-weight: 600; }
+.builds-matrix thead th:first-child { width: 10.5rem; font-family: var(--font-sans); }
+.builds-matrix tbody th[scope="row"] { font-weight: 400; overflow-wrap: anywhere; }
+.builds-matrix-os th { background: var(--panel-head-bg); font-weight: 600; font-size: var(--font-size-meta); text-transform: uppercase; letter-spacing: .04em; }
+.builds-matrix td[data-cell="empty"] { background: var(--background); }
+.builds-matrix td { padding-inline: .4rem; }
+.builds-matrix td [data-slot="status"] { font-size: var(--font-size-small); gap: .25rem; white-space: nowrap; }
+.builds-cell-meta { display: block; font-size: var(--font-size-meta); color: var(--muted-foreground); }
+.builds-bystate ul { border-top: var(--border-w) solid var(--border); }
+.builds-bystate li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: .25rem .6rem; padding: .3rem 0; border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
+.builds-bystate li > :nth-child(2) { overflow-wrap: anywhere; }
+.builds-bystate li > :last-child { font-size: var(--font-size-meta); white-space: nowrap; }
+.builds-older-results { margin-top: 1rem; }
+.builds-older-results > summary { padding: .4rem 0; font-size: var(--font-size-small); font-weight: 600; }
 
 /* CopyButton (B7-3): the copy icon, a check while the copy is confirmed (`data-copied`, assets/site.js, 2 s). */
 [data-slot="copy-button"] [data-icon="check"], [data-slot="copy-button"][data-copied] [data-icon="copy"] { display: none; }

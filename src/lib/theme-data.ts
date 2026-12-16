@@ -95,14 +95,32 @@ export interface BuildResult {
   at: string | null;
   /** True when older than STALE_AFTER_DAYS before the snapshot ("No recent data"). */
   stale: boolean;
+  /** Where it ran: OS (`linux`), its label (`Linux`), the distribution; `major` = the toolchain's major version ("16" of 16.2.0-pre0). */
+  os: string;
+  osLabel: string;
+  distro: string;
+  major: string;
+  /** A short word for a matrix cell ("Pass", "Fail", "Deps", "N/A", "Error", "Not run"); `label` is the full one. */
+  short: string;
 }
-/** B7-5: the CI results of one release, grouped by OS, then distribution. */
+export type BuildsOs = { os: string; label: string; distros: { distro: string; results: BuildResult[] }[] }[];
+/** One cell of the matrix: the most recent result of a (distribution, toolchain major) pair, and how many others that pair has. */
+export interface BuildCell { result: BuildResult; others: BuildResult[] }
+/** B7-5: the CI results of one release. */
 export interface BuildRelease {
   version: string;
   href: string;
   /** Counts by tone: ok, fail, warn, untested, unknown (stale), and the total. */
   summary: Record<BuildResult['tone'], number> & { total: number };
-  os: { os: string; label: string; distros: { distro: string; results: BuildResult[] }[] }[];
+  /** Every result, grouped by OS then distribution (newest toolchain first). */
+  os: BuildsOs;
+  /** The default view: the RECENT results (not stale: pass, fail, warn, never tested) as a matrix. Columns = the toolchain majors that
+   * have a recent result (ascending); rows = distributions grouped by OS; a cell = the most recent result of the pair, or null. */
+  matrix: { majors: string[]; groups: { os: string; label: string; rows: { distro: string; cells: (BuildCell | null)[] }[] }[] };
+  /** The same recent results as a list grouped by state, fails first (the narrow-screen view): fail, warn, ok, untested. */
+  byState: { tone: BuildResult['tone']; label: string; results: BuildResult[] }[];
+  /** The results older than STALE_AFTER_DAYS before the snapshot, grouped by OS then distribution (folded by default). */
+  staleOs: BuildsOs;
 }
 /** B7-5: the Builds sub-page. `latest` is the latest release (null when the crate has none); `older` the earlier releases that have results. */
 export interface BuildsPart {
@@ -379,28 +397,64 @@ const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windo
 
 function buildRelease(c: any, r: string, version: string, cells: CiCell[], snapshotAt: string): BuildRelease {
   const summary = { ok: 0, fail: 0, warn: 0, untested: 0, unknown: 0, total: cells.length };
-  const byOs = new Map<string, Map<string, BuildResult[]>>();
+  const all: BuildResult[] = [];
   for (const cell of cells) {
     const [gnat, os, distro, status, at] = cell;
     const info = CI_STATUS[status];
     const stale = isStale(at, snapshotAt);
     const tone: BuildResult['tone'] = stale ? 'unknown' : TONE[info.group];
     summary[tone]++;
-    const distros = byOs.get(os) ?? byOs.set(os, new Map()).get(os)!;
-    const results = distros.get(distro) ?? distros.set(distro, []).get(distro)!;
-    results.push({ gnat, status, label: info.label, glyph: info.glyph, tone, at, day: at ? at.slice(0, 10) : null, stale });
+    all.push({
+      gnat, status, label: info.label, glyph: info.glyph, tone, at, day: at ? at.slice(0, 10) : null, stale,
+      os, osLabel: OS_LABEL[os] ?? os, distro, major: gnat.split(/[.-]/)[0] || gnat, short: SHORT[status],
+    });
   }
-  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  const os = [...byOs.entries()].sort(([a], [b]) => cmp(a, b)).map(([name, distros]) => ({
-    os: name,
-    label: OS_LABEL[name] ?? name,
-    distros: [...distros.entries()].sort(([a], [b]) => cmp(a, b)).map(([distro, results]) => ({
-      distro,
-      // newest toolchain first: the reader looks for the GNAT they use, usually a recent one
-      results: results.sort((x, y) => compareDotted(y.gnat, x.gnat)),
+  const recent = all.filter((x) => !x.stale);
+  // newest first: a dated result before an undated one, then by instant
+  const newer = (x: BuildResult, y: BuildResult) => (y.at ?? '').localeCompare(x.at ?? '') || compareDotted(y.gnat, x.gnat);
+  const majors = [...new Set(recent.map((x) => x.major))].sort((a, b) => compareDotted(a, b));
+  const groups = groupOs(recent).map((o) => ({
+    os: o.os,
+    label: o.label,
+    rows: o.distros.map((d) => ({
+      distro: d.distro,
+      cells: majors.map((m) => {
+        const pair = d.results.filter((x) => x.major === m).sort(newer);
+        return pair.length === 0 ? null : { result: pair[0]!, others: pair.slice(1) };
+      }),
     })),
   }));
-  return { version, href: releaseHref(r, c.name, version), summary, os };
+  const STATES: [BuildResult['tone'], string][] = [['fail', 'Fail'], ['warn', 'Missing dependencies, unavailable or error'], ['ok', 'Pass'], ['untested', 'Not tested']];
+  const byState = STATES.map(([tone, label]) => ({
+    tone,
+    label,
+    results: recent.filter((x) => x.tone === tone).sort((x, y) => cmp(x.os, y.os) || cmp(x.distro, y.distro) || compareDotted(y.gnat, x.gnat)),
+  })).filter((s) => s.results.length > 0);
+  return {
+    version, href: releaseHref(r, c.name, version), summary, os: groupOs(all),
+    matrix: { majors, groups }, byState, staleOs: groupOs(all.filter((x) => x.stale)),
+  };
+}
+
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const SHORT: Record<CiStatus, string> = {
+  success: 'Pass', failing: 'Fail', 'missing-dependencies': 'Deps', unavailable: 'N/A', 'alr-error': 'Error', 'internal-ci-error': 'Error', untested: 'Not run',
+};
+/** Results grouped by OS (sorted), then distribution (sorted), each newest toolchain first. */
+function groupOs(results: BuildResult[]): BuildsOs {
+  const byOs = new Map<string, Map<string, BuildResult[]>>();
+  for (const x of results) {
+    const distros = byOs.get(x.os) ?? byOs.set(x.os, new Map()).get(x.os)!;
+    (distros.get(x.distro) ?? distros.set(x.distro, []).get(x.distro)!).push(x);
+  }
+  return [...byOs.entries()].sort(([a], [b]) => cmp(a, b)).map(([name, distros]) => ({
+    os: name,
+    label: OS_LABEL[name] ?? name,
+    distros: [...distros.entries()].sort(([a], [b]) => cmp(a, b)).map(([distro, rs]) => ({
+      distro,
+      results: [...rs].sort((x, y) => compareDotted(y.gnat, x.gnat)),
+    })),
+  }));
 }
 
 export function buildsPart(c: any, r: string): BuildsPart {

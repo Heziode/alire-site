@@ -1,12 +1,13 @@
 ---
-// Builds sub-page (CDC C26, lot B7-5): the crate-CI results of the LATEST release first, as a summary (n pass / n fail / n not tested…) then
-// grouped by OS: one card per distribution, one line per GNAT toolchain (BuildsGrid.astro). No wide table, so nothing scrolls sideways even
-// for the crate with the most results on its latest release (tiled_code_gen: 110 results over 25 GNAT versions and 32 distributions). The
-// earlier releases that have results follow, each folded in a native <details>. Every result is an icon, a word and its state colour (kit
+// Builds sub-page (CDC C26, lot B7-5): the crate-CI results of the LATEST release first: a summary (n pass / n fail / n not tested / n no
+// recent data), then the RECENT results as a compact matrix (distributions by OS x GNAT majors; a list by state on a narrow screen), the
+// results older than 90 days folded below (BuildsRelease.astro). Nothing scrolls sideways even for the crate with the most results on its
+// latest release (tiled_code_gen: 110 results, 89 of them older than 90 days). The earlier releases that have results follow, each folded
+// in a native <details>. Every result is an icon, a word and its state colour (kit
 // Status, tokens --status-*), never the colour alone. Static HTML, no JS. Data: BuildsPart (src/lib/theme-data.ts).
 // The hooks of the crate-CI tests stay (data-ci, data-ci-state, data-ci-summary, data-ci-empty, data-ci-mention, data-ci-json).
 import Time from '../Time.astro';
-import BuildsGrid from './BuildsGrid.astro';
+import BuildsRelease from './BuildsRelease.astro';
 import { Status, StatusSprite } from '../../lib/components/ui/status/index.ts';
 import { CI_CAVEAT, CI_MENTION, STALE_AFTER_DAYS, noRecentDetail, summaryText, type CiSummary } from '../../lib/ci';
 import { humanUtc } from '../../lib/pending';
@@ -49,7 +50,7 @@ const TONES = [
           </ul>
         )}
         {recent > 0 && <p class="mt-1 text-sm text-muted-foreground" data-ci-summary>{summaryText(cis!)}.</p>}
-        <BuildsGrid release={latest} level={4} />
+        <BuildsRelease release={latest} />
       </div>
       {older.length > 0 && (
         <>
@@ -63,7 +64,7 @@ const TONES = [
                 </summary>
                 <div class="pb-4">
                   <p class="mt-1 text-sm"><a class="link" href={rel.href}>Release page of {rel.version}</a></p>
-                  <BuildsGrid release={rel} level={4} />
+                  <BuildsRelease release={rel} />
                 </div>
               </details>
             ))}

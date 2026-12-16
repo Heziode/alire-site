@@ -1,24 +1,24 @@
 ---
-// The results of ONE release on the Builds sub-page (B7-5): per OS, one card per distribution, one line per GNAT toolchain (newest first):
-// the version, the result (kit Status: icon + word + state colour) and the date of the run. Cards flow in a grid (auto-fill), so the page
-// never scrolls sideways. Used by BuildsView.astro for the latest release and each earlier one.
+// Results grouped by OS then distribution, as cards (B7-5): one card per distribution, one line per GNAT toolchain (newest first): the exact
+// version, the result (kit Status: icon + word + state colour) and the day of the run. Used by BuildsRelease.astro for the results older
+// than the staleness threshold, folded under "Older results".
 import Time from '../Time.astro';
 import { Status } from '../../lib/components/ui/status/index.ts';
-import type { BuildRelease } from '../../lib/theme-data';
-interface Props { release: BuildRelease; /** heading level of the OS names */ level: 3 | 4 }
-const { release, level } = Astro.props;
-const H = `h${level}` as 'h3' | 'h4';
+import type { BuildsOs } from '../../lib/theme-data';
+interface Props { version: string; os: BuildsOs; level: 4 | 5 }
+const { version, os, level } = Astro.props;
+const H = `h${level}` as 'h4' | 'h5';
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const id = (os: string) => `os-${release.version}-${os}`.replace(/[^A-Za-z0-9_-]/g, '-');
+const id = (o: string) => `old-${version}-${o}`.replace(/[^A-Za-z0-9_-]/g, '-');
 ---
-{release.os.map((o) => (
-  <section aria-labelledby={id(o.os)} class="mt-5" data-builds-os={o.os}>
+{os.map((o) => (
+  <section aria-labelledby={id(o.os)} class="mt-4" data-builds-os={o.os}>
     <H id={id(o.os)} class="mb-2 text-sm font-semibold">{o.label} <span class="font-normal text-muted-foreground">· {plural(o.distros.length, 'distribution')}</span></H>
     <ul class="builds-grid">
       {o.distros.map((d) => (
         <li class="builds-card" data-builds-distro={d.distro}>
           <p class="builds-card-head font-mono">{d.distro}</p>
-          <ul aria-label={`${release.version}, ${o.label} ${d.distro}`}>
+          <ul aria-label={`${version}, ${o.label} ${d.distro}`}>
             {d.results.map((x) => (
               <li data-ci-result={x.stale ? 'stale' : x.status === 'untested' ? 'untested' : 'recent'} data-status={x.status}>
                 <span class="font-mono"><span class="sr-only">GNAT </span>{x.gnat}</span>

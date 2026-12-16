@@ -51,13 +51,21 @@ function stop(child: ChildProcess) {
 }
 
 for (const [cmd, port] of [['dev', 4411], ['preview', 4412]] as const) {
-  test(`B7-7 every menu link answers with astro ${cmd}`, async ({ page }) => {
+  test(`B7-7 every menu link answers with astro ${cmd}; B7-1 the header search suggests there too`, async ({ page }) => {
     test.setTimeout(240_000);
     const server = await startAstro(cmd, port);
     try {
       const base = `http://127.0.0.1:${port}/`;
       await assertTargets(page, base, `astro ${cmd}`);
       await assertTargets(page, `${base}crates/tzif/versions.html`, `astro ${cmd}, nested page`);
+      // B7-1: the header search suggests in dev as in the build (dev never writes the hashed module name: site.js loads the source)
+      await page.goto(`${base}crates/tzif.html`);
+      await page.locator('header').getByRole('search').getByRole('searchbox').click();
+      await page.keyboard.type('gnat', { delay: 30 });
+      const list = page.locator('header').getByRole('listbox', { name: 'Crate suggestions' });
+      await expect(list, `astro ${cmd}: header suggestions`).toBeVisible({ timeout: 30_000 });
+      await expect(list.getByRole('option').first()).toContainText(/gnat/i);
+      await expect(page.locator('header').getByRole('search').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
     } finally {
       stop(server);
     }

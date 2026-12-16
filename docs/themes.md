@@ -688,6 +688,10 @@ stays the theme's.
   to `crates.html?q=`; with JS the first focus, pointer press or key loads the suggestions (`public/assets/site.js` imports
   `src/lib/header-search.ts`, which mounts the `CrateSearch` island in its place: same frame and button, plus the listbox "Crate
   suggestions"). Enter or the button opens `crates.html?q=`. Nothing to copy by hand: a hand-written form loses the suggestions (fixture 92).
+  The same in `astro dev`, `astro preview` and the build: the build writes the hashed chunk name over the placeholder
+  `__HEADER_SEARCH_MODULE__` after rendering; `astro dev` never does, so `site.js` loads the source module `/src/lib/header-search.ts`
+  (served by Vite) when the attribute still holds the placeholder. A theme needs no dev-only branch (checked with `astro dev` and
+  `astro preview` by `tests/e2e/menu-links.spec.ts`).
   The contract checks it (test "G4 with JS, the header search suggests crates as you type and keeps its button visible").
 - **List page (B7-2).** (a) The Filters column and the status line ("Loading crates…", then the count and the sort) are server-rendered
   inside the JS-only form, so the page grid has its two columns from the first paint: the results column keeps its width when the island

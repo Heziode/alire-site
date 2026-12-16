@@ -165,7 +165,14 @@
   if (searchInput && window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) searchInput.placeholder = 'Search crates';
   if (searchForm && siteScript && siteScript.src && searchForm.getAttribute('data-search-module')) {
     // The entry is content-hashed; the build writes its file name into the page; it lives in _astro/ next to assets/ (any mount path works).
-    var moduleUrl = new URL('../_astro/' + searchForm.getAttribute('data-search-module'), siteScript.src).href;
+    // B7-1: `astro dev` never runs the post-build step that writes the hashed name over the placeholder (src/integrations/header-search.mjs):
+    // there the attribute still holds the placeholder, and the entry is the source module, which Vite serves and compiles at
+    // /src/lib/header-search.ts (dev serves the site at the root). Build and preview: the hashed chunk next to assets/. Same behaviour in
+    // all three, whatever template (socle or theme Shell) wrote the form.
+    var moduleName = searchForm.getAttribute('data-search-module');
+    var moduleUrl = moduleName === '__HEADER_SEARCH_MODULE__'
+      ? new URL('/src/lib/header-search.ts', location.origin).href
+      : new URL('../_astro/' + moduleName, siteScript.src).href;
     // The swap replaces the focused input: during an IME composition it would discard the uncommitted text, so it waits for
     // compositionend (the committed value and selection then carry over).
     var composing = false;

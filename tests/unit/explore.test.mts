@@ -244,7 +244,10 @@ test('ExplorePage: every block, the rule line of each, the searches as links wit
   assert.match(html, /href="\.\.\/crates\.html\?q=%23embedded%20%23bsp"[^>]*data-count="10"/);
   assert.match(text(html), /Board support packages #embedded #bsp 10 crates/);
   assert.match(text(html), /Most used first #embedded sort:dependents every crate, in that order/, 'no count on a sort-only preset');
-  assert.match(html, /<a[^>]*aria-current="page"[^>]*>Embedded<\/a>|<a[^>]*href="\.\.\/explore\/embedded\.html"[^>]*aria-current="page"/);
+  // the current topic is a tag, not a link (no hover state on the page you are on: SB check (h)); the other topic is a link
+  assert.match(html, /<span[^>]*aria-current="page"[^>]*>\s*Embedded(<!---->|\s)*<\/span>/);
+  assert.match(html, /<a[^>]*href="\.\.\/explore\/spark\.html"[^>]*>\s*SPARK(<!---->|\s)*<\/a>/);
+  assert.doesNotMatch(html, /href="\.\.\/explore\/embedded\.html"/);
   assert.match(text(html), /195 crates in the Alire index are tagged #embedded \(22\.4% of the index\), from 26 maintainers\. The most used is hal: 30 crates depend on it directly\. 50 were updated in the last 90 days, most recently ml_kem\. The largest target families are RP2040 \(26\)\. 31 are also tagged #nostd\./);
   assert.match(html, /<time datetime="2026-12-02T15:29:23Z"[^>]*>2026-12-02<\/time>/, 'recent: an absolute date');
   assert.match(text(html), /RP2040 Raspberry Pi Pico rp2040_hal 19 direct dependents · edc_client 26 crates #embedded #rp2040/);

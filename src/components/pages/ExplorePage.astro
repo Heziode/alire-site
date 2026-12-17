@@ -29,7 +29,7 @@ const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded
 <nav aria-label="Explore pages" class="mt-3">
   <ul class="flex flex-wrap gap-2">
     {d.topics.map((t) => (
-      <li><Tag href={t.href} aria-current={t.current ? 'page' : undefined} class={t.current ? 'bg-primary text-primary-foreground border-primary' : undefined}>{t.label}</Tag></li>
+      <li>{t.current ? <Tag aria-current="page" class="bg-primary text-primary-foreground border-primary">{t.label}</Tag> : <Tag href={t.href}>{t.label}</Tag>}</li>
     ))}
   </ul>
 </nav>

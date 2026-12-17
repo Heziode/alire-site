@@ -20,11 +20,19 @@ test('README summary (tzif): the first distinct licenses, the count to verify, a
   await page.goto(SUB + 'crates/tzif.html');
   const line = page.locator('[data-license-summary-line]');
   await expect(line).toContainText('Licenses in the dependency tree:');
-  await expect(line).toContainText(/\d+ to verify|nothing to verify/);
+  await expect(line).toContainText('· 1 to verify ·'); // tzif: gnat_external (external) is the one node flagged
   const link = line.getByRole('link', { name: /License tree/ });
   expect(new URL((await link.getAttribute('href'))!, page.url()).pathname).toMatch(/\/crates\/tzif\/licenses\.html$/);
   await expect(page.locator('[data-slot="license-tree"]')).toHaveCount(0);
   await expect(page.locator('[data-slot="status-sprite"]')).toHaveCount(0);
+});
+
+test('review r1 F1: a tree with no flagged node never claims there is nothing to verify (hal: README line and Licenses tab)', async ({ page }) => {
+  await page.goto(SUB + 'crates/hal.html');
+  await expect(page.locator('[data-license-summary-line]')).toContainText('· 0 nodes flagged for review ·');
+  await page.goto(SUB + 'crates/hal/licenses.html');
+  await expect(page.locator('[data-license-to-verify="0"]')).toHaveText('0 nodes flagged for review by the automatic classification of the declarations');
+  await expect(page.getByText(/nothing to verify/i)).toHaveCount(0);
 });
 
 test('Licenses tab (tzif): every reference points to an anchor of the page; statuses are an icon and a word', async ({ page }) => {

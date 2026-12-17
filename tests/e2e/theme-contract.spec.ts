@@ -716,6 +716,51 @@ test.describe('crate page, README tab (CDC §4)', () => {
 const licenseGraph: { releases: Record<string, { licenses: string[]; deps: { name: string; condition: { on: string; is: string }[]; target: any }[] }> } =
   JSON.parse(readFileSync(new URL('../../src/generated/license-graph.json', import.meta.url), 'utf8'));
 const LIC_CRATE = 'termicap';
+// Review r1 F2: a second reference with descendants (tzif: gnatcoll -> libgpr -> xmlada, depth 4, an external gnat provider), so a theme that
+// renders only the direct dependencies fails.
+const LIC_TREES = [LIC_CRATE, 'tzif'];
+
+interface ExpectedNode { crate: string; version: string | null; depth: number; condition: string | null; status: 'to verify' | 'external' | 'unresolved' | null }
+/** Every node a complete tree must show, walked from the data step's edges like scripts/lib/license-tree.mts: a release once (a repeated
+ * release is a reference, not expanded again), virtual names through their providers (the virtual node itself is not listed: its name is a
+ * prefix of its providers'), externals and unresolved names. Status asserted: a release declaring no license -> "to verify", an external
+ * node -> "external", an unresolved one -> "unresolved" (free-text licenses are "to verify" too, but recognising SPDX is the data step's job). */
+function expectedLicenseNodes(crate: string, version: string): ExpectedNode[] {
+  const out: ExpectedNode[] = [];
+  const seen = new Set<string>();
+  const cond = (c: { on: string; is: string }[]) => (c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
+  const release = (c: string, v: string, depth: number, condition: string | null) => {
+    const key = `${c}@${v}`;
+    const rec = licenseGraph.releases[key];
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ crate: c, version: v, depth, condition, status: rec && rec.licenses.length === 0 ? 'to verify' : null });
+    for (const e of rec?.deps ?? []) edge(e.name, e.target, depth + 1, cond(e.condition));
+  };
+  const edge = (name: string, t: any, depth: number, condition: string | null) => {
+    if (t.kind === 'release') release(t.crate, t.version, depth, condition);
+    else if (t.kind === 'external') { if (!seen.has(`ext:${t.crate}`)) { seen.add(`ext:${t.crate}`); out.push({ crate: t.crate, version: null, depth, condition, status: 'external' }); } }
+    else if (t.kind === 'virtual') for (const p of t.providers) edge(p.crate, p, depth + 1, null);
+    else out.push({ crate: name, version: null, depth, condition, status: 'unresolved' });
+  };
+  release(crate, version, 0, null);
+  return out;
+}
+
+/** Review r1 F3: the notice says the licenses are DECLARED by the manifests, NOT verified, NOT legal advice, and the resolution is
+ * INDICATIVE; each statement is shown and comes before the tree in reading order. */
+async function expectNoticeBefore(page: Page, tree: import('@playwright/test').Locator) {
+  const handle = await tree.elementHandle();
+  for (const [what, re] of [
+    ['declared by the manifests', /declared in the manifests/i], ['not verified', /not (verified|checked)/i],
+    ['not legal advice', /not legal advice/i], ['indicative resolution', /indicative resolution/i],
+  ] as const) {
+    const el = page.getByText(re).first();
+    await expect(el, `C31: the notice says "${what}"`).toBeVisible();
+    const before = await el.evaluate((n, t) => Boolean(n.compareDocumentPosition(t as Node) & Node.DOCUMENT_POSITION_FOLLOWING), handle);
+    expect(before, `C31: "${what}" comes before the tree`).toBe(true);
+  }
+}
 
 test.describe('declared licenses (CDC C31, lot F3)', () => {
   test('C31 the crate navigation has a Licenses tab, to crates/<name>/licenses.html', async ({ page }) => {
@@ -725,39 +770,40 @@ test.describe('declared licenses (CDC C31, lot F3)', () => {
     expect(new URL((await tab.getAttribute('href'))!, page.url()).pathname).toMatch(/\/crates\/tzif\/licenses\.html$/);
   });
 
-  test('C31 Licenses tab (termicap): the notice ABOVE the tree, every dependency in the tree, the case() condition and "to verify" shown', async ({ page }) => {
-    const v = latest(LIC_CRATE).version as string;
-    const rec = licenseGraph.releases[`${LIC_CRATE}@${v}`]!;
-    expect(rec.deps.some((d) => d.condition.length > 0), 'the reference release keeps a case() dependency').toBe(true);
-    await page.goto(SUB + `crates/${LIC_CRATE}/licenses.html`);
-    const tree = page.getByRole('list', { name: new RegExp(`license tree of ${esc(LIC_CRATE)} ${esc(v)}`, 'i') });
-    await expect(tree).toBeVisible();
-    const notice = page.getByText(/not legal advice/i).first();
-    await expect(notice).toBeVisible();
-    await expect(page.getByText(/indicative resolution/i).first()).toBeVisible();
-    // the notice comes before the tree in reading order
-    const before = await notice.evaluate((n, t) => Boolean(n.compareDocumentPosition(t as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await tree.elementHandle());
-    expect(before, 'C31: the notice is above the tree').toBe(true);
-    let toVerify = 0;
-    for (const d of rec.deps) {
-      const item = tree.getByRole('listitem').filter({ hasText: d.name }).first();
-      await expect(item, `C31: dependency ${d.name} in the tree`).toBeVisible();
-      if (d.condition.length) await expect(item).toContainText(d.condition.map((c) => `${c.on} = ${c.is}`).join(' and '));
-      const t = d.target;
-      const noLicense = t.kind === 'release' && (licenseGraph.releases[`${t.crate}@${t.version}`]?.licenses.length ?? 0) === 0;
-      if (noLicense) { toVerify++; await expect(item, `C31: ${d.name} declares no license: marked to verify`).toContainText(/to verify/i); }
-    }
-    expect(toVerify, 'the reference release has a node to verify').toBeGreaterThan(0);
-    await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
-    expect(await page.locator('main, body').first().innerText(), 'C31: no compatibility verdict').not.toMatch(/\bincompatible\b|\bcompatible with\b/i);
-  });
+  for (const crate of LIC_TREES) {
+    test(`C31 Licenses tab (${crate}): the notice ABOVE the tree, every node of the WHOLE tree (descendants included), conditions and statuses`, async ({ page }) => {
+      const v = latest(crate).version as string;
+      const nodes = expectedLicenseNodes(crate, v);
+      if (crate === LIC_CRATE) {
+        expect(nodes.some((n) => n.condition !== null), 'the reference release keeps a case() dependency').toBe(true);
+        expect(nodes.some((n) => n.status === 'to verify'), 'the reference release has a node to verify').toBe(true);
+      } else {
+        expect(Math.max(...nodes.map((n) => n.depth)), `${crate}: the tree has descendants below the direct dependencies`).toBeGreaterThanOrEqual(2);
+      }
+      await page.goto(SUB + `crates/${crate}/licenses.html`);
+      const tree = page.getByRole('list', { name: new RegExp(`license tree of ${esc(crate)} ${esc(v)}`, 'i') });
+      await expect(tree).toBeVisible();
+      await expectNoticeBefore(page, tree);
+      for (const n of nodes) {
+        // demo mode: a link to a crate outside the demo ends with "→ current site" between the name and the version
+        const label = new RegExp(`(^|[^\\w])${esc(n.crate)}(\\s*→ current site)?${n.version ? `\\s+${esc(n.version)}` : ''}($|[^\\w.-])`);
+        await expect(tree, `C31: node ${n.crate} ${n.version ?? ''} (depth ${n.depth}) in the tree`).toContainText(label);
+        // the node's own item: the innermost list item holding its label
+        const own = tree.getByRole('listitem').filter({ hasText: label }).filter({ hasNot: page.getByRole('listitem').filter({ hasText: label }) }).first();
+        if (n.condition) await expect(own, `C31: ${n.crate} shows its case() condition`).toContainText(n.condition);
+        if (n.status) await expect(own, `C31: ${n.crate} is marked ${n.status}`).toContainText(new RegExp(n.status, 'i'));
+      }
+      expect(await page.locator('main, body').first().innerText(), 'C31: no compatibility verdict').not.toMatch(/\bincompatible\b|\bcompatible with\b/i);
+    });
+  }
 
-  test('C31 release page (termicap): the tree of THAT release (folding allowed) and the notice', async ({ page }) => {
+  test('C31 release page (termicap): the tree of THAT release (folding allowed) and the notice above it', async ({ page }) => {
     const v = latest(LIC_CRATE).version as string;
     await page.goto(SUB + `crates/${LIC_CRATE}/${v}.html`);
     // folded in a closed <details> is allowed: the list is then hidden from the accessibility tree until opened
-    await expect(page.getByRole('list', { name: new RegExp(`license tree of ${esc(LIC_CRATE)} ${esc(v)}`, 'i'), includeHidden: true })).toBeAttached();
-    await expect(page.getByText(/not legal advice/i).first()).toBeVisible();
+    const tree = page.getByRole('list', { name: new RegExp(`license tree of ${esc(LIC_CRATE)} ${esc(v)}`, 'i'), includeHidden: true });
+    await expect(tree).toBeAttached();
+    await expectNoticeBefore(page, tree);
     await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
   });
 

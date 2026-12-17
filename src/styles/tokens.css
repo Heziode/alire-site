@@ -89,6 +89,12 @@
   --status-warn: #8A4B00;      /* missing dependencies, unavailable on the platform, alr or CI error */
   --status-untested: #5F6461;  /* never tested */
   --status-unknown: #4E5480;   /* no recent data (older than the staleness threshold), or running */
+
+  /* Release changes (F5, kit ReleaseDiff): the colour of the "Added", "Removed", "Changed" marks, always WITH an icon and the word. They
+     follow the result colours (same contrasts, light and dark); a theme may set them on their own. */
+  --diff-added: var(--status-ok);
+  --diff-removed: var(--status-fail);
+  --diff-changed: var(--status-warn);
 }
 /* Dark defaults of the state roles (the 00-base dark look of before: the solid button on the accent, the outline controls on a border tint). */
 [data-theme="dark"] {

@@ -422,6 +422,28 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="status"] > svg { width: 1em; height: 1em; flex: none; }
 [data-ci-cell][data-status] { color: var(--tone); }
 
+/* ReleaseDiff (F5, kit release-diff): "Changes since <previous>" as ruled rows (no frame per row, no frame around the groups); each row
+   starts with its mark (icon + word, in --diff-added / --diff-removed / --diff-changed), the content in a second column. The licence change
+   is the one boxed element (border in the mark's colour). Values keep their line breaks (pre-wrap) and wrap anywhere (long URLs, JSON). */
+[data-slot="release-diff"] [data-change="added"] { --change: var(--diff-added); }
+[data-slot="release-diff"] [data-change="removed"] { --change: var(--diff-removed); }
+[data-slot="release-diff"] [data-change="changed"] { --change: var(--diff-changed); }
+.release-diff-mark { display: inline-flex; align-items: center; gap: .3rem; color: var(--change); font-family: var(--font-sans); font-size: var(--font-size-small); font-weight: 600; white-space: nowrap; }
+.release-diff-mark > svg { width: 1em; height: 1em; flex: none; }
+.release-diff-group-head { margin: 0 0 .35rem; font-size: var(--font-size-body); font-weight: 600; }
+.release-diff-list { border-top: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
+.release-diff-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .25rem .75rem; align-items: baseline; padding: .55rem 0; border-bottom: var(--border-w) solid var(--border); overflow-wrap: anywhere; }
+.release-diff-when { font-family: var(--font-sans); color: var(--muted-foreground); }
+.release-diff-items { display: grid; gap: .2rem; margin-top: .3rem; }
+.release-diff-items > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; }
+.release-diff-ba { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .75rem; margin-top: .3rem; }
+.release-diff-ba > dt { color: var(--muted-foreground); }
+.release-diff-ba > dd, .release-diff-value { min-width: 0; font-family: var(--font-mono); font-size: var(--font-size-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.release-diff-value { margin-top: .3rem; }
+.release-diff-people > dd { font-family: var(--font-sans); font-size: var(--font-size-small); white-space: normal; }
+.release-diff-license { border: var(--border-w) solid var(--change); border-radius: var(--radius); background: var(--card); padding: .75rem 1rem; }
+.release-diff-license-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; margin-top: .3rem; font-size: var(--font-size-lead); overflow-wrap: anywhere; }
+
 /* Versions sub-page (B7-4, VersionsList.astro): one ruled entry per release (version, marks, date on the right; then its dependencies and
    source), groups by major version under a small heading. */
 .versions-group + .versions-group { margin-top: 1.75rem; }

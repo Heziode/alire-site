@@ -8,7 +8,7 @@ import Time from '../Time.astro';
 import Parts from '../crate/Parts.astro';
 import License from '../crate/License.astro';
 import { hasEmail, maskAttr, toParts } from '../../../scripts/lib/diff-view.mts';
-import ReleaseDiff from '../crate/ReleaseDiff.astro';
+import { ReleaseDiff } from '../../lib/components/ui/release-diff/index.ts';
 import CiMatrix from '../crate/CiMatrix.astro';
 import { chipHref } from '../../lib/tags';
 import { Button } from '../../lib/components/ui/button/index.ts';
@@ -106,7 +106,7 @@ const isLatest = data.isLatest;
 
     <CiMatrix crate={rel.crate} version={rel.version} cells={data.ci.cells} snapshotAt={data.ci.snapshotAt} jsonHref={data.ci.crateHasCi ? `${r}api/v1/ci/${encodeURIComponent(rel.crate)}.json` : `${r}api/v1/ci.json`} />
 
-    <ReleaseDiff diff={rel.diff} prev={rel.prev} />
+    <ReleaseDiff changes={data.changes} />
   </div>
 
   <aside aria-label="Release facts" class="min-w-0">

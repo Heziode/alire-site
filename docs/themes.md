@@ -357,8 +357,22 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `demo`.
 - `ReleaseData`: `base`, `release` (the release record of `releases.json`: `crate`, `version`, `latest`, `prev`, `next`, `available`,
   `prerelease`, `description`, `website`, `origin`, `dependencies`, `licenses_list`, `maintainers`, `authors`, `tags`, `diff`, …), `tagPages`,
-  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `title`,
-  `description`, `demo`.
+  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `changes`
+  (F5, below), `title`, `description`, `demo`.
+- `ReleaseData.changes` (F5, `ReleaseChanges`; rendered by the kit `ReleaseDiff`): `crate`, `version`, `state` (`first` no earlier release ·
+  `none` nothing but the version differs · `source` only the pinned source moved · `changes` anything else), `prev` (the previous release
+  in version order, pre-releases and withdrawn releases included: `version`, `href` (its page), `prerelease`, `withdrawn`; null for the
+  first), `depHrefs` (page of each dependency named in the diff that is a crate of the build) and `diff` (`scripts/lib/diff-view.mts`
+  `DiffView`, null for the first; every text is a list of parts, an address a click-to-reveal part): `against` (= `prev`'s version and
+  states), `license` (`from` → `to`, a side null when the manifest has none; null when unchanged), `origin` (`from` → `to` one-line
+  summaries "git <repository> at <12 hex>" or "archive <url>", and `compare` {`href`, `forge`}: the forge's comparison page, ONLY when
+  both sides are commits of the same https repository on GitHub, GitLab or Codeberg; sr.ht has no comparison page; null when unchanged or
+  when the change is not in the summary, then it is in `changed`), `dependencies` (`added` / `removed` {`name`, `constraint`, `when`}
+  and `changed` {`name`, `when`, `from`, `to`}; `when` is the case() condition, "os = linux and …", null when always), `lists` (a key
+  whose value is a string or a list of strings: `added` / `removed` items, `reordered` when only the order changed), `changed` (other
+  values: `from` / `to`, a string as written, anything else as canonical JSON; `people` for maintainers / authors), `added` / `removed`
+  (keys present in one release only, with their `value`). Every manifest key lands in one of these groups (the frozen index has 27
+  top-level keys; `version` is never reported, `name` never differs within a crate).
 - `CratesIndexData`: `base` (`./`), `crates` (sorted by name), `cardMeta` (`search.cardMeta`), `dependents` (direct dependents per crate,
   only with `cardMeta: ['dependents']`), `demo`. Since lot B7 each crate is a `CrateCard`: `name`, `version` (latest), `description`,
   `tags`, `logins` (maintainers), `license` (the manifest's expression as text, or null), `usedBy` (direct dependents of the latest release,
@@ -412,7 +426,9 @@ A theme must keep the behaviour of its own templates (`99-smoke` shows how). Thr
 `ALIRE_THEME=96-contract-broken-search` (review r2, F1: the socle's list page, but a click on a facet and a change of the sort select are
 stopped before the island sees them; every element a presence check looks at is there: the R6 and R7 behaviour tests fail),
 `ALIRE_THEME=98-contract-broken` (its home has no search: the A2 test fails) and `ALIRE_THEME=97-contract-broken-list` (its list has no
-cards/table switch: the R9 test fails). All three are demo builds; none is submitted.
+cards/table switch: the R9 test fails). All three are demo builds; none is submitted. Lot F5 adds a fourth:
+`ALIRE_THEME=91-contract-broken-release` (its `pages/Release.astro` gives the socle's release page a `changes` dropped to "first release":
+the C30 test fails), also a demo build.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -533,6 +549,7 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
+| C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed" (data: `releases.json` `diff`) | automatisé (fixture négative `91-contract-broken-release` : sa page release montre chaque release comme une première et doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
@@ -590,6 +607,7 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--link` / `--link-hover` | link colour / underline of a hovered link | `text-link`, `link` utility | `currentColor` / = `--primary` |
 | `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
 | `--status-ok`, `--status-fail`, `--status-warn`, `--status-untested`, `--status-unknown` | colour of a result (B7-5: kit `Status`, the Builds page, the CI cells of the release pages): pass; fail; missing dependencies, unavailable, alr or CI error; never tested; no recent data. Always with an icon and a word | `[data-tone]` (kit rule) | `#1A7531` `#B42318` `#8A4B00` `#5F6461` `#4E5480` / dark `#6FD58D` `#FF8A80` `#F2B45A` `#A3A59D` `#A9B0E8`. Contrast as text, light on `--background` / `--card` / `--code-bg`: 5.54 5.78 5.11 · 6.30 6.57 5.82 · 6.52 6.80 6.02 · 5.78 6.03 5.34 · 6.93 7.23 6.40; dark on `--background` / `--card`: 10.60 9.69 · 8.43 7.70 · 10.49 9.58 · 7.72 7.05 · 9.22 8.42 (AA everywhere). A theme that changes its surfaces measures them again |
+| `--diff-added`, `--diff-removed`, `--diff-changed` | colour of a change of a release (F5, kit `ReleaseDiff`): the mark "Added", "Removed", "Changed" (always an icon and the word) and the border of the licence box | `[data-change]` (kit rule) | `var(--status-ok)`, `var(--status-fail)`, `var(--status-warn)` (their contrasts, light and dark) |
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
 | `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |
@@ -635,6 +653,7 @@ native `<details>`, not Bits UI.
 | `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
+| `ReleaseDiff` (F5) | `release-diff` | `changes` (`ReleaseData.changes`), `id` ("changes", the heading id), `level` (2; group headings one below). A region "Changes since <previous>": the comparison note (previous release linked, "a pre-release", "withdrawn"), then the licence change in one box, the pinned source (with "Compare the two commits on <forge>" when the data has the link), Dependencies, Changed values, Manifest keys, as ruled rows; each change = icon + word (Added, Removed, Changed) in `--diff-*`; long values fold in a native `<details>`; no JS. States: "Nothing to compare with: there is no earlier release of <crate> in the index.", "No manifest changes besides the version.", "No other manifest changes besides the version and the pinned source." | `<ReleaseDiff changes={data.changes} />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -748,3 +767,19 @@ stays the theme's.
 - Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
   Release pages: the recent CI cells take the colour of their state.
 - `/install.html` and `docs/publishing.html`: the download box first.
+
+### Lot F5: changes between releases
+
+- Data: `ReleaseData.changes` (above, "Pages de thème"); built from the release record's `diff` (`scripts/lib/releases.mts` →
+  `scripts/lib/manifest-diff.mts` `diffManifests` → `scripts/lib/diff-view.mts` `toView`), plus `releaseChanges` in `src/lib/theme-data.ts`.
+- Kit: `ReleaseDiff` (`src/lib/components/ui/release-diff`), tokens `--diff-added`, `--diff-removed`, `--diff-changed`. The socle's
+  release page (`ReleasePage.astro`) renders it in place of the former `components/crate/ReleaseDiff.astro` (removed). A theme with its own
+  `pages/Release.astro` renders `<ReleaseDiff changes={data.changes} />` or its own markup that passes C30.
+- Expected differences of 00-base: on every release page but a first one, "Changes since <previous>" now starts with a sentence linking
+  the previous release (and saying when it is a pre-release or withdrawn); the licence change is boxed first; the pinned source is a
+  before / after summary with, on GitHub, GitLab and Codeberg, a link "Compare the two commits on <forge>" (new tab); dependencies show
+  the constraint before → after and their case() condition; list values (tags, executables, project files, provides, logins) show the
+  items added and removed instead of the two JSON arrays; a string value is shown as written (no JSON quotes); a key that appears or
+  disappears shows its value. A first release reads "Nothing to compare with: there is no earlier release of <crate> in the index." under the heading "Changes".
+- Tests: `tests/unit/release-diff.test.mts` (every category, exact values; first release; nothing but the version; only the source;
+  the forge link), `tests/e2e/release.spec.ts` (tzif 3.0.3, sparknacl 3.0.0, tzif 2.0.0 on the full build), contract C30 and fixture 91.

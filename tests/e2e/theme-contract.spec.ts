@@ -641,6 +641,21 @@ test.describe('crate page, README tab (CDC §4)', () => {
     }
   });
 
+  test('C30 the release page shows the changes since the previous release: its link, and a changed dependency, before and after, worded "Changed" (F5)', async ({ page }) => {
+    // reference: the latest tzif release, whose manifest changes a dependency constraint (data: releases.json `diff`)
+    const rel = releases.find((r: any) => r.crate === 'tzif' && r.version === latest('tzif').version);
+    const dep = rel?.diff?.dependencies?.changed?.[0];
+    expect(dep, 'C30 reference: the latest tzif release changes a dependency constraint (index data)').toBeTruthy();
+    const plain = (p: unknown[]) => p.map((x) => (typeof x === 'string' ? x : '')).join('');
+    await page.goto(SUB + `crates/tzif/${rel.version}.html`);
+    const region = page.getByRole('region', { name: `Changes since ${rel.prev}` });
+    await expect(region, `C30: a region named by its heading "Changes since ${rel.prev}"`).toBeVisible();
+    await expect(region.getByRole('link', { name: `tzif ${rel.prev}`, exact: true }), 'C30: the previous release is a link to its page').toHaveAttribute('href', new RegExp(`tzif/${esc(rel.prev)}\\.html$`));
+    const row = region.getByRole('listitem').filter({ hasText: plain(dep.name) }).filter({ hasText: plain(dep.from) }).filter({ hasText: plain(dep.to) });
+    await expect(row.first(), `C30: one list item names ${plain(dep.name)}, ${plain(dep.from)} and ${plain(dep.to)}`).toBeVisible();
+    await expect(row.first(), 'C30: the change is worded, not only coloured').toContainText('Changed');
+  });
+
   test('C12 every tag of the crate is shown on its page', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     for (const t of byName('tzif').tags as string[]) {

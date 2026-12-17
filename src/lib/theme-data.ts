@@ -18,7 +18,7 @@ import { theme } from './theme';
 import { groupByTag, listItems, tagPageSet } from './tags';
 import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref } from './demo';
 import { CI_STATUS, compareDotted, isStale, type CiCell, type CiGroup, type CiStatus } from './ci';
-import type { Part } from '../../scripts/lib/diff-view.mts';
+import { isEmptyView, isSourceOnlyView, type DiffView, type Part } from '../../scripts/lib/diff-view.mts';
 import { VERSION_GROUP_AT, majorOf } from './versions';
 import { splitReleases } from './home-updates';
 import { releaseDate } from './dates';
@@ -230,9 +230,43 @@ export interface ReleaseData {
   ci: { snapshotAt: string | null; cells: any[] | undefined; crateHasCi: boolean };
   date: ReturnType<typeof releaseDate>;
   isLatest: boolean;
+  /** F5: "Changes since <previous release>" (kit `ReleaseDiff`). */
+  changes: ReleaseChanges;
   title: string;
   description: string;
   demo: DemoLinks | undefined;
+}
+
+/**
+ * F5: what changed in the manifest since the previous release (docs/themes.md, "Release changes"). `state`:
+ * `first` (no earlier release: `prev` and `diff` null), `none` (nothing but the version differs), `source` (only the pinned source
+ * moved), `changes` (anything else). `diff` (scripts/lib/diff-view.mts DiffView) holds every shown text as parts (addresses hidden).
+ */
+export interface ReleaseChanges {
+  crate: string;
+  version: string;
+  state: 'first' | 'none' | 'source' | 'changes';
+  /** The previous release in version order (pre-releases and withdrawn releases included) and its page. */
+  prev: { version: string; href: string; prerelease: boolean; withdrawn: boolean } | null;
+  diff: DiffView | null;
+  /** Page of each dependency named in the diff that is a crate of this build (demo mode: the current site for a crate outside the set). */
+  depHrefs: Record<string, string>;
+}
+
+/** The F5 changes block of a release record (`releases.json`). `known`: crate names of this build. */
+export function releaseChanges(rel: { crate: string; version: string; prev: string | null; diff: DiffView | null }, base: string, known: Set<string>): ReleaseChanges {
+  const d = rel.diff;
+  if (rel.prev === null || d === null) return { crate: rel.crate, version: rel.version, state: 'first', prev: null, diff: null, depHrefs: {} };
+  const names = [...d.dependencies.added, ...d.dependencies.removed, ...d.dependencies.changed]
+    .flatMap((x) => (x.name.length === 1 && typeof x.name[0] === 'string' ? [x.name[0]] : []));
+  return {
+    crate: rel.crate,
+    version: rel.version,
+    state: isEmptyView(d) ? 'none' : isSourceOnlyView(d) ? 'source' : 'changes',
+    prev: { version: rel.prev, href: releaseHref(base, rel.crate, rel.prev), prerelease: d.against.prerelease, withdrawn: d.against.withdrawn },
+    diff: d,
+    depHrefs: Object.fromEntries(names.filter((n) => known.has(n)).map((n) => [n, demoCrateHref(base, n)])),
+  };
 }
 
 export interface TagsData { base: string; items: ReturnType<typeof listItems> }
@@ -508,11 +542,13 @@ export function cratesIndexData(cardMeta: string[]): CratesIndexData {
 export function releaseData(opts: { release: any; base: string; tagPages?: Set<string> }): ReleaseData {
   const rel = opts.release;
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
+  const known = new Set((crates as any[]).map((c) => c.name as string));
   return {
     base: opts.base,
     release: rel,
     tagPages: opts.tagPages ?? tagPageSet(crates as any[]),
-    known: new Set((crates as any[]).map((c) => c.name)),
+    known,
+    changes: releaseChanges(rel, opts.base, known),
     ci: { snapshotAt: ci.snapshot_at, cells: ci.crates[rel.crate]?.[rel.version], crateHasCi: Boolean(ci.crates[rel.crate]) },
     date: releaseDate(rel.date),
     isLatest: rel.version === rel.latest,

@@ -366,8 +366,9 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `DiffView`, null for the first; every text is a list of parts, an address a click-to-reveal part): `against` (= `prev`'s version and
   states), `license` (`from` → `to`, a side null when the manifest has none; null when unchanged), `origin` (`from` → `to` one-line
   summaries "git <repository> at <12 hex>" or "archive <url>", and `compare` {`href`, `forge`}: the forge's comparison page, ONLY when
-  both sides are commits of the same https repository on GitHub, GitLab or Codeberg; sr.ht has no comparison page; null when unchanged or
-  when the change is not in the summary, then it is in `changed`), `dependencies` (`added` / `removed` {`name`, `constraint`, `when`}
+  both sides are commits of the same https repository on GitHub, GitLab or Codeberg; sr.ht has no comparison page; `changed` (the summary
+  differs) and `details` (review r1: every other field of the origin table that changed, e.g. `hashes`, `archive-name`, `binary`: `label`,
+  `attr`, `from` / `to`, a side null when the field is absent); null when unchanged, or for a per-platform origin, then in `changed`), `dependencies` (`added` / `removed` {`name`, `constraint`, `when`}
   and `changed` {`name`, `when`, `from`, `to`}; `when` is the case() condition, "os = linux and …", null when always), `lists` (a key
   whose value is a string or a list of strings: `added` / `removed` items, `reordered` when only the order changed), `changed` (other
   values: `from` / `to`, a string as written, anything else as canonical JSON; `people` for maintainers / authors), `added` / `removed`
@@ -608,6 +609,7 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
 | `--status-ok`, `--status-fail`, `--status-warn`, `--status-untested`, `--status-unknown` | colour of a result (B7-5: kit `Status`, the Builds page, the CI cells of the release pages): pass; fail; missing dependencies, unavailable, alr or CI error; never tested; no recent data. Always with an icon and a word | `[data-tone]` (kit rule) | `#1A7531` `#B42318` `#8A4B00` `#5F6461` `#4E5480` / dark `#6FD58D` `#FF8A80` `#F2B45A` `#A3A59D` `#A9B0E8`. Contrast as text, light on `--background` / `--card` / `--code-bg`: 5.54 5.78 5.11 · 6.30 6.57 5.82 · 6.52 6.80 6.02 · 5.78 6.03 5.34 · 6.93 7.23 6.40; dark on `--background` / `--card`: 10.60 9.69 · 8.43 7.70 · 10.49 9.58 · 7.72 7.05 · 9.22 8.42 (AA everywhere). A theme that changes its surfaces measures them again |
 | `--diff-added`, `--diff-removed`, `--diff-changed` | colour of a change of a release (F5, kit `ReleaseDiff`): the mark "Added", "Removed", "Changed" (always an icon and the word) and the border of the licence box | `[data-change]` (kit rule) | `var(--status-ok)`, `var(--status-fail)`, `var(--status-warn)` (their contrasts, light and dark) |
+| `--diff-mark-width`, `--diff-label-weight`, `--diff-icon-size` | layout of `ReleaseDiff` (review r1): width of the mark column of a change row, weight of the marks and of the group headings, size of the mark icons. Every other spacing of the kit rule is a multiple of `--space-unit` | (kit rule) | `5.5rem`, `600`, `1em` |
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
 | `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |

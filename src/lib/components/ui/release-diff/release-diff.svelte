@@ -77,7 +77,16 @@
               <li class="release-diff-row" data-change="changed" data-diff-changed="origin">
                 {@render mark('changed')}
                 <div class="min-w-0">
-                  {@render beforeAfter(d.origin.from, d.origin.to)}
+                  {#if d.origin.changed}{@render beforeAfter(d.origin.from, d.origin.to)}{:else}<p class="release-diff-value" data-user-content><Parts parts={d.origin.to} /></p>{/if}
+                  {#each d.origin.details as f}
+                    <div class="release-diff-detail" data-origin-detail={f.attr}>
+                      <code class="font-mono"><Parts parts={f.label} /></code>
+                      <dl class="release-diff-ba">
+                        <dt>Before</dt><dd data-user-content>{#if f.from}<Parts parts={f.from} />{:else}<span class="release-diff-none">none</span>{/if}</dd>
+                        <dt>After</dt><dd data-user-content>{#if f.to}<Parts parts={f.to} />{:else}<span class="release-diff-none">none</span>{/if}</dd>
+                      </dl>
+                    </div>
+                  {/each}
                   {#if d.origin.compare}<p class="mt-1"><a class="link" href={d.origin.compare.href} target="_blank" rel={USER_REL} data-user-link data-diff-compare>Compare the two commits on {d.origin.compare.forge}<span class="sr-only">{' '}({c.crate} {c.prev.version} to {c.version})</span><span class="sr-only" data-new-tab-hint>{NEW_TAB_HINT}</span></a></p>{/if}
                 </div>
               </li>

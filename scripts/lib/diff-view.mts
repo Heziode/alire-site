@@ -79,11 +79,17 @@ export interface DiffView {
   /** Licence expression before -> after; null when unchanged. A side is null when the manifest has no `licenses`. */
   license: { from: Part[] | null; to: Part[] | null } | null;
   /**
-   * Pinned source before -> after (a one-line summary: repository and commit, or archive URL), null when unchanged or when the
-   * change cannot be summed up (per-platform origins: then it is in `changed` as JSON). `compare`: the forge's comparison page,
-   * only when both sides are commits of the same repository on a known forge (forgeCompare); never built otherwise.
+   * Pinned source: a one-line summary before -> after (repository and commit, or archive URL; `changed` false when only other fields
+   * moved), plus `details`: every other field of the origin table that changed (hashes, archive-name, binary...; a side null when the
+   * field is absent; a list of strings joined with ", "). Null when unchanged or when the origin cannot be summed up (per-platform
+   * origins: then it is in `changed` as JSON). `compare`: the forge's comparison page, only when both sides are commits of the same
+   * repository on a known forge (forgeCompare); never built otherwise.
    */
-  origin: { from: Part[]; to: Part[]; compare: { href: string; forge: Forge } | null } | null;
+  origin: {
+    from: Part[]; to: Part[]; changed: boolean;
+    details: (KeyView & { from: Part[] | null; to: Part[] | null })[];
+    compare: { href: string; forge: Forge } | null;
+  } | null;
   dependencies: { added: DepView[]; removed: DepView[]; changed: DepChangeView[] };
   lists: ListChangeView[];
   /** Other keys present in both with another value. */
@@ -106,6 +112,10 @@ const depView = (d: Dependency): DepView => {
 const licenseText = (v: unknown): string | null => (v === undefined || v === null ? null : Array.isArray(v) ? v.map(String).join(', ') : String(v));
 const isStrList = (v: unknown): v is string | string[] => typeof v === 'string' || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
 const asList = (v: string | string[]): string[] => (typeof v === 'string' ? [v] : v);
+/** A list of strings joined with ", ", anything else as valueText. */
+const listText = (v: unknown): string => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.join(', ') : valueText(v));
+/** Origin fields the one-line summary renders (originSummary). */
+const ORIGIN_SUMMARY_KEYS = new Set(['url', 'commit', 'subdir']);
 
 const FORGES: { host: string; forge: Forge; path: RegExp; compare: string }[] = [
   { host: 'github.com', forge: 'GitHub', path: /^\/[^/]+\/[^/]+$/, compare: '/compare/' },
@@ -180,8 +190,19 @@ export function toView(d: ManifestDiff, peopleKeys: readonly string[], against: 
     if (c.key === 'origin') {
       const a = normalizeOrigin(c.from), b = normalizeOrigin(c.to);
       const sa = originSummary(a), sb = originSummary(b);
-      if (sa !== null && sb !== null && sa !== sb) { v.origin = { from: toParts(sa), to: toParts(sb), compare: forgeCompare(a, b) }; continue; }
-      // a change the summary does not show (hashes, binary...) or a per-platform origin: falls through, shown as a value change (JSON)
+      if (sa !== null && sb !== null) {
+        // review r1 F1: every other field of the origin table that changed (hashes, archive-name, binary...) is listed too. The fields the
+        // summary renders (url, commit, subdir) are left out only when the summary itself changed (else their change would be invisible).
+        const ra = (c.from ?? {}) as Record<string, unknown>, rb = (c.to ?? {}) as Record<string, unknown>;
+        const skip = sa !== sb ? ORIGIN_SUMMARY_KEYS : new Set<string>();
+        const keys = [...new Set([...Object.keys(ra), ...Object.keys(rb)])].filter((k) => !skip.has(k)).sort();
+        const side = (x: Record<string, unknown>, k: string) => (k in x ? toParts(listText(x[k])) : null);
+        const details = keys.filter((k) => canonicalJson(ra[k] ?? null) !== canonicalJson(rb[k] ?? null))
+          .map((k) => ({ ...labelOf(k), from: side(ra, k), to: side(rb, k) }));
+        v.origin = { from: toParts(sa), to: toParts(sb), changed: sa !== sb, details, compare: forgeCompare(a, b) };
+        continue;
+      }
+      // a per-platform origin (no summary): falls through, shown as a value change (JSON)
     }
     if (peopleKeys.includes(c.key) && Array.isArray(c.from) && Array.isArray(c.to)) {
       v.changed.push({ ...labelOf(c.key), people: { from: c.from as Maintainer[], to: c.to as Maintainer[] }, from: [], to: [], length: 0 });

@@ -42,6 +42,8 @@ test('F5 pinned source: summary before -> after; GitHub compare link only for tw
   assert.deepEqual(v.origin, {
     from: [`git https://github.com/o/r at ${'a'.repeat(12)}`],
     to: [`git https://github.com/o/r at ${'b'.repeat(12)}`],
+    changed: true,
+    details: [],
     compare: { href: `https://github.com/o/r/compare/${A}...${B}`, forge: 'GitHub' },
   });
   assert.equal(isSourceOnlyView(v), true);
@@ -50,13 +52,37 @@ test('F5 pinned source: summary before -> after; GitHub compare link only for tw
   const moved = view(base, { ...base, origin: gh(B, 'https://github.com/o/other') });
   assert.deepEqual(moved.origin!.to, [`git https://github.com/o/other at ${'b'.repeat(12)}`]);
   assert.equal(moved.origin!.compare, null);
-  // archive -> archive: summary of the URL, no link
-  const arch = view({ ...base, origin: { url: 'https://h.example/x-1.tgz', hashes: ['sha256:1'] } }, { ...base, origin: { url: 'https://h.example/x-2.tgz', hashes: ['sha256:2'] } });
-  assert.deepEqual(arch.origin, { from: ['archive https://h.example/x-1.tgz'], to: ['archive https://h.example/x-2.tgz'], compare: null });
-  // a change the summary does not show (same URL, new hash): a value change, as canonical JSON
-  const hash = view({ ...base, origin: { url: 'https://h.example/x.tgz', hashes: ['sha256:1'] } }, { ...base, origin: { url: 'https://h.example/x.tgz', hashes: ['sha256:2'] } });
-  assert.equal(hash.origin, null);
-  assert.deepEqual(hash.changed.map((c) => [c.attr, c.from, c.to]), [['origin', ['{"hashes":["sha256:1"],"url":"https://h.example/x.tgz"}'], ['{"hashes":["sha256:2"],"url":"https://h.example/x.tgz"}']]]);
+  // review r1 F1 (the libadalang 23.0.0 -> 24.0.0 shape): URL, hash and archive-name change TOGETHER: the summary, then every other field
+  const arch = view(
+    { ...base, origin: { url: 'https://h.example/x-1.tgz', 'archive-name': 'x-1.tgz', hashes: ['sha512:1', 'sha256:1'] } },
+    { ...base, origin: { url: 'https://h.example/x-2.tgz', hashes: ['sha512:2'] } });
+  assert.deepEqual(arch.origin, {
+    from: ['archive https://h.example/x-1.tgz'], to: ['archive https://h.example/x-2.tgz'], changed: true,
+    details: [
+      { label: ['archive-name'], attr: 'archive-name', from: ['x-1.tgz'], to: null },
+      { label: ['hashes'], attr: 'hashes', from: ['sha512:1, sha256:1'], to: ['sha512:2'] },
+    ],
+    compare: null,
+  });
+  assert.deepEqual(arch.changed, [], 'nothing of the origin is left over as JSON');
+  // a change the summary does not show (same URL, new hash, binary added): summary unchanged, the fields listed
+  const hash = view({ ...base, origin: { url: 'https://h.example/x.tgz', hashes: ['sha256:1'] } }, { ...base, origin: { url: 'https://h.example/x.tgz', hashes: ['sha256:2'], binary: true } });
+  assert.deepEqual(hash.origin, {
+    from: ['archive https://h.example/x.tgz'], to: ['archive https://h.example/x.tgz'], changed: false,
+    details: [
+      { label: ['binary'], attr: 'binary', from: null, to: ['true'] },
+      { label: ['hashes'], attr: 'hashes', from: ['sha256:1'], to: ['sha256:2'] },
+    ],
+    compare: null,
+  });
+  assert.equal(isSourceOnlyView(hash), true);
+  // the summary does not render a .git suffix: a URL change it hides is listed as a field, never lost
+  const suffix = view({ ...base, origin: { url: 'git+https://github.com/o/r', commit: A } }, { ...base, origin: gh(A) });
+  assert.deepEqual(suffix.origin!.details, [{ label: ['url'], attr: 'url', from: ['git+https://github.com/o/r'], to: ['git+https://github.com/o/r.git'] }]);
+  // a per-platform origin has no summary: a value change, as canonical JSON
+  const plat = view({ ...base, origin: { 'case(os)': { linux: { url: 'u1' } } } }, { ...base, origin: { 'case(os)': { linux: { url: 'u2' } } } });
+  assert.equal(plat.origin, null);
+  assert.deepEqual(plat.changed.map((c) => [c.attr, c.from, c.to]), [['origin', ['{"case(os)":{"linux":{"url":"u1"}}}'], ['{"case(os)":{"linux":{"url":"u2"}}}']]]);
 });
 
 test('F5 forgeCompare: GitHub, GitLab (subgroups), Codeberg; never for sr.ht, another forge, http, archives, equal or non-hex commits', () => {
@@ -168,6 +194,14 @@ test('F5 page: only the pinned source moved -> the source row, the GitHub compar
   assert.match(s, /on GitHub<span class="sr-only"> \(foo 1\.0\.0 to 1\.1\.0\)<\/span><span class="sr-only" data-new-tab-hint=""> \(opens in a new tab\)<\/span><\/a>/, 'accessible name: which releases, new tab');
   assert.match(s, new RegExp(`<a class="link" href="https://github.com/o/foo/compare/${A}\\.\\.\\.${B}" target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="" data-diff-compare="">`));
   assert.match(text(s), new RegExp(`Pinned source Changed Before git https://github.com/o/foo at a{12} After git https://github.com/o/foo at b{12} Compare the two commits on GitHub No other manifest changes besides the version and the pinned source\\.$`));
+});
+
+test('F5 page (review r1 F1): an archive origin whose URL, hash and archive-name change shows all three', async () => {
+  const s = await page([
+    `version = "23.0.0"\n[origin]\nurl = "https://h.example/x-23.tgz"\narchive-name = "x-23.tgz"\nhashes = ["sha512:aa"]\n`,
+    `version = "24.0.0"\n[origin]\nurl = "https://h.example/x-24.tgz"\nhashes = ["sha512:bb"]\n`,
+  ], '24.0.0');
+  assert.match(text(s), /Pinned source Changed Before archive https:\/\/h\.example\/x-23\.tgz After archive https:\/\/h\.example\/x-24\.tgz archive-name Before x-23\.tgz After none hashes Before sha512:aa After sha512:bb No other manifest changes/);
 });
 
 test('F5 page: every category, marks are icon + word, licence boxed first, previous withdrawn pre-release said', async () => {

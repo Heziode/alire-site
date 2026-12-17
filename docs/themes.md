@@ -328,7 +328,7 @@ Any other file name in `pages/` stops the build (a typo would otherwise be ignor
 | `Shell` | envelope of every page of the build (head, header, footer, skip link; same props as `layouts/Base.astro`) | `layouts/Base.astro` | the props only |
 | `Home` | `/` | `HomePage.astro` | `HomeData` |
 | `Crate` | `/crates/<name>.html` (README tab) | `CrateReadmePage.astro` | `CrateData`, tab `readme` |
-| `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds` | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
+| `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds`, `CrateLicenses` (F3) | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
 | `Release` | `/crates/<name>/<version>.html` | `ReleasePage.astro` | `ReleaseData` |
 | `CratesIndex` | `/crates.html` (list and search) | `CratesIndexPage.astro` | `CratesIndexData` |
 | `Tags`, `Tag` | `/tags.html`, `/tags/<tag>.html` | `TagsPage.astro`, `TagPage.astro` | `TagsData`, `TagData` |
@@ -375,6 +375,8 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `groups` [{ `os`, `label`, `rows` [{ `distro`, `cells` [{ `result`, `others` } or null] }] }], recent results only), `byState` (recent
   results by tone, fails first), `staleOs` (the stale results, grouped as `os`); a result: `gnat`, `major`, `status`, `label`, `short`,
   `glyph`, `tone`, `day`, `at`, `stale` (older than 90 days before the snapshot: tone `unknown`, "No recent data"), `os`, `osLabel`, `distro`.
+- `CrateData.licenseTree` (F3; Licenses tab, else null) and `ReleaseData.licenseTree` (every release page): a `LicensesPart`, see "Licences
+  déclarées (lot F3)" below. `CrateData.licenseSummary` (F3; README tab, else null): `version`, `licenses`, `toVerify`, `nodes`, `tabHref`.
 - `TagsData`: `base`, `items` (the tag list with counts and A–Z groups). `TagData`: `base`, `group` (`slug`, `crates` with name and
   description). `NotFoundData`: `base`.
 
@@ -533,13 +535,14 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
+| C31 declared licenses (F3) | crate tzif, termicap (Licenses tab), termicap release | a "Licenses" link in "Crate pages" to `crates/<name>/licenses.html`; on termicap's tab, the notice ("not legal advice", "indicative resolution") BEFORE the list named "License tree of termicap <v>", each dependency of the data in it, the case() condition ("os = windows") and "to verify" on the dependency whose manifest declares no license, a count "N to verify", no "compatible"/"incompatible" word; the release page holds the same list (folding allowed) and the notice; the README page has no tree; the tab is in the weight/axe/overflow/links checks | automatisé (négatif : `90-contract-broken-licenses`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
+Summary: 52 OBLIGATOIRE rows (C31 added by lot F3); 44 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -635,6 +638,7 @@ native `<details>`, not Bits UI.
 | `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
+| `LicenseTree` (F3) | `license-tree` | `root` (a `LicensesPart.tree.root`), `label` (accessible name of the list: keep "License tree of <crate> <version>", the contract finds it so), `class`; needs the `StatusSprite` once on the page | `<StatusSprite /> <LicenseTree root={part.tree.root} label={`License tree of ${part.crate} ${part.version}`} />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -748,3 +752,43 @@ stays the theme's.
 - Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
   Release pages: the recent CI cells take the colour of their state.
 - `/install.html` and `docs/publishing.html`: the download box first.
+
+## Licences déclarées (lot F3)
+
+Each release has the tree of the licenses DECLARED by its manifest and the manifests of its transitive dependencies, resolved at build time
+on the frozen index. No compatibility verdict is computed (OSADL is out of scope until an agreement): nothing on the site says "compatible"
+or "incompatible".
+
+- **Data step.** `scripts/lib/license-tree.mts` `buildLicenseGraph` writes `src/generated/license-graph.json` (one resolved edge per
+  dependency; rule and format in `docs/data-model.md`, "Declared-license graph"). Indicative resolution, NOT alr's joint solution: for each
+  dependency on its own, the newest release of the index that satisfies its constraint; `case()` dependencies all kept with their condition;
+  a virtual name (gnat) lists its providers as alternatives; an `[[external]]` definition is an external node; anything else an unresolved
+  node with its reason. `tools/alr-oracle.mts` compares it with `alr show --solve` (throwaway settings folder, offline).
+- **Page data** (`src/lib/licenses.ts`, exported by `src/lib/theme-data.ts`). `LicensesPart`: `crate`, `version`, `tree` (null only for a
+  release missing from the graph: synthetic data; the socle then says "not in the data of this build"), `asOf` and `indexCommit` (the index
+  read), `notice` (declared, not verified, not legal advice), `resolution` (the rule above, with the index date), `tabHref`. `tree`: `root`,
+  `licenses` (distinct licenses of the distinct releases of the tree, alternatives and case() branches included: `license`, `count`, `status`
+  `declared` · `to-verify`), `toVerify` (distinct nodes whose license is absent, free text, a LicenseRef, an unknown exception, or an external
+  or unresolved node), `nodes`, `depth`, `conditional`, and `assessment` (RESERVED for a future verdict, always absent). A node: `id` (anchor),
+  `crate`, `version`, `constraint`, `condition` ("os = windows"), `licenses` (each manifest entry: `text`, `spdx` (parsed expression or null),
+  `tokens` (with links), `terms` (WITH kept with its license, `-only` / `-or-later` / `+` as written), `status`, `reason`), `status`
+  (`declared` · `to-verify` · `unresolved` · `external` · `virtual`), `reason`, `ref` (id of the first occurrence: a release, an external or a
+  virtual node with the same providers is listed once, then referenced), `cycle`, `href` (its release page; demo aware), `offDemo`, `children`.
+- **Socle.** Licenses tab `/crates/<name>/licenses.html` (route `src/pages/crates/[name]/licenses.astro`, template name `CrateLicenses`, the
+  latest release; a crate without release says so); each release page (the tree of THAT release, folded in a native `<details>`); the README
+  page shows one summary line with a link to the tab, never the tree (budget). Component `components/crate/LicensesView.astro`: heading, the
+  notice and the resolution rule ABOVE the tree, the distinct licenses with counts, "N to verify" (kit `Status`), then the kit `LicenseTree`
+  (nested lists, works without JS; statuses = icon + word + `--status-*`: to verify `warn`, unresolved `fail`, external `unknown`, virtual
+  `untested`; a repeated node is a link to its anchor, outlined when targeted).
+- **Contract** (row C31 above): reference crate `termicap` (demo set; its latest release depends on `win32ada` when `os = windows`, whose
+  manifest declares no license). Negative fixture: `ALIRE_THEME=90-contract-broken-licenses ALIRE_DEMO=1 npm run build`, then
+  `theme-contract.spec.ts`: only "C31 Licenses tab (termicap): the notice ABOVE the tree…" fails (its tab has the tree, no notice).
+- **Themes.** A theme that replaces the crate frame must list the Licenses tab in its "Crate pages" navigation and may provide
+  `pages/CrateLicenses.astro`; a theme with its own `Release` page must show `data.licenseTree` (the notice and the tree, folding allowed).
+
+### Expected differences of 00-base after lot F3
+
+- Every crate gets a sixth tab "Licenses" and a page `crates/<name>/licenses.html` (870 pages more).
+- README page: one line "Licenses in the dependency tree: … · N to verify · License tree →" after the dependencies / dependents summary.
+- Release pages: a section "Declared licenses of <crate> <version> and its dependencies" (notice, summary, tree folded) before "Changes since".
+- CSS: the rules of the kit `LicenseTree` (`global.css`, "License tree").

@@ -140,6 +140,7 @@ const PAGES = {
   septum: { path: 'crates/septum.html', name: 'crate septum (executables, dependencies)' },
   curl: { path: 'crates/curl.html', name: 'crate curl (system package)' },
   gnat: { path: 'crates/gnat_native.html', name: 'crate gnat_native (toolchain)' },
+  licenses: { path: 'crates/termicap/licenses.html', name: 'crate termicap, Licenses tab (F3)' },
   notFound: { path: '404.html', name: '404' },
 } as const;
 
@@ -705,6 +706,64 @@ test.describe('crate page, README tab (CDC §4)', () => {
     for (const d of (byName('septum').dependencies as any[]).slice(0, 5).map((x) => x.name)) {
       await expect(page.getByRole('link', { name: d }).first(), `dependency ${d}`).toBeAttached();
     }
+  });
+});
+
+// ---- lot F3: declared licenses (CDC C31) ------------------------------------------------------------------------------------------------
+// Reference crate: termicap (demo set; its latest release has a case() dependency, win32ada when os = windows, whose manifest declares no
+// license: one node "to verify"). Expected values are read from src/generated/license-graph.json (the edges the data step resolved).
+
+const licenseGraph: { releases: Record<string, { licenses: string[]; deps: { name: string; condition: { on: string; is: string }[]; target: any }[] }> } =
+  JSON.parse(readFileSync(new URL('../../src/generated/license-graph.json', import.meta.url), 'utf8'));
+const LIC_CRATE = 'termicap';
+
+test.describe('declared licenses (CDC C31, lot F3)', () => {
+  test('C31 the crate navigation has a Licenses tab, to crates/<name>/licenses.html', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const tab = page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: /^Licenses/ });
+    await expect(tab).toBeVisible();
+    expect(new URL((await tab.getAttribute('href'))!, page.url()).pathname).toMatch(/\/crates\/tzif\/licenses\.html$/);
+  });
+
+  test('C31 Licenses tab (termicap): the notice ABOVE the tree, every dependency in the tree, the case() condition and "to verify" shown', async ({ page }) => {
+    const v = latest(LIC_CRATE).version as string;
+    const rec = licenseGraph.releases[`${LIC_CRATE}@${v}`]!;
+    expect(rec.deps.some((d) => d.condition.length > 0), 'the reference release keeps a case() dependency').toBe(true);
+    await page.goto(SUB + `crates/${LIC_CRATE}/licenses.html`);
+    const tree = page.getByRole('list', { name: new RegExp(`license tree of ${esc(LIC_CRATE)} ${esc(v)}`, 'i') });
+    await expect(tree).toBeVisible();
+    const notice = page.getByText(/not legal advice/i).first();
+    await expect(notice).toBeVisible();
+    await expect(page.getByText(/indicative resolution/i).first()).toBeVisible();
+    // the notice comes before the tree in reading order
+    const before = await notice.evaluate((n, t) => Boolean(n.compareDocumentPosition(t as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await tree.elementHandle());
+    expect(before, 'C31: the notice is above the tree').toBe(true);
+    let toVerify = 0;
+    for (const d of rec.deps) {
+      const item = tree.getByRole('listitem').filter({ hasText: d.name }).first();
+      await expect(item, `C31: dependency ${d.name} in the tree`).toBeVisible();
+      if (d.condition.length) await expect(item).toContainText(d.condition.map((c) => `${c.on} = ${c.is}`).join(' and '));
+      const t = d.target;
+      const noLicense = t.kind === 'release' && (licenseGraph.releases[`${t.crate}@${t.version}`]?.licenses.length ?? 0) === 0;
+      if (noLicense) { toVerify++; await expect(item, `C31: ${d.name} declares no license: marked to verify`).toContainText(/to verify/i); }
+    }
+    expect(toVerify, 'the reference release has a node to verify').toBeGreaterThan(0);
+    await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
+    expect(await page.locator('main, body').first().innerText(), 'C31: no compatibility verdict').not.toMatch(/\bincompatible\b|\bcompatible with\b/i);
+  });
+
+  test('C31 release page (termicap): the tree of THAT release (folding allowed) and the notice', async ({ page }) => {
+    const v = latest(LIC_CRATE).version as string;
+    await page.goto(SUB + `crates/${LIC_CRATE}/${v}.html`);
+    // folded in a closed <details> is allowed: the list is then hidden from the accessibility tree until opened
+    await expect(page.getByRole('list', { name: new RegExp(`license tree of ${esc(LIC_CRATE)} ${esc(v)}`, 'i'), includeHidden: true })).toBeAttached();
+    await expect(page.getByText(/not legal advice/i).first()).toBeVisible();
+    await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
+  });
+
+  test('C31 the README page shows at most a summary, never the tree (budget of the README page)', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.getByRole('list', { name: /license tree of/i })).toHaveCount(0);
   });
 });
 

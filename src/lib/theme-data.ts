@@ -14,6 +14,8 @@ import readmeMd from '../generated/readme-md.json';
 import { sectionsOf } from './sections';
 import { ctx, isInline, tabHref, usedByOf, type Tab } from './crate-view';
 import { licenseList } from './license';
+import { licenseSummary, licensesPart, type LicenseSummary, type LicensesPart } from './licenses';
+export type { LicenseNodeView, LicenseSummary, LicensesPart } from './licenses';
 import { theme } from './theme';
 import { groupByTag, listItems, tagPageSet } from './tags';
 import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref } from './demo';
@@ -168,6 +170,11 @@ export interface CrateData {
   versions: VersionsPart | null;
   /** B7-5: the CI results (Builds tab); null elsewhere. */
   builds: BuildsPart | null;
+  /** F3: the declared-license tree of the LATEST release (Licenses tab); null elsewhere, and null on that tab when the crate has no release
+   * (a system package): the tab then says so. */
+  licenseTree: LicensesPart | null;
+  /** F3: the compact summary of that tree (README tab: distinct licenses, count to verify, link to the tab); null elsewhere or without release. */
+  licenseSummary: LicenseSummary | null;
   demo: DemoLinks | undefined;
 }
 
@@ -230,6 +237,8 @@ export interface ReleaseData {
   ci: { snapshotAt: string | null; cells: any[] | undefined; crateHasCi: boolean };
   date: ReturnType<typeof releaseDate>;
   isLatest: boolean;
+  /** F3: the declared-license tree of THIS release (summary + the tree, folded on the socle's page). */
+  licenseTree: LicensesPart;
   title: string;
   description: string;
   demo: DemoLinks | undefined;
@@ -285,7 +294,7 @@ export async function crateData(opts: {
   const origin = latest?.origin ?? null;
   const executables: string[] = c.executables ?? [];
   const usedBy = usedByOf(c.name);
-  const LABELS: Record<Tab, string> = { readme: 'README', versions: 'Versions', dependencies: 'Dependencies', dependents: 'Dependents', builds: 'Builds' };
+  const LABELS: Record<Tab, string> = { readme: 'README', versions: 'Versions', dependencies: 'Dependencies', dependents: 'Dependents', builds: 'Builds', licenses: 'Licenses' };
   const typeLabel = variant === 'toolchain' ? 'toolchain' : variant === 'system' ? 'system package' : executables.length > 0 ? 'executable' : 'library';
   const tabsAll: { id: Tab; count?: number; anchor?: string }[] = [
     { id: 'readme' },
@@ -293,6 +302,7 @@ export async function crateData(opts: {
     { id: 'dependencies', count: c.dependencies.length, anchor: 'deps' },
     { id: 'dependents', count: usedBy.direct.length, anchor: 'rdeps' },
     { id: 'builds' },
+    { id: 'licenses' },
   ];
   const tabs: TabLink[] = tabsAll
     .filter((t) => !isInline(t.id))
@@ -349,6 +359,8 @@ export async function crateData(opts: {
     readme,
     versions: tab === 'versions' || (tab === 'readme' && isInline('versions')) ? versionsPart(c, r) : null,
     builds: tab === 'builds' ? buildsPart(c, r) : null,
+    licenseTree: tab === 'licenses' && latest ? licensesPart(c.name, latest.version, r) : null,
+    licenseSummary: tab === 'readme' && latest ? licenseSummary(c.name, latest.version, r) : null,
     demo: demoLinks(),
   };
 }
@@ -516,6 +528,7 @@ export function releaseData(opts: { release: any; base: string; tagPages?: Set<s
     ci: { snapshotAt: ci.snapshot_at, cells: ci.crates[rel.crate]?.[rel.version], crateHasCi: Boolean(ci.crates[rel.crate]) },
     date: releaseDate(rel.date),
     isLatest: rel.version === rel.latest,
+    licenseTree: licensesPart(rel.crate, rel.version, opts.base),
     title: `${rel.crate} ${rel.version} — Alire`,
     description: `${rel.crate} ${rel.version}${rel.description ? `: ${rel.description}` : ''} (release page)`,
     demo: demoLinks(),

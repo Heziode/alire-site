@@ -12,6 +12,7 @@ import { chipHref, tagPageSet } from '../../../lib/tags';
 import { pageKey } from '../../../lib/page-key';
 import { demoPaths } from '../../../lib/demo';
 import { releaseData } from '../../../lib/theme-data';
+import { treeOf } from '../../../lib/licenses';
 import { themePage, shellComponent } from '../../../lib/theme-pages';
 
 // cacheKey (D-J44, src/lib/page-key.ts): the release record (its own data cacheKey included) plus what the page reads from the other
@@ -29,6 +30,8 @@ export function getStaticPaths() {
       deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
       tags: r.tags.map((t: string) => chipHref('', t, pages)),
       ci: [ci.snapshot_at, ci.crates[r.crate]?.[r.version] ?? null, Boolean(ci.crates[r.crate])],
+      // F3: the licence tree reads the manifests and resolutions of OTHER releases (src/lib/licenses.ts)
+      licenses: treeOf(r.crate, r.version),
     });
     return { params: { name: r.crate, version: r.version }, props: { release: r }, cacheKey };
   });

@@ -176,6 +176,16 @@ Degradation: no deletion history in a shallow window -> no git tombstones (never
     `ALIRE_ASTRO_CACHE_DIR`, else `node_modules/.astro`; delete it (or `npx astro build --force`) for a full render. Astro copies a cached
     page without checking it: `scripts/astro-cache.mjs` seals the cache after `astro build` (sha256 manifest inside it) and verifies it
     before the next one; any doubt discards its entries (full render, one warning line; dist/, incremental-build.json and the manifest only).
+* **Declared-license graph** (lot F3, `scripts/lib/license-tree.mts` `buildLicenseGraph`, `src/generated/license-graph.json`, page data only,
+  not in `public/api/v1`): `{releases: {"<crate>@<version>": {licenses: string[], deps: [{name, constraint, condition[], target}]}}, externals: string[]}`.
+  Every dependency of every release (withdrawn ones included) is resolved ONCE, on its own: the newest release of the index whose version
+  satisfies the constraint (`^`, `~`, relationals, `&`, `|`, `*`; no special 0.x case), pre-releases included as alr does, withdrawn releases
+  (`available = false`) never, crate names case-insensitive. `target` = `release` (crate, version) · `external` (an `[[external]]`
+  definition) · `virtual` (no release of that name satisfies, crates `provide` it: every provider, external ones included, sorted) ·
+  `unresolved` (`bad-constraint`, `no-match`, `unknown-crate`, `removed`). `case()` dependencies are all kept with their condition. Not alr's
+  joint solution (`tools/alr-oracle.mts` compares the two). The pages expand a release's tree from it (`licenseTree`, `src/lib/licenses.ts`);
+  each page that prints a tree (Licenses tab, release page) or its summary (README tab, through `crateKeyInputs`) puts it in its `cacheKey`,
+  since it reads other releases' manifests. About 10 ms in the data step for the 2 417 releases of the frozen index (770 KB of JSON).
 * **Index sync time** (`index_synced_at`, `scripts/lib/git.mts` `readIndexSync`), first that applies:
   1. `<index clone>/.alire-synced-at`: one RFC 3339 UTC timestamp written by `scripts/sync-index.sh <dir> <branch> [url]` after a
      successful clone or fetch (atomic rename; a failed sync leaves the previous marker; excluded from the clone's `git status`) -> `marker`.

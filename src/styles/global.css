@@ -422,6 +422,27 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="status"] > svg { width: 1em; height: 1em; flex: none; }
 [data-ci-cell][data-status] { color: var(--tone); }
 
+/* License tree (F3, kit LicenseTree): nested lists, each level indented with a guide rule on its left (--border); a node is one wrapping line
+   (name and version, constraint, condition, licences, status and reason). The status is the kit Status (icon + word + --status-*). A node
+   already listed is a link to its first occurrence; the target of that link is outlined (:target) so the jump is visible. */
+[data-slot="license-tree"] { font-size: var(--font-size-small); }
+[data-slot="license-tree"] ul { margin-left: .5rem; padding-left: 1rem; border-left: var(--border-w) solid var(--border); }
+[data-slot="license-tree"] li { padding-top: .35rem; }
+[data-slot="license-tree"] li:target > [data-slot="license-node"] { outline: var(--focus-ring-width) solid var(--ring); outline-offset: var(--focus-ring-offset); border-radius: var(--focus-ring-radius); }
+[data-slot="license-node"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .75rem; min-width: 0; }
+[data-slot="license-node"] a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+[data-slot="license-node"] a:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+[data-node-name] { font-family: var(--font-mono); font-weight: 600; overflow-wrap: anywhere; }
+[data-node-version] { font-weight: 400; }
+[data-node-constraint] { font-family: var(--font-mono); color: var(--muted-foreground); overflow-wrap: anywhere; }
+[data-node-condition] { color: var(--muted-foreground); font-style: italic; }
+[data-node-licenses] { font-family: var(--font-mono); overflow-wrap: anywhere; }
+[data-node-licenses] [data-spdx-op] { font-size: var(--font-size-meta); text-transform: uppercase; color: var(--muted-foreground); }
+[data-node-status] { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; }
+[data-node-reason] { color: var(--muted-foreground); }
+[data-node-alternatives] { margin: .2rem 0 0 1.5rem; font-size: var(--font-size-meta); font-weight: 600; color: var(--muted-foreground); }
+[data-node-ref] { font-size: var(--font-size-meta); }
+
 /* Versions sub-page (B7-4, VersionsList.astro): one ruled entry per release (version, marks, date on the right; then its dependencies and
    source), groups by major version under a small heading. */
 .versions-group + .versions-group { margin-top: 1.75rem; }

@@ -1,0 +1,20 @@
+---
+// Negative fixture (lot F3): the socle's Licenses tab minus its notice and resolution rule. The tree, the statuses and the summary are there:
+// only the contract test "C31 Licenses tab (termicap): the notice ABOVE the tree…" must fail.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import { LicenseTree } from '../../../lib/components/ui/license-tree/index.ts';
+import { StatusSprite } from '../../../lib/components/ui/status/index.ts';
+import type { CrateData } from '../../../lib/theme-data';
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const part = data.licenseTree;
+---
+<CrateLayout data={data}>
+  <StatusSprite />
+  {part?.tree && (
+    <section aria-label="Licenses">
+      <p>{part.tree.toVerify} to verify</p>
+      <LicenseTree root={part.tree.root} label={`License tree of ${part.crate} ${part.version}`} />
+    </section>
+  )}
+</CrateLayout>

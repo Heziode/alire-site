@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { SPEC_PAGES, specsIgnoredFor } from '../e2e/theme-scope.ts';
 
-const PAGE_NAMES = ['Home', 'Crate', 'CrateVersions', 'CrateDependencies', 'CrateDependents', 'CrateBuilds', 'Release', 'CratesIndex', 'Tags', 'Tag', 'NotFound'];
+const PAGE_NAMES = ['Home', 'Crate', 'CrateVersions', 'CrateDependencies', 'CrateDependents', 'CrateBuilds', 'CrateLicenses', 'Release', 'CratesIndex', 'Tags', 'Tag', 'NotFound'];
 
 test('every e2e spec file has a row in SPEC_PAGES, and no row names a missing file', () => {
   const specs = readdirSync(new URL('../e2e/', import.meta.url)).filter((f) => f.endsWith('.spec.ts')).sort();

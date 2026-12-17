@@ -879,6 +879,41 @@ test.describe('crate page, README tab (CDC §4)', () => {
       await expect(page.getByRole('link', { name: d }).first(), `dependency ${d}`).toBeAttached();
     }
   });
+
+  // Lot T2 (owner rule: no data twice on a page; lot-F-common "données dupliquées"): the number of DIRECT dependents (dependents.json
+  // `crates.<name>.direct`, read here) is printed ONCE on the README page: the "Used by" fact (C6), a link to the Dependents page (C29).
+  // A place that prints it = the smallest visible element that holds the number as a whole number and either is a link to
+  // crates/<name>/dependents.html (not its #via-provides section, nor a "via provides" text: lot F6's own count) or has it within 24
+  // non-digit characters of "used by" / "dependent(s)" ("Used by (30)", "Dependents 30", "30 dependents"); the README and other author
+  // text ([data-user-content], [data-author-content]) are left out. 00-base before lot T2 printed it four times (tab "Dependents N", fact,
+  // summary heading "Used by (N)", link "All N →"); fixture 74-contract-broken-dup-count brings the summary heading back and must fail
+  // here. hal: 30 direct; tzif: 1; gnat_native: 1 (and 115 via provides).
+  test('T2 one direct-dependents count: the README page prints the number of direct dependents once (tzif, hal, gnat_native)', async ({ page }) => {
+    const dj = JSON.parse(readFileSync(new URL('../../src/generated/dependents.json', import.meta.url), 'utf8'));
+    for (const name of ['tzif', 'hal', 'gnat_native']) {
+      const n = (dj.crates[name].direct as string[]).length;
+      await page.goto(SUB + `crates/${name}.html`);
+      const places = await page.evaluate(({ n, name }) => {
+        const num = new RegExp(`(^|[^\\d.])${n}($|[^\\d.])`);
+        const near = new RegExp(`(used by|dependents?)[^\\d]{0,24}(^|[^\\d.])${n}($|[^\\d.])|(^|[^\\d.])${n}[^\\d]{0,24}(used by|dependents?\\b)`, 'i');
+        const shown = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        const toDependents = (e: Element) => {
+          if (!(e instanceof HTMLAnchorElement) || !e.href) return false;
+          const u = new URL(e.href, location.href);
+          return u.pathname.endsWith(`/crates/${encodeURIComponent(name)}/dependents.html`) && u.hash !== '#via-provides';
+        };
+        const all = [...document.body.querySelectorAll('*')].filter((e) => {
+          if (e.closest('[data-user-content], [data-author-content], script, style, template') || !shown(e)) return false;
+          const t = (e as HTMLElement).innerText ?? '';
+          if (/via provides/i.test(t)) return false;
+          return (toDependents(e) && num.test(t)) || near.test(t);
+        });
+        // the smallest: an element that holds another place is not a place (the fact's row holds its link)
+        return all.filter((e) => !all.some((o) => o !== e && e.contains(o))).map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim());
+      }, { n, name });
+      expect(places, `T2: ${name} has ${n} direct dependents; that number is printed once on its README page (the Used by fact), found in: ${places.join(' | ')}`).toHaveLength(1);
+    }
+  });
 });
 
 // ---- lot F3: declared licenses (CDC C31) ------------------------------------------------------------------------------------------------

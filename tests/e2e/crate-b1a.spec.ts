@@ -1,24 +1,38 @@
 // Crate pages, lot B1a (CDC v2 §4): the summary of dependencies and dependents on the README page (C29), the key facts before the README
 // on a phone (C6, order 2), the README header that sticks while it scrolls (C19, C20), the release link of the version (C8), and the
 // theme note that a browser without JavaScript reads in place of the three-way control. Live index crates of the subpath build (hal).
+import { readFileSync } from 'node:fs';
 import { test, expect } from './base';
 import { SUB, watch } from './helpers';
 
-const countIn = (text: string) => Number(/\((\d+)\)/.exec(text)?.[1] ?? NaN);
+const gen = (f: string) => JSON.parse(readFileSync(new URL(`../../src/generated/${f}`, import.meta.url), 'utf8'));
 
-test('C29: the README page lists the first five dependencies and dependents, with an "All N" link to each complete list', async ({ page }) => {
+// Lot T2 (owner rule: no number twice on a page): the summary prints no count (the Used by and Depends on facts do); its headings are
+// "Depends on" and "Used by" alone and its links "All dependencies →" / "All dependents →". The expected lists come from the data.
+test('C29: the README page lists the first five dependencies and dependents, with an "All …" link to each complete list, no count', async ({ page }) => {
   const w = watch(page, SUB);
-  await page.goto(SUB + 'crates/hal.html');
-  const deps = page.locator('[data-relations-deps]');
-  const n = countIn(await deps.locator('h3').innerText());
-  expect(Number.isNaN(n)).toBe(false);
-  await expect(deps.locator('ul li')).toHaveCount(Math.min(5, n));
-  if (n > 0) await expect(deps.getByRole('link', { name: `All ${n} →` })).toHaveAttribute('href', /\/crates\/hal\/dependencies\.html$/);
-  const rdeps = page.locator('[data-relations-rdeps]');
-  const m = countIn(await rdeps.locator('h3').innerText());
-  expect(Number.isNaN(m)).toBe(false);
-  await expect(rdeps.locator('ul li')).toHaveCount(Math.min(5, m));
-  if (m > 0) await expect(rdeps.getByRole('link', { name: `All ${m} →` })).toHaveAttribute('href', /\/crates\/hal\/dependents\.html$/);
+  for (const name of ['hal', 'septum']) {
+    const depNames: string[] = gen('crates.json').find((c: any) => c.name === name).dependencies.map((d: any) => d.name);
+    const direct: string[] = gen('dependents.json').crates[name].direct;
+    await page.goto(SUB + `crates/${name}.html`);
+    const deps = page.locator('[data-relations-deps]');
+    await expect(deps.locator('h3')).toHaveText('Depends on');
+    await expect(deps.locator('ul li')).toHaveCount(Math.min(5, depNames.length));
+    if (depNames.length > 0) {
+      await expect(deps.locator('ul li')).toHaveText(depNames.slice(0, 5).map((d) => new RegExp(`^${d}\\b`)));
+      await expect(deps.getByRole('link', { name: 'All dependencies →', exact: true })).toHaveAttribute('href', new RegExp(`/crates/${name}/dependencies\\.html$`));
+    } else await expect(deps).toContainText('No dependencies.');
+    const rdeps = page.locator('[data-relations-rdeps]');
+    await expect(rdeps.locator('h3')).toHaveText('Used by');
+    await expect(rdeps.locator('ul li')).toHaveCount(Math.min(5, direct.length));
+    if (direct.length > 0) {
+      await expect(rdeps.locator('ul li')).toHaveText(direct.slice(0, 5).map((d) => new RegExp(`^${d}\\b`)));
+      await expect(rdeps.getByRole('link', { name: 'All dependents →', exact: true })).toHaveAttribute('href', new RegExp(`/crates/${name}/dependents\\.html$`));
+    } else await expect(rdeps).toContainText(`No crate in the index depends directly on ${name}.`);
+    // the tab "Dependents" carries no count (the Used by fact does); Versions and Dependencies keep theirs (C16)
+    await expect(page.locator('[data-tab-link="dependents"] [data-tab-count]')).toHaveCount(0);
+    await expect(page.locator('[data-tab-link="dependencies"] [data-tab-count]')).toHaveText(String(depNames.length));
+  }
   w.assertClean();
 });
 

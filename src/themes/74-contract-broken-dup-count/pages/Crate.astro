@@ -1,0 +1,27 @@
+---
+// Negative fixture (lot T2): the socle's README page (components/pages/CrateReadmePage.astro), with the summary heading of before lot T2,
+// "Used by (N)", put back above the summary. The direct count is then printed twice (this heading and the Used by fact): the contract test
+// "T2 one direct-dependents count…" fails here.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
+import RelationsSummary from '../../../components/crate/RelationsSummary.astro';
+import LicenseSummary from '../../../components/crate/LicenseSummary.astro';
+import Toolchain from '../../../components/crate/Toolchain.astro';
+import SystemPackages from '../../../components/crate/SystemPackages.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const readme = data.readme!;
+---
+<CrateLayout data={data}>
+  {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} hasReleases={c.versions.length > 0} r={r} />}
+  {data.variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
+  <h2 class="mb-1 text-sm font-semibold">Used by <span class="font-normal text-muted-foreground">({data.usedBy.direct.length})</span></h2>
+  <RelationsSummary crate={c} r={r} direct={data.usedBy.direct} />
+  <LicenseSummary summary={data.licenseSummary} />
+  <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
+    readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
+</CrateLayout>

@@ -38,8 +38,11 @@ for (const id of sections) {
   if (grid && last?.grid) last.ids.push(id);
   else runs.push({ grid, ids: [id] });
 }
-// Static class names (Tailwind reads them from this file).
-const gridClass = columns === 1 ? 'grid gap-8' : columns === 3 ? 'grid gap-8 md:grid-cols-3' : 'grid gap-8 md:grid-cols-2';
+// Static class names (Tailwind reads them from this file). The one-column track is minmax(0,1fr), not the implicit `auto` track: an auto
+// track grows to the min-content width of its widest block (lot T2: in demo mode "a0b_espidf_timer_clock_timer → current site" pushed
+// "New crates" 22 px past a 320 px screen); with minmax(0,1fr) the blocks keep the screen's width and crate names break after `_` (the
+// <wbr> of each list). md:grid-cols-2/3 are already minmax(0,1fr) tracks: nothing changes from 768 px up.
+const gridClass = columns === 1 ? 'grid grid-cols-[minmax(0,1fr)] gap-8' : columns === 3 ? 'grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-3' : 'grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-2';
 const shared = { home, recent: newCrates ?? home.recent, isNew: newCrates !== undefined, latestUpdates, updates, releases, stats, base };
 ---
 {runs.map((run) => (run.grid ? (

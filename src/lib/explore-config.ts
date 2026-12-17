@@ -89,7 +89,7 @@ export const EXPLORE_TOPICS: readonly ExploreTopicConfig[] = [
       { label: 'Bare-metal, no OS', tags: ['nostd'] },
       { label: 'Runtimes', tags: ['runtime'] },
       { label: 'Board support packages', tags: ['bsp'] },
-      { label: 'Proved with SPARK', tags: ['spark'] },
+      { label: 'Also tagged #spark', tags: ['spark'] }, // not "Proved with SPARK" (mockup): a tag is a declaration, never a proof (tools/lint-claims.mjs)
       { label: 'Examples and demos', is: ['executable'] },
       { label: 'Drivers: I²C', tags: ['i2c'] },
     ],

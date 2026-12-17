@@ -91,7 +91,7 @@ const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded
               <a class="link font-mono" href={c.href}>{wbr(c.name).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}{c.offDemo && <DemoMark />}</a>
               {c.version && <span class="font-mono text-xs text-muted-foreground">{c.version}</span>}
             </h3>
-            {c.description && <p class="text-sm">{c.description}</p>}
+            {c.description && <p class="text-sm" data-user-content>{c.description}</p>}
             {(c.tags.length > 0 || c.logins.length > 0) && (
               <ul class="flex flex-wrap gap-1" aria-label={`Tags and maintainer of ${c.name}`}>
                 {c.tags.slice(0, 3).map((t) => <li><Tag>#{t}</Tag></li>)}

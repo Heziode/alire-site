@@ -134,7 +134,7 @@ test('B7-2 c: a card shows the date of the latest release, so the sort "Recently
   // sorted by date: the first eight rows show dates, newest first
   await hydrated(page);
   await page.getByRole('combobox', { name: 'Sort' }).selectOption('updated');
-  await expect(page).toHaveURL(/sort=updated/);
+  await expect(page).toHaveURL(/q=sort%3Anew/); // lot F1: the sort is a term of the query
   const days = await page.locator('[data-testid="results"] > li').evaluateAll((lis) => lis.slice(0, 8).map((li) => li.querySelector('time')?.textContent ?? ''));
   expect(days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), days.join(',')).toBe(true);
   expect([...days].sort().reverse()).toEqual(days);

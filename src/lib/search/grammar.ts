@@ -292,7 +292,7 @@ export function allDocs(ms: MiniSearch<CrateDoc>): CrateDoc[] {
 }
 
 /** The order search() really applies: a query `sort:` wins over the argument; 'relevance' only exists for a text query, else A-Z. */
-export function effectiveSort(q: string, sort: SortKey): SortKey {
+export function effectiveSort(q: string, sort: SortKey = 'relevance'): SortKey {
   const p = parseQueryFull(q);
   const s = p.sort ?? sort;
   return s === 'relevance' && p.text === '' ? 'name-asc' : s;

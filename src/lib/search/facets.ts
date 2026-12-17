@@ -19,10 +19,11 @@ export const facetLabel = (group: ListFacetGroup, value: string): string => `${g
 /** The Filters of the list page for the empty query, computed at build (lot F1-7): per group, the first values and the number of values. */
 export type FirstFacets = Record<ListFacetGroup, { values: Facet[]; total: number }>;
 export const LIST_FACET_GROUPS: readonly ListFacetGroup[] = ['tags', 'logins', 'is', 'target', 'os', 'state'];
-/** Values of a group in the first HTML. Enough to fill the bounded box of a group (max-h-60, about 24 chips in the 16 rem column), so
- * the box has its final height before the index arrives and brings the others (up to FACET_RENDER_MAX of the island); fewer would let
- * the box grow at hydration (a layout shift), more would weigh on the raw HTML of /crates.html (tests/e2e/crates-list.spec.ts). */
-export const FACET_FIRST_PAINT = 40;
+/** Values of a group in the first HTML: about the bounded box of a group (max-h-60 = 15 rem, eight rows of two or three chips in the
+ * 16 rem column). While they stand in, a group with more values has a box of that fixed height (CrateSearch.svelte), so nothing moves when
+ * the index brings the others (up to FACET_RENDER_MAX); more values would weigh on the raw HTML of /crates.html (the 500 000-byte guard of
+ * tests/e2e/crates-list.spec.ts). */
+export const FACET_FIRST_PAINT = 16;
 
 /** Compact text form of FirstFacets for the island's props (`group total value:count …|…`): about 15 bytes a value instead of 60 in JSON. */
 export function encodeFacets(f: FirstFacets): string {

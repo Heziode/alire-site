@@ -108,6 +108,11 @@ test('F1-3 sort:dependents orders by direct dependents (oracle from the records)
   assert.ok(SORT_KEYS.includes('dependents'));
   assert.equal(SORT_QUALIFIER.dependents, 'dependents');
   assert.equal(effectiveSort('sort:dependents'), 'dependents');
+  // the list page asks without a fallback: the query's own sort, else A-Z without text, relevance with text
+  assert.equal(effectiveSort(''), 'name-asc');
+  assert.equal(effectiveSort('#spark'), 'name-asc');
+  assert.equal(effectiveSort('hal'), 'relevance');
+  assert.equal(effectiveSort('hal sort:new'), 'updated');
   const all = names('sort:dependents');
   assert.deepEqual(all, byUsedThenName(crates.map((c) => c.name)));
   const emb = names('#embedded sort:dependents');

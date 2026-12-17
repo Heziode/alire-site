@@ -9,11 +9,11 @@ import { INSTALL_SHA256 } from '../fixtures/external/routes.mts';
 
 const names = async (page: Page) => (await page.locator('[data-testid="results"] > li a.crate-name').allTextContents()).map((t) => t.trim());
 test.describe('/search.html redirects to /crates.html and keeps the query', () => {
-  test('script path: query and sort survive', async ({ page }) => {
+  test('script path: query and sort survive (lot F1: the legacy ?sort= becomes a sort: term of the query)', async ({ page }) => {
     await page.goto(SUB + 'search.html?q=%23spark%20%23embedded&sort=name-desc');
-    await page.waitForURL(SUB + 'crates.html?q=%23spark%20%23embedded&sort=name-desc');
+    await page.waitForURL(SUB + 'crates.html?q=%23spark+%23embedded+sort%3Aname-desc');
     await hydrated(page);
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('#spark #embedded');
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('#spark #embedded sort:name-desc');
     await expect(page.getByLabel('Sort')).toHaveValue('name-desc');
   });
   test('without a query it lands on the whole list', async ({ page }) => {
@@ -47,7 +47,7 @@ test('no query: every crate in one list; sort reverses it; no dropdown, no pagin
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await box.fill('');
   await page.getByLabel('Sort').selectOption('name-desc');
-  await expect(page).toHaveURL(SUB + 'crates.html?sort=name-desc');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=sort%3Aname-desc'); // lot F1: the sort is a term of the query
   expect(await names(page)).toEqual([...all].reverse());
   w.assertClean();
 });
@@ -261,7 +261,7 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
   test('no focus, no query: the row at the top of the viewport stays there', async ({ page }) => {
     const release = await holdIndex(page);
     await page.goto(SUB + 'crates.html');
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible(); // island mounted, index still held
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toBeVisible(); // island mounted, index still held
     const li = row(page, 300);
     // A jump into the list renders the content-visibility rows around the target, whose real heights replace the estimate: jump, let them
     // render, jump again, and check the page is at rest BEFORE the index is let in (otherwise that settling would be blamed on the island).
@@ -289,7 +289,7 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
     test.skip(manifest.search.cardMeta.length > 0, 'theme: search.cardMeta adds a table column that narrows the description; the rows above re-wrap when the facets column appears; the row-stays test is the contract');
     const release = await holdIndex(page);
     await page.goto(SUB + 'crates.html');
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toBeVisible();
     const li = row(page, 300);
     await li.evaluate((e) => { e.setAttribute('data-probe', 'row'); e.scrollIntoView({ block: 'start' }); });
     await page.waitForTimeout(500);
@@ -307,7 +307,7 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
   test('a focused row that survives the query keeps focus (the same node) and stays in view, even when the sort moves it', async ({ page }) => {
     const release = await holdIndex(page);
     await page.goto(SUB + 'crates.html?q=hal');
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toBeVisible();
     const link = page.locator('#crates-static a[href="./crates/hal.html"]');
     await link.evaluate((e) => e.setAttribute('data-probe', 'hal'));
     await link.focus();
@@ -320,7 +320,7 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
   test('a focused row filtered out with ZERO results: focus goes to the empty state, which is in view', async ({ page }) => {
     const release = await holdIndex(page);
     await page.goto(SUB + 'crates.html?q=zzzz_no_such_crate_zzzz');
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toBeVisible();
     const link = row(page, 300).locator('a.crate-name');
     await link.focus();
     release();
@@ -332,7 +332,7 @@ test.describe('R2: the index load keeps the reader\'s place (rows adopted in pla
   test('a focused row filtered out while others match: focus goes to the results region', async ({ page }) => {
     const release = await holdIndex(page);
     await page.goto(SUB + 'crates.html?q=hal');
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toBeVisible();
     await page.locator('#crates-static a[href="./crates/a0b_armv7m.html"]').focus();
     release();
     await twice(page, (p) => expect(p.focus).toBe('results-region'));

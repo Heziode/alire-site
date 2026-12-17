@@ -22,6 +22,10 @@ import type { Part } from '../../scripts/lib/diff-view.mts';
 import { VERSION_GROUP_AT, majorOf } from './versions';
 import { splitReleases } from './home-updates';
 import { releaseDate } from './dates';
+import { deriveSearchDoc } from './search/derive';
+import { computeFacets, encodeFacets, loginFacets, FACET_FIRST_PAINT, LIST_FACET_GROUPS, type FirstFacets } from './search/facets';
+import { loginVocabulary } from './search/suggest';
+import { querySyntax, type SyntaxEntry } from './search/syntax';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
 import type { Freshness } from './home-freshness';
 import crates from '../generated/crates.json';
@@ -217,6 +221,12 @@ export interface CratesIndexData {
   /** Direct dependents per crate, only when cardMeta asks for them (else empty). */
   dependents: Record<string, number>;
   demo: DemoLinks | undefined;
+  /** Lot F1-6: the help "Query syntax", one entry per term of the grammar with a clickable example (src/lib/search/syntax.ts). */
+  syntax: SyntaxEntry[];
+  /** Lot F1-7: the Filters for the empty query, computed at build (per group its first values, most used first, and its number of
+   * values), so the filters column is in the first HTML. `facetsProp` is the same, encoded for the search island's `initialFacets`. */
+  facets: FirstFacets;
+  facetsProp: string;
 }
 
 export interface ReleaseData {
@@ -500,7 +510,14 @@ export function cratesIndexData(cardMeta: string[]): CratesIndexData {
   });
   // B2-6 (search.cardMeta): the direct dependents, only when the theme shows them (empty in 00-base: no attribute, no data).
   const dependents: Record<string, number> = cardMeta.includes('dependents') ? Object.fromEntries(list.map((c) => [c.name, c.usedBy])) : {};
-  return { base: './', crates: list, cardMeta, dependents, demo: demoLinks() };
+  // F1-7: the island's facets for the empty query, from the same functions as the island (deriveSearchDoc, computeFacets, loginFacets)
+  const docs = (crates as any[]).map((c) => deriveSearchDoc(c));
+  const logins = loginVocabulary(docs);
+  const counted = { ...computeFacets(docs), logins: loginFacets(docs, logins.map((l) => l.value)) };
+  const facets = Object.fromEntries(LIST_FACET_GROUPS.map((g) => [g, { values: counted[g].slice(0, FACET_FIRST_PAINT), total: counted[g].length }])) as FirstFacets;
+  const top = [...list].sort((a, b) => b.usedBy - a.usedBy || (a.name < b.name ? -1 : 1))[0];
+  const syntax = querySyntax({ tag: counted.tags[0]?.value ?? 'spark', login: logins[0]?.value ?? 'alire', crate: top?.name ?? 'hal' });
+  return { base: './', crates: list, cardMeta, dependents, demo: demoLinks(), syntax, facets, facetsProp: encodeFacets(facets) };
 }
 
 // ---- release ----

@@ -11,6 +11,9 @@ import InstallCard from '../../../components/crate/InstallCard.astro';
 import FactsCard from '../../../components/crate/FactsCard.astro';
 import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
 import Parts from '../../../components/crate/Parts.astro';
+import License from '../../../components/crate/License.astro';
+import Time from '../../../components/Time.astro';
+import { releaseDate } from '../../../lib/dates';
 import { Tabs } from '../../../lib/components/ui/tabs/index.ts';
 import type { CrateData } from '../../../lib/theme-data';
 
@@ -18,6 +21,7 @@ interface Props { data: CrateData }
 const { data } = Astro.props;
 const c = data.crate;
 const readme = data.readme!;
+const latestDate = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
 const tabs = data.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, current: t.current, count: t.count }));
 ---
 <article class="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 break-words lg:grid-cols-[18rem_minmax(0,1fr)]" data-variant={data.variant} data-tab={data.tab} data-theme-page="Crate">
@@ -29,6 +33,13 @@ const tabs = data.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, cur
       <Breadcrumb items={data.crumbs} />
       <h1 class="mt-1 text-4xl font-semibold [overflow-wrap:anywhere]" data-req="C2">{c.name}</h1>
       <p class="mt-1 text-sm">{data.typeLabel}</p>
+      {/* Lot T2 (each fact once on the page): the latest version (C8 link), its date and the licence (C7 links) are here only; the facts
+          grid no longer has them, and the counts are the tabs'. */}
+      <p class="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+        {data.versionHref && <a class="font-mono font-semibold link" href={data.versionHref}>{c.version}</a>}
+        {latestDate && latestDate.kind !== 'unknown' && <span>{latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</span>}
+        {data.licenses.length > 0 && <span class="font-mono"><License entries={data.licenses} /></span>}
+      </p>
       {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
     </header>
     <div class="mt-4"><FactsCard crate={c} r={data.base} tagPages={data.tagPages} layout="top" /></div>

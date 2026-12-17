@@ -710,7 +710,7 @@ native `<details>`, not Bits UI.
 | `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
-| `StatTile` (F4) | `stat-tile` | `value`, `label`, `sub`, `href` (the whole tile a link: border `--link-hover` on hover, no fill, an arrow after the label) | `<StatTile value="58" label="crates" href="../crates.html?q=%23spark" />` |
+| `StatTile` (F4) | `stat-tile` | `value`, `label`, `sub`, `href` (the whole tile a link: a cell of lot SB, `state-cell`, the wash over the whole tile; an arrow after the label) | `<StatTile value="58" label="crates" href="../crates.html?q=%23spark" />` |
 | `CrateList` (F4) | `crate-list` | `items` [{ `name`, `href`, `description`, `value` or `date` {`iso`, `text`}, `offDemo` }], `ordered`, `valueSuffix` (read after a value: "direct dependents"); inside a ruled `Panel`; the name breaks only after `_`, the description on one line (author content: `data-user-content`) | `<Panel title="Most used" ruled><CrateList ordered valueSuffix="direct dependents" items={…} /></Panel>` |
 | `DistributionBar` (F4) | `distribution-bar` | `value`, `max`, `text`: an SVG bar (aria-hidden, no style attribute) AND the value as text, never the bar alone | `<DistributionBar value={26} max={26} text="26 crates" />` |
 | `CodeBrowser` (F2) | `code-browser` | `crate`, `version` (latest), `code` (`CrateData.code`), `base`, `level` (2); static markup, the Code route's script fills it (section "Onglet Code (lot F2)") | `<CodeBrowser crate={c.name} version={c.version} code={data.code} base={data.base} />` |
@@ -726,7 +726,7 @@ of the page types.
 ### Visual checks (`tests/e2e/theme-visual.spec.ts`, part of the contract)
 
 They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on the home page, `crates/tzif.html`,
-`crates/tzif/versions.html`, `crates.html`, the release page of tzif's latest version and (lot SB r2) the Code page `crates/hal/code.html#path=src/hal.ads`, its forge simulated as in `code-browser.spec.ts`; each failure names the page, the element and the measure.
+`crates/tzif/versions.html`, `crates.html`, the release page of tzif's latest version and (lot SB r2) the Code page `crates/hal/code.html#path=src/hal.ads`, its forge simulated as in `code-browser.spec.ts`; each failure names the page, the element and the measure. Since lot F4 also `explore/spark.html`.
 
 | Check | What fails |
 | --- | --- |
@@ -762,6 +762,8 @@ Owner rule (pilot 05, P05e, 2026-12-16), carried by the socle and the kit for ev
 | text links | `link`, `Disclosure` summary, links of README text (`.prose-md`), the socle's `hover:underline` links | underline in `--link-hover`, thickened to `--state-link-underline-hover` | `link`, `hover:decoration-(length:--state-link-underline-hover)` |
 
 Components that arrived with F1, F2 and F5 (lot SB r2): the "Show email" buttons of `ReleaseDiff`, the sort select of the list and the "Try again" button of the CodeBrowser are boxed controls (`state-control`, wash + hover shadow); the filter chips (`.facet-chip`) are tags (`state-tag`); the rows of the CodeBrowser tree are cells (wash over the whole row, ring inside, current row bar `--active-indicator-width`); its path, forge and archive links, the release page links and "Browse code" are text links (`--state-link-underline-hover`). The options of the suggestion listboxes (crates, `#tag`, `@login`) are cells whose hover IS the active option (APG combobox: the pointer moves `aria-activedescendant`), filled with `--active-bg` over the whole option and its bar.
+
+Components of lot F4 (merged after SB): the link `StatTile`, the ready-made search tiles and the topic tiles of `/explore.html` are cells (`state-cell`, the wash over the whole tile; the F4 kit rules sit in `@layer components` so the utility wins); the rows of `CrateList` and of "By target" are ruled `Panel` rows (the Panel's row wash); the topic switch and the co-tag chips are `Tag` links (`pill-link`); crate names and "All, …" are text links; the menu entry "Explore" is a `NavItem`. Check (h) runs on `explore/spark.html`.
 
 **Focus.** Every focusable element shows the same ring: an outline of `--focus-ring-width` (3 px) in `--focus-ring-color`, never a
 box-shadow (it never fights the hover shadow, and forced colours keep it). Around a free element (links) at `--focus-ring-offset`; on the

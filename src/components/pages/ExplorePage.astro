@@ -23,7 +23,7 @@ const [co1, co2] = d.cotags;
 const topTargets = (d.targets ?? []).slice(0, 3);
 // "Start here": as many columns as cards (4 -> 2 then 4, 3 -> 3, 2 -> 2): never an empty cell at the end of the grid
 const startCols = d.start.length === 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : d.start.length === 3 ? 'md:grid-cols-3' : d.start.length === 2 ? 'sm:grid-cols-2' : '';
-const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded-(--radius) border border-border bg-card p-3 hover:border-(--link-hover)';
+const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded-(--radius) border border-border bg-card p-3 state-cell';
 ---
 <Breadcrumb items={d.crumbs} />
 <nav aria-label="Explore pages" class="mt-3">

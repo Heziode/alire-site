@@ -69,8 +69,9 @@ export function factPlaces(q: FactQuery): FactPlaces {
     const hit = all.filter((e) => pred(e, text.get(e)!));
     return hit.filter((e) => !hit.some((o) => o !== e && e.contains(o))).map((e) => clip(text.get(e)!));
   };
-  // a whole number, not a piece of a version: no digit or dot around it, and not the tail of a pre-release suffix ("16.2.0-pre0", "1.0rc1")
-  const whole = (n: number) => `(?<![\\d.])(?<![\\d.][-+]?[A-Za-z]+)${n}(?![\\d.])`;
+  // a whole number, not a piece of a version or an identifier: no digit, dot or hyphen around it ("BSD-3-Clause"), and not the tail of a
+  // pre-release suffix ("16.2.0-pre0", "1.0rc1")
+  const whole = (n: number) => `(?<![\\d.-])(?<![\\d.][-+]?[A-Za-z]+)${n}(?![\\d.-])`;
   const near = (words: string, n: number) => new RegExp(`(${words})[^\\d]{0,24}${whole(n)}|${whole(n)}[^\\d]{0,24}(${words})`, 'i');
   const toTab = (e: Element, tab: string) => {
     if (!(e instanceof HTMLAnchorElement) || !e.href) return false;

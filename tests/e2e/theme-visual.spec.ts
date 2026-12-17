@@ -250,9 +250,10 @@ const checkRadius = (page: Page) => page.evaluate(() => {
 /** (e) Hovering the main (first) link or button of a list item, a table row, a row with several links (review r1, B6-R1-2: the crate rows
  *  of the list and the home page) or a tile (`[data-tile]`, a card that is a link `.card-link`): when a fill appears, it covers the whole
  *  item, row or tile.
- *  Lot SB: an item whose ONLY link or button is a boxed control or a tag (a chip in its <li>, a "Show email" button next to a name) is
- *  not a row: the owner rule gives that control its own fill (the wash on the control's box), and check (h) verifies that the fill covers
- *  the whole control. Such an item is left to (h); every other item is checked here as before. */
+ *  Lot SB (review r1 F1): an item whose ONLY link or button is a boxed control or a tag (a chip in its <li>, a "Show email" button next
+ *  to a name) is not a row: the owner rule gives that control its own fill (the wash on the control's box). Such an item is still picked
+ *  here, with the same bounds (40 per category), but its fill must cover the whole box of that CONTROL (not of the item); every other item
+ *  is checked against the item as before. */
 const BOXED = '[data-slot="button"]:not(.underline), [data-slot="copy-button"], [data-slot="search-field-button"], .state-control, a[data-slot="tag"], button[data-slot="tag"], a[data-slot="badge"], .pill-link, .state-tag';
 async function checkHover(page: Page): Promise<string[]> {
   const items = await page.evaluate((BOXED) => {
@@ -263,7 +264,8 @@ async function checkHover(page: Page): Promise<string[]> {
       const act = c.matches(ACT) ? c : c.querySelector(ACT);
       if (!act || !shown(act)) return false;
       const acts = c.matches(ACT) ? [c] : [...c.querySelectorAll(ACT)].filter(shown);
-      return !(acts.length === 1 && act.matches(BOXED));
+      if (acts.length === 1 && act.matches(BOXED) && act !== c) act.setAttribute('data-v-boxed', ''); // the reference box is the control's
+      return true;
     });
     // nav items, then the rows with several links, then the single-link items and the tiles, in document order (40 of each at most)
     const nav = list.filter((c) => c.closest('nav'));
@@ -289,11 +291,12 @@ async function checkHover(page: Page): Promise<string[]> {
       const all = [e, ...e.querySelectorAll('*')];
       const changed = all.filter((x, k) => getComputedStyle(x).backgroundColor !== before[k] && !transparent(getComputedStyle(x).backgroundColor));
       if (changed.length === 0) return null;
-      const L = e.getBoundingClientRect();
+      const boxed = e.querySelector(':scope [data-v-boxed]');
+      const L = (boxed ?? e).getBoundingClientRect();
       const u = changed.map((x) => x.getBoundingClientRect()).reduce((a, c) => ({ left: Math.min(a.left, c.left), top: Math.min(a.top, c.top), right: Math.max(a.right, c.right), bottom: Math.max(a.bottom, c.bottom) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
       const miss = { left: u.left - L.left, top: u.top - L.top, right: L.right - u.right, bottom: L.bottom - u.bottom };
       const bad = Object.entries(miss).filter(([, v]) => v > 1).map(([k, v]) => `${k} ${Math.round(v)} px`);
-      return bad.length ? `${desc(e)}: the hover fill covers ${Math.round(u.right - u.left)}x${Math.round(u.bottom - u.top)} of the item (row, tile)'s ${Math.round(L.width)}x${Math.round(L.height)} (uncovered: ${bad.join(', ')})` : null;
+      return bad.length ? `${desc(e)}: the hover fill covers ${Math.round(u.right - u.left)}x${Math.round(u.bottom - u.top)} of ${boxed ? `its only control ${desc(boxed)}` : 'the item (row, tile)'}'s ${Math.round(L.width)}x${Math.round(L.height)} (uncovered: ${bad.join(', ')})` : null;
     }, before);
     if (r) out.push(r);
   }
@@ -312,7 +315,7 @@ async function checkHover(page: Page): Promise<string[]> {
  *    against what is behind it. A ring drawn on one side, a ring of another width, a ring a container cuts: failures. */
 const FAMILIES: Record<string, string> = {
   control: '[data-slot="button"]:not(.underline), [data-slot="copy-button"], [data-slot="search-field-button"], .state-control',
-  tag: 'a[data-slot="tag"], button[data-slot="tag"], a[data-slot="badge"], .pill-link',
+  tag: 'a[data-slot="tag"], button[data-slot="tag"], a[data-slot="badge"], .pill-link, .state-tag',
   segment: '[data-slot="theme-toggle"] > button:not([aria-pressed="true"]), [data-slot="view-switch-group"] > label:not(:has(:checked))',
   cell: '[data-slot="nav-item"], [data-slot="tab"]:not([aria-current="page"]), [data-crate-tabs] li > a:not([aria-current="page"]), [data-slot="table-row"], [data-slot="panel"][data-ruled] li, .home-panel li, .crate-rows > li, [data-tile], .card-link',
   link: 'a.link, [data-slot="button"].underline, [data-slot="disclosure"] > summary, .prose-md a:not(:has(img))',

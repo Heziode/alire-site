@@ -887,11 +887,12 @@ test.describe('crate sub-pages (CDC §4)', () => {
     await page.goto(SUB + 'crates/gnat_native/dependents.html');
     const region = page.getByRole('region', { name: /^Via provides\b/ });
     await expect(region, 'C42: a region named "Via provides…"').toBeVisible();
-    await expect(region.getByRole('heading', { name: new RegExp(`^Via provides: gnat\\b.*\\b${g.dependents.length}\\b`) }), `C42: the group heading "Via provides: gnat" with its count ${g.dependents.length}`).toBeVisible();
     // includeHidden: a long list may be folded (a closed <details>): its links count too
     const names = (await region.getByRole('link', { includeHidden: true }).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href)))
       .map((h) => /\/crates\/([^/?#]+)\.html$/.exec(h)?.[1]).filter((n): n is string => !!n).map(decodeURIComponent);
+    // the two lists are not mixed (checked first: it is what fixture 77 breaks, and its mixed list also changes the group's count)
     for (const d of direct) expect(names.includes(d), `C42: the direct dependent ${d} is not listed under Via provides`).toBe(false);
+    await expect(region.getByRole('heading', { name: new RegExp(`^Via provides: gnat\\b.*\\b${g.dependents.length}\\b`) }), `C42: the group heading "Via provides: gnat" with its count ${g.dependents.length}`).toBeVisible();
     const unmet = new Set(g.unmet.map((u) => u.name));
     expect(names.filter((n) => !unmet.has(n)), 'C42: the crates via gnat, exactly, in name order').toEqual(g.dependents);
     for (const u of g.unmet) {

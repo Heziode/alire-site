@@ -1189,8 +1189,9 @@ tzif, hal, gnat_native and the home list).
   version: header (C2/C8 link) and fact "Latest release" (C6), plus "License tree of <version> →"; license: header and fact; date of the
   latest release: fact "Latest release … (date)" and fact "Last updated (date)" when the two dates coincide (`last_modified` = the latest
   release's date on these three crates). These are mandated by the CAHIER in both places: open question, not changed here.
-- **Crate names break only after `_`**: the summary's links and the home's Collections block get a `<wbr>` after each `_` (they had
-  `overflow-wrap: anywhere` and no break at all).
+- **Crate names break only after `_`**: the summary's links (they had `overflow-wrap: anywhere`, a break anywhere) and the home's
+  Collections block (no break at all) get a `<wbr>` after each `_`; in the summary the pieces sit in one `<span>` so that the link's
+  accessible name stays the crate name (the link is `inline-flex`).
 - **Home at 320 px.** The contract already checks every page of the contract at 320 and 390 px ("no horizontal overflow"), the home
   included. 00-base overflowed by 22 px in DEMO builds only: "embedded_components → current site" (Collections) had no break opportunity
   (no `<wbr>`, the demo mark is `nowrap`), about 326 px wide, and the home's list grid had one implicit `auto` track, which grew to that

@@ -1,0 +1,18 @@
+---
+// Fixture 78-visual-broken-boxed-item (lot SB, review r1 F1): four correct buttons (they fill the sample of check (h): the header search
+// button and three of them), then a list item whose ONLY control is a boxed button whose hover fill covers its label only. Check (e) must
+// fail on that item, measured against the button's box; (a) to (d), (f), (g) and (h) pass.
+import HomePage from '../../../components/pages/HomePage.astro';
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+const decoys = ['One', 'Two', 'Three', 'Four'];
+---
+<div class="mb-6 flex flex-wrap items-center gap-4">
+  {decoys.map((d) => <button type="button" data-slot="button" class="focus-ring state-control border-border bg-card rounded-md border px-4 py-2 text-sm">Correct {d}</button>)}
+</div>
+<ul class="mb-6">
+  <li><button type="button" data-slot="button" class="focus-ring border-border bg-card rounded-md border px-4 py-2 text-sm"><span class="hover:bg-hover">Partial fill in a list item</span></button></li>
+</ul>
+<HomePage data={data} />

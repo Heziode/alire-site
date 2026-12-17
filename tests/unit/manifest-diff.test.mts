@@ -12,7 +12,7 @@ test('canonicalJson ignores key order, keeps array order', () => {
 
 test('identical manifests (version aside) -> empty diff', () => {
   const d = diffManifests(base, { ...base, version: '1.0.1' });
-  assert.deepEqual(d, { added: [], removed: [], changed: [], dependencies: { added: [], removed: [], changed: [] } });
+  assert.deepEqual(d, { added: [], removed: [], changed: [], values: { from: {}, to: {} }, dependencies: { added: [], removed: [], changed: [] } });
   assert.equal(isEmptyDiff(d), true);
 });
 
@@ -24,6 +24,8 @@ test('added / removed / changed keys, exact output, code-point order', () => {
     added: ['long-description', 'website'],
     removed: ['licenses', 'project-files'],
     changed: [{ key: 'description', from: 'A', to: 'B' }, { key: 'tags', from: ['a', 'b'], to: ['a', 'b', 'c'] }],
+    // F5: the values of the keys that appear / disappear, so the page can show them
+    values: { from: { licenses: 'MIT', 'project-files': ['x.gpr'] }, to: { 'long-description': 'L', website: 'https://x.example' } },
     dependencies: { added: [], removed: [], changed: [] },
   });
   assert.equal(isEmptyDiff(d), false);

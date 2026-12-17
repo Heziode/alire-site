@@ -6,7 +6,7 @@ import ExternalLink from '../ExternalLink.astro';
 interface Props { name: string; removedOn: string; reason: string | null; incidentUrl: string | null; incidentsUrl: string; removedVersions: string[]; rel: string }
 const { name, removedOn, reason, incidentUrl, incidentsUrl, removedVersions, rel } = Astro.props;
 const day = removedOn.slice(0, 10);
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const link = 'underline hover:underline hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)';
 ---
 <article class="max-w-3xl" data-variant="tombstone">
   <Breadcrumb items={[{ label: "Crates", href: `${rel}crates.html` }, { label: name }]} />

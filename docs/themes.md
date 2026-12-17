@@ -330,6 +330,7 @@ Any other file name in `pages/` stops the build (a typo would otherwise be ignor
 | `Home` | `/` | `HomePage.astro` | `HomeData` |
 | `Crate` | `/crates/<name>.html` (README tab) | `CrateReadmePage.astro` | `CrateData`, tab `readme` |
 | `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds` | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
+| `CrateCode` (F2) | `/crates/<name>/code.html`, only for a readable source (section "Onglet Code (lot F2)") | the route with `CrateLayout` and the kit's `CodeBrowser` | `CrateData`, tab `code` |
 | `Release` | `/crates/<name>/<version>.html` | `ReleasePage.astro` | `ReleaseData` |
 | `CratesIndex` | `/crates.html` (list and search) | `CratesIndexPage.astro` | `CratesIndexData` |
 | `Tags`, `Tag` | `/tags.html`, `/tags/<tag>.html` | `TagsPage.astro`, `TagPage.astro` | `TagsData`, `TagData` |
@@ -350,18 +351,38 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `spark_embedded`, `as_of`, `index_commit`, facets), `freshness` (`builtAt`, `indexSyncedAt`, `ciSnapshotAt`, `ciSource`), `releases`,
   `stats`, `newCrates` and `updates` (CDC A8 and A15, `splitReleases`), `latestUpdates` (`optional.latestUpdates`), `layout` (the manifest's
   `layout.home`), `demo` (undefined outside demo mode: `names`, `site`), `search` (`indexUrl`, `action`).
-- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds`), `crate` (the crate record of `crates.json`:
+- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds` · `code`), `crate` (the crate record of `crates.json`:
   `name`, `description`, `version`, `versions`, `dependencies`, `licenses`, `executables`, `system_packages`, `toolchain`, …), `variant`
   (`source` · `system` · `toolchain`), `typeLabel` (library, executable, system package, toolchain), `latest` (the latest release record),
   `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`),
   `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed), `inline` (`versions`, `dependencies`,
   `dependents`: the lists shown on the README page), `layout` (`facts`, `install`), `tagPages` (tags that have a page), `title`,
   `description`, `crumbs`, `readme` (README tab only: `view` (`readme` · `long` · `none`), `entry`, `longHtml`, `rawHref`, `readmeHref`,
-  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `demo`.
+  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `code` (F2, every tab; null when the latest release is
+  not readable, then there is no tab `code` and no Code page: `source` (`CodeSource`: `forge` (`github` · `gitlab` · `codeberg`), `owner`,
+  `repo`, `projectPath`, `ref` (the commit, or the snapshot's tag), `subdir` ('' = the root), `sourceKind` (`git` · `archive-snapshot`),
+  `webUrl`, `archiveUrl` and `archiveName` (snapshot only), `downloadUrl`), `href` (the Code page), `origins` (Code tab only: every release with
+  an origin, newest first, compact `[version, kind, url, commit, subdir, archive_name]`, for `?version=`)), `demo`.
 - `ReleaseData`: `base`, `release` (the release record of `releases.json`: `crate`, `version`, `latest`, `prev`, `next`, `available`,
   `prerelease`, `description`, `website`, `origin`, `dependencies`, `licenses_list`, `maintainers`, `authors`, `tags`, `diff`, …), `tagPages`,
-  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `title`,
-  `description`, `demo`.
+  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `codeHref` (F2: "Browse code", the Code page, `?version=<v>`
+  for a release other than the latest; null when this release is not readable or the crate has no Code page), `date` (`iso`, `text`, `kind`),
+  `isLatest`, `changes` (F5, below), `title`, `description`, `demo`.
+- `ReleaseData.changes` (F5, `ReleaseChanges`; rendered by the kit `ReleaseDiff`): `crate`, `version`, `state` (`first` no earlier release ·
+  `none` nothing but the version differs · `source` only the pinned source moved · `changes` anything else), `prev` (the previous release
+  in version order, pre-releases and withdrawn releases included: `version`, `href` (its page), `prerelease`, `withdrawn`; null for the
+  first), `depHrefs` (page of each dependency named in the diff that is a crate of the build) and `diff` (`scripts/lib/diff-view.mts`
+  `DiffView`, null for the first; every text is a list of parts, an address a click-to-reveal part): `against` (= `prev`'s version and
+  states), `license` (`from` → `to`, a side null when the manifest has none; null when unchanged), `origin` (`from` → `to` one-line
+  summaries "git <repository> at <12 hex>" or "archive <url>", and `compare` {`href`, `forge`}: the forge's comparison page, ONLY when
+  both sides are commits of the same https repository on GitHub, GitLab or Codeberg; sr.ht has no comparison page; `changed` (the summary
+  differs) and `details` (review r1: every other field of the origin table that changed, e.g. `hashes`, `archive-name`, `binary`: `label`,
+  `attr`, `from` / `to`, a side null when the field is absent); null when unchanged, or for a per-platform origin, then in `changed`), `dependencies` (`added` / `removed` {`name`, `constraint`, `when`}
+  and `changed` {`name`, `when`, `from`, `to`}; `when` is the case() condition, "os = linux and …", null when always), `lists` (a key
+  whose value is a string or a list of strings: `added` / `removed` items, `reordered` when only the order changed), `changed` (other
+  values: `from` / `to`, a string as written, anything else as canonical JSON; `people` for maintainers / authors), `added` / `removed`
+  (keys present in one release only, with their `value`). Every manifest key lands in one of these groups (the frozen index has 27
+  top-level keys; `version` is never reported, `name` never differs within a crate).
 - `CratesIndexData`: `base` (`./`), `crates` (sorted by name), `cardMeta` (`search.cardMeta`), `dependents` (direct dependents per crate,
   only with `cardMeta: ['dependents']`), `demo`. Since lot B7 each crate is a `CrateCard`: `name`, `version` (latest), `description`,
   `tags`, `logins` (maintainers), `license` (the manifest's expression as text, or null), `usedBy` (direct dependents of the latest release,
@@ -429,7 +450,10 @@ A theme must keep the behaviour of its own templates (`99-smoke` shows how). Thr
 `ALIRE_THEME=96-contract-broken-search` (review r2, F1: the socle's list page, but a click on a facet and a change of the sort select are
 stopped before the island sees them; every element a presence check looks at is there: the R6 and R7 behaviour tests fail),
 `ALIRE_THEME=98-contract-broken` (its home has no search: the A2 test fails) and `ALIRE_THEME=97-contract-broken-list` (its list has no
-cards/table switch: the R9 test fails). All three are demo builds; none is submitted.
+cards/table switch: the R9 test fails). All three are demo builds; none is submitted. Lot F5 adds a fourth:
+`ALIRE_THEME=91-contract-broken-release` (its `pages/Release.astro` gives the socle's release page a `changes` dropped to "first release":
+the C30 test fails), also a demo build; review r1 F3 adds `ALIRE_THEME=88-contract-broken-release-order` (its changed dependencies show
+the new constraint before the old one: the C30 direction check fails), a demo build too.
 
 Lot F1 adds `ALIRE_THEME=87-contract-broken-shift` (the socle's list page, plus a block inserted above the results after `load`, without
 input: "C35" fails on the place of the first result) and `ALIRE_THEME=86-contract-broken-cls` (the same block, removed 300 ms later: the
@@ -554,6 +578,8 @@ which runs for every theme too.
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
 | C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
 | C4 Copy + "Copied" | crate | a Copy button shows "Copied" (JS) | automatisé |
+| C39 Copy over http (lot SB) | crate tzif | without `navigator.clipboard` the Copy button of "alr with tzif" is shown (still 300 ms after `load`) and shows "Copied"; negative fixture `82-contract-broken-copy` (only this test fails) | automatisé |
+| C38 hover / focus states (lot SB) | home, crate tzif, its versions page, list | check (h) of `theme-visual.spec.ts` (table "Visual checks" above); negative fixture `83-visual-broken-states` | automatisé |
 | C5 executables, toolchain note | crate septum, toolchain | executable names listed; toolchain note | automatisé |
 | C6 key facts | crate | aside "Crate facts" with version and dependents | partiel: l'ordre (facts avant README) est un rendu de mise en page, manuel |
 | C7 SPDX links | crate | each identifier links to choosealicense.com or spdx.org | automatisé |
@@ -572,6 +598,8 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
+| C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
+| C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed", the old constraint read before the new one after the name (review r1 F3) (data: `releases.json` `diff`) | automatisé (fixtures négatives `91-contract-broken-release` : sa page release montre chaque release comme une première ; `88-contract-broken-release-order` : contraintes inversées ; chacune doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
@@ -579,7 +607,7 @@ compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le
 n'a pas changé à cette décision (500 000 octets le 2026-12-16) ; il est de 550 000 octets depuis le 2026-12-17 (lot F4, décision de
 l'orchestrateur, garde-fou interne).
 
-Summary: 57 OBLIGATOIRE rows; 48 automated, 9 partial or manual (lot F1 added C32–C35, lot F4 C40–C41) (listed with the reason above). The socle defects found by this contract
+Summary: 58 OBLIGATOIRE rows; 49 automated, 9 partial or manual (lot F1 added C32–C35, lot F2 C36, lot F4 C40–C41) (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -630,15 +658,19 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--link` / `--link-hover` | link colour / underline of a hovered link | `text-link`, `link` utility | `currentColor` / = `--primary` |
 | `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
 | `--status-ok`, `--status-fail`, `--status-warn`, `--status-untested`, `--status-unknown` | colour of a result (B7-5: kit `Status`, the Builds page, the CI cells of the release pages): pass; fail; missing dependencies, unavailable, alr or CI error; never tested; no recent data. Always with an icon and a word | `[data-tone]` (kit rule) | `#1A7531` `#B42318` `#8A4B00` `#5F6461` `#4E5480` / dark `#6FD58D` `#FF8A80` `#F2B45A` `#A3A59D` `#A9B0E8`. Contrast as text, light on `--background` / `--card` / `--code-bg`: 5.54 5.78 5.11 · 6.30 6.57 5.82 · 6.52 6.80 6.02 · 5.78 6.03 5.34 · 6.93 7.23 6.40; dark on `--background` / `--card`: 10.60 9.69 · 8.43 7.70 · 10.49 9.58 · 7.72 7.05 · 9.22 8.42 (AA everywhere). A theme that changes its surfaces measures them again |
+| `--diff-added`, `--diff-removed`, `--diff-changed` | colour of a change of a release (F5, kit `ReleaseDiff`): the mark "Added", "Removed", "Changed" (always an icon and the word) and the border of the licence box | `[data-change]` (kit rule) | `var(--status-ok)`, `var(--status-fail)`, `var(--status-warn)` (their contrasts, light and dark) |
+| `--diff-mark-width`, `--diff-label-weight`, `--diff-icon-size` | layout of `ReleaseDiff` (review r1): width of the mark column of a change row, weight of the marks and of the group headings, size of the mark icons. Every other spacing of the kit rule is a multiple of `--space-unit` | (kit rule) | `5.5rem`, `600`, `1em` |
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
 | `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |
-| `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered, a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `hover:bg-solid-hover`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), `--code-bg` 50 %, `--primary` 15 %, `0.5` |
+| `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered (lot SB: the kit's hover is now `--state-hover-wash`), a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `[--state-fill:var(--solid-hover)]`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), lot SB: = `--state-hover-wash` (was `--code-bg` 50 %), `--primary` 15 %, `0.5` |
 | `--space-unit` | spacing unit (every `p-*`, `m-*`, `gap-*`) | `--spacing` | `0.25rem` |
 | `--space-panel`, `--space-panel-head-y/-x` | padding of a panel body / of its head | (kit rules) | `1rem`, `0.6rem` / `0.9rem` |
+| `--code-tree-width`, `--code-tree-max-height`, `--code-tree-max-height-wide`, `--code-indent`, `--code-body-min-height`, `--code-panel-min-height` | CodeBrowser (F2): the tree's width beside the file, its height stacked / beside, one folder level, the minimum heights kept while loading | (kit rules) | `--space-unit` × 64, × 80, `80vh`, × 3.5, × 96, × 48 |
 | `--font-size-meta`, `-small`, `-body`, `-lead`, `-h3`, `-h2`, `-h1`, `-display` | type scale | `text-xs` ... `text-4xl` (`text-5xl`, `text-7xl` derived) | `.75`, `.875`, `1`, `1.125`, `1.25`, `1.5`, `1.875`, `2.25rem` |
 | `--font-sans`, `--font-mono`, `--font-heading`, `--heading-weight`, `--heading-tracking`, `--subheading-weight`, `--measure` | fonts and headings (lot B2) | `font-mono`, `heading-weight`... | see `00-base/tokens.css` |
-| `--ring`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring: colour, width, offset of the outline, its corner | `focus-ring`, `focus-within-ring`, base `:focus-visible` | `#9A5E00`, `2px`, `2px`, `min(--radius, 2px)` |
+| `--ring`, `--focus-ring-color`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring (lot SB: ONE ring, an outline): colour (`--focus-ring-color` = `--ring`), width, offset around a free element, its corner | `focus-ring`, `focus-within-ring`, `focus-ring-inset`, base `:focus-visible` | `#9A5E00`, = `--ring`, `3px` (was 2px), `2px`, `min(--radius, 2px)` |
+| `--state-hover-wash`, `--state-hover-wash-strong`, `--state-hover-shadow`, `--state-link-underline-hover`, `--active-indicator-width` | states (lot SB, "États survol / focus" below): hover fill of a control / segment / cell; of a tag (tags rest on `--code-bg`); hover shadow of a button or a tag; underline of a hovered link; the bar of the current tab / pressed segment | `state-control`, `state-tag`, `state-cell`, `link`, `indicator-b` | = `--hover-bg` (00-base dark: `--foreground` 10 % over transparent), `--foreground` 10 % over `--code-bg`, none, `2px`, `2px` |
 | `--shadow-control`, `--shadow-overlay` | shadow of a control / of an overlay | `shadow-xs` / `shadow-md` | Tailwind's values |
 | `--shadow-card`, `--shadow-card-interactive` | shadow of a card / of a card that is a link (lot B3) | `card-frame`, `card-link` | none |
 | `--shadow-pressable`, `--hover-lift` | shadow of a pressable control; its move up-left on hover (it comes back flat on press) | `pressable` | none, `0px` |
@@ -681,6 +713,8 @@ native `<details>`, not Bits UI.
 | `StatTile` (F4) | `stat-tile` | `value`, `label`, `sub`, `href` (the whole tile a link: border `--link-hover` on hover, no fill, an arrow after the label) | `<StatTile value="58" label="crates" href="../crates.html?q=%23spark" />` |
 | `CrateList` (F4) | `crate-list` | `items` [{ `name`, `href`, `description`, `value` or `date` {`iso`, `text`}, `offDemo` }], `ordered`, `valueSuffix` (read after a value: "direct dependents"); inside a ruled `Panel`; the name breaks only after `_`, the description on one line (author content: `data-user-content`) | `<Panel title="Most used" ruled><CrateList ordered valueSuffix="direct dependents" items={…} /></Panel>` |
 | `DistributionBar` (F4) | `distribution-bar` | `value`, `max`, `text`: an SVG bar (aria-hidden, no style attribute) AND the value as text, never the bar alone | `<DistributionBar value={26} max={26} text="26 crates" />` |
+| `CodeBrowser` (F2) | `code-browser` | `crate`, `version` (latest), `code` (`CrateData.code`), `base`, `level` (2); static markup, the Code route's script fills it (section "Onglet Code (lot F2)") | `<CodeBrowser crate={c.name} version={c.version} code={data.code} base={data.base} />` |
+| `ReleaseDiff` (F5) | `release-diff` | `changes` (`ReleaseData.changes`), `id` ("changes", the heading id), `level` (2; group headings one below). A region "Changes since <previous>": the comparison note (previous release linked, "a pre-release", "withdrawn"), then the licence change in one box, the pinned source (with "Compare the two commits on <forge>" when the data has the link), Dependencies, Changed values, Manifest keys, as ruled rows; each change = icon + word (Added, Removed, Changed) in `--diff-*`; long values fold in a native `<details>`; no JS. States: "Nothing to compare with: there is no earlier release of <crate> in the index.", "No manifest changes besides the version.", "No other manifest changes besides the version and the pinned source." | `<ReleaseDiff changes={data.changes} />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -692,7 +726,7 @@ of the page types.
 ### Visual checks (`tests/e2e/theme-visual.spec.ts`, part of the contract)
 
 They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on the home page, `crates/tzif.html`,
-`crates/tzif/versions.html` and `crates.html`; each failure names the page, the element and the measure.
+`crates/tzif/versions.html`, `crates.html`, the release page of tzif's latest version and (lot SB r2) the Code page `crates/hal/code.html#path=src/hal.ads`, its forge simulated as in `code-browser.spec.ts`; each failure names the page, the element and the measure.
 
 | Check | What fails |
 | --- | --- |
@@ -700,15 +734,50 @@ They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on
 | (b) flush panel head | the head of a Panel / `.home-panel` / `[data-panel-check]` more than 1 px away from the top, left or right inner edge of the frame |
 | (c) focus ring | a control (input, select, button) whose focus indicator (an outline or a box-shadow that appears on it or an ancestor) does not cover the control, or its whole group: the SearchField, or the form / `role=search` holding the field and its submit button; or no indicator at all |
 | (d) corners | a corner of a painted control that is not `--radius`; 0 is allowed only inside a joined group of the kit, declared `data-joined` (SearchField, ThemeToggle): the kit makes its frame take `--radius` and CLIP its children (global.css, "Joined group"; a child draws its focus ring inside, `focus-ring-inset`); when a theme removes the clip, the OUTER corners of the first and last child (visual order, painted or not) must be `--radius` when that child is a painted control (review r2, fixture 94; review r3, positive fixture 93: a transparent field then a painted button passes); a tag (`.pill`, `[data-slot=tag]`, `[data-slot=badge]`) whose corner is not `--radius-pill`, or not 0 when `--radius` is 0; with `--radius: 0`, any painted element with a rounded corner |
-| (e) hover fill | hovering the main (first) link or button of a list item, a table row, a row with several links (the crate rows) or a tile (`[data-tile]`, `.card-link`): a fill that does not cover the whole item, row or tile (40 nav items, 40 multi-link rows, 40 others per page) |
+| (e) hover fill | hovering the main (first) link or button of its own (not one of an item nested in it: a folder of a tree holds its files, lot SB r2) of a list item, a table row, a row with several links (the crate rows) or a tile (`[data-tile]`, `.card-link`): a fill that does not cover the whole item, row or tile (40 nav items, 40 multi-link rows, 40 others per page); lot SB (review r1 F1): an item whose only link or button is a boxed control or a tag (a chip, a "Show email" button) is measured against the box of that control, which its fill must cover whole |
 | (f) one header | the header (links and their URLs, navigations, the theme group, outside the search) differs between home, crate, list, release, tags, tag, docs and 404 |
 | (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside `tokens.css` and `fonts/`; exemptions counted |
+| (h) states (lot SB, CDC C38) | for up to 4 elements per family and page (controls: Button, CopyButton, the search button, `state-control`; tags; segments of ThemeToggle / ViewSwitch; cells: nav items, tabs, table / panel / crate rows, tiles; text links): hovering a control, tag, segment or cell gives no fill, or a fill that does not cover its whole box (a nav item whose `--nav-hover-bg` is transparent may thicken its underline instead); hovering a link does not thicken its underline; the hovered controls and tags of a page do not share one shadow; hovered text below AA (4.5:1, 3:1 large); the keyboard focus draws no whole ring (an outline, or a spread box-shadow without offset: a border or an offset shadow on one side is "partial"), a ring whose width is not `--focus-ring-width` or whose colour is not `--focus-ring-color`, a ring that does not surround the element, a ring an ancestor cuts (overflow, paint containment, `content-visibility`), a ring below 3:1 against what is behind it; an element the pointer cannot reach |
 
 Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of
 `src/themes/95-visual-broken/pages/Home.astro` only (an incomplete checked grid, a panel with a padding, a ring on the field box only, a
 12 px corner with `--radius: 0`, a padded `<li>` around a filled link); since review r1 also pill tags kept with `--radius: 0` (d) and a
-row of three links whose first link alone is filled on hover (e); (f) and (g) pass (one exemption counted). Second fixture (review r1):
-`ALIRE_THEME=94-visual-broken-radius` (00-base tokens, an isolated square button): only (d) fails.
+row of three links whose first link alone is filled on hover (e); (f), (g) and (h) pass (one exemption counted). Second fixture (review r1):
+`ALIRE_THEME=94-visual-broken-radius` (00-base tokens, an isolated square button): only (d) fails. Third fixture (lot SB):
+`ALIRE_THEME=83-visual-broken-states ALIRE_DEMO=1` (00-base tokens, four defects above the home page, `pages/Home.astro`: a button whose
+hover fill covers its label only, a link whose focus is a bottom border, a ring cut by an `overflow-hidden` container, a 1 px ring): only (h)
+fails, on those four. Fourth fixture (review r1 F1): `ALIRE_THEME=78-visual-broken-boxed-item ALIRE_DEMO=1` (four correct buttons, then a
+list item whose only button fills its label only, out of the sample of (h)): only (e) fails, on that item.
+
+### États survol / focus (lot SB, CDC C38)
+
+Owner rule (pilot 05, P05e, 2026-12-16), carried by the socle and the kit for every theme: ONE hover rule per family, ONE focus ring.
+
+| Family | Elements (kit / socle) | Hover | Utility / rule |
+| --- | --- | --- | --- |
+| boxed controls | `Button` (every variant but `link`), `CopyButton`, the SearchField button, the socle's bordered buttons (Show email, Copy badge Markdown, Copy as Markdown, the A–Z of `/tags.html`, Clear search) | fill `--state-hover-wash` + shadow `--state-hover-shadow`; an accent or solid button keeps its own fill (`--primary-hover`, `--solid-hover`, named in `--state-fill`) with the same shadow | `state-control` |
+| tags | `Tag` with `href`, `.pill-link` chips, the filter chips and search-term chips (`button[data-slot=tag]`), `Badge` as a link, the secondary Button | fill `--state-hover-wash-strong` (a tag rests on `--code-bg`) + the same shadow | `state-tag`, `pill-link` |
+| segments | `ThemeToggle`, `ViewSwitch` (a joined group clips them: no shadow) | fill `--state-hover-wash`, not on the pressed / checked one | `state-cell`, kit rule |
+| cells | `NavItem` (fill `--nav-hover-bg`; 00-base: transparent, so its underline thickens like a link), `Tabs`, `Table` rows, ruled `Panel` rows and `.home-panel` rows, crate rows of the list, tiles (`.card-link`, `[data-tile]`), the README sections list | fill `--state-hover-wash` over the WHOLE cell | `state-cell`, kit rules |
+| text links | `link`, `Disclosure` summary, links of README text (`.prose-md`), the socle's `hover:underline` links | underline in `--link-hover`, thickened to `--state-link-underline-hover` | `link`, `hover:decoration-(length:--state-link-underline-hover)` |
+
+Components that arrived with F1, F2 and F5 (lot SB r2): the "Show email" buttons of `ReleaseDiff`, the sort select of the list and the "Try again" button of the CodeBrowser are boxed controls (`state-control`, wash + hover shadow); the filter chips (`.facet-chip`) are tags (`state-tag`); the rows of the CodeBrowser tree are cells (wash over the whole row, ring inside, current row bar `--active-indicator-width`); its path, forge and archive links, the release page links and "Browse code" are text links (`--state-link-underline-hover`). The options of the suggestion listboxes (crates, `#tag`, `@login`) are cells whose hover IS the active option (APG combobox: the pointer moves `aria-activedescendant`), filled with `--active-bg` over the whole option and its bar.
+
+**Focus.** Every focusable element shows the same ring: an outline of `--focus-ring-width` (3 px) in `--focus-ring-color`, never a
+box-shadow (it never fights the hover shadow, and forced colours keep it). Around a free element (links) at `--focus-ring-offset`; on the
+border box of a control (`focus-ring`) or of a group (`focus-within-ring`: a field and its button); INSIDE a cell or a segment a container
+clips (`focus-ring-inset`: the segments of a joined group, the tabs, whose row scrolls); a crate row (paint-contained by
+`content-visibility`) rings the whole row when its name has the focus.
+
+**Preferences.** `prefers-reduced-motion: reduce`: no transition on a state, no hover lift. `forced-colors: active`: the browser drops
+fills and box-shadows, so a hovered control or cell gets a thin `Highlight` outline inside, and the current tab / pressed segment is
+underlined; the focus ring stays (an outline).
+
+**Setting the states of a theme** (tokens only, in `tokens.css`, light and dark): `--state-hover-wash` (and `-strong`) for the fills,
+`--state-hover-shadow` for the relief of a hovered button or tag (theme 05: `3px 3px 0 <ink>`), `--state-link-underline-hover` for links,
+`--focus-ring-width` / `--focus-ring-color` / `--focus-ring-offset` for the ring, `--nav-hover-bg` for the header items. Every component
+of the kit follows; check (h) proves it on the theme's pages. Contrasts of 00-base measured by (h) (hovered text ≥ 4.5:1, ring ≥ 3:1, light
+and dark, 1440 and 390 px): all pass.
 
 **Tailwind sources (B6).** `astro.config.mjs` now excludes each OTHER theme from Tailwind's sources by name. Before, `@source not
 "../themes"` also excluded the active theme (a later `@source` does not bring an excluded path back), so a utility used only by a theme's
@@ -754,9 +823,11 @@ stays the theme's.
   values of a group are in the page at once (Tags has over a thousand); the field reaches the others, and a line says so. (c) The card data (`CrateCard`, above); the socle's rows
   show the date of the latest release after its version. (d) Cards / Table is the kit's `ViewSwitch`.
 - **Copy (B7-3).** The kit's `CopyButton` (icon, "Copy", the command in the accessible name): "Copied" and a check icon for 2 s, announced in
-  its live region; hidden without JS or without the Clipboard API; when the clipboard refuses, the command is selected and the region says
-  to press Cmd+C / Ctrl+C. Without JS the command selects whole in one click (`select-all`). The install block and the SHA-256 of
-  `/install.html` use it.
+  its live region; hidden without JS; when the clipboard refuses, the command is selected and the region says to press Cmd+C / Ctrl+C.
+  Without JS the command selects whole in one click (`select-all`). The install block and the SHA-256 of `/install.html` use it.
+  Lot SB-4 (CDC C39): without the Clipboard API (an http origin, e.g. a preview over the LAN) the button is shown all the same and copies
+  with `document.execCommand('copy')` on a temporary field outside the viewport (class `copy-offscreen`, no `style=""`), then "Copied";
+  when that fails, the command is selected and "press Ctrl+C / ⌘C" is announced (`tests/e2e/b7-pages.spec.ts`, "SB-4").
 - **Versions (B7-4).** `components/crate/VersionsList.astro`: newest first, one ruled entry per release (version link, "latest" /
   pre-release / withdrawn as an icon and a word, the date on the right), its dependencies in a closed Disclosure, its source; beyond ten
   releases, grouped by major version under a small heading. Data: `CrateData.versions`.
@@ -794,6 +865,38 @@ stays the theme's.
 - Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
   Release pages: the recent CI cells take the colour of their state.
 - `/install.html` and `docs/publishing.html`: the download box first.
+
+### Expected differences of 00-base after lot SB
+
+At rest nothing changes: the computed styles of every element of the home, `crates/tzif.html`, its versions page, `crates.html` and
+`install.html`, light and dark at 1440 px, are identical before and after (25 properties compared; 0 difference). The states change:
+
+- Focus: the ring is 3 px (was 2 px), an outline everywhere (the controls had a box-shadow ring); tabs ring inside (their row clipped the
+  outer ring); a crate row of the list rings whole when its name has the focus (the row's paint containment cut the name's ring on the left).
+- Hover: tags and chips fill with the strong wash (their border used to turn amber); the bordered buttons of the socle (Show email, Copy
+  badge Markdown, Copy as Markdown, the A–Z of `/tags.html`) fill with the wash (their border used to turn amber); the ruled rows of the
+  home panels, the crate rows of the list and the home figure tiles fill on hover (no fill before); the secondary Button and the
+  filter chips get a fill; README text links thicken their underline; in dark every wash is a 10 % tint of the text (the `--code-bg` fill
+  equalled the card colour, invisible on a card). The current-tab and pressed-segment bars stay 2 px (`--active-indicator-width`).
+- Copy buttons are shown on an http origin (they were hidden).
+- The fixtures that copy the 00-base tokens (93, 94, 95) take its dark wash too, and `99-smoke` sets its own dark wash (`#1B3350`, its
+  panel head colour): its `--code-bg` is its card colour in dark, so check (h) found its hover invisible there.
+
+### Lot F5: changes between releases
+
+- Data: `ReleaseData.changes` (above, "Pages de thème"); built from the release record's `diff` (`scripts/lib/releases.mts` →
+  `scripts/lib/manifest-diff.mts` `diffManifests` → `scripts/lib/diff-view.mts` `toView`), plus `releaseChanges` in `src/lib/theme-data.ts`.
+- Kit: `ReleaseDiff` (`src/lib/components/ui/release-diff`), tokens `--diff-added`, `--diff-removed`, `--diff-changed`. The socle's
+  release page (`ReleasePage.astro`) renders it in place of the former `components/crate/ReleaseDiff.astro` (removed). A theme with its own
+  `pages/Release.astro` renders `<ReleaseDiff changes={data.changes} />` or its own markup that passes C30.
+- Expected differences of 00-base: on every release page but a first one, "Changes since <previous>" now starts with a sentence linking
+  the previous release (and saying when it is a pre-release or withdrawn); the licence change is boxed first; the pinned source is a
+  before / after summary with, on GitHub, GitLab and Codeberg, a link "Compare the two commits on <forge>" (new tab); dependencies show
+  the constraint before → after and their case() condition; list values (tags, executables, project files, provides, logins) show the
+  items added and removed instead of the two JSON arrays; a string value is shown as written (no JSON quotes); a key that appears or
+  disappears shows its value. A first release reads "Nothing to compare with: there is no earlier release of <crate> in the index." under the heading "Changes".
+- Tests: `tests/unit/release-diff.test.mts` (every category, exact values; first release; nothing but the version; only the source;
+  the forge link), `tests/e2e/release.spec.ts` (tzif 3.0.3, sparknacl 3.0.0, tzif 2.0.0 on the full build), contract C30 and fixture 91.
 
 ## Recherche « à la GitHub » (lot F1)
 
@@ -924,3 +1027,50 @@ contract (hooks, axe light and dark, overflow at 320 and 390 px, internal links,
 - New pages `/explore.html`, `/explore/spark.html`, `/explore/embedded.html`.
 - `/crates.html`: unchanged; its internal raw-size guard (`tests/e2e/crates-list.spec.ts`, 00-base only) goes from 500 000 to 550 000 B
   (orchestrator decision of 2026-12-17: lot F1 left 626 B of margin; the page is exempt from the transferred-byte budget).
+
+## Onglet Code (lot F2)
+
+CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Code" (last tab) and the page `/crates/<name>/code.html`
+(page template `CrateCode`). The reader's browser reads the tree and the files from the forge: no server, no pre-generation.
+
+- **Readable (decided at build, `codeSourceOf`, `src/lib/code-browser/source.ts`).** (1) A git origin on `github.com`, `gitlab.com` or
+  `codeberg.org` pinned to a full commit; (2) an archive origin that is a forge SNAPSHOT of a ref: `github.com/<o>/<r>/archive/<ref>.(zip|tar.gz)`,
+  `…/archive/refs/tags/<tag>…`, `…/archive/<ref>/<name>.zip`, `gitlab.com/<p>/-/archive/<ref>/<name>…`, `codeberg.org/<o>/<r>/archive/<ref>…`.
+  The page then says "source archive <name>, read from <project> on <forge> at <ref>" and that the files are not checked against the
+  index's hash of the archive. Anything else (release assets `…/releases/download/…`, sr.ht, SourceForge, Savannah, chiselapp, bzip2,
+  external and platform-specific origins): no tab, no page; the README page keeps its source link. `origin.subdir` is the root of the tree.
+  Frozen index (2026-12-04, 870 crates), latest releases: GitHub git 535, GitLab git 39, GitHub snapshot 65, Codeberg snapshot 1 (`wren`),
+  Codeberg git 0, GitLab snapshot 0: **640 readable**, 230 not. 5 crates have an older readable release but an unreadable latest one: no
+  tab (the Code page follows the latest release).
+- **Data.** `CrateData.code` (every tab; `origins` on the Code tab only) and `ReleaseData.codeHref` (section "Data API").
+- **Client** (`src/lib/code-browser/`): `forges.ts` (adapters GitHub, GitLab, Codeberg behind `listTree` / `readFile`; errors as
+  `ForgeError` kinds `rate-limit` (403 with quota 0, or 429; reset from `Retry-After` / `X-RateLimit-Reset` when the forge exposes it, GitLab
+  does not: "retry in a few minutes"), `not-found`, `offline`, `network`, `http`, `bad-response`), `tree.ts` (the tree under the subdir, the
+  `#path=` hash, the bounded `sessionStorage` cache: 2 000 000 characters, oldest first), `mount.ts` (the DOM, `textContent` only). GitHub:
+  one API request per tree (60 per hour per IP without an account), files from `raw.githubusercontent.com` (outside the API quota; CORS `*`,
+  probed 2026-12-17). GitLab: the tree in pages of 100 (`X-Next-Page`), at most 100 pages, beyond: "partial file list". Codeberg: pages while
+  `truncated`. A file above 1 MiB (known from the tree, or `Content-Length`) is not fetched or not shown; a NUL byte in its first 8 KiB = binary:
+  not shown; both with the raw link. `?version=<v>` reads another release (an unknown one or an unreadable one is said so); `#path=<file>` opens
+  a file (a folder ends with `/`), so a link is shareable and Back returns to the previous file.
+- **Kit** `CodeBrowser` (`$lib/components/ui/code-browser`): the provenance sentence, the no-JS note with the links to the forge and the
+  archive (`[data-no-js]`), then ONE frame (`[data-needs-js]`): a head band (path bar "File path", "View on <forge>", "Download the archive"),
+  the tree ("Files", nested `<details>` and links, the current file `aria-current`) beside the panel from a 44 rem wide frame (container
+  query), stacked below; the panel: for a folder its entry count and its forge link (its entries are in the tree, opened, never listed twice), or the file (line numbers `aria-hidden`, the text in a focusable `<pre>` named
+  "<path>, N lines, scrollable"), a polite status region, errors as `role="alert"` with the fallback links and "Try again". Tokens only
+  (`src/styles/global.css`, "CodeBrowser"; the `--code-*` tokens below); the indent of a level is `--code-depth`, set by the kit's rules on
+  `ul[data-depth]` (0 to 8): no `style` attribute, neither in the HTML nor in the DOM after mounting (checked by `code-browser.spec.ts`).
+- **JS only on the Code page.** The route `src/pages/crates/[name]/code.astro` has the module `<script>` (it mounts every
+  `[data-code-browser]`, so a theme's `CrateCode` template only places the kit component). The README page loads nothing new.
+- **CSP per page.** `scripts/write-headers.mjs`: the Code pages (`CODE_PAGE`) get the site policy with `connect-src 'self'
+  https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org`; every other page keeps `connect-src 'self'`.
+- **Tests.** Unit: `tests/unit/code-source.test.mts` (URL shapes), `tests/unit/code-browser.test.mts` (adapters on recorded answers, errors,
+  pagination, subdir, cache), `tests/unit/meta-csp.test.mts`. E2E: `tests/e2e/code-browser.spec.ts` (socle) and the contract C36; the forges are
+  SIMULATED by `stubForges()` of `tests/e2e/base.ts` (the no-real-network guard answers them locally; an unanswered forge request still fails).
+- **Fixture 89.** `ALIRE_THEME=89-contract-broken-code ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the first C36 test
+  fails (its `CrateCode` page has no code browser).
+
+### Expected differences of 00-base after lot F2
+
+- Crate pages of a readable crate (640 of 870): one more tab "Code" after "Builds"; the new page `crates/<name>/code.html`.
+- Release pages of a readable release: "· Browse code" after the source link of "Source (pinned)".
+- The Code pages' CSP (connect-src above); every other page's policy is unchanged.

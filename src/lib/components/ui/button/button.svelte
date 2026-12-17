@@ -1,6 +1,8 @@
 <!-- Vendored from shadcn-svelte 1.8.2 (style nova), as in the bake-off stack A; $lib import made relative.
      Lot B6-2: every value reads a token (src/styles/tokens.css): corner `rounded-md` (--radius, every size), focus `focus-ring`
-     (--focus-ring-width, --ring), fills bg-hover / bg-active; the destructive variant and the aria-invalid rings are gone (no such token). -->
+     (--focus-ring-width, --focus-ring-color), fills bg-hover / bg-active; the destructive variant and the aria-invalid rings are gone (no such
+     token). Lot SB: hover = `state-control` (the wash + --state-hover-shadow; the accent variant keeps --primary-hover through --state-fill,
+     the secondary one, which rests on the wash, takes the strong wash `state-tag`); the link variant thickens its underline. -->
 <script lang="ts" module>
 	import { type VariantProps, tv } from "tailwind-variants";
 	import { cn, type WithElementRef } from "../../../utils.ts";
@@ -10,11 +12,11 @@
 		base: "focus-ring pressable rounded-md border border-transparent bg-clip-padding text-sm font-medium [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all select-none disabled:pointer-events-none disabled:opacity-(--disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
-				default: "bg-primary text-primary-foreground hover:bg-primary-hover",
-				outline: "border-border bg-control hover:bg-control-hover hover:text-foreground aria-expanded:bg-active aria-expanded:text-foreground",
-				secondary: "bg-secondary text-secondary-foreground hover:bg-hover aria-expanded:bg-active aria-expanded:text-secondary-foreground",
-				ghost: "hover:bg-hover hover:text-foreground aria-expanded:bg-active aria-expanded:text-foreground",
-				link: "text-link underline underline-offset-4 hover:decoration-link-hover hover:decoration-2",
+				default: "bg-primary text-primary-foreground state-control [--state-fill:var(--primary-hover)]",
+				outline: "border-border bg-control state-control hover:text-foreground aria-expanded:bg-active aria-expanded:text-foreground",
+				secondary: "bg-secondary text-secondary-foreground state-tag aria-expanded:bg-active aria-expanded:text-secondary-foreground",
+				ghost: "state-control hover:text-foreground aria-expanded:bg-active aria-expanded:text-foreground",
+				link: "text-link underline underline-offset-4 hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)",
 			},
 			size: {
 				default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

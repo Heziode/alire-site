@@ -14,7 +14,7 @@ const r = data.base;
 const group = data.group;
 const n = group.crates.length;
 const count = `${n} ${n === 1 ? 'crate' : 'crates'}`;
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const link = 'underline hover:underline hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)';
 ---
 <p class="mb-2 text-sm"><a class={link} href={`${r}tags.html`}>All tags</a></p>
 <h1 class="mb-2 text-3xl heading-weight heading-tracking">Crates tagged <span class="font-mono">#{group.slug}</span></h1>

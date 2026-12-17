@@ -17,6 +17,8 @@ import { test, expect, type Page } from './base';
 import type { Locator } from '@playwright/test';
 import { SUB } from './helpers';
 import { THEME } from './theme';
+import { stubGithub } from './code-forge';
+import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
 const releases: any[] = JSON.parse(readFileSync(new URL('../../src/generated/releases.json', import.meta.url), 'utf8'));
@@ -688,6 +690,18 @@ test.describe('crate page, README tab (CDC §4)', () => {
     await expect(page.getByText('Copied').first()).toBeVisible({ timeout: 2000 });
   });
 
+  test('C39 without the Clipboard API (http origin), the Copy button is shown and confirms "Copied" (JS)', async ({ page }) => {
+    // an http origin has no navigator.clipboard: removed before the page's scripts run; the copy goes through document.execCommand
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); });
+    await page.goto(SUB + PAGES.tzif.path, { waitUntil: 'load' });
+    const btn = page.getByRole('button', { name: /^Copy.*alr with tzif/ }).first();
+    await expect(btn, 'the Copy button of "alr with tzif" is shown without the Clipboard API').toBeVisible();
+    await page.waitForTimeout(300); // a theme script that hides it late (on load) must be caught
+    await expect(btn).toBeVisible();
+    await btn.click();
+    await expect(page.getByText('Copied').first()).toBeVisible({ timeout: 2000 });
+  });
+
   test('C5 the executables are listed (septum), and the toolchain note is shown', async ({ page }) => {
     await page.goto(SUB + PAGES.septum.path);
     for (const e of byName('septum').executables ?? []) await expect(page.getByText(e).first()).toBeVisible();
@@ -778,6 +792,27 @@ test.describe('crate page, README tab (CDC §4)', () => {
     }
   });
 
+  test('C30 the release page shows the changes since the previous release: its link, and a changed dependency, before and after, worded "Changed" (F5)', async ({ page }) => {
+    // reference: the latest tzif release, whose manifest changes a dependency constraint (data: releases.json `diff`)
+    const rel = releases.find((r: any) => r.crate === 'tzif' && r.version === latest('tzif').version);
+    const dep = rel?.diff?.dependencies?.changed?.[0];
+    expect(dep, 'C30 reference: the latest tzif release changes a dependency constraint (index data)').toBeTruthy();
+    const plain = (p: unknown[]) => p.map((x) => (typeof x === 'string' ? x : '')).join('');
+    await page.goto(SUB + `crates/tzif/${rel.version}.html`);
+    const region = page.getByRole('region', { name: `Changes since ${rel.prev}` });
+    await expect(region, `C30: a region named by its heading "Changes since ${rel.prev}"`).toBeVisible();
+    await expect(region.getByRole('link', { name: `tzif ${rel.prev}`, exact: true }), 'C30: the previous release is a link to its page').toHaveAttribute('href', new RegExp(`tzif/${esc(rel.prev)}\\.html$`));
+    const row = region.getByRole('listitem').filter({ hasText: plain(dep.name) }).filter({ hasText: plain(dep.from) }).filter({ hasText: plain(dep.to) });
+    await expect(row.first(), `C30: one list item names ${plain(dep.name)}, ${plain(dep.from)} and ${plain(dep.to)}`).toBeVisible();
+    await expect(row.first(), 'C30: the change is worded, not only coloured').toContainText('Changed');
+    // review r1 F3: the direction. After the dependency name, the old constraint is read BEFORE the new one (a theme that shows
+    // "^4.0.0 → ^3.0.0" fails here; fixture 88-contract-broken-release-order)
+    const t = (await row.first().innerText()).replace(/\s+/g, ' ');
+    const rest = t.slice(t.indexOf(plain(dep.name)) + plain(dep.name).length);
+    const [iFrom, iTo] = [rest.indexOf(plain(dep.from)), rest.indexOf(plain(dep.to))];
+    expect(iFrom >= 0 && iTo >= 0 && iFrom < iTo, `C30: "${plain(dep.from)}" (before) is read before "${plain(dep.to)}" (after) in "${t}"`).toBe(true);
+  });
+
   test('C12 every tag of the crate is shown on its page', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     for (const t of byName('tzif').tags as string[]) {
@@ -866,6 +901,30 @@ test.describe('crate sub-pages (CDC §4)', () => {
   test('C26 Builds: the crate-CI matrix (or the sentence that the crate has no release)', async ({ page }) => {
     await page.goto(SUB + 'crates/tzif/builds.html');
     await expect(page.getByRole('heading', { name: /Crate-CI results|build/i }).first()).toBeVisible();
+  });
+
+  // C36 (lot F2): the Code tab. hal's latest release is a git commit on GitHub: the tab exists, its page holds the code browser's mount point
+  // ([data-req="code-browser"]); with JS and the forge simulated (no network), the page lists the files and opens one. Behaviour only.
+  test('C36 Code: hal has the tab "Code"; its page lists the files of the pinned commit read from the forge and opens one', async ({ page }) => {
+    const src = codeSourceOf(latest('hal').origin)!;
+    stubGithub(src.projectPath, src.ref, { 'README.md': 'HAL readme\n', 'src/hal.ads': 'package HAL is\nend HAL;\n' });
+    await page.goto(SUB + PAGES.hal.path);
+    const tab = page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: /^Code$/ });
+    await expect(tab, 'C36: the tab "Code" of a readable crate').toBeVisible();
+    expect(new URL((await tab.getAttribute('href'))!, page.url()).href).toBe(SUB + 'crates/hal/code.html');
+    await tab.click();
+    await expect(page.locator('[data-req="code-browser"]'), 'C36: the mount point of the code browser').toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'README.md' }).first(), 'C36: the file list of the forge').toBeVisible();
+    await page.goto(SUB + 'crates/hal/code.html#path=src/hal.ads');
+    await expect(page.getByText('package HAL is').first(), 'C36: the text of a file').toBeVisible();
+  });
+
+  test('C36 Code: no tab and no page where the source is not readable (gnat_native, platform-specific; aws, a release asset)', async ({ page, request }) => {
+    for (const name of ['gnat_native', 'aws']) {
+      await page.goto(`${SUB}crates/${name}.html`);
+      await expect(page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: /^Code$/ }), name).toHaveCount(0);
+      expect((await request.get(`${SUB}crates/${name}/code.html`)).status(), name).toBe(404);
+    }
   });
 });
 

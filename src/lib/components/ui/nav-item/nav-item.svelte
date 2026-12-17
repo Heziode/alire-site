@@ -9,5 +9,5 @@
 </script>
 
 <li data-slot="nav-item">
-  <a {href} class={cn('nav-item hover:decoration-link-hover block py-1 hover:underline hover:decoration-2', className)} aria-current={current ? 'page' : undefined}>{@render children?.()}</a>
+  <a {href} class={cn('nav-item hover:decoration-link-hover block py-1 hover:underline hover:decoration-(length:--state-link-underline-hover)', className)} aria-current={current ? 'page' : undefined}>{@render children?.()}</a>
 </li>

@@ -8,5 +8,5 @@ const { parts: given, text } = Astro.props;
 const parts: Part[] = given ?? (text ? toParts(text) : []);
 ---
 {parts.map((p) => typeof p === 'string' ? p : (
-  <button type="button" hidden data-email-obf={p.email_obf} class="focus-ring rounded-md border border-border px-1.5 py-0.5 font-sans text-xs hover:border-primary">Show email<span class="sr-only"> (address in this value)</span></button>
+  <button type="button" hidden data-email-obf={p.email_obf} class="focus-ring rounded-md border border-border px-1.5 py-0.5 font-sans text-xs state-control">Show email<span class="sr-only"> (address in this value)</span></button>
 ))}

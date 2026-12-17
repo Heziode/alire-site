@@ -38,6 +38,15 @@
   --space-panel-head-y: 0.6rem;
   --space-panel-head-x: 0.9rem;
 
+  /* CodeBrowser (lot F2, the Code page): the tree's width beside the file, its height when stacked / beside, the indent of a folder level,
+     the minimum heights kept while the tree and the files load. Derived from --space-unit, but the viewport share. */
+  --code-tree-width: calc(var(--space-unit) * 64);          /* 16rem */
+  --code-tree-max-height: calc(var(--space-unit) * 80);     /* 20rem, stacked (narrow) */
+  --code-tree-max-height-wide: 80vh;                        /* beside the file */
+  --code-indent: calc(var(--space-unit) * 3.5);             /* one folder level */
+  --code-body-min-height: calc(var(--space-unit) * 96);     /* 24rem, side by side */
+  --code-panel-min-height: calc(var(--space-unit) * 48);    /* 12rem */
+
   /* Type scale (Tailwind's text-xs ... text-4xl read these; the line heights stay Tailwind's). */
   --font-size-meta: 0.75rem;     /* text-xs: counts, dates, chips */
   --font-size-small: 0.875rem;   /* text-sm: secondary text, controls */
@@ -56,10 +65,26 @@
   --distribution-thickness: calc(var(--space-unit) * 2);
   --crate-list-desc-min: calc(var(--space-unit) * 48);
 
-  /* Focus ring: every control (the `focus-ring` / `focus-within-ring` utilities, and the base :focus-visible outline). */
-  --focus-ring-width: 2px;
-  --focus-ring-offset: 2px;                     /* offset of the base outline (links); the control rings sit on the border */
+  /* Focus ring (lot SB): ONE ring for every focusable element, always whole: an outline of --focus-ring-width in --focus-ring-color. Where
+     it sits: around a free element (links, the base :focus-visible) at --focus-ring-offset; on the border box of a control (`focus-ring`,
+     `focus-within-ring` for a field and its button); INSIDE a cell or a segment that a container clips (`focus-ring-inset`: tabs, the
+     segments of a joined group, the crate rows). docs/themes.md, "États survol / focus". */
+  --focus-ring-width: 3px;                      /* owner rule (pilot 05, P05e): 3 px everywhere */
+  --focus-ring-color: var(--ring);              /* the ring's colour (a theme may set --ring or this one) */
+  --focus-ring-offset: 2px;                     /* offset of the ring around a free element (links); a control's ring sits on its border */
   --focus-ring-radius: min(var(--radius), 2px); /* corner of the base outline: 0 when the theme's --radius is 0 */
+  --active-indicator-width: 2px;                /* the bar of the current tab / pressed segment (was the focus width, 2 px) */
+
+  /* Hover states (lot SB, owner rule P05e): one rule per family, each a token, so a theme sets its states in a few lines.
+       boxed controls (Button, CopyButton, the bordered buttons of the socle) and tags: the wash fill + the hover shadow;
+       segments (ThemeToggle, ViewSwitch): the wash fill;
+       cells (nav items, tabs, table and panel rows, crate rows, tiles): the wash fill over the WHOLE cell;
+       text links: the underline thickens (--state-link-underline-hover) and takes --link-hover.
+     An accent-filled Button keeps --primary-hover, the solid button --solid-hover (their own fills), with the same hover shadow. */
+  --state-hover-wash: var(--hover-bg);                                                    /* fill of a hovered control, segment or cell */
+  --state-hover-wash-strong: color-mix(in srgb, var(--foreground) 10%, var(--code-bg));  /* fill of a hovered tag (tags rest on --code-bg) */
+  --state-hover-shadow: 0 0 #0000;                                                         /* shadow of a hovered button or tag (none) */
+  --state-link-underline-hover: 2px;                                                       /* underline of a hovered link */
 
   /* Shadows: a control (shadow-xs) and an overlay (shadow-md). --shadow-card / --shadow-card-interactive are the theme's. */
   --shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -76,7 +101,7 @@
   --solid-hover: color-mix(in srgb, var(--solid) 90%, var(--background));     /* its hover */
   --control-bg: var(--background);                                            /* an outline control at rest */
   --control-hover-bg: var(--hover-bg);                                        /* and hovered */
-  --row-hover-bg: color-mix(in srgb, var(--code-bg) 50%, transparent);        /* hover of a table row */
+  --row-hover-bg: var(--state-hover-wash);                                    /* hover of a table row: a cell (lot SB) */
   --active-count-bg: color-mix(in srgb, var(--primary) 15%, transparent);     /* count of the current tab */
   --disabled-opacity: 0.5;                                                    /* a disabled control */
 
@@ -98,6 +123,15 @@
   --status-untested: #5F6461;  /* never tested */
   --status-unknown: #4E5480;   /* no recent data (older than the staleness threshold), or running */
 
+  /* Release changes (F5, kit ReleaseDiff): the colour of the "Added", "Removed", "Changed" marks, always WITH an icon and the word. They
+     follow the result colours (same contrasts, light and dark); a theme may set them on their own. */
+  --diff-added: var(--status-ok);
+  --diff-removed: var(--status-fail);
+  --diff-changed: var(--status-warn);
+  /* Its layout roles (review r1 F2): the width of the mark column of a row, the weight of the marks and group headings, the icon size. */
+  --diff-mark-width: 5.5rem;
+  --diff-label-weight: 600;
+  --diff-icon-size: 1em;
   /* Lot F1-4: colours of the terms of a query in the search box (CrateSearch.svelte, global.css `.query-mirror`): #tag, -#tag, @login,
      a filter qualifier (depends: target: os: is: state:), an order term (sort: view:), and an invalid term (also underlined, wavy, and
      explained in words under the box). Text colours, measured by tests/unit/query-tokens-contrast.test.mts on --background, --card and

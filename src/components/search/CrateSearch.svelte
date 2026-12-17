@@ -634,7 +634,7 @@
     <SearchField
       class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'}
       button={compact || header || !live ? 'Search' : ''}
-      buttonClass={compact ? 'bg-solid text-solid-foreground hover:bg-solid-hover border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
+      buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
     <!-- F1-4: once live, the input's text is transparent and a mirror ABOVE it (pointer-events: none, aria-hidden) draws the same text
          coloured by term (--query-token-*); the caret, the selection, IME and copy-paste stay the input's own. Without JS: a plain input. -->
@@ -692,7 +692,7 @@
       <button
         type="button"
         aria-label="Clear search"
-        class="text-muted-foreground hover:text-foreground focus-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center self-center rounded-sm"
+        class="text-muted-foreground hover:text-foreground focus-ring state-control mr-2 inline-flex size-7 shrink-0 items-center justify-center self-center rounded-sm"
         onmousedown={(e) => e.preventDefault()}
         onclick={clearQuery}
       >
@@ -778,7 +778,7 @@
       <select
         bind:value={sortValue}
         onchange={(e) => setSort(e.currentTarget.value as SortKey)}
-        class="border-border bg-background text-foreground focus-ring h-9 rounded-md border px-2"
+        class="border-border bg-background text-foreground focus-ring state-control h-9 rounded-md border px-2"
       >
         {#each SORT_KEYS as k (k)}
           <option value={k} disabled={k === 'relevance' && !relevanceAvailable}>{SORT_LABELS[k]}</option>
@@ -856,12 +856,12 @@
       {#if removable.length > 0}
         <ul class="flex flex-wrap gap-2" aria-label="Terms of the search">
           {#each removable as t, ti (`${ti}:${t}`)}
-            <li><button type="button" onclick={() => dropTerm(t)} data-slot="tag" class="pill border-border bg-code text-foreground focus-ring gap-1 border">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
+            <li><button type="button" onclick={() => dropTerm(t)} data-slot="tag" class="pill border-border bg-code text-foreground focus-ring state-tag gap-1 border">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
           {/each}
         </ul>
       {/if}
       <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-ring min-h-8 rounded-md border px-3">Clear search</button>
+        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-ring state-control min-h-8 rounded-md border px-3">Clear search</button>
         <a class="link" href={`${base}tags.html`}>Browse the tags</a>
       </p>
     </div>

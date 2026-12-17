@@ -229,15 +229,34 @@
     });
   });
 
-  // ---- Copy buttons of the install commands (crate pages, InstallCard.astro): hidden without JS or without the Clipboard API ----
+  // ---- Copy buttons of the install commands (crate pages, InstallCard.astro): hidden without JS; shown with JS, Clipboard API or not ----
   // The command is in data-copy (the same text as the <code> next to it). Feedback: the button reads "Copied" for 2 s and the card's
   // role=status region announces the result (success and failure).
   // Also the badge Markdown buttons of the crate facts (FactsCard.astro, data-copy-scope): same feedback, the scope holds the status region.
   // B7-3, the kit's CopyButton (data-slot="copy-button"): its label is the [data-copy-label] span, its status region the span right after it
   // (else the scope's), the icon becomes a check while `data-copied` is set (global.css). When the clipboard refuses (no permission), the
   // element named by data-copy-target is selected so the reader copies it by hand.
+  // Lot SB-4: without the Clipboard API (an http origin: the browser exposes navigator.clipboard only in a secure context) the button is
+  // still shown; a click copies through document.execCommand('copy') on a temporary field outside the viewport (class copy-offscreen, no
+  // style=""), then gives the same feedback. When that fails too, the command is selected and the region says to press Ctrl+C / ⌘C.
+  function copyByCommand(text) {
+    var field = document.createElement('textarea');
+    field.className = 'copy-offscreen';
+    field.setAttribute('readonly', ''); // no on-screen keyboard on a phone; focused for a moment, then removed (the focus goes back)
+    field.tabIndex = -1;
+    field.value = text;
+    document.body.appendChild(field);
+    var ok = false;
+    try {
+      field.focus({ preventScroll: true });
+      field.select();
+      field.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy') === true;
+    } catch (e) { ok = false; }
+    field.remove();
+    return ok;
+  }
   document.querySelectorAll('button[data-copy]').forEach(function (btn) {
-    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
     // the visible text: the kit's label span, else the first text node (server-rendered markup may hold comment nodes around it); the
     // sr-only span with the command stays
     var span = btn.querySelector('[data-copy-label]');
@@ -268,16 +287,21 @@
       sel.addRange(range);
       return true;
     }
+    function refused() {
+      done(false, selectTarget()
+        ? 'Could not copy automatically. The text is selected: press ' + (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘C' : 'Ctrl+C') + ' to copy it.'
+        : 'Could not copy the command.');
+    }
     btn.hidden = false;
     btn.addEventListener('click', function () {
       var cmd = btn.getAttribute('data-copy') || '';
-      navigator.clipboard.writeText(cmd).then(
-        function () { done(true, 'Copied: ' + cmd); },
-        function () {
-          done(false, selectTarget()
-            ? 'Could not copy automatically. The text is selected: press ' + (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘C' : 'Ctrl+C') + ' to copy it.'
-            : 'Could not copy the command.');
-        });
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(function () { done(true, 'Copied: ' + cmd); }, refused);
+        return;
+      }
+      var ok = copyByCommand(cmd);
+      btn.focus(); // the temporary field took the focus: give it back to the button
+      if (ok) done(true, 'Copied: ' + cmd); else refused();
     });
   });
 

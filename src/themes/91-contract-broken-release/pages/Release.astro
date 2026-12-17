@@ -1,0 +1,12 @@
+---
+// Negative fixture of the theme contract (lot F5): the socle's release page, given a ReleaseData whose `changes` were dropped (every release
+// shows the "first release" sentence: no "Changes since <previous>", no list of changes). Everything else of the page is the socle's. The
+// contract test C30 must FAIL on it; the other tests pass. Never submitted, never built for the vote.
+import ReleasePage from '../../../components/pages/ReleasePage.astro';
+import type { ReleaseData } from '../../../lib/theme-data';
+
+interface Props { data: ReleaseData }
+const { data } = Astro.props;
+const changes = { ...data.changes, state: 'first' as const, prev: null, diff: null, depHrefs: {} };
+---
+<ReleasePage data={{ ...data, changes }} />

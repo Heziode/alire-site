@@ -906,23 +906,44 @@ test.describe('Explore (lot F4, C40, C41)', () => {
     test(`C40 a: ${path}: one h1, the figures, and each block lists the computed crates in their order`, async ({ page }) => {
       await page.goto(SUB + path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-      const figures = page.getByRole('region', { name: 'Figures' });
-      await expect(figures, 'C40: a region "Figures" with the number of crates of the topic').toContainText(en(t.all.count));
-      await expect(figures, 'C40: and its number of maintainers').toContainText(en(t.maintainers));
+      // review r1 (F1): soft assertions, so a theme (or a negative fixture) sees every block that is wrong, not only the first one
+      // Figures: each number is followed by its label ("58 crates", "29 maintainers", "16 updated…", "52 libraries"), in the region's text
+      const figuresText = ((await page.getByRole('region', { name: 'Figures' }).innerText()) ?? '').replace(/\s+/g, ' ');
+      for (const [label, n] of [['crates', t.all.count], ['maintainers', t.maintainers], ['updated', t.updated90], ['libraries', t.libraries.count]] as const) {
+        expect.soft(figuresText, `C40: figure "${label}" = ${n}`).toMatch(new RegExp(`(^|\\D)${esc(en(n))}\\s+${label}\\b`));
+      }
       const names = (block: string | RegExp) => shownNames(page.getByRole('region', { name: block }));
-      expect(await names('Start here'), 'C40: "Start here" = the most used crates, one per maintainer, in order').toEqual(t.start.map((c: any) => c.name));
-      expect(await names('Also widely used'), 'C40: "Also widely used" = the next ones by direct dependents, none of "Start here", in order').toEqual(t.widely.map((c: any) => c.name));
-      expect(await names('Recently updated'), 'C40: "Recently updated" = latest release first, at most two per maintainer').toEqual(t.recent.map((c: any) => c.name));
+      expect.soft(await names('Start here'), 'C40: "Start here" = the most used crates, one per maintainer, in order').toEqual(t.start.map((c: any) => c.name));
+      expect.soft(await names('Also widely used'), 'C40: "Also widely used" = the next ones by direct dependents, none of "Start here", in order').toEqual(t.widely.map((c: any) => c.name));
+      expect.soft(await names('Recently updated'), 'C40: "Recently updated" = latest release first, at most two per maintainer').toEqual(t.recent.map((c: any) => c.name));
       const co = await searchLinks(page.getByRole('region', { name: /^Often tagged with/ }));
-      expect(co.map((x) => x.q), 'C40: "Often tagged with" = the shared tags, most first, each a search of both tags').toEqual(t.cotags.map((c: any) => c.query));
-      co.forEach((x, i) => expect(x.text, `C40: #${t.cotags[i].tag} shows its count`).toContain(en(t.cotags[i].count)));
+      expect.soft(co.map((x) => x.q), 'C40: "Often tagged with" = the shared tags, most first, each a search of both tags').toEqual(t.cotags.map((c: any) => c.query));
+      co.forEach((x, i) => expect.soft(x.text, `C40: #${t.cotags[i]?.tag} shows its count`).toContain(en(t.cotags[i]?.count ?? -1)));
       const byTarget = page.getByRole('region', { name: 'By target' });
       if (t.targets) {
-        const rows = await searchLinks(byTarget);
-        expect(rows.map((x) => x.q), 'C40: "By target" = one search per target row, most crates first').toEqual(t.targets.map((r: any) => r.query));
-        for (const r of t.targets) await expect(byTarget, `C40: the row ${r.label} writes its count`).toContainText(`${en(r.count)} crate`);
+        // a target row is a list item of the region holding exactly one search link: its query, its text, its crates in order
+        const rows = await byTarget.getByRole('listitem').evaluateAll((lis) => lis.map((li) => {
+          const links = [...li.querySelectorAll('a[href]')] as HTMLAnchorElement[];
+          const searches = links.filter((a) => new URL(a.href, location.href).pathname.endsWith('/crates.html'));
+          const crates: string[] = [];
+          for (const a of links) {
+            const m = /\/crates\/([^/]+)\.html$/.exec(new URL(a.href, location.href).pathname);
+            if (!m) continue;
+            const name = decodeURIComponent(m[1]!);
+            const text = (a.textContent ?? '').trim();
+            if (text.startsWith(name) && !/^[\w.-]/.test(text.slice(name.length)) && !crates.includes(name)) crates.push(name);
+          }
+          return searches.length === 1 ? { q: new URL(searches[0]!.href, location.href).searchParams.get('q') ?? '', text: ((li as HTMLElement).innerText ?? '').replace(/\s+/g, ' '), crates } : null;
+        }).filter((x) => x !== null));
+        expect.soft(rows.map((x) => x!.q), 'C40: "By target" = one row per target with its search, most crates first').toEqual(t.targets.map((r: any) => r.query));
+        t.targets.forEach((r: any, i: number) => {
+          const row = rows[i];
+          expect.soft(row?.text ?? '', `C40: "By target" row ${r.label}: its name`).toContain(r.label);
+          expect.soft(row?.text ?? '', `C40: "By target" row ${r.label}: its count ${r.count}`).toMatch(new RegExp(`(^|\\D)${esc(en(r.count))} crates?\\b`));
+          expect.soft(row?.crates ?? [], `C40: "By target" row ${r.label}: its crates, most direct dependents first`).toEqual(r.crates.map((c: any) => c.name));
+        });
       } else {
-        await expect(byTarget, 'C40: no "By target" block on a topic without targets').toHaveCount(0);
+        await expect.soft(byTarget, 'C40: no "By target" block on a topic without targets').toHaveCount(0);
       }
     });
 

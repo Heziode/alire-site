@@ -303,8 +303,9 @@ e2e suite (564 pass, 9 skipped by reasoned skips), not on a computed-style diff 
 ### Page-weight budget (decided by the owner)
 
 The unit of the budget is the byte transferred (compressed), not the raw byte. Under `00-base`, `tests/e2e/crates-list.spec.ts` keeps its
-raw check: the HTML of `/crates.html` stays under 500 000 bytes (an internal guard, not the official budget; it was 450 000 bytes until
-lot B5, raised to 500 000 by decision because R10 adds the version links, about 36 KB raw). Under any other theme, the same test does not assert the list's weight: since 2026-12-16 (owner decision) `crates.html` is an
+raw check: the HTML of `/crates.html` stays under 550 000 bytes (an internal guard, not the official budget; it was 450 000 bytes until
+lot B5, raised to 500 000 by decision because R10 adds the version links, about 36 KB raw; raised to 550 000 on 2026-12-17, lot F4, by
+orchestrator decision: lot F1's build-time facets and help left 626 bytes of margin). Under any other theme, the same test does not assert the list's weight: since 2026-12-16 (owner decision) `crates.html` is an
 exception to the 160 KiB ceiling. Its gzip weight (node:zlib, default level) is measured and written to the test output (`[weight] … (measured only)`),
 as in the contract. The 160 KiB ceiling stays on the README pages of `tzif` and `hal`.
 
@@ -440,6 +441,10 @@ Lot F4 adds two (demo builds, never submitted): `ALIRE_THEME=79-contract-broken-
 without "Explore": "C41" fails on every page, "C41: the menu has an Explore entry") and `ALIRE_THEME=80-contract-broken-explore` (the
 socle's Explore template given two wrong lists: "Also widely used" starts with the first "Start here" crate, and every ready-made search
 links the topic alone: "C40 a" fails on `C40: "Also widely used" = …` and "C40 b" on `C40: the ready-made searches, in order, …`).
+Review r1 (F1) adds `ALIRE_THEME=76-contract-broken-explore-figures` (the same template given a wrong figure "libraries", the crates of the
+first target row reversed, the second row with the first row's count: "C40 a" fails on `C40: figure "libraries" = …`, `C40: "By target"
+row RP2040: its crates, …` and `C40: "By target" row ESP32: its count 19`; "C40 b" passes). C40 a uses soft assertions: each wrong block is
+reported, not only the first.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -487,7 +492,8 @@ Lot B5, review r2: intended differences of 00-base (the socle defects the contra
   "Table, scrollable"): no visible change, a focus ring when reached by the keyboard. The highlighted code blocks of the docs pipeline are
   unchanged.
 - Size of `/crates.html`: the release links add about 36 KB of raw HTML. The raw guard of `tests/e2e/crates-list.spec.ts` under 00-base
-  was 450 000 bytes; it is now 500 000 bytes (decided in lot B5, review r2, for R10). The official budget (160 KiB transferred) is unchanged.
+  was 450 000 bytes; lot B5 (review r2, for R10) raised it to 500 000 bytes (since 2026-12-17, lot F4: 550 000 bytes, see "Page-weight
+  budget"). The official budget (160 KiB transferred) is unchanged.
 
 Nothing else: the crate pages, the release pages, the tag pages and the 404 page differ from the base build only by the `data-req`
 attributes and the CSS name.
@@ -513,7 +519,7 @@ which runs for every theme too.
 | G2 wordmark → home | every | link "Alire home" resolves to the site root | automatisé |
 | G3 top menu | every | navigation "Main" has Docs, Install, Crates, Tags, Publish | automatisé |
 | C41 menu entry Explore (lot F4) | every | "C41": navigation "Main" has the link "Explore", which resolves to `explore.html`; `explore.html` has one h1 and links `explore/spark.html` and `explore/embedded.html` | automatisé (négatif : `79-contract-broken-explore-menu`, échoue sur « C41: the menu has an Explore entry ») |
-| C40 Explore pages (lot F4) | `explore/spark.html`, `explore/embedded.html` | "C40 a": one h1; region "Figures" with the crate and maintainer counts; regions "Start here", "Also widely used", "Recently updated" list exactly the crates of `src/generated/explore.json`, in order (so no crate in both of the first two); region "Often tagged with…" = the co-tag searches in order, each with its count; region "By target" (Embedded) = one search per row in order, each count written; no such region on SPARK. "C40 b" (F4-3): region "Ready-made searches" = links to `crates.html?q=<query>` with exactly the queries of the data, in order, each non-`sort:` one announcing its count; then each search, and each "By target" row, is opened and must show exactly that many crates (JS) | automatisé (négatif : `80-contract-broken-explore`, échoue sur « C40: "Also widely used" = … » et « C40: the ready-made searches, in order, … ») |
+| C40 Explore pages (lot F4) | `explore/spark.html`, `explore/embedded.html` | "C40 a" (soft assertions, every wrong block reported): one h1; region "Figures": each of the four figures is its number followed by its label (crates, maintainers, updated, libraries); regions "Start here", "Also widely used", "Recently updated" list exactly the crates of `src/generated/explore.json`, in order (so no crate in both of the first two); region "Often tagged with…" = the co-tag searches in order, each with its count; region "By target" (Embedded): one list item per target, in order, each with its search, its name, its count and its crates in order; no such region on SPARK. "C40 b" (F4-3): region "Ready-made searches" = links to `crates.html?q=<query>` with exactly the queries of the data, in order, each non-`sort:` one announcing its count; then each search, and each "By target" row, is opened and must show exactly that many crates (JS) | automatisé (négatifs : `80-contract-broken-explore`, échoue sur « C40: "Also widely used" = … » et « C40: the ready-made searches, in order, … » ; `76-contract-broken-explore-figures`, échoue sur « C40: figure "libraries" = … », « C40: "By target" row RP2040: its crates… », « C40: "By target" row ESP32: its count 19 ») |
 | G4 search in header | crate (reading pages) | a `role=search` in the header | automatisé |
 | G5 no header search | home, list | no `role=search` in the header | automatisé |
 | G6 theme switch | every | with JS: visible, group "Theme", Light/Dark/System, System pressed; without JS: hidden (decision 23) | automatisé (décision propriétaire n°23 : masqué sans JS est conforme, `ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206` ; la ligne 74 du CDC est périmée sur ce point) |
@@ -569,8 +575,9 @@ which runs for every theme too.
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
-compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
-500 000 octets) est inchangé.
+compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`)
+n'a pas changé à cette décision (500 000 octets le 2026-12-16) ; il est de 550 000 octets depuis le 2026-12-17 (lot F4, décision de
+l'orchestrateur, garde-fou interne).
 
 Summary: 57 OBLIGATOIRE rows; 48 automated, 9 partial or manual (lot F1 added C32–C35, lot F4 C40–C41) (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
@@ -842,7 +849,7 @@ search" empties the query; the removable terms of the empty state and the `#tag`
 - **Filters in the first HTML** (C35): the route computes the Filters of the empty query at build with the island's own functions
   (`cratesIndexData`: `deriveSearchDoc`, `computeFacets`, `loginFacets`; `FACET_FIRST_PAINT` = 16 values of each long group; meanwhile
   a long group's box has its final 15 rem height, so nothing moves when the others arrive; the count words " crates" are generated by
-  CSS, `.facet-chip > span::after`: the raw `/crates.html` of 00-base is 499 374 bytes, under the 500 000-byte guard) and passes them to the island (`initialFacets` = `CratesIndexData.facetsProp`, a compact text). The island renders
+  CSS, `.facet-chip > span::after`: the raw `/crates.html` of 00-base is 499 374 bytes, under the 500 000-byte guard of that day; 550 000 since lot F4) and passes them to the island (`initialFacets` = `CratesIndexData.facetsProp`, a compact text). The island renders
   them at once, server-side, with `aria-busy` until the index is loaded; then the live counts of the current results replace them. A value
   of the query that is not among them shows "…" ("counting" for assistive tech) until then. Without the prop the column waits for the
   index as before.

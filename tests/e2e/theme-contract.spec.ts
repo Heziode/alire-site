@@ -39,6 +39,18 @@ const FACET_TAG = (() => {
   return [...m].sort((a, b) => b[1] - a[1])[0]![0];
 })();
 const WITH_FACET_TAG = new Set(crates.filter((c) => (c.tags as string[]).some((t) => t.toLowerCase() === FACET_TAG)).map((c) => c.name as string));
+/** Lot F1-3: the crates by number of DIRECT dependents (crates whose latest release declares them, the crate itself excluded), most first,
+ * ties A-Z: the order of `sort:dependents`, computed from the data. */
+const MOST_USED = (() => {
+  const n = (name: string) => crates.filter((c) => c.name !== name && (c.dependencies as { name: string }[]).some((d) => d.name === name)).length;
+  return crates.map((c) => ({ name: c.name as string, k: n(c.name) })).sort((a, b) => b.k - a.k || (a.name < b.name ? -1 : 1)).map((x) => x.name);
+})();
+/** Lot F1-5: the most frequent tag that starts with "sp" (the first suggestion for "#sp"). */
+const SP_TAG = (() => {
+  const m = new Map<string, number>();
+  for (const c of crates) for (const t of new Set((c.tags as string[]).map((x) => x.toLowerCase()))) if (t.startsWith('sp')) m.set(t, (m.get(t) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]![0];
+})();
 
 /** Review r2 (F2): the maintainer address as the build encodes it (rot18(base64(utf8(reverse(address))))), decoded here, independently of
  * public/assets/site.js, to compare the address a "Show email" button reveals with the data. */
@@ -234,6 +246,30 @@ test.describe('header search (G4, G5)', () => {
     await expect(page.locator('header').getByRole('search').getByRole('button', { name: /search/i }).first(), 'the button stays visible while suggesting').toBeVisible();
   });
 
+  // Lot F1-8 c (F1-5): the header search completes a `#tag` term: "#sp" opens a listbox of tag suggestions on an APG combobox (expanded,
+  // controls the listbox, the active option by aria-activedescendant), the most used "sp…" tag first with its count, Enter accepts it.
+  test('C34 (F1 c): the header search suggests tags for "#sp" (combobox and listbox), and Enter accepts the highlighted tag (JS)', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const search = page.locator('header').getByRole('search');
+    await search.getByRole('searchbox').or(search.getByRole('combobox')).or(search.getByRole('textbox')).first().click();
+    const box = page.locator('header').getByRole('combobox').first();
+    await expect(box, 'the live header box is a combobox').toBeVisible({ timeout: 10_000 });
+    await page.keyboard.type('#sp', { delay: 30 });
+    const list = page.locator('header').getByRole('listbox');
+    await expect(list, 'F1 c: a listbox of tag suggestions').toBeVisible({ timeout: 10_000 });
+    await expect(box).toHaveAttribute('aria-expanded', 'true');
+    expect(await box.getAttribute('aria-controls'), 'F1 c: the combobox controls the listbox').toBe(await list.getAttribute('id'));
+    const first = list.getByRole('option').first();
+    await expect(first, `F1 c: the first suggestion is #${SP_TAG}`).toContainText(`#${SP_TAG}`);
+    await expect(first, 'F1 c: each suggestion shows its number of crates').toContainText(/\d+\s+crates?/);
+    expect(await list.getByRole('option').count()).toBeLessThanOrEqual(8);
+    await page.keyboard.press('ArrowDown');
+    expect(await box.getAttribute('aria-activedescendant'), 'F1 c: the highlighted option is the active descendant').toBe(await first.getAttribute('id'));
+    await page.keyboard.press('Enter');
+    await expect(box, 'F1 c: Enter accepts the tag (the term is completed, the page stays)').toHaveValue(new RegExp(`^#${esc(SP_TAG)}\\s?$`));
+    await expect(page).toHaveURL(/crates\/tzif\.html/);
+  });
+
   test('G5 the home page and the crates list have no header search', async ({ page }) => {
     for (const p of [PAGES.home, PAGES.list]) {
       await page.goto(SUB + p.path);
@@ -311,7 +347,8 @@ test.describe('crates list and search (CDC §3)', () => {
     await page.goto(SUB + 'crates.html');
     const details = page.locator('details').filter({ hasText: 'Query syntax' });
     await details.locator('summary').click();
-    for (const q of ['#tag', '-#tag', '@login', 'depends:', 'target:', 'is:', 'state:', 'sort:', 'os:']) await expect(details).toContainText(q);
+    // lot F1: `view:` (cards/table) and `sort:dependents` are terms of the grammar too (CratesIndexData.syntax gives the whole help)
+    for (const q of ['#tag', '-#tag', '@login', 'depends:', 'target:', 'is:', 'state:', 'sort:', 'os:', 'view:', 'dependents']) await expect(details).toContainText(q);
   });
 
   test('R4 the query is in the URL and Back restores the page without it (JS)', async ({ page }) => {
@@ -400,6 +437,8 @@ test.describe('crates list and search (CDC §3)', () => {
     await box.fill('hal');
     await box.press('Enter');
     await expect.poll(async () => (await shownNames(page)).length, { message: 'R7: the query "hal" narrows the list' }).toBeLessThan(crates.length);
+    // lot F1: the sort may be a term of the query (`sort:name`), which typing a new query replaces: name A-Z is chosen again on "hal"
+    await sort.selectOption({ label: await labelOf('name A-Z', AZ) });
     const isAz = (xs: string[]) => xs.every((x, i) => i === 0 || xs[i - 1]! < x);
     await expect.poll(async () => isAz(await shownNames(page)), { message: 'R7 name A-Z on "hal": the shown crates are in A-Z order' }).toBe(true);
     const az = await shownNames(page);
@@ -435,7 +474,8 @@ test.describe('crates list and search (CDC §3)', () => {
   test('R9 switching cards <-> table changes what is shown and keeps the query, the active filter and the results (JS)', async ({ page }) => {
     // review r2 (F1): the switch is exercised. Same DOM for both views (CDC R9): what must change is the rendering. The table view shows
     // its column headers, the cards view does not; the rows are laid out differently. The query, the pressed facet, the URL and the
-    // list of results are the same before and after each switch.
+    // list of results are the same before and after each switch. Lot F1: the view is a term of the query (`view:table`), so the box and
+    // the URL may gain or lose that one term; everything else in them is kept (compared without the view: term).
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(SUB + 'crates.html');
     const box = listBox(page);
@@ -446,7 +486,15 @@ test.describe('crates list and search (CDC §3)', () => {
     await expect(facet).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => urlQuery(page)).toMatch(new RegExp(`hal.*#${esc(FACET_TAG)}|#${esc(FACET_TAG)}.*hal`, 'i'));
     await expect.poll(async () => (await shownNames(page)).every((n) => WITH_FACET_TAG.has(n))).toBe(true);
-    const state = async () => ({ url: page.url(), box: await box.inputValue(), pressed: await facet.getAttribute('aria-pressed'), shown: await shownNames(page) });
+    const noView = (q: string) => q.split(' ').filter((t) => !/^view:/i.test(t)).join(' ');
+    const urlNoView = () => {
+      const u = new URL(page.url());
+      const q = noView(u.searchParams.get('q') ?? '');
+      if (q) u.searchParams.set('q', q);
+      else u.searchParams.delete('q');
+      return u.toString();
+    };
+    const state = async () => ({ url: urlNoView(), box: noView(await box.inputValue()), pressed: await facet.getAttribute('aria-pressed'), shown: await shownNames(page) });
     const before = await state();
     expect(before.shown.length, 'the query and the facet leave some results').toBeGreaterThan(0);
     /** What the view renders: are the column headers drawn (more than a 1 px box), and the boxes of the first result row's cells. Headers,
@@ -519,6 +567,81 @@ test.describe('crates list and search (CDC §3)', () => {
     await expect(page.getByText(/no crates? (match|found|result)/i).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Clear search' }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /tags/i }).first()).toBeVisible();
+  });
+});
+
+// ---- lot F1: search "à la GitHub" (CDC C32–C35) ------------------------------------------------------------------------------------------------
+
+/** The first shown result (main link, review r3 F6) and its row: place and width; and the CLS so far (shifts without recent input). */
+async function firstResultBox(page: Page) {
+  return page.evaluate(() => new Promise<{ name: string; left: number; top: number; width: number; cls: number }>((resolve) => {
+    let cls = 0;
+    new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) if (!e.hadRecentInput) cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+        if (a.getClientRects().length === 0) continue;
+        const m = /\/crates\/([^/]+)\.html$/.exec(new URL(a.href, location.href).pathname);
+        if (!m || !(a.textContent ?? '').trim().startsWith(decodeURIComponent(m[1]!))) continue;
+        const r = (a.closest('[role="row"], tr, li') ?? a).getBoundingClientRect();
+        resolve({ name: m[1]!, left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), cls });
+        return;
+      }
+      resolve({ name: '', left: -1, top: -1, width: -1, cls });
+    }));
+  }));
+}
+
+test.describe('lot F1 search (CDC C32–C35)', () => {
+  // F1-8 a: the query is the one source of truth: a filter click writes its term into the box, and a term typed in the box presses the filter.
+  test('C32 (F1 a): a tag facet and the box are one: a click writes #tag into the box, typing #tag presses the facet (JS)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(SUB + 'crates.html');
+    const box = listBox(page);
+    const facet = tagFacet(page, FACET_TAG);
+    await expect(facet).toBeVisible();
+    await expect(facet).toHaveAttribute('aria-pressed', 'false');
+    await facet.click();
+    await expect(box, 'F1 a: the click writes the term into the box').toHaveValue(new RegExp(`(^|\\s)#${esc(FACET_TAG)}(\\s|$)`, 'i'));
+    await facet.click();
+    await expect(box, 'F1 a: a second click takes it out').not.toHaveValue(new RegExp(`#${esc(FACET_TAG)}`, 'i'));
+    await box.fill(`#${FACET_TAG}`);
+    await expect(facet, 'F1 a: typing the term presses the facet').toHaveAttribute('aria-pressed', 'true');
+    await box.fill('');
+    await expect(facet, 'F1 a: erasing it releases the facet').toHaveAttribute('aria-pressed', 'false');
+  });
+
+  // F1-8 b: the sort by number of direct dependents, from the sort control and from the query term.
+  test('C33 (F1 b): the sort control offers "dependents"; it and sort:dependents put the most used crates first (JS)', async ({ page }) => {
+    await page.goto(SUB + 'crates.html');
+    const sort = page.getByRole('combobox', { name: 'Sort' });
+    await expect(sort).toBeVisible();
+    const labels = (await sort.locator('option').allTextContents()).map((l) => l.trim());
+    const label = labels.find((l) => /dependents|most used/i.test(l));
+    expect(label, `F1 b: a sort option "dependents" among ${labels.join(' | ')}`).toBeTruthy();
+    await sort.selectOption({ label: label! });
+    await expect.poll(async () => (await shownNames(page)).slice(0, 3), { message: 'F1 b: the select puts the three most used crates first' }).toEqual(MOST_USED.slice(0, 3));
+    await page.goto(SUB + 'crates.html?q=' + encodeURIComponent('sort:dependents'));
+    await expect.poll(async () => (await shownNames(page)).slice(0, 3), { message: 'F1 b: sort:dependents in the URL, same order' }).toEqual(MOST_USED.slice(0, 3));
+  });
+
+  // F1-8 d: "no layout shift" of the list page holds for EVERY theme, its own list template included: the first result keeps its place
+  // and its width from the server HTML (scripts blocked) to the hydrated page, and the cumulative layout shift stays under 0.01.
+  test('C35 (F1 d): the list page does not shift when it hydrates: the first result keeps its place and width, CLS < 0.01 (JS)', async ({ page, browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const before = await ctx.newPage();
+    await before.route(/\/_astro\/.*\.js$/, (r) => r.abort());
+    await before.goto(SUB + 'crates.html');
+    const b = await firstResultBox(before);
+    await ctx.close();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('status').filter({ hasText: /\d/ }).first()).toBeAttached();
+    await page.waitForTimeout(500);
+    const a = await firstResultBox(page);
+    console.log(`[F1 d] ${b.name}: before hydration x=${b.left} y=${b.top} w=${b.width}; after x=${a.left} y=${a.top} w=${a.width}; CLS ${a.cls.toFixed(4)}`);
+    expect(b.name, 'F1 d: a result is in the server HTML').not.toBe('');
+    expect([a.name, a.left, a.top, a.width], 'F1 d: the first result keeps its place and width').toEqual([b.name, b.left, b.top, b.width]);
+    expect(a.cls, 'F1 d: cumulative layout shift of the hydrated page').toBeLessThan(0.01);
   });
 });
 

@@ -380,6 +380,10 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   the "Used by" count), `published` (`iso`, `text` = YYYY-MM-DD: the date the latest release entered the index, the key of the sort
   "Recently released"; null when unknown or before the index migration). The socle's rows show `published` after the version; `usedBy`
   with `cardMeta: ['dependents']`; `license` is for the themes' cards (the socle's rows stay under the size guard of `/crates.html`).
+  Since lot F1: `syntax` (the help "Query syntax": one `SyntaxEntry` per term, `term`, `example`, `href` = `?q=<example>`, `text`), `facets`
+  (the Filters for the empty query, computed at build: per group `tags`, `logins`, `is`, `target`, `os`, `state` its first values with
+  their counts and `total`, the number of values) and `facetsProp` (the same, encoded for the island's `initialFacets`). See "Recherche à
+  la GitHub (lot F1)".
 - `CrateData.versions` (B7-4; Versions tab, and the README tab when `inlineOnReadme.versions`; else null): `list` (newest first; each
   `version`, `href` (its release page), `date` (`iso`, `text`, `kind`), `state` (`stable` · `prerelease` · `withdrawn`), `latest`,
   `sourceHref`, `sourceMasked` (a source URL holding an address: text for `Parts`, never a link), `dependencies` (of THAT release: `name`, `href` or null, `constraint` (text parts), `when`)) and `groups` (by major version,
@@ -431,6 +435,12 @@ cards/table switch: the R9 test fails). All three are demo builds; none is submi
 `ALIRE_THEME=91-contract-broken-release` (its `pages/Release.astro` gives the socle's release page a `changes` dropped to "first release":
 the C30 test fails), also a demo build; review r1 F3 adds `ALIRE_THEME=88-contract-broken-release-order` (its changed dependencies show
 the new constraint before the old one: the C30 direction check fails), a demo build too.
+
+Lot F1 adds `ALIRE_THEME=87-contract-broken-shift` (the socle's list page, plus a block inserted above the results after `load`, without
+input: "C35" fails on the place of the first result) and `ALIRE_THEME=86-contract-broken-cls` (the same block, removed 300 ms later: the
+first result ends in its place, "C35" fails on the CLS assertion only, review r1 F3). The F1 tests also fail where they should on the existing fixtures: `96-contract-broken-search`
+fails "F1 a" (the facet click never reaches the island, so the box does not get the term) and "F1 b" (the sort select is stopped), and
+`92-contract-broken-header` fails "F1 c" (its header form has no suggestions).
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -518,18 +528,22 @@ which runs for every theme too.
 | A5 as-of line | home | "As of", an exact date, "index commit" + seven hex digits | automatisé |
 | A6 tags | home | link "All tags" to tags.html | automatisé |
 | R1 h1 "Crates" | list | heading level 1 "Crates" + usage phrase | automatisé |
-| R2 no suggestion dropdown | list | no `listbox` after typing | automatisé |
-| R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it) | automatisé |
-| R4 URL and history | list | `?q=` in the URL, Back restores (JS) | automatisé |
+| R2 no suggestion dropdown | list | no `listbox` after typing plain text (lot F1: term suggestions open only inside a `#tag` / `@login` term, C34) | automatisé |
+| R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it), and since lot F1 `view:` and `dependents` | automatisé |
+| R4 URL and history | list | `?q=` in the URL, Back restores (JS); lot F1: the sort and the view are terms of `q` | automatisé |
 | R5 result count announced | list | a `role=status` with the count | automatisé |
 | R6 filters with counts | list | region "Filters" with numbers; review r2: the facet of the most frequent tag of the data is clicked: pressed, the URL `q` and the box hold `#tag`, the list shows exactly the crates of the data with that tag; a second click restores the full list (JS); results = main links (review r3, F6) | automatisé (négatif : `96-contract-broken-search`) |
 | R7 sort | list | combobox "Sort": relevance, name both ways, newest; review r2: each option is applied and the first eight crates compared with the orders computed from `src/generated` (A–Z, Z–A, newest `added_on` first); on the query "hal", A–Z order, then relevance puts `hal` first, same set (JS); order = order of the main links (review r3, F6) | automatisé (négatif : `96-contract-broken-search`) |
 | R8 full list server-rendered | list (no JS) | one result (main link to `crates/<name>.html`) per crate of the data, the full set (review r3, F6) | automatisé |
-| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box, the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS); headers, row and cells by accessible role, explicit or implicit (review r3, F5) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
+| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box (lot F1: compared without their `view:` term, the view being a term of the query), the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS); headers, row and cells by accessible role, explicit or implicit (review r3, F5) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
 | R10 row content | list | name link, version link to its release, tag links, maintainer links (version link added in lot B5, review r2) | automatisé |
 | R12 many tags | list | five tags and five maintainers, then a native disclosure "Show N more tags and maintainers" (lot B5, review r2) | automatisé |
 | R13 long names | list | the full name in the link (the cut after `_` is visual) | partiel: la coupure visuelle après `_` est manuelle (capture) |
 | R14 empty search | list | "no crates match", "Clear search", a link to the tags | automatisé |
+| C32 query = filters (lot F1) | list | "F1 a": a click on the most frequent tag's facet writes `#tag` into the box, a second click takes it out; typing `#tag` presses the facet, erasing it releases it (JS) | automatisé (négatif : `96-contract-broken-search`) |
+| C33 sort by dependents (lot F1) | list | "F1 b": an option "dependents" / "most used" in the combobox "Sort"; it, and `?q=sort:dependents`, show first the three crates with the most direct dependents computed from `src/generated` (JS) | automatisé (négatif : `96-contract-broken-search`) |
+| C34 coloured terms and term suggestions (lot F1) | header (reading pages) | "F1 c": "#sp" in the header search opens a listbox, the combobox is expanded and controls it, the first option is the most used "sp…" tag with its count, ArrowDown sets `aria-activedescendant`, Enter completes the term (JS) | partiel: les couleurs, le message d'un jeton invalide et les suggestions de la page liste sont vérifiés par `f1-search.spec.ts` (socle) (négatif de l'en-tête : `92-contract-broken-header`) |
+| C35 no layout shift of the list, every theme (lot F1) | list | "F1 d": the first result has the same place and width in the server HTML (scripts blocked) and once hydrated; CLS < 0.01 at 1440 px | automatisé (négatifs : `87-contract-broken-shift` pour la place, `86-contract-broken-cls` pour le CLS) |
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
 | C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
 | C4 Copy + "Copied" | crate | a Copy button shows "Copied" (JS) | automatisé |
@@ -558,7 +572,7 @@ contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[we
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
+Summary: 55 OBLIGATOIRE rows; 46 automated, 9 partial or manual (lot F1 added C32–C35) (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -786,3 +800,96 @@ stays the theme's.
   disappears shows its value. A first release reads "Nothing to compare with: there is no earlier release of <crate> in the index." under the heading "Changes".
 - Tests: `tests/unit/release-diff.test.mts` (every category, exact values; first release; nothing but the version; only the source;
   the forge link), `tests/e2e/release.spec.ts` (tzif 3.0.3, sparknacl 3.0.0, tzif 2.0.0 on the full build), contract C30 and fixture 91.
+
+## Recherche « à la GitHub » (lot F1)
+
+Everything the list page lets you do is a term of the search box, and the reverse (CDC C32–C35). The query `?q=` is the one source of
+truth: the filters, the sort and the view write it; editing it presses the filters, sets the sort and the view.
+
+### Grammar (`src/lib/search/grammar.ts`)
+
+Terms are separated by one space; names and values are case-insensitive; a repeated term counts once (the first is kept).
+
+| Term | Meaning | Control of the list page |
+| --- | --- | --- |
+| `#tag`, `-#tag` | has / has not the tag (`is:spark` is the old spelling of `#spark`) | Tags group; an excluded tag is a pressed chip `-#tag` of that group |
+| `@login` | maintained by a login containing the text; several logins match any of them | Maintainers group (new in F1; its counts follow the substring rule: what a click shows) |
+| `depends:<crate>` | directly depends on the crate | none (a term only) |
+| `target:<t>`, `os:<os>`, `is:<flag>`, `state:<s>` | target, declared OS, type, state (`state:active` = stable or prerelease) | Target, OS (declared), Type, State groups |
+| `sort:<key>` | `name`, `name-desc`, `new`, `relevance`, `dependents` (new: most direct dependents first, ties A–Z) | the Sort select, built from `SORT_KEYS` / `SORT_LABELS` |
+| `view:<v>` | `cards` or `table` (new; does not filter) | the radios named `crates-view` (StaticList, CDC R9) |
+| anything else | free text (name and description); an unknown qualifier or a value outside a fixed vocabulary too, flagged in the box | the box |
+
+Other controls have no term because they do not change the result: the "Filter tags…" fields narrow a group's list of values; "Clear
+search" empties the query; the removable terms of the empty state and the `#tag` / `@login` chips of the rows edit or replace it.
+
+- `serializeQuery(state)` writes a state back, canonical: the free text first, then `#tag -#tag @login depends: target: os: is: state: sort:
+  view:` in that order. For every state `p` produced by `parseQueryFull`, `parseQueryFull(serializeQuery(p))` deep-equals `p`
+  (`tests/unit/search-serialize.test.mts`: quotes, `-#tag`, duplicates, case, aliases, invalid terms). The island calls it whenever a control
+  changes; typing never rewrites the box (no lost focus, no caret jump). Nothing typed is lost by a control (review r1 F1): a bare `#` or
+  `@` being typed is kept (`partial`, written last), an incomplete qualifier (`sort:`) is free text; only case, aliases (`is:spark`,
+  `state:active`, `sort:updated`) and repeated terms are normalised.
+- A control set to the default writes no term: the sort the query would get anyway (A–Z without text, relevance with text), the view the
+  page shows first (the manifest's `searchDefault`).
+- Backward compatibility: `?q=…&sort=<key>` (bookmarks, `search.html` stubs, `?s=`) still opens that order: the island adds
+  `sort:<key>` to the query and rewrites the URL in place (`replaceState`, no history entry) without `?sort=`.
+- `queryTerms(q)` gives each term its offsets and kind (`tag`, `not-tag`, `login`, `filter`, `order`, `partial`, `invalid`, `text`), and
+  an invalid term its message in words.
+- `search()` orders `sort:dependents` by the search document's `used` (direct dependents of the latest release, the graph of
+  `dependents.json` and of the home page's "Most used crates", emitted by `scripts/lib/emit.mts`); a document without `used` counts 0.
+
+### The search box (`src/components/search/CrateSearch.svelte`, every variant)
+
+- **Coloured terms** (C34): once the island is live, the input's text is transparent and a mirror ABOVE it (`.query-mirror`,
+  `pointer-events: none`, `aria-hidden`) draws the same text, each term in its colour. The caret, the selection, IME composition and the
+  clipboard stay the input's own; while an IME composes or a part of the text is selected, the mirror is hidden and the input shows its
+  own text (the composition underline and the selected glyphs are the browser's; review r1 F2); same font, size and horizontal padding, no weight change, so the coloured glyphs sit on the input's;
+  the mirror follows the input's horizontal scroll. Without JS: a plain `<input>` of a GET form. `forced-colors: active`: no mirror, the
+  input shows its own text. An invalid term is underlined (wavy) and explained under the box (`aria-describedby`, `aria-invalid`), e.g.
+  "“is:nope”: is: takes binary, embedded, …; read as free text."
+- **Term suggestions** (C34): with the caret in a `#tag`, `-#tag` or `@login` term, a listbox "Tag suggestions" / "Maintainer suggestions"
+  (`src/lib/search/suggest.ts`): values starting with the typed text first, then those containing it, most used first, 8 at most, each
+  with its number of crates. APG combobox: `role=combobox`, `aria-expanded`, `aria-controls`, `aria-activedescendant`; arrows move,
+  Enter or Tab accepts (the term is completed and followed by a space), Escape closes; the status region says "N tag suggestions". The
+  header and home boxes suggest crates elsewhere (B7-1 unchanged); the list page never suggests crates (CDC R2).
+- **Filters in the first HTML** (C35): the route computes the Filters of the empty query at build with the island's own functions
+  (`cratesIndexData`: `deriveSearchDoc`, `computeFacets`, `loginFacets`; `FACET_FIRST_PAINT` = 16 values of each long group; meanwhile
+  a long group's box has its final 15 rem height, so nothing moves when the others arrive; the count words " crates" are generated by
+  CSS, `.facet-chip > span::after`: the raw `/crates.html` of 00-base is 499 374 bytes, under the 500 000-byte guard) and passes them to the island (`initialFacets` = `CratesIndexData.facetsProp`, a compact text). The island renders
+  them at once, server-side, with `aria-busy` until the index is loaded; then the live counts of the current results replace them. A value
+  of the query that is not among them shows "…" ("counting" for assistive tech) until then. Without the prop the column waits for the
+  index as before.
+
+### Query tokens (design system)
+
+| Token | Role | 00-base light | 00-base dark |
+| --- | --- | --- | --- |
+| `--query-token-tag` | `#tag` | `#1F5BA8` | `#8CB8FF` |
+| `--query-token-not-tag` | `-#tag` | `#A3261C` | `#FF9A8F` |
+| `--query-token-login` | `@login` | `#7A3C9C` | `#D7A8F5` |
+| `--query-token-filter` | `depends:` `target:` `os:` `is:` `state:` | `#1A6B3A` | `#7FD69A` |
+| `--query-token-order` | `sort:` `view:` | `#8A4B00` | `#F2B45A` |
+| `--query-token-invalid` | an invalid term (also wavy underline) and its message | `#B42318` | `#FF8A80` |
+
+Declared in `src/styles/tokens.css` (light, dark, no-JS dark); a theme may set them in its `tokens.css`. Contrast measured by
+`tests/unit/query-tokens-contrast.test.mts` (asserts ≥ 4.5:1) on `--background` / `--card` / `--code-bg` of 00-base: light 5.79 to 7.37,
+dark 7.70 to 10.98. A term being typed (`#`, `is:` with no value) is `--muted-foreground`.
+
+### For a theme
+
+- A theme that keeps the socle's island and list (`CrateSearch` + `StaticList`, or radios named `crates-view`) gets all of the above. Pass
+  `initialFacets={data.facetsProp}` to the island to have the Filters in the first HTML; render the help from `data.syntax` (each entry:
+  `term`, a link `href` with its `example`, `text`) instead of a copy.
+- The contract (section "Couverture du contrat", rows C32–C35; tests "F1 a" to "F1 d") checks, for every theme: a facet click writes
+  `#tag` into the box and typing it presses the facet; the sort "dependents" exists and orders the first three crates as the data says;
+  the header search suggests tags for `#sp` as an ARIA combobox; the list page does not shift when it hydrates (first result: same place
+  and width, CLS < 0.01), whether or not the theme replaces the list template.
+
+### Expected differences of 00-base after lot F1
+
+- `/crates.html`: the box is a combobox once live (term suggestions only); the sort select has "Most used (dependents)"; the Filters
+  have a Maintainers group, are in the first HTML (build-time counts) and use one class per chip (`.facet-chip`, same look); the help
+  "Query syntax" is a list of terms with clickable examples (and `view:`, `sort:dependents`); the URL carries the sort and the view in
+  `q` (`?sort=` is absorbed).
+- Every search box (header, home, list): the terms are coloured; an invalid term is underlined and explained.
+- `api/v1/search-minisearch.json`: each document has `used`.

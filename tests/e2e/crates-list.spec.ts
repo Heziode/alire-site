@@ -64,12 +64,13 @@ test.describe('top menu', () => {
 });
 
 test.describe('crate list page', () => {
-  test('every crate on ONE page (no pagination); the in-page box is a plain searchbox that opens no suggestion list', async ({ page }) => {
+  test('every crate on ONE page (no pagination); the in-page box opens no crate suggestion list', async ({ page }) => {
     const w = watch(page, SUB);
     await page.goto(SUB + 'crates.html');
     const box = await hydrated(page);
-    await expect(box).toHaveAttribute('role', 'searchbox');
-    await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveCount(0);
+    // lot F1: a combobox (term suggestions inside a #tag or @login term only, tests/e2e/f1-search.spec.ts), collapsed for plain text
+    await expect(box).toHaveAttribute('role', 'combobox');
+    await expect(box).toHaveAttribute('aria-expanded', 'false');
     expect(await sortedNames(page)).toEqual(all);
     await expect(page.getByTestId('result-count')).toHaveText(`${all.length} crates`);
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);

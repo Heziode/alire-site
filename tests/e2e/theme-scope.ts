@@ -24,6 +24,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'crates-page.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
   'crates-table-roles.spec.ts': ['CratesIndex'],
   'docs.spec.ts': ['CratesIndex'],
+  'f1-search.spec.ts': ['Crate', 'CratesIndex'], // lot F1: the socle's list page (query <-> filters, sort, view, coloured terms, suggestions)
   'freshness.spec.ts': ['Crate', 'Release', 'Tags'],
   'guard.spec.ts': [],
   'header-search.spec.ts': ['Crate', 'Release', 'CratesIndex', 'Tags'],

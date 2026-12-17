@@ -268,20 +268,31 @@ async function checkHover(page: Page): Promise<string[]> {
   const items = await page.evaluate((BOXED) => {
     const { shown } = (window as any).__v;
     const ACT = 'a[href], button';
-    const list = [...document.querySelectorAll('li, tr, [role="row"], [data-tile], .card-link')].filter((c) => {
+    const ITEM = 'li, tr, [role="row"], [data-tile], .card-link';
+    const owned = new Map<Element, Element[]>();
+    const list = [...document.querySelectorAll(ITEM)].filter((c) => {
       if (!shown(c) || c.closest('[role="listbox"]')) return false;
-      const act = c.matches(ACT) ? c : c.querySelector(ACT);
+      // its OWN links and buttons: not those of an item nested in it (a folder of a tree holds the list of its files; each file's item is
+      // checked for itself), lot SB r2
+      const own = c.matches(ACT) ? [c] : [...c.querySelectorAll(ACT)].filter((a) => a.parentElement?.closest(ITEM) === c);
+      const act = own[0];
       if (!act || !shown(act)) return false;
-      const acts = c.matches(ACT) ? [c] : [...c.querySelectorAll(ACT)].filter(shown);
-      if (acts.length === 1 && act.matches(BOXED) && act !== c) act.setAttribute('data-v-boxed', ''); // the reference box is the control's
+      const acts = own.filter(shown);
+      owned.set(c, acts);
       return true;
     });
     // nav items, then the rows with several links, then the single-link items and the tiles, in document order (40 of each at most)
     const nav = list.filter((c) => c.closest('nav'));
-    const multi = list.filter((c) => !c.closest('nav') && !c.matches(ACT) && c.querySelectorAll(ACT).length > 1);
+    const multi = list.filter((c) => !c.closest('nav') && !c.matches(ACT) && owned.get(c)!.length > 1);
     const single = list.filter((c) => !nav.includes(c) && !multi.includes(c));
     const pick = [...nav.slice(0, 40), ...multi.slice(0, 40), ...single.slice(0, 40)];
-    pick.forEach((c, i) => c.setAttribute('data-v-hover', String(i)));
+    pick.forEach((c, i) => {
+      c.setAttribute('data-v-hover', String(i));
+      const acts = owned.get(c)!;
+      acts[0]!.setAttribute('data-v-act', `${acts[0]!.getAttribute('data-v-act') ?? ''} ${i}`.trim()); // an element may be the own control of two items (a tile link in its <li>)
+      // the reference box is the control's when it is the item's only one and a boxed control or a tag (review r1 F1)
+      if (acts.length === 1 && acts[0] !== c && acts[0]!.matches(BOXED)) acts[0]!.setAttribute('data-v-boxed', `${acts[0]!.getAttribute('data-v-boxed') ?? ''} ${i}`.trim());
+    });
     return pick.length;
   }, BOXED);
   const out: string[] = [];
@@ -290,7 +301,7 @@ async function checkHover(page: Page): Promise<string[]> {
     await li.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     const before = await li.evaluate((e) => [e, ...e.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor));
-    const target = (await li.evaluate((e) => e.matches('a[href], button'))) ? li : li.locator('a[href], button').first();
+    const target = page.locator(`[data-v-act~="${i}"]`).first();
     const box = await target.boundingBox();
     if (!box) continue;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -300,7 +311,7 @@ async function checkHover(page: Page): Promise<string[]> {
       const all = [e, ...e.querySelectorAll('*')];
       const changed = all.filter((x, k) => getComputedStyle(x).backgroundColor !== before[k] && !transparent(getComputedStyle(x).backgroundColor));
       if (changed.length === 0) return null;
-      const boxed = e.querySelector(':scope [data-v-boxed]');
+      const boxed = document.querySelector(`[data-v-boxed~="${e.getAttribute('data-v-hover')}"]`);
       const L = (boxed ?? e).getBoundingClientRect();
       const u = changed.map((x) => x.getBoundingClientRect()).reduce((a, c) => ({ left: Math.min(a.left, c.left), top: Math.min(a.top, c.top), right: Math.max(a.right, c.right), bottom: Math.max(a.bottom, c.bottom) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
       const miss = { left: u.left - L.left, top: u.top - L.top, right: L.right - u.right, bottom: L.bottom - u.bottom };

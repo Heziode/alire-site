@@ -782,7 +782,9 @@ or "incompatible".
   `untested`; a repeated node is a link to its anchor, outlined when targeted).
 - **Contract** (row C31 above): reference crate `termicap` (demo set; its latest release depends on `win32ada` when `os = windows`, whose
   manifest declares no license). Negative fixture: `ALIRE_THEME=90-contract-broken-licenses ALIRE_DEMO=1 npm run build`, then
-  `theme-contract.spec.ts`: only "C31 Licenses tab (termicap): the notice ABOVE the tree…" fails (its tab has the tree, no notice).
+  `theme-contract.spec.ts`: "C31 Licenses tab (termicap): the notice ABOVE the tree…" fails on the missing notice (its tab has the tree);
+  the three other failures (weight of the tzif and hal README pages, home overflow at 320 px) are those of any fixture built on the 00-base
+  tokens and judged as a candidate theme: fixture 92 has the same three (checked 2026-12-17). Every other C31 test passes on it.
 - **Themes.** A theme that replaces the crate frame must list the Licenses tab in its "Crate pages" navigation and may provide
   `pages/CrateLicenses.astro`; a theme with its own `Release` page must show `data.licenseTree` (the notice and the tree, folding allowed).
 

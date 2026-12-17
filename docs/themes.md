@@ -603,6 +603,7 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered, a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `hover:bg-solid-hover`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), `--code-bg` 50 %, `--primary` 15 %, `0.5` |
 | `--space-unit` | spacing unit (every `p-*`, `m-*`, `gap-*`) | `--spacing` | `0.25rem` |
 | `--space-panel`, `--space-panel-head-y/-x` | padding of a panel body / of its head | (kit rules) | `1rem`, `0.6rem` / `0.9rem` |
+| `--code-tree-width`, `--code-tree-max-height`, `--code-tree-max-height-wide`, `--code-indent`, `--code-body-min-height`, `--code-panel-min-height` | CodeBrowser (F2): the tree's width beside the file, its height stacked / beside, one folder level, the minimum heights kept while loading | (kit rules) | `--space-unit` × 64, × 80, `80vh`, × 3.5, × 96, × 48 |
 | `--font-size-meta`, `-small`, `-body`, `-lead`, `-h3`, `-h2`, `-h1`, `-display` | type scale | `text-xs` ... `text-4xl` (`text-5xl`, `text-7xl` derived) | `.75`, `.875`, `1`, `1.125`, `1.25`, `1.5`, `1.875`, `2.25rem` |
 | `--font-sans`, `--font-mono`, `--font-heading`, `--heading-weight`, `--heading-tracking`, `--subheading-weight`, `--measure` | fonts and headings (lot B2) | `font-mono`, `heading-weight`... | see `00-base/tokens.css` |
 | `--ring`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring: colour, width, offset of the outline, its corner | `focus-ring`, `focus-within-ring`, base `:focus-visible` | `#9A5E00`, `2px`, `2px`, `min(--radius, 2px)` |
@@ -786,7 +787,8 @@ CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Cod
   the tree ("Files", nested `<details>` and links, the current file `aria-current`) beside the panel from a 44 rem wide frame (container
   query), stacked below; the panel: for a folder its entry count and its forge link (its entries are in the tree, opened, never listed twice), or the file (line numbers `aria-hidden`, the text in a focusable `<pre>` named
   "<path>, N lines, scrollable"), a polite status region, errors as `role="alert"` with the fallback links and "Try again". Tokens only
-  (`src/styles/global.css`, "CodeBrowser"); the indent of a level is `--code-depth`, set through the CSSOM (no `style=""`).
+  (`src/styles/global.css`, "CodeBrowser"; the `--code-*` tokens below); the indent of a level is `--code-depth`, set by the kit's rules on
+  `ul[data-depth]` (0 to 8): no `style` attribute, neither in the HTML nor in the DOM after mounting (checked by `code-browser.spec.ts`).
 - **JS only on the Code page.** The route `src/pages/crates/[name]/code.astro` has the module `<script>` (it mounts every
   `[data-code-browser]`, so a theme's `CrateCode` template only places the kit component). The README page loads nothing new.
 - **CSP per page.** `scripts/write-headers.mjs`: the Code pages (`CODE_PAGE`) get the site policy with `connect-src 'self'

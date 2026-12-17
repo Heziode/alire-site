@@ -140,10 +140,9 @@ export function mount(root: HTMLElement): void {
 
   // ---- the tree (lazy: a folder's list is built when it is first opened) ----
   function list(nodes: TreeNode[], depth: number): HTMLUListElement {
-    const ul = el('ul', { role: 'list' });
-    // the indent of a level is a custom property set through the CSSOM (no style="" attribute: the CSP allows none), read by the
-    // kit's rule: each row's hover fill and focus ring cover the whole width of the tree
-    ul.style.setProperty('--code-depth', String(depth));
+    // the level of the list as an attribute (0 to 8, deeper stays 8): the kit's rules on ul[data-depth] set the indent inside each row,
+    // so the hover fill and the focus ring cover the whole width of the tree. No style attribute anywhere (review F2 r1).
+    const ul = el('ul', { role: 'list', 'data-depth': String(Math.min(depth, 8)) });
     for (const n of nodes) {
       if (n.type === 'dir') {
         const d = el('details', { 'data-path': n.path }, el('summary', {}, n.name));
@@ -263,6 +262,7 @@ export function mount(root: HTMLElement): void {
 
   function route() {
     if (!tree) return;
+    seq++; // every route change invalidates a file still loading: its late answer must not replace this view (review F1 r1)
     const path = hashPath(location.hash);
     const node = findNode(tree, path);
     if (!node) {

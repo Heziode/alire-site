@@ -26,7 +26,8 @@ const isNonLocal = (url: string): boolean => {
 
 /** F2: the hosts the Code page reads (CODE_CONNECT_HOSTS of src/lib/code-browser/source.ts). */
 export const FORGE_API_HOSTS = new Set(['api.github.com', 'raw.githubusercontent.com', 'gitlab.com', 'codeberg.org']);
-export interface ForgeAnswer { status?: number; headers?: Record<string, string>; contentType?: string; body: string | Buffer }
+/** `delayMs`: answer that long after the request (a slow forge), to test what the page does meanwhile. */
+export interface ForgeAnswer { status?: number; headers?: Record<string, string>; contentType?: string; body: string | Buffer; delayMs?: number }
 type ForgeStub = (url: URL) => ForgeAnswer | null;
 let forgeStub: ForgeStub | null = null;
 /** The forge URLs the stub answered during the current test (cleared before each test). */
@@ -62,7 +63,7 @@ async function guard(ctx: BrowserContext) {
   ctx.on('request', (req) => { if (isNonLocal(req.url())) { seen.push(req); pending.add(req); lastNonLocalAt = Date.now(); } });
   ctx.on('requestfailed', (req) => pending.delete(req));
   ctx.on('requestfinished', (req) => pending.delete(req));
-  await ctx.route((u) => !isLocal(u), (route) => {
+  await ctx.route((u) => !isLocal(u), async (route) => {
     const req = route.request();
     answered.add(req);
     pending.delete(req);
@@ -75,6 +76,7 @@ async function guard(ctx: BrowserContext) {
     const forge = forgeStub && FORGE_API_HOSTS.has(host) && req.resourceType() !== 'image' ? forgeStub(new URL(url)) : null;
     if (forge) {
       forgeRequests.push(url);
+      if (forge.delayMs) await new Promise((r) => setTimeout(r, forge.delayMs));
       return route.fulfill({
         status: forge.status ?? 200,
         headers: {

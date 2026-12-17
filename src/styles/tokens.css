@@ -38,6 +38,15 @@
   --space-panel-head-y: 0.6rem;
   --space-panel-head-x: 0.9rem;
 
+  /* CodeBrowser (lot F2, the Code page): the tree's width beside the file, its height when stacked / beside, the indent of a folder level,
+     the minimum heights kept while the tree and the files load. Derived from --space-unit, but the viewport share. */
+  --code-tree-width: calc(var(--space-unit) * 64);          /* 16rem */
+  --code-tree-max-height: calc(var(--space-unit) * 80);     /* 20rem, stacked (narrow) */
+  --code-tree-max-height-wide: 80vh;                        /* beside the file */
+  --code-indent: calc(var(--space-unit) * 3.5);             /* one folder level */
+  --code-body-min-height: calc(var(--space-unit) * 96);     /* 24rem, side by side */
+  --code-panel-min-height: calc(var(--space-unit) * 48);    /* 12rem */
+
   /* Type scale (Tailwind's text-xs ... text-4xl read these; the line heights stay Tailwind's). */
   --font-size-meta: 0.75rem;     /* text-xs: counts, dates, chips */
   --font-size-small: 0.875rem;   /* text-sm: secondary text, controls */

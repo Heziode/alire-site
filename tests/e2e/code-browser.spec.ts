@@ -79,6 +79,37 @@ test('the file path is in the hash: a shared link opens the file in its open fol
   await expect(page.getByRole('alert')).toContainText('No src/missing.adb in this source');
 });
 
+test('a file still loading when the reader goes to a folder: its late answer does not replace the folder (review F1 r1)', async ({ page }) => {
+  // the forge answers src/hal.ads after 1.5 s; the reader goes to the folder src/ before that
+  stubGithub(HAL.projectPath, HAL.ref, HAL_REPO, (u) => (u.hostname === 'raw.githubusercontent.com' && u.pathname.endsWith('/src/hal.ads')
+    ? { body: HAL_REPO['src/hal.ads'] as string, contentType: 'text/plain', delayMs: 1500 } : null));
+  await page.goto(code('hal', '#path=src/hal.ads'));
+  await expect(page.locator('[data-code-status]')).toHaveText('Loading src/hal.ads…');
+  await page.getByRole('navigation', { name: 'File path' }).getByRole('link', { name: 'src' }).click();
+  await expect(page.locator('[data-code-folder="src"]')).toBeVisible();
+  await page.waitForTimeout(2000); // the late answer has arrived by now
+  expect(forgeRequests.some((u) => u.endsWith('/src/hal.ads'))).toBe(true);
+  await expect(page.locator('[data-code-folder="src"]')).toBeVisible();
+  await expect(text(page)).toHaveCount(0);
+  await expect(page.locator('[data-code-status]')).toHaveText('Folder src/: 2 entries.');
+  await expect(page.getByRole('navigation', { name: 'File path' }).locator('[aria-current]')).toHaveText('src/');
+});
+
+test('no style attribute in the code browser, after mounting and opening nested folders (review F2 r1)', async ({ page }) => {
+  stubGithub(HAL.projectPath, HAL.ref, { ...HAL_REPO, 'src/a/b/c/deep.ads': 'package Deep is end Deep;\n' });
+  await page.goto(code('hal', '#path=src/a/b/c/deep.ads'));
+  await expect(text(page)).toHaveText('package Deep is end Deep;');
+  await tree(page).getByText('docs', { exact: true }).click();
+  // the code browser and everything it built (the socle's site.js sets one on <html>, --site-header-h, outside this lot)
+  expect(await page.locator('[data-code-browser][style], [data-code-browser] [style]').evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 160)))).toEqual([]);
+  expect(await page.locator('[data-code-browser] ul[data-depth]').count()).toBeGreaterThan(0);
+  // the indent grows with the level, from the kit's rules on ul[data-depth]
+  const pad = (name: string) => tree(page).getByRole('link', { name, exact: true }).evaluate((a) => parseFloat(getComputedStyle(a).paddingLeft));
+  expect(await pad('deep.ads')).toBeGreaterThan(await pad('hal.ads'));
+  expect(await pad('hal.ads')).toBeGreaterThan(await pad('README.md'));
+  await expect(tree(page).locator('ul[data-depth="4"]')).toHaveCount(1);
+});
+
 test('rate limit (GitHub 403, quota 0): the reset time, the fallback links; "Try again" loads the tree once the forge answers', async ({ page }) => {
   const reset = 1797504072;
   let limited = true;

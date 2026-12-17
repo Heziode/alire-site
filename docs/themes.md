@@ -784,7 +784,7 @@ CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Cod
 - **Kit** `CodeBrowser` (`$lib/components/ui/code-browser`): the provenance sentence, the no-JS note with the links to the forge and the
   archive (`[data-no-js]`), then ONE frame (`[data-needs-js]`): a head band (path bar "File path", "View on <forge>", "Download the archive"),
   the tree ("Files", nested `<details>` and links, the current file `aria-current`) beside the panel from a 44 rem wide frame (container
-  query), stacked below; the panel: a folder listing or the file (line numbers `aria-hidden`, the text in a focusable `<pre>` named
+  query), stacked below; the panel: for a folder its entry count and its forge link (its entries are in the tree, opened, never listed twice), or the file (line numbers `aria-hidden`, the text in a focusable `<pre>` named
   "<path>, N lines, scrollable"), a polite status region, errors as `role="alert"` with the fallback links and "Try again". Tokens only
   (`src/styles/global.css`, "CodeBrowser"); the indent of a level is `--code-depth`, set through the CSSOM (no `style=""`).
 - **JS only on the Code page.** The route `src/pages/crates/[name]/code.astro` has the module `<script>` (it mounts every

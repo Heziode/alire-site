@@ -26,7 +26,6 @@ const text = (page: import('@playwright/test').Page) => page.locator('[data-code
 const top = (page: import('@playwright/test').Page) => tree(page).locator(':scope > ul > li > details > summary, :scope > ul > li > a, :scope > ul > li > span');
 /** The absolute URL a link points to, from the page it is on. */
 const abs = async (page: import('@playwright/test').Page, link: import('@playwright/test').Locator) => new URL((await link.getAttribute('href'))!, page.url()).href;
-const bytes = (path: string) => `${Buffer.byteLength(HAL_REPO[path] as string)} B`;
 
 test('hal: the README page has the tab "Code"; the Code page lists the files, opens a folder and a file with its line numbers', async ({ page }) => {
   stubGithub(HAL.projectPath, HAL.ref, HAL_REPO);
@@ -70,7 +69,12 @@ test('the file path is in the hash: a shared link opens the file in its open fol
   await expect(text(page)).toHaveText('package HAL.GPIO is\nend HAL.GPIO;');
   // a folder from the path bar, and a path that is not in the source
   await page.getByRole('navigation', { name: 'File path' }).getByRole('link', { name: 'src' }).click();
-  await expect(page.locator('[data-code-listing] a')).toHaveText([`hal-gpio.ads${bytes('src/hal-gpio.ads')}`, `hal.ads${bytes('src/hal.ads')}`]);
+  // a folder: its count and its forge link; its entries are those of the tree (open), not listed a second time
+  await expect(page.locator('[data-code-folder="src"]')).toHaveText('Choose a file in the list of files.');
+  await expect(page.locator('.code-file-head')).toContainText('2 entries');
+  await expect(page.getByRole('link', { name: 'View folder on GitHub' })).toHaveAttribute('href', `https://github.com/Fabien-Chouteau/hal/tree/${HAL.ref}/src`);
+  await expect(tree(page).locator('details[data-path="src"]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-code-content] a[href*="hal-gpio"]')).toHaveCount(0);
   await page.goto(code('hal', '#path=src/missing.adb'));
   await expect(page.getByRole('alert')).toContainText('No src/missing.adb in this source');
 });

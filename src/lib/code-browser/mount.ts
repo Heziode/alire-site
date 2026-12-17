@@ -207,20 +207,13 @@ export function mount(root: HTMLElement): void {
   function showDir(node: TreeNode) {
     crumbsFor(node.path, true);
     markCurrent(null);
-    const items = el('ul', { role: 'list', 'data-code-listing': '' });
-    for (const c of node.children!) {
-      const name = c.type === 'dir' ? `${c.name}/` : c.name;
-      // the whole row is the link (its hover fill covers the row); the size is in it, muted
-      items.append(el('li', {}, c.type === 'submodule'
-        ? el('span', { class: 'code-muted' }, `${name} (submodule)`)
-        : el('a', { href: pathHash(c.type === 'dir' ? `${c.path}/` : c.path) }, el('span', {}, name), c.type === 'file' && c.size !== null ? el('span', { class: 'code-muted' }, sizeText(c.size)) : '')));
-    }
+    // the folder's entries are in the tree (opened by reveal()): the panel does not list them again (no data shown twice)
     const n = node.children!.length;
     content.removeAttribute('aria-busy');
     content.replaceChildren(
       el('div', { class: 'code-file-head' }, el('span', { class: 'code-muted' }, `${n} ${n === 1 ? 'entry' : 'entries'}`),
         el('a', { href: treeWebUrl(src.forge, src.projectPath, src.ref, node.repoPath) }, `View folder on ${label}`)),
-      n ? items : el('p', { class: 'code-muted code-pad' }, 'Empty folder'),
+      el('p', { class: 'code-muted code-pad', 'data-code-folder': node.path }, n ? 'Choose a file in the list of files.' : 'Empty folder'),
     );
     say(`Folder ${node.path ? `${node.path}/` : `${crate}/`}: ${n} ${n === 1 ? 'entry' : 'entries'}.`);
   }
@@ -231,7 +224,7 @@ export function mount(root: HTMLElement): void {
     markCurrent(node.path);
     say(`Loading ${node.path}…`);
     // the previous file stays in place, dimmed, until this one arrives (no jump); an empty panel or an error shows a loading line
-    if (!content.querySelector('.code-lines, [data-code-listing]')) content.replaceChildren(el('p', { class: 'code-muted code-pad' }, `Loading ${node.name}…`));
+    if (!content.querySelector('.code-lines')) content.replaceChildren(el('p', { class: 'code-muted code-pad' }, `Loading ${node.name}…`));
     content.setAttribute('aria-busy', 'true');
     const fkey = `file:${key}:${node.repoPath}`;
     let res: FileResult | null = cache.get<FileResult>(fkey);

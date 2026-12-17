@@ -1,0 +1,26 @@
+---
+// Socle template of /explore.html (lot F4, CDC C41): the topics of the Explore pages, each a tile with its count and its line, linking
+// /explore/<topic>.html. Used when the theme has no pages/ExploreIndex.astro (theme-pages.ts). Data: ExploreIndexData. Zero JS.
+import Time from '../Time.astro';
+import type { ExploreIndexData } from '../../lib/theme-data';
+import { fmt } from '../../lib/home-figures';
+
+interface Props { data: ExploreIndexData }
+const { data } = Astro.props;
+---
+<h1 class="mb-2 text-3xl heading-weight heading-tracking">Explore</h1>
+<p class="mb-6 max-w-(--measure) text-muted-foreground">
+  The index seen by topic: the most used crates, the recent releases and ready-made searches, all counted from the index as of
+  <Time iso={data.asOf} text={data.asOf} relative={false} />.
+</p>
+<ul class:list={['grid gap-4', data.topics.length > 1 && 'sm:grid-cols-2']}>
+  {data.topics.map((t) => (
+    <li>
+      <a class="card-frame card-link focus-ring flex h-full flex-col gap-2 rounded-(--radius) border border-border bg-card p-(--space-panel) hover:border-(--link-hover)" href={t.href} data-tile>
+        <span class="text-xl subheading-weight">{t.title} <span aria-hidden="true">→</span></span>
+        <span class="text-sm text-muted-foreground">{fmt(t.count)} crates tagged <code>#{t.tag}</code></span>
+        <span>{t.blurb}</span>
+      </a>
+    </li>
+  ))}
+</ul>

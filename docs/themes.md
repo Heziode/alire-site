@@ -333,6 +333,8 @@ Any other file name in `pages/` stops the build (a typo would otherwise be ignor
 | `CratesIndex` | `/crates.html` (list and search) | `CratesIndexPage.astro` | `CratesIndexData` |
 | `Tags`, `Tag` | `/tags.html`, `/tags/<tag>.html` | `TagsPage.astro`, `TagPage.astro` | `TagsData`, `TagData` |
 | `NotFound` | `404.html` | `NotFoundPage.astro` | `NotFoundData` |
+| `Explore` (lot F4) | `/explore/<topic>.html` (`spark`, `embedded`: one template, the data says which) | `ExplorePage.astro` | `ExploreData` |
+| `ExploreIndex` (lot F4) | `/explore.html` (the landing page of the menu entry "Explore") | `ExploreIndexPage.astro` | `ExploreIndexData` |
 
 The order of the crate page is suggested, not imposed: the title (the crate name, with its description) comes first, then the theme places
 the version, tags, facts and install block where it wants (before the README, in a left or right column). A tombstone (removed crate) keeps
@@ -381,6 +383,16 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `glyph`, `tone`, `day`, `at`, `stale` (older than 90 days before the snapshot: tone `unknown`, "No recent data"), `os`, `osLabel`, `distro`.
 - `TagsData`: `base`, `items` (the tag list with counts and A–Z groups). `TagData`: `base`, `group` (`slug`, `crates` with name and
   description). `NotFoundData`: `base`.
+- `ExploreData` (lot F4, see "Pages Explore"): `base`, `id` (`spark` · `embedded`), `tag`, `title`, `short`, `pageTitle`, `description`,
+  `crumbs`, `topics` (the switch: `id`, `label`, `href`, `current`), `asOf`, `indexCommit` (7 hex digits), `recentDays` (90), `indexTotal`,
+  `sharePct`, `all` / `libraries` / `programs` (an `ExploreLink`: `query`, `count`, `href` = `crates.html?q=<query>`), `maintainers`,
+  `updated90`, `presets` (`ExploreLink` + `label`, `sortOnly`), `mostUsed`, `mostRecent` (a crate or null), `start`, `widely`, `recent`
+  (crates: `name`, `version`, `description`, `tags` without the topic tag, `logins`, `dependents`, `updated` {`iso`, `text`} or null, `href`,
+  `offDemo`), `targets` (null on SPARK; rows: `ExploreLink` + `tag`, `label`, `detail`, `crates` [{ `name`, `dependents`, `href`,
+  `offDemo` }]), `targetsHidden` (labels of the rows under two crates), `cotags` (`ExploreLink` + `tag`), `cotagsTotal`, `byDependents`,
+  `byNewest` (the "All, by dependents" / "All, newest first" links), `rules` (the "How this list is built" line of each block: `figures`,
+  `presets`, `start`, `widely`, `recent`, `targets`, `cotags`), `demo`. `ExploreIndexData`: `base`, `asOf`, `topics` (`id`, `title`,
+  `blurb`, `tag`, `count`, `href`).
 
 ### Reusable behaviour (importable, never imposed)
 
@@ -423,6 +435,11 @@ input: "C35" fails on the place of the first result) and `ALIRE_THEME=86-contrac
 first result ends in its place, "C35" fails on the CLS assertion only, review r1 F3). The F1 tests also fail where they should on the existing fixtures: `96-contract-broken-search`
 fails "F1 a" (the facet click never reaches the island, so the box does not get the term) and "F1 b" (the sort select is stopped), and
 `92-contract-broken-header` fails "F1 c" (its header form has no suggestions).
+
+Lot F4 adds two (demo builds, never submitted): `ALIRE_THEME=79-contract-broken-explore-menu` (the socle's envelope copied, its menu
+without "Explore": "C41" fails on every page, "C41: the menu has an Explore entry") and `ALIRE_THEME=80-contract-broken-explore` (the
+socle's Explore template given two wrong lists: "Also widely used" starts with the first "Start here" crate, and every ready-made search
+links the topic alone: "C40 a" fails on `C40: "Also widely used" = …` and "C40 b" on `C40: the ready-made searches, in order, …`).
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -495,6 +512,8 @@ which runs for every theme too.
 | G1 skip link | every | first Tab stop is "Skip to content" | automatisé |
 | G2 wordmark → home | every | link "Alire home" resolves to the site root | automatisé |
 | G3 top menu | every | navigation "Main" has Docs, Install, Crates, Tags, Publish | automatisé |
+| C41 menu entry Explore (lot F4) | every | "C41": navigation "Main" has the link "Explore", which resolves to `explore.html`; `explore.html` has one h1 and links `explore/spark.html` and `explore/embedded.html` | automatisé (négatif : `79-contract-broken-explore-menu`, échoue sur « C41: the menu has an Explore entry ») |
+| C40 Explore pages (lot F4) | `explore/spark.html`, `explore/embedded.html` | "C40 a": one h1; region "Figures" with the crate and maintainer counts; regions "Start here", "Also widely used", "Recently updated" list exactly the crates of `src/generated/explore.json`, in order (so no crate in both of the first two); region "Often tagged with…" = the co-tag searches in order, each with its count; region "By target" (Embedded) = one search per row in order, each count written; no such region on SPARK. "C40 b" (F4-3): region "Ready-made searches" = links to `crates.html?q=<query>` with exactly the queries of the data, in order, each non-`sort:` one announcing its count; then each search, and each "By target" row, is opened and must show exactly that many crates (JS) | automatisé (négatif : `80-contract-broken-explore`, échoue sur « C40: "Also widely used" = … » et « C40: the ready-made searches, in order, … ») |
 | G4 search in header | crate (reading pages) | a `role=search` in the header | automatisé |
 | G5 no header search | home, list | no `role=search` in the header | automatisé |
 | G6 theme switch | every | with JS: visible, group "Theme", Light/Dark/System, System pressed; without JS: hidden (decision 23) | automatisé (décision propriétaire n°23 : masqué sans JS est conforme, `ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206` ; la ligne 74 du CDC est périmée sur ce point) |
@@ -553,7 +572,7 @@ contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[we
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 55 OBLIGATOIRE rows; 46 automated, 9 partial or manual (lot F1 added C32–C35) (listed with the reason above). The socle defects found by this contract
+Summary: 57 OBLIGATOIRE rows; 48 automated, 9 partial or manual (lot F1 added C32–C35, lot F4 C40–C41) (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -617,6 +636,9 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--shadow-card`, `--shadow-card-interactive` | shadow of a card / of a card that is a link (lot B3) | `card-frame`, `card-link` | none |
 | `--shadow-pressable`, `--hover-lift` | shadow of a pressable control; its move up-left on hover (it comes back flat on press) | `pressable` | none, `0px` |
 | `--rule-header`, `--rule-footer`, `--nav-item-border`, `--nav-item-pad-x` | rules and nav frame (lot B3) | | see "Lot B3 options" |
+| `--font-size-figure`, `--figure-weight` | the figure of a `StatTile` (lot F4) | (kit rule) | = `--font-size-h2`, = `--heading-weight` |
+| `--distribution-length`, `--distribution-thickness` | the bar of a `DistributionBar` (lot F4) | (kit rule) | `--space-unit` × 24, × 2 |
+| `--crate-list-desc-min` | narrowest description of a `CrateList` row before it goes under the name (lot F4) | (kit rule) | `--space-unit` × 48 |
 
 Corners, border width, focus ring, shadows and the hover move are independent roles: a theme may square its corners and keep thin borders,
 or give a shadow to its buttons without moving them. With `--radius: 0` no element of the socle is rounded, tags included (`--radius-pill`
@@ -649,6 +671,9 @@ native `<details>`, not Bits UI.
 | `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
+| `StatTile` (F4) | `stat-tile` | `value`, `label`, `sub`, `href` (the whole tile a link: border `--link-hover` on hover, no fill, an arrow after the label) | `<StatTile value="58" label="crates" href="../crates.html?q=%23spark" />` |
+| `CrateList` (F4) | `crate-list` | `items` [{ `name`, `href`, `description`, `value` or `date` {`iso`, `text`}, `offDemo` }], `ordered`, `valueSuffix` (read after a value: "direct dependents"); inside a ruled `Panel`; the name breaks only after `_`, the description on one line | `<Panel title="Most used" ruled><CrateList ordered valueSuffix="direct dependents" items={…} /></Panel>` |
+| `DistributionBar` (F4) | `distribution-bar` | `value`, `max`, `text`: an SVG bar (aria-hidden, no style attribute) AND the value as text, never the bar alone | `<DistributionBar value={26} max={26} text="26 crates" />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -855,3 +880,40 @@ dark 7.70 to 10.98. A term being typed (`#`, `is:` with no value) is `--muted-fo
   `q` (`?sort=` is absorbed).
 - Every search box (header, home, list): the terms are coloured; an invalid term is underlined and explained.
 - `api/v1/search-minisearch.json`: each document has `used`.
+
+## Pages Explore (lot F4)
+
+Two pages, `/explore/spark.html` and `/explore/embedded.html`, after the owner-validated mockup (`ux-analysis/themes-r5/explore-mockup/`),
+and a landing page `/explore.html`, the target of the menu entry "Explore" (CDC C40, C41). Zero JS; readable and navigable without it.
+
+**Data.** Computed at build time from the frozen index by `scripts/lib/explore.mts` (`src/generated/explore.json`), exposed by `exploreData(id,
+base)` and `exploreIndexData(base)` (`src/lib/theme-data.ts`, see "Data API"). "Recent" and "90 days" count back from the date of the index
+commit, never from the build date: two builds of the same index give the same pages. The one hand-written file is `src/lib/explore-config.ts`:
+the topics (their tag, title, blurb), the labels and terms of the ready-made searches, and the target tags of Embedded (owner decision: no
+manual tag categories; this list is the only one). Its checks are in `tests/unit/explore.test.mts`.
+
+| Block | Rule (each one is also written on the page) |
+| --- | --- |
+| Intro | the topic's crates (tag), share of the index, maintainers (distinct logins, case-insensitive), the most used crate (first of "Start here"), the crates updated in the last 90 days and the most recent one, the three largest targets (Embedded), the two most frequent co-tags |
+| Figures | crates (link `#tag`), maintainers, updated in 90 days, libraries (`is:library`, link) with the crates that have executables (`is:executable`) |
+| Ready-made searches | `#tag` + the terms of the config, serialised by `serializeQuery`; each a link `crates.html?q=<query>` with the number of crates that query lists (`filterDocs`, the list page's own function); no number on a `sort:` preset (its number is the topic's) |
+| Start here | the 4 crates with the most direct dependents (> 0), one per maintainer, ties by name |
+| Also widely used | the next 8 by direct dependents, the "Start here" crates excluded (no crate twice) |
+| Recently updated | latest release first (real dates only, absolute day shown), at most 2 per maintainer, 8 shown |
+| By target (Embedded) | one row per target tag of the config: its crates (the 4 most used, with their direct dependents), its count as text and as a bar (`DistributionBar`), its search; rows by count, ties in the order of the config; a row under 2 crates is not shown and named under the block |
+| Often tagged with | tags carried by at least 2 crates of the topic, most first then by name, the first 24 (the number of the others is written); each a search of both tags with its count |
+
+An empty block says so in words ("No crate tagged #x has direct dependents in this index."), never an empty frame.
+
+**For a theme.** `pages/Explore.astro` receives `ExploreData`, `pages/ExploreIndex.astro` `ExploreIndexData`. The contract (C40, C41, section
+"Couverture du contrat") finds each block as a region named by its heading ("Figures", "Ready-made searches", "Start here", "Also widely used",
+"Recently updated", "By target", "Often tagged with #…") and each crate by its link; it compares the crates and the searches with
+`src/generated/explore.json`, in order, and opens every search to count its results. The Explore pages are also in the global checks of the
+contract (hooks, axe light and dark, overflow at 320 and 390 px, internal links, weight measured only: they are sub-pages).
+
+### Expected differences of 00-base after lot F4
+
+- Every page: the menu gains "Explore" (after "Crates"), to `/explore.html`; the header is otherwise unchanged.
+- New pages `/explore.html`, `/explore/spark.html`, `/explore/embedded.html`.
+- `/crates.html`: unchanged; its internal raw-size guard (`tests/e2e/crates-list.spec.ts`, 00-base only) goes from 500 000 to 550 000 B
+  (orchestrator decision of 2026-12-17: lot F1 left 626 B of margin; the page is exempt from the transferred-byte budget).

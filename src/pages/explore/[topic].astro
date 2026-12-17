@@ -1,0 +1,28 @@
+---
+// /explore/<topic>.html (lot F4, CDC C40): one page per topic of src/lib/explore-config.ts (spark, embedded). Everything it shows is
+// computed from the frozen index (scripts/lib/explore.mts -> src/generated/explore.json, exploreData in src/lib/theme-data.ts); each
+// ready-made search links /crates.html?q=<query> and announces the count that query lists. The page is the theme's pages/Explore.astro
+// when the theme has one, else components/pages/ExplorePage.astro. Zero JS.
+import Base from '../../layouts/Base.astro';
+import ExplorePage from '../../components/pages/ExplorePage.astro';
+import { EXPLORE_TOPICS } from '../../lib/explore-config';
+import { exploreData, type ExploreData } from '../../lib/theme-data';
+import { pageKey } from '../../lib/page-key';
+import { themePage, shellComponent } from '../../lib/theme-pages';
+
+export function getStaticPaths() {
+  // the page is one level down: its root prefix is ../ (src/lib/paths.ts rootPrefix of /explore/<topic>.html)
+  return EXPLORE_TOPICS.map((t) => {
+    const data = exploreData(t.id, '../');
+    // cacheKey (D-J44): the whole data object of the page (every value it prints, the demo links included)
+    return { params: { topic: t.id }, props: { data }, cacheKey: pageKey({ data }) };
+  });
+}
+
+const { data } = Astro.props as { data: ExploreData };
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('Explore') ?? ExplorePage;
+---
+<Envelope title={data.pageTitle} description={data.description} wide>
+  <Page data={data} />
+</Envelope>

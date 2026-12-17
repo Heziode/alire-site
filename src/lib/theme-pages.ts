@@ -21,6 +21,9 @@ export const PAGE_NAMES = [
   'Tags',
   'Tag',
   'NotFound',
+  // lot F4: /explore/<topic>.html (one template, its data says which topic) and the landing page /explore.html
+  'Explore',
+  'ExploreIndex',
 ] as const;
 
 export type PageName = (typeof PAGE_NAMES)[number];

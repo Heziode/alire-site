@@ -48,6 +48,14 @@
   --font-size-h1: 1.875rem;      /* text-3xl: page titles */
   --font-size-display: 2.25rem;  /* text-4xl: the home title */
 
+  /* Lot F4 kit: the figure of a StatTile (size, weight), the bar of a DistributionBar (length, thickness), and the narrowest
+     description of a CrateList row before it goes under the name. */
+  --font-size-figure: var(--font-size-h2);
+  --figure-weight: var(--heading-weight);
+  --distribution-length: calc(var(--space-unit) * 24);
+  --distribution-thickness: calc(var(--space-unit) * 2);
+  --crate-list-desc-min: calc(var(--space-unit) * 48);
+
   /* Focus ring: every control (the `focus-ring` / `focus-within-ring` utilities, and the base :focus-visible outline). */
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;                     /* offset of the base outline (links); the control rings sit on the border */

@@ -404,6 +404,34 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li, .home-panel li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; padding: .5rem var(--space-panel-head-x); }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li + li, .home-panel li + li { border-top: var(--border-w) solid var(--border); }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li > :last-child:not(:first-child), .home-panel li > :last-child { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+/* A note under the rows of a ruled Panel (lot F4: "How this list is built"): padded like a row, ruled above. */
+[data-slot="panel"][data-ruled] > [data-slot="panel-body"] > [data-slot="panel-note"] { margin: 0; padding: calc(var(--space-unit) * 2) var(--space-panel-head-x); border-top: var(--border-w) solid var(--border); }
+[data-slot="panel-note"] { font-size: var(--font-size-small); color: var(--muted-foreground); }
+
+/* StatTile (lot F4, src/lib/components/ui/stat-tile): a figure in a bordered tile; a link tile changes its border on hover, never a fill
+   (B6-5 e: nothing to cover). Figure: --font-size-figure, --figure-weight. */
+[data-slot="stat-tile"] { display: flex; flex-direction: column; gap: var(--space-unit); height: 100%; padding: var(--space-panel); border: var(--border-w) solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); }
+a[data-slot="stat-tile"] { text-decoration: none; }
+a[data-slot="stat-tile"]:hover { border-color: var(--link-hover); }
+[data-slot="stat-tile-value"] { font-size: var(--font-size-figure); font-weight: var(--figure-weight); font-variant-numeric: tabular-nums; }
+[data-slot="stat-tile-label"] { font-size: var(--font-size-small); color: var(--muted-foreground); }
+[data-slot="stat-tile-sub"] { font-size: var(--font-size-meta); color: var(--muted-foreground); }
+
+/* CrateList (lot F4, src/lib/components/ui/crate-list): name, one-line description, value on the right. Inside a ruled Panel the Panel
+   draws the rules and the padding; the name breaks only after "_" (the <wbr> of the component), never inside a word. */
+[data-slot="crate-list"] { margin: 0; padding: 0; list-style: none; }
+[data-slot="crate-list"] > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-unit) calc(var(--space-unit) * 4); }
+[data-slot="crate-list-name"] { font-family: var(--font-mono); overflow-wrap: normal; word-break: normal; }
+[data-slot="crate-list-desc"] { flex: 1 1 var(--crate-list-desc-min); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-small); color: var(--muted-foreground); }
+[data-slot="crate-list-value"] { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* DistributionBar (lot F4, src/lib/components/ui/distribution-bar): the bar is decoration, the text next to it carries the value.
+   Bar: --distribution-length x --distribution-thickness. */
+[data-slot="distribution"] { display: inline-flex; align-items: center; gap: calc(var(--space-unit) * 2); }
+[data-slot="distribution"] > svg { flex: none; width: var(--distribution-length); height: var(--distribution-thickness); }
+[data-slot="distribution-track"] { fill: var(--code-bg); }
+[data-slot="distribution-fill"] { fill: var(--primary); }
+[data-slot="distribution-text"] { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Tabs: a row of tabs joined to the panel of their content (the current tab takes the panel's surface and opens into it). On a narrow
    screen the row scrolls sideways, and says so: a shadow at the edge that has more tabs (backgrounds `local` over `scroll`, no script). */

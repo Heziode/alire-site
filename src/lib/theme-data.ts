@@ -16,7 +16,7 @@ import { ctx, isInline, tabHref, usedByOf, type Tab } from './crate-view';
 import { licenseList } from './license';
 import { theme } from './theme';
 import { groupByTag, listItems, tagPageSet } from './tags';
-import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref } from './demo';
+import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref, offDemo } from './demo';
 import { CI_STATUS, compareDotted, isStale, type CiCell, type CiGroup, type CiStatus } from './ci';
 import type { Part } from '../../scripts/lib/diff-view.mts';
 import { VERSION_GROUP_AT, majorOf } from './versions';
@@ -37,6 +37,10 @@ import freshnessJson from '../generated/freshness.json';
 import ciMeta from '../generated/ci-meta.json';
 import ciData from '../generated/ci.json';
 import tombstones from '../generated/tombstones.json';
+import exploreJson from '../generated/explore.json';
+import type { ExploreCrate, ExploreData as ExploreJson, ExploreFacts } from '../../scripts/lib/explore.mts';
+import { COTAG_LIMIT, COTAG_MIN, RECENT_PER_MAINTAINER, START_LIMIT, TARGET_CRATES, TARGET_MIN, WIDELY_LIMIT, RECENT_LIMIT } from '../../scripts/lib/explore.mts';
+import { EXPLORE_TOPICS, type ExploreTopicId } from './explore-config';
 
 /** Demo mode (src/lib/demo.ts): links to a crate outside the demo set go to the current site. Undefined outside the demo mode. */
 export interface DemoLinks { names: string[]; site: string }
@@ -551,4 +555,150 @@ export function tagData(base: string, group: TagData['group']): TagData {
 
 export function notFoundData(base: string): NotFoundData {
   return { base };
+}
+
+// ---- explore (lot F4) ----
+
+/** A search of the list page: its query (serializeQuery, src/generated/explore.json), the number of crates it lists, its URL. */
+export interface ExploreLink { query: string; count: number; href: string }
+/** A crate of an Explore list: the computed record (scripts/lib/explore.mts ExploreCrate) and its page. */
+export interface ExploreCrateView extends ExploreCrate {
+  href: string;
+  /** Demo mode: the crate is not rendered by this build, the link goes to the current site (DemoMark). */
+  offDemo: boolean;
+}
+
+/** One Explore page (/explore/<topic>.html). Every list and count is computed from the frozen index (scripts/lib/explore.mts); the
+ * labels of the presets and the target tags are src/lib/explore-config.ts. `rules` are the "How this list is built" lines of the blocks. */
+export interface ExploreData {
+  base: string;
+  id: ExploreTopicId;
+  /** The topic tag (`spark`), the h1 (`SPARK crates`), the short name (`SPARK`). */
+  tag: string;
+  title: string;
+  short: string;
+  /** Document title and description, for the envelope. */
+  pageTitle: string;
+  description: string;
+  crumbs: { label: string; href?: string }[];
+  /** The switch between the Explore pages (one `current`). */
+  topics: { id: ExploreTopicId; label: string; href: string; current: boolean }[];
+  /** The index the figures come from: its commit day and the first seven hex digits of the commit. */
+  asOf: string;
+  indexCommit: string;
+  /** "Recent" counts back from the index commit, this many days. */
+  recentDays: number;
+  /** Crates in the index, the topic's share of it (percent, one decimal). */
+  indexTotal: number;
+  sharePct: number;
+  /** The topic as a search (`#spark`), its maintainers, its crates updated in the last `recentDays` days. */
+  all: ExploreLink;
+  maintainers: number;
+  updated90: number;
+  /** `is:library` / `is:executable` within the topic. */
+  libraries: ExploreLink;
+  programs: ExploreLink;
+  /** Ready-made searches. `sortOnly`: an order of the whole topic (no count shown; its count is `all.count`). */
+  presets: (ExploreLink & { label: string; sortOnly: boolean })[];
+  /** The most used crate of the topic (start[0]) and the most recently updated one (recent[0]); null when there is none. */
+  mostUsed: ExploreCrateView | null;
+  mostRecent: ExploreCrateView | null;
+  /** The blocks: "Start here", "Also widely used", "Recently updated". */
+  start: ExploreCrateView[];
+  widely: ExploreCrateView[];
+  recent: ExploreCrateView[];
+  /** "By target" (Embedded; null on SPARK): rows shown, and the labels of the rows hidden for having fewer than TARGET_MIN crates. */
+  targets: (ExploreLink & { tag: string; label: string; detail: string; crates: { name: string; dependents: number; href: string; offDemo: boolean }[] })[] | null;
+  targetsHidden: string[];
+  /** "Often tagged with": the first COTAG_LIMIT tags shared with the topic, and how many such tags there are. */
+  cotags: (ExploreLink & { tag: string })[];
+  cotagsTotal: number;
+  /** The sort presets of the list notes ("All, by dependents", "All, newest first"). */
+  byDependents: ExploreLink;
+  byNewest: ExploreLink;
+  rules: { figures: string; presets: string; start: string; widely: string; recent: string; targets: string; cotags: string };
+  demo: DemoLinks | undefined;
+}
+
+/** The landing page /explore.html: one entry per topic. */
+export interface ExploreIndexData {
+  base: string;
+  asOf: string;
+  topics: { id: ExploreTopicId; title: string; blurb: string; tag: string; count: number; href: string }[];
+}
+
+const exploreFacts = (id: ExploreTopicId): ExploreFacts => {
+  const f = (exploreJson as ExploreJson).topics.find((t) => t.id === id);
+  if (!f) throw new Error(`[explore] no data for topic "${id}" in src/generated/explore.json (run npm run data)`);
+  return f;
+};
+const exploreHref = (r: string, id: ExploreTopicId) => `${r}explore/${id}.html`;
+
+export function exploreData(id: ExploreTopicId, base: string): ExploreData {
+  const j = exploreJson as ExploreJson;
+  const f = exploreFacts(id);
+  const r = base;
+  const link = (q: { query: string; count: number }): ExploreLink => ({ query: q.query, count: q.count, href: `${r}crates.html?q=${encodeURIComponent(q.query)}` });
+  const view = (c: ExploreCrate): ExploreCrateView => ({ ...c, href: demoCrateHref(r, c.name), offDemo: offDemo(c.name) });
+  const presets = f.presets.map((p) => ({ ...link(p), label: p.label, sortOnly: p.sortOnly }));
+  const sortPreset = (key: string) => f.presets.find((p) => p.sortOnly && p.query.endsWith(` sort:${key}`));
+  const dep = sortPreset('dependents');
+  const neu = sortPreset('new');
+  if (!dep || !neu) throw new Error(`[explore] topic "${id}": the presets must include sort:dependents and sort:new (src/lib/explore-config.ts)`);
+  const recentDays = j.recent_days;
+  return {
+    base: r,
+    id,
+    tag: f.tag,
+    title: f.title,
+    short: f.short,
+    pageTitle: `${f.title} — Explore — Alire`,
+    description: `${f.all.count} crates of the Alire index tagged #${f.tag}: the most used, the recently updated, ready-made searches`,
+    crumbs: [{ label: 'Home', href: r }, { label: 'Explore', href: `${r}explore.html` }, { label: f.short }],
+    topics: EXPLORE_TOPICS.map((t) => ({ id: t.id, label: t.short, href: exploreHref(r, t.id), current: t.id === id })),
+    asOf: j.as_of,
+    indexCommit: j.index_commit.slice(0, 7),
+    recentDays,
+    indexTotal: f.indexTotal,
+    sharePct: f.sharePct,
+    all: link(f.all),
+    maintainers: f.maintainers,
+    updated90: f.updated90,
+    libraries: link(f.libraries),
+    programs: link(f.programs),
+    presets,
+    mostUsed: f.start[0] ? view(f.start[0]) : null,
+    mostRecent: f.recent[0] ? view(f.recent[0]) : null,
+    start: f.start.map(view),
+    widely: f.widely.map(view),
+    recent: f.recent.map(view),
+    targets: f.targets?.map((t) => ({ ...link(t), tag: t.tag, label: t.label, detail: t.detail, crates: t.crates.map((c) => ({ ...c, href: demoCrateHref(r, c.name), offDemo: offDemo(c.name) })) })) ?? null,
+    targetsHidden: f.targetsHidden,
+    cotags: f.cotags.map((c) => ({ ...link(c), tag: c.tag })),
+    cotagsTotal: f.cotagsTotal,
+    byDependents: link(dep),
+    byNewest: link(neu),
+    rules: {
+      figures: `Counted in the index as of ${j.as_of} (commit ${j.index_commit.slice(0, 7)}). "Updated" = the latest release entered the index at most ${recentDays} days before that commit. Libraries = crates without executables (is:library).`,
+      presets: 'Each search opens the crate list with that query; the number is how many crates it lists.',
+      start: `The ${START_LIMIT} crates tagged #${f.tag} that the most other crates depend on directly, one per maintainer.`,
+      widely: `The next ${WIDELY_LIMIT} by direct dependents, after the crates above (ties by name).`,
+      recent: `Latest release first, at most ${RECENT_PER_MAINTAINER} per maintainer (${RECENT_LIMIT} shown).`,
+      targets: `One row per target tag, most crates first; in a row, the ${TARGET_CRATES} crates with the most direct dependents (the number after a name). A target with fewer than ${TARGET_MIN} crates is not shown.`,
+      cotags: `Tags carried by at least ${COTAG_MIN} crates tagged #${f.tag}, most first (the first ${COTAG_LIMIT}); each opens the crates that have both.`,
+    },
+    demo: demoLinks(),
+  };
+}
+
+export function exploreIndexData(base: string): ExploreIndexData {
+  const j = exploreJson as ExploreJson;
+  return {
+    base,
+    asOf: j.as_of,
+    topics: EXPLORE_TOPICS.map((t) => {
+      const f = exploreFacts(t.id);
+      return { id: t.id, title: f.title, blurb: f.blurb, tag: f.tag, count: f.all.count, href: exploreHref(base, t.id) };
+    }),
+  };
 }

@@ -43,7 +43,14 @@ test('prebuilt index holds every live crate, with the extended attributes', () =
   assert.equal(docs.length, crates.length);
   assert.deepEqual(docs.map((d) => d.name), crates.map((c) => c.name).sort());
   const hal = docs.find((d) => d.name === 'hal')!;
-  assert.deepEqual(Object.keys(hal).sort(), ['depends', 'description', 'flags', 'id', 'logins', 'name', 'os', 'state', 'tags', 'targets', 'updated', 'version']);
+  assert.deepEqual(Object.keys(hal).sort(), ['depends', 'description', 'flags', 'id', 'logins', 'name', 'os', 'state', 'tags', 'targets', 'updated', 'used', 'version']);
+});
+
+// Lot F1-3: `used` = direct dependents of the latest release, recomputed here from the records (not through dependents.mts).
+const directOf = (n: string) => crates.filter((c) => c.name !== n && c.dependencies.some((d) => d.name === n)).length;
+test('F1-3 every document carries `used`, its number of direct dependents (oracle from the records)', () => {
+  for (const d of docs) assert.equal(d.used, directOf(d.name), d.name);
+  assert.ok(docs.some((d) => (d.used ?? 0) > 10), 'some crate has many dependents (the data is real)');
 });
 
 // ---- S2: loadJSON == freshly built index ----
@@ -68,7 +75,7 @@ test('loadJSON results (order, scores, matches) equal a fresh index for 25 queri
 test('emit: buildOutputs serialises exactly createIndex(derived docs) and the facets file', () => {
   const git = { commit: 'c'.repeat(40), committed_at: '2026-01-01T00:00:00Z', branch: 'stable-1.4.0' };
   const o = buildOutputs(crates, git);
-  const derived = crates.map(deriveSearchDoc);
+  const derived = crates.map((c) => ({ ...deriveSearchDoc(c), used: directOf(c.name) }));
   assert.equal(o.api.get('search-minisearch.json'), JSON.stringify(createIndex(derived)) + '\n');
   const f = JSON.parse(o.api.get('facets.json')!);
   assert.deepEqual(Object.keys(f), ['schema_version', 'total', 'tags', 'is', 'target', 'state', 'os']);

@@ -124,13 +124,16 @@ export function buildOutputs(
   // Prebuilt MiniSearch index (MiniSearch.loadJSON in the browser, same INDEX_OPTIONS) with the extended search
   // attributes as stored fields, so one file serves the page; and the global facet counts (computeFacets over all docs).
   // search-index.json above stays the plain doc list for API consumers. Live crates only (tombstones are purged).
-  const searchDocs = crates.map(deriveSearchDoc);
+  // Lot F1-3: each document also carries `used`, its number of DIRECT dependents (the same graph as dependents.json below and the
+  // home page's "Most used crates"), the key of `sort:dependents`.
+  const dependents = buildDependents(crates);
+  const searchDocs = crates.map((c) => ({ ...deriveSearchDoc(c), used: dependents.get(c.name)?.direct.length ?? 0 }));
   api.set('search-minisearch.json', toJson(createIndex(searchDocs)));
   api.set('facets.json', toJson({ schema_version: SCHEMA_VERSION, total: searchDocs.length, ...computeFacets(searchDocs) }));
 
   // Used by: direct + transitive dependents per live crate (scripts/lib/dependents.mts defines the method; `method` is the
   // text shown on every crate page; keep it in step with docs/data-model.md).
-  const dependentsJson = { schema_version: SCHEMA_VERSION, method: DEPENDENTS_METHOD, crates: Object.fromEntries(buildDependents(crates)) };
+  const dependentsJson = { schema_version: SCHEMA_VERSION, method: DEPENDENTS_METHOD, crates: Object.fromEntries(dependents) };
   api.set('dependents.json', toJson(dependentsJson));
 
   // Tombstones: removed crates exist ONLY here, as a page (rendered from tombstonesJson) and as a "removed" badge.

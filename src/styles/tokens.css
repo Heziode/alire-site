@@ -48,10 +48,26 @@
   --font-size-h1: 1.875rem;      /* text-3xl: page titles */
   --font-size-display: 2.25rem;  /* text-4xl: the home title */
 
-  /* Focus ring: every control (the `focus-ring` / `focus-within-ring` utilities, and the base :focus-visible outline). */
-  --focus-ring-width: 2px;
-  --focus-ring-offset: 2px;                     /* offset of the base outline (links); the control rings sit on the border */
+  /* Focus ring (lot SB): ONE ring for every focusable element, always whole: an outline of --focus-ring-width in --focus-ring-color. Where
+     it sits: around a free element (links, the base :focus-visible) at --focus-ring-offset; on the border box of a control (`focus-ring`,
+     `focus-within-ring` for a field and its button); INSIDE a cell or a segment that a container clips (`focus-ring-inset`: tabs, the
+     segments of a joined group, the crate rows). docs/themes.md, "États survol / focus". */
+  --focus-ring-width: 3px;                      /* owner rule (pilot 05, P05e): 3 px everywhere */
+  --focus-ring-color: var(--ring);              /* the ring's colour (a theme may set --ring or this one) */
+  --focus-ring-offset: 2px;                     /* offset of the ring around a free element (links); a control's ring sits on its border */
   --focus-ring-radius: min(var(--radius), 2px); /* corner of the base outline: 0 when the theme's --radius is 0 */
+  --active-indicator-width: 2px;                /* the bar of the current tab / pressed segment (was the focus width, 2 px) */
+
+  /* Hover states (lot SB, owner rule P05e): one rule per family, each a token, so a theme sets its states in a few lines.
+       boxed controls (Button, CopyButton, the bordered buttons of the socle) and tags: the wash fill + the hover shadow;
+       segments (ThemeToggle, ViewSwitch): the wash fill;
+       cells (nav items, tabs, table and panel rows, crate rows, tiles): the wash fill over the WHOLE cell;
+       text links: the underline thickens (--state-link-underline-hover) and takes --link-hover.
+     An accent-filled Button keeps --primary-hover, the solid button --solid-hover (their own fills), with the same hover shadow. */
+  --state-hover-wash: var(--hover-bg);                                                    /* fill of a hovered control, segment or cell */
+  --state-hover-wash-strong: color-mix(in srgb, var(--foreground) 10%, var(--code-bg));  /* fill of a hovered tag (tags rest on --code-bg) */
+  --state-hover-shadow: 0 0 #0000;                                                         /* shadow of a hovered button or tag (none) */
+  --state-link-underline-hover: 2px;                                                       /* underline of a hovered link */
 
   /* Shadows: a control (shadow-xs) and an overlay (shadow-md). --shadow-card / --shadow-card-interactive are the theme's. */
   --shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -68,7 +84,7 @@
   --solid-hover: color-mix(in srgb, var(--solid) 90%, var(--background));     /* its hover */
   --control-bg: var(--background);                                            /* an outline control at rest */
   --control-hover-bg: var(--hover-bg);                                        /* and hovered */
-  --row-hover-bg: color-mix(in srgb, var(--code-bg) 50%, transparent);        /* hover of a table row */
+  --row-hover-bg: var(--state-hover-wash);                                    /* hover of a table row: a cell (lot SB) */
   --active-count-bg: color-mix(in srgb, var(--primary) 15%, transparent);     /* count of the current tab */
   --disabled-opacity: 0.5;                                                    /* a disabled control */
 

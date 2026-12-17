@@ -1,5 +1,5 @@
 <!-- Kit B6-3 `Tag`: a label (a tag, a maintainer, a count). The pill of the socle (`pill`): corner --radius-pill, mono text at the meta size,
-     on --code-bg. With `href` it is a link: bordered, the border takes --link-hover on hover, focus-ring on focus.
+     on --code-bg. With `href` it is a link: bordered; hover = the strong wash + the hover shadow (lot SB, `pill-link`), focus-ring on focus.
      Example: <Tag href={`${base}tags/spark.html`}>#spark</Tag>  ·  <Tag>pre-release</Tag> -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

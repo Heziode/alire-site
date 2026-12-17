@@ -13,6 +13,6 @@
 <div role="group" aria-label="Theme: System" data-theme-group data-req="G6" data-slot="theme-toggle" data-joined hidden class={cn('border-border inline-flex shrink-0 rounded-md border text-sm', className)}>
   {#each CHOICES as [v, l] (v)}
     <button type="button" data-theme-choice={v} aria-pressed={v === 'system' ? 'true' : 'false'}
-      class="focus-ring-inset hover:bg-hover aria-pressed:bg-active aria-pressed:text-foreground aria-pressed:indicator-b min-h-7 px-2.5 py-1 first:rounded-l-md last:rounded-r-md aria-pressed:font-semibold">{l}</button>
+      class="focus-ring-inset state-cell aria-pressed:bg-active aria-pressed:text-foreground aria-pressed:indicator-b min-h-7 px-2.5 py-1 first:rounded-l-md last:rounded-r-md aria-pressed:font-semibold">{l}</button>
   {/each}
 </div>

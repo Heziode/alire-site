@@ -16,7 +16,7 @@ const refreshFailed = !(pending as any).status.ok;
 const checkedAt: string = (pending as any).checked_at;
 const stale: boolean = (pending as any).stale === true;
 const live = 'https://github.com/alire-project/alire-index/pulls?q=is%3Apr+is%3Aopen';
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const link = 'underline hover:underline hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)';
 ---
 <Base title="Pending submissions — Alire" description="Open submissions to the Alire index and what each is waiting for." wide>
   <h1 class="mb-2 text-3xl heading-weight heading-tracking">Pending submissions</h1>

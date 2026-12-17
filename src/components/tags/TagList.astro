@@ -36,7 +36,7 @@ const heading = 'mb-3 scroll-mt-20 text-xl subheading-weight tracking-tight';
     <ul class="flex flex-wrap gap-1.5 font-mono text-sm">
       {LETTER_KEYS.map((k) => (
         <li>{present.has(k)
-          ? <a class="inline-block min-w-8 rounded-md border border-border px-2 py-1 text-center font-semibold uppercase hover:border-primary hover:underline" href={`#tags-${k}`}>{k}</a>
+          ? <a class="inline-block min-w-8 rounded-md border border-border px-2 py-1 text-center font-semibold uppercase state-control" href={`#tags-${k}`}>{k}</a>
           : <span class="inline-block min-w-8 px-2 py-1 text-center uppercase text-muted-foreground"><span class="sr-only">No tag starts with </span>{k}</span>}</li>
       ))}
     </ul>

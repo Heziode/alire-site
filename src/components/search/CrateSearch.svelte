@@ -475,7 +475,7 @@
     <SearchField
       class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'}
       button={compact || header || !live ? 'Search' : ''}
-      buttonClass={compact ? 'bg-solid text-solid-foreground hover:bg-solid-hover border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
+      buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
     <Input
       grouped
@@ -507,7 +507,7 @@
       <button
         type="button"
         aria-label="Clear search"
-        class="text-muted-foreground hover:text-foreground focus-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center self-center rounded-sm"
+        class="text-muted-foreground hover:text-foreground focus-ring state-control mr-2 inline-flex size-7 shrink-0 items-center justify-center self-center rounded-sm"
         onmousedown={(e) => e.preventDefault()}
         onclick={clearQuery}
       >
@@ -616,7 +616,7 @@
                     aria-pressed={on}
                     onclick={() => toggleFacet(g.key, f.value)}
                     data-slot="tag"
-                    class="focus-ring rounded-tag min-h-6 border px-2.5 py-0.5 text-xs {on
+                    class="focus-ring state-tag rounded-tag min-h-6 border px-2.5 py-0.5 text-xs {on
                       ? 'border-primary bg-code text-foreground font-semibold'
                       : 'border-border text-muted-foreground hover:text-foreground'}"
                     >{facetLabel(g.key, f.value)} <span class="font-mono">{f.count}<span class="sr-only">{' '}crates</span></span></button
@@ -647,12 +647,12 @@
       {#if removable.length > 0}
         <ul class="flex flex-wrap gap-2" aria-label="Terms of the search">
           {#each removable as t, ti (`${ti}:${t}`)}
-            <li><button type="button" onclick={() => dropTerm(t)} data-slot="tag" class="pill border-border bg-code text-foreground focus-ring gap-1 border">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
+            <li><button type="button" onclick={() => dropTerm(t)} data-slot="tag" class="pill border-border bg-code text-foreground focus-ring state-tag gap-1 border">{t} <span aria-hidden="true">×</span><span class="sr-only"> (remove this term)</span></button></li>
           {/each}
         </ul>
       {/if}
       <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-ring min-h-8 rounded-md border px-3">Clear search</button>
+        <button type="button" onclick={clearQuery} class="border-border bg-background text-foreground focus-ring state-control min-h-8 rounded-md border px-3">Clear search</button>
         <a class="link" href={`${base}tags.html`}>Browse the tags</a>
       </p>
     </div>

@@ -515,6 +515,8 @@ which runs for every theme too.
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
 | C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
 | C4 Copy + "Copied" | crate | a Copy button shows "Copied" (JS) | automatisé |
+| C39 Copy over http (lot SB) | crate tzif | without `navigator.clipboard` the Copy button of "alr with tzif" is shown (still 300 ms after `load`) and shows "Copied"; negative fixture `82-contract-broken-copy` (only this test fails) | automatisé |
+| C38 hover / focus states (lot SB) | home, crate tzif, its versions page, list | check (h) of `theme-visual.spec.ts` (table "Visual checks" above); negative fixture `83-visual-broken-states` | automatisé |
 | C5 executables, toolchain note | crate septum, toolchain | executable names listed; toolchain note | automatisé |
 | C6 key facts | crate | aside "Crate facts" with version and dependents | partiel: l'ordre (facts avant README) est un rendu de mise en page, manuel |
 | C7 SPDX links | crate | each identifier links to choosealicense.com or spdx.org | automatisé |
@@ -593,12 +595,13 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
 | `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |
-| `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered, a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `hover:bg-solid-hover`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), `--code-bg` 50 %, `--primary` 15 %, `0.5` |
+| `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered (lot SB: the kit's hover is now `--state-hover-wash`), a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `[--state-fill:var(--solid-hover)]`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), lot SB: = `--state-hover-wash` (was `--code-bg` 50 %), `--primary` 15 %, `0.5` |
 | `--space-unit` | spacing unit (every `p-*`, `m-*`, `gap-*`) | `--spacing` | `0.25rem` |
 | `--space-panel`, `--space-panel-head-y/-x` | padding of a panel body / of its head | (kit rules) | `1rem`, `0.6rem` / `0.9rem` |
 | `--font-size-meta`, `-small`, `-body`, `-lead`, `-h3`, `-h2`, `-h1`, `-display` | type scale | `text-xs` ... `text-4xl` (`text-5xl`, `text-7xl` derived) | `.75`, `.875`, `1`, `1.125`, `1.25`, `1.5`, `1.875`, `2.25rem` |
 | `--font-sans`, `--font-mono`, `--font-heading`, `--heading-weight`, `--heading-tracking`, `--subheading-weight`, `--measure` | fonts and headings (lot B2) | `font-mono`, `heading-weight`... | see `00-base/tokens.css` |
-| `--ring`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring: colour, width, offset of the outline, its corner | `focus-ring`, `focus-within-ring`, base `:focus-visible` | `#9A5E00`, `2px`, `2px`, `min(--radius, 2px)` |
+| `--ring`, `--focus-ring-color`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring (lot SB: ONE ring, an outline): colour (`--focus-ring-color` = `--ring`), width, offset around a free element, its corner | `focus-ring`, `focus-within-ring`, `focus-ring-inset`, base `:focus-visible` | `#9A5E00`, = `--ring`, `3px` (was 2px), `2px`, `min(--radius, 2px)` |
+| `--state-hover-wash`, `--state-hover-wash-strong`, `--state-hover-shadow`, `--state-link-underline-hover`, `--active-indicator-width` | states (lot SB, "États survol / focus" below): hover fill of a control / segment / cell; of a tag (tags rest on `--code-bg`); hover shadow of a button or a tag; underline of a hovered link; the bar of the current tab / pressed segment | `state-control`, `state-tag`, `state-cell`, `link`, `indicator-b` | = `--hover-bg` (00-base dark: `--foreground` 10 % over transparent), `--foreground` 10 % over `--code-bg`, none, `2px`, `2px` |
 | `--shadow-control`, `--shadow-overlay` | shadow of a control / of an overlay | `shadow-xs` / `shadow-md` | Tailwind's values |
 | `--shadow-card`, `--shadow-card-interactive` | shadow of a card / of a card that is a link (lot B3) | `card-frame`, `card-link` | none |
 | `--shadow-pressable`, `--hover-lift` | shadow of a pressable control; its move up-left on hover (it comes back flat on press) | `pressable` | none, `0px` |
@@ -657,12 +660,44 @@ They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on
 | (e) hover fill | hovering the main (first) link or button of a list item, a table row, a row with several links (the crate rows) or a tile (`[data-tile]`, `.card-link`): a fill that does not cover the whole item, row or tile (40 nav items, 40 multi-link rows, 40 others per page) |
 | (f) one header | the header (links and their URLs, navigations, the theme group, outside the search) differs between home, crate, list, release, tags, tag, docs and 404 |
 | (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside `tokens.css` and `fonts/`; exemptions counted |
+| (h) states (lot SB, CDC C38) | for up to 4 elements per family and page (controls: Button, CopyButton, the search button, `state-control`; tags; segments of ThemeToggle / ViewSwitch; cells: nav items, tabs, table / panel / crate rows, tiles; text links): hovering a control, tag, segment or cell gives no fill, or a fill that does not cover its whole box (a nav item whose `--nav-hover-bg` is transparent may thicken its underline instead); hovering a link does not thicken its underline; the hovered controls and tags of a page do not share one shadow; hovered text below AA (4.5:1, 3:1 large); the keyboard focus draws no whole ring (an outline, or a spread box-shadow without offset: a border or an offset shadow on one side is "partial"), a ring whose width is not `--focus-ring-width` or whose colour is not `--focus-ring-color`, a ring that does not surround the element, a ring an ancestor cuts (overflow, paint containment, `content-visibility`), a ring below 3:1 against what is behind it; an element the pointer cannot reach |
 
 Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of
 `src/themes/95-visual-broken/pages/Home.astro` only (an incomplete checked grid, a panel with a padding, a ring on the field box only, a
 12 px corner with `--radius: 0`, a padded `<li>` around a filled link); since review r1 also pill tags kept with `--radius: 0` (d) and a
 row of three links whose first link alone is filled on hover (e); (f) and (g) pass (one exemption counted). Second fixture (review r1):
-`ALIRE_THEME=94-visual-broken-radius` (00-base tokens, an isolated square button): only (d) fails.
+`ALIRE_THEME=94-visual-broken-radius` (00-base tokens, an isolated square button): only (d) fails. Third fixture (lot SB):
+`ALIRE_THEME=83-visual-broken-states ALIRE_DEMO=1` (00-base tokens, four defects above the home page, `pages/Home.astro`: a button whose
+hover fill covers its label only, a link whose focus is a bottom border, a ring cut by an `overflow-hidden` container, a 1 px ring): only (h)
+fails, on those four.
+
+### États survol / focus (lot SB, CDC C38)
+
+Owner rule (pilot 05, P05e, 2026-12-16), carried by the socle and the kit for every theme: ONE hover rule per family, ONE focus ring.
+
+| Family | Elements (kit / socle) | Hover | Utility / rule |
+| --- | --- | --- | --- |
+| boxed controls | `Button` (every variant but `link`), `CopyButton`, the SearchField button, the socle's bordered buttons (Show email, Copy badge Markdown, Copy as Markdown, the A–Z of `/tags.html`, Clear search) | fill `--state-hover-wash` + shadow `--state-hover-shadow`; an accent or solid button keeps its own fill (`--primary-hover`, `--solid-hover`, named in `--state-fill`) with the same shadow | `state-control` |
+| tags | `Tag` with `href`, `.pill-link` chips, the filter chips and search-term chips (`button[data-slot=tag]`), `Badge` as a link, the secondary Button | fill `--state-hover-wash-strong` (a tag rests on `--code-bg`) + the same shadow | `state-tag`, `pill-link` |
+| segments | `ThemeToggle`, `ViewSwitch` (a joined group clips them: no shadow) | fill `--state-hover-wash`, not on the pressed / checked one | `state-cell`, kit rule |
+| cells | `NavItem` (fill `--nav-hover-bg`; 00-base: transparent, so its underline thickens like a link), `Tabs`, `Table` rows, ruled `Panel` rows and `.home-panel` rows, crate rows of the list, tiles (`.card-link`, `[data-tile]`), the README sections list | fill `--state-hover-wash` over the WHOLE cell | `state-cell`, kit rules |
+| text links | `link`, `Disclosure` summary, links of README text (`.prose-md`), the socle's `hover:underline` links | underline in `--link-hover`, thickened to `--state-link-underline-hover` | `link`, `hover:decoration-(length:--state-link-underline-hover)` |
+
+**Focus.** Every focusable element shows the same ring: an outline of `--focus-ring-width` (3 px) in `--focus-ring-color`, never a
+box-shadow (it never fights the hover shadow, and forced colours keep it). Around a free element (links) at `--focus-ring-offset`; on the
+border box of a control (`focus-ring`) or of a group (`focus-within-ring`: a field and its button); INSIDE a cell or a segment a container
+clips (`focus-ring-inset`: the segments of a joined group, the tabs, whose row scrolls); a crate row (paint-contained by
+`content-visibility`) rings the whole row when its name has the focus.
+
+**Preferences.** `prefers-reduced-motion: reduce`: no transition on a state, no hover lift. `forced-colors: active`: the browser drops
+fills and box-shadows, so a hovered control or cell gets a thin `Highlight` outline inside, and the current tab / pressed segment is
+underlined; the focus ring stays (an outline).
+
+**Setting the states of a theme** (tokens only, in `tokens.css`, light and dark): `--state-hover-wash` (and `-strong`) for the fills,
+`--state-hover-shadow` for the relief of a hovered button or tag (theme 05: `3px 3px 0 <ink>`), `--state-link-underline-hover` for links,
+`--focus-ring-width` / `--focus-ring-color` / `--focus-ring-offset` for the ring, `--nav-hover-bg` for the header items. Every component
+of the kit follows; check (h) proves it on the theme's pages. Contrasts of 00-base measured by (h) (hovered text ≥ 4.5:1, ring ≥ 3:1, light
+and dark, 1440 and 390 px): all pass.
 
 **Tailwind sources (B6).** `astro.config.mjs` now excludes each OTHER theme from Tailwind's sources by name. Before, `@source not
 "../themes"` also excluded the active theme (a later `@source` does not bring an excluded path back), so a utility used only by a theme's
@@ -708,9 +743,11 @@ stays the theme's.
   values of a group are in the page at once (Tags has over a thousand); the field reaches the others, and a line says so. (c) The card data (`CrateCard`, above); the socle's rows
   show the date of the latest release after its version. (d) Cards / Table is the kit's `ViewSwitch`.
 - **Copy (B7-3).** The kit's `CopyButton` (icon, "Copy", the command in the accessible name): "Copied" and a check icon for 2 s, announced in
-  its live region; hidden without JS or without the Clipboard API; when the clipboard refuses, the command is selected and the region says
-  to press Cmd+C / Ctrl+C. Without JS the command selects whole in one click (`select-all`). The install block and the SHA-256 of
-  `/install.html` use it.
+  its live region; hidden without JS; when the clipboard refuses, the command is selected and the region says to press Cmd+C / Ctrl+C.
+  Without JS the command selects whole in one click (`select-all`). The install block and the SHA-256 of `/install.html` use it.
+  Lot SB-4 (CDC C39): without the Clipboard API (an http origin, e.g. a preview over the LAN) the button is shown all the same and copies
+  with `document.execCommand('copy')` on a temporary field outside the viewport (class `copy-offscreen`, no `style=""`), then "Copied";
+  when that fails, the command is selected and "press Ctrl+C / ⌘C" is announced (`tests/e2e/b7-pages.spec.ts`, "SB-4").
 - **Versions (B7-4).** `components/crate/VersionsList.astro`: newest first, one ruled entry per release (version link, "latest" /
   pre-release / withdrawn as an icon and a word, the date on the right), its dependencies in a closed Disclosure, its source; beyond ten
   releases, grouped by major version under a small heading. Data: `CrateData.versions`.
@@ -748,3 +785,17 @@ stays the theme's.
 - Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
   Release pages: the recent CI cells take the colour of their state.
 - `/install.html` and `docs/publishing.html`: the download box first.
+
+### Expected differences of 00-base after lot SB
+
+At rest nothing changes: the computed styles of every element of the home, `crates/tzif.html`, its versions page, `crates.html` and
+`install.html`, light and dark at 1440 px, are identical before and after (25 properties compared; 0 difference). The states change:
+
+- Focus: the ring is 3 px (was 2 px), an outline everywhere (the controls had a box-shadow ring); tabs ring inside (their row clipped the
+  outer ring); a crate row of the list rings whole when its name has the focus (the row's paint containment cut the name's ring on the left).
+- Hover: tags and chips fill with the strong wash (their border used to turn amber); the bordered buttons of the socle (Show email, Copy
+  badge Markdown, Copy as Markdown, the A–Z of `/tags.html`) fill with the wash (their border used to turn amber); the ruled rows of the
+  home panels, the crate rows of the list and the home figure tiles fill on hover (no fill before); the secondary Button and the
+  filter chips get a fill; README text links thicken their underline; in dark every wash is a 10 % tint of the text (the `--code-bg` fill
+  equalled the card colour, invisible on a card). The current-tab and pressed-segment bars stay 2 px (`--active-indicator-width`).
+- Copy buttons are shown on an http origin (they were hidden).

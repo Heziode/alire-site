@@ -41,7 +41,7 @@ const deps = d?.dependencies;
                     <dt class="text-muted-foreground">{label}</dt>
                     <dd class="min-w-0"><ul class="grid gap-1">{list.length === 0 ? <li class="text-muted-foreground">none</li> : list.map((m) => (
                       <li>{m.name && <span data-user-content><Parts text={m.name} /> </span>}{m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                        class="focus-ring rounded-md border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}</li>
+                        class="focus-ring rounded-md border border-border px-1.5 py-0.5 text-xs state-control">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}</li>
                     ))}</ul></dd>
                   </>
                 );

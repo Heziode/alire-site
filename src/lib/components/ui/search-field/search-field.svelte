@@ -8,7 +8,7 @@
   /** The frame (exported for islands that build the same markup). */
   export const searchFieldClass = 'border-border bg-background focus-within-ring shadow-xs flex min-w-0 items-stretch overflow-hidden rounded-md border';
   /** The joined button: no corner of its own (the frame clips it), a rule on its left. */
-  export const searchButtonClass = 'pressable border-border bg-card text-foreground hover:bg-hover shrink-0 border-l px-4 font-semibold outline-none';
+  export const searchButtonClass = 'pressable state-control border-border bg-card text-foreground shrink-0 border-l px-4 font-semibold outline-none';
 </script>
 
 <script lang="ts">

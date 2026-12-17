@@ -73,6 +73,60 @@ function compareCore(a: string, b: string): number {
   return 0;
 }
 
+/**
+ * Does `version` satisfy the Alire version constraint `constraint`? Lot F6 (dependents via provides). Grammar of the index's
+ * `depends-on` values: terms joined by `&` (and) and `|` (or), `&` binding tighter, parentheses allowed; a term is `*` / `any`
+ * (every version), a bare version (exactly it), or an operator + version: `=`, `/=`, `>`, `>=`, `<`, `<=`, `^` (same major;
+ * for 0.x, same minor, as alr 2 does), `~` (same major.minor). Comparison is semantic (compareCore: "12" == "12.0.0").
+ * Returns null when the constraint does not parse (never a guess).
+ */
+export function satisfies(version: string, constraint: string): boolean | null {
+  if (parseVersion(version) === null) return null;
+  const toks = constraint.replace(/(\/=|>=|<=|=|>|<|\^|~)\s+/g, '$1').match(/\(|\)|&|\||[^()&|\s]+/g); // "> 7.5" = ">7.5"
+  if (!toks || toks.length === 0) return null;
+  let i = 0;
+  const lt = (a: string, b: string) => compareCore(a, b) < 0;
+  const atom = (t: string): boolean | null => {
+    if (t === '*' || t === 'any') return true;
+    const m = /^(\/=|>=|<=|=|>|<|\^|~)?(.+)$/.exec(t)!;
+    const op = m[1] ?? '=';
+    const v = m[2]!;
+    const p = parseVersion(v);
+    if (!p) return null;
+    const c = compareCore(version, v);
+    const [ma, mi] = p.nums;
+    switch (op) {
+      case '=': return c === 0;
+      case '/=': return c !== 0;
+      case '>': return c > 0;
+      case '>=': return c >= 0;
+      case '<': return c < 0;
+      case '<=': return c <= 0;
+      case '^': return c >= 0 && lt(version, ma === 0 ? `0.${mi + 1}.0-0` : `${ma + 1}.0.0-0`);
+      default: return c >= 0 && lt(version, `${ma}.${mi + 1}.0-0`); // '~'
+    }
+  };
+  // or := and ('|' and)* ; and := unit ('&' unit)* ; unit := '(' or ')' | atom. null propagates (unparsable anywhere).
+  const or = (): boolean | null => {
+    let r = and();
+    while (r !== null && toks[i] === '|') { i++; const s = and(); r = s === null ? null : r || s; }
+    return r;
+  };
+  const and = (): boolean | null => {
+    let r = unit();
+    while (r !== null && toks[i] === '&') { i++; const s = unit(); r = s === null ? null : r && s; }
+    return r;
+  };
+  const unit = (): boolean | null => {
+    const t = toks[i++];
+    if (t === undefined || t === ')' || t === '&' || t === '|') return null;
+    if (t === '(') { const r = or(); return toks[i++] === ')' ? r : null; }
+    return atom(t);
+  };
+  const r = or();
+  return i === toks.length ? r : null;
+}
+
 /** New array, newest first. */
 export function sortVersionsDesc(versions: string[]): string[] {
   return [...versions].sort((a, b) => compareVersions(b, a));

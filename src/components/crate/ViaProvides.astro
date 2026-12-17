@@ -1,0 +1,60 @@
+---
+// Lot F6 (CDC C42): "Via provides" section of the Dependents tab (and of the README page when the theme inlines the dependents). The crates
+// that depend on a name this crate PROVIDES (gnat for gnat_native), grouped by that name, apart from the direct dependents (UsedBy.astro)
+// and never counted in them. Data: CrateData.usedBy.viaProvides (scripts/lib/dependents.mts buildViaProvides). Nothing is rendered when
+// the crate provides no name. No JS: a long list shows CAP names and the rest sits in the kit's Disclosure (a native <details>); every
+// heading carries the full count. Hooks for the contract: data-via-provides, data-via-group=<name>, data-count, data-via-unmet.
+import { crateHref, offDemo } from '../../lib/demo';
+import DemoMark from '../theme/DemoMark.astro';
+import { Disclosure } from '../../lib/components/ui/disclosure/index.ts';
+import type { ViaProvides } from '../../lib/crate-view';
+interface Props { name: string; via: ViaProvides; method: string; rel: string }
+const { name, via, method, rel } = Astro.props;
+const CAP = 40;
+const href = (n: string) => crateHref(rel, n);
+const LINK = 'link';
+const crates = (n: number) => `${n} ${n === 1 ? 'crate' : 'crates'}`;
+/** "gnat 16.1.0, 15.3.1" up to four versions, else "18 versions of gnat, 10.3.1 to 16.2.0-pre0" (newest first in the data). */
+const versionsText = (g: ViaProvides['groups'][number]) => g.versions.length <= 4
+  ? `${name} provides ${g.name} ${g.versions.join(', ')}.`
+  : `${name} provides ${g.versions.length} versions of ${g.name}, ${g.versions[g.versions.length - 1]} to ${g.versions[0]}.`;
+---
+{via.groups.length > 0 && (
+  <section aria-labelledby="via-provides" class="mb-8" data-via-provides>
+    <h2 id="via-provides" class="mb-1 text-xl subheading-weight">Via provides <span class="font-normal text-muted-foreground">(<span data-count="via-provides">{via.total}</span> {via.total === 1 ? 'crate' : 'crates'}, not counted in Used by)</span></h2>
+    <p class="mb-3 text-sm text-muted-foreground" data-method="via-provides">{method}</p>
+    {via.groups.map((g) => {
+      const unchecked = new Set(g.versions.length > 0 ? g.unchecked : []); // without declared versions the whole group is unchecked: said once
+      const item = (n: string) => <li><a class={`font-mono text-sm ${LINK}`} href={href(n)}>{n}{offDemo(n) && <DemoMark />}</a>{unchecked.has(n) && <span class="text-sm text-muted-foreground" data-unchecked> (constraint not checked)</span>}</li>;
+      return (
+        <div class="mb-4" data-via-group={g.name}>
+          <h3 id={`via-${g.name}`} class="mb-1 font-semibold">Via provides: <code class="font-mono">{g.name}</code> <span class="font-normal text-muted-foreground">(<span data-count>{g.dependents.length}</span>)</span></h3>
+          <p class="mb-2 text-sm text-muted-foreground" data-provided-versions>{g.versions.length > 0 ? versionsText(g)
+            : `${name} declares no version of ${g.name} (the version is detected on the user's system): constraints are not checked.`}</p>
+          {g.dependents.length === 0 ? (
+            <p class="text-muted-foreground" data-empty>{g.unmet.length === 0
+              ? `No crate in the index depends on ${g.name}.`
+              : `No crate in the index depends on ${g.name} with a constraint that a version provided by ${name} meets.`}</p>
+          ) : (
+            <>
+              <ul class="flex flex-wrap gap-2" aria-labelledby={`via-${g.name}`}>{g.dependents.slice(0, CAP).map(item)}</ul>
+              {g.dependents.length > CAP && (
+                <Disclosure summary={`Show the other ${g.dependents.length - CAP} of ${g.dependents.length}`} class="mt-2">
+                  <ul class="mt-2 flex flex-wrap gap-2" aria-labelledby={`via-${g.name}`}>{g.dependents.slice(CAP).map(item)}</ul>
+                </Disclosure>
+              )}
+            </>
+          )}
+          {g.unmet.length > 0 && (
+            <div class="mt-3" data-via-unmet>
+              <h4 id={`via-${g.name}-unmet`} class="mb-1 text-sm font-semibold">Constraint not met by provided versions <span class="font-normal text-muted-foreground">({crates(g.unmet.length)}, not counted)</span></h4>
+              <ul class="grid gap-1 text-sm" aria-labelledby={`via-${g.name}-unmet`}>
+                {g.unmet.map((u) => <li><a class={`font-mono ${LINK}`} href={href(u.name)}>{u.name}{offDemo(u.name) && <DemoMark />}</a> <span class="text-muted-foreground">requires</span> <code class="font-mono">{g.name} {u.constraint}</code></li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      );
+    })}
+  </section>
+)}

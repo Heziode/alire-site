@@ -351,7 +351,7 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
 - `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds` · `code`), `crate` (the crate record of `crates.json`:
   `name`, `description`, `version`, `versions`, `dependencies`, `licenses`, `executables`, `system_packages`, `toolchain`, …), `variant`
   (`source` · `system` · `toolchain`), `typeLabel` (library, executable, system package, toolchain), `latest` (the latest release record),
-  `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`),
+  `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`; lot F6: `viaProvides` = `{groups: [{name, versions, dependents, unchecked, unmet}], total}`, `viaProvidesMethod`, `viaProvidesHref`, see "Dépendants via provides (lot F6)"),
   `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed), `inline` (`versions`, `dependencies`,
   `dependents`: the lists shown on the README page), `layout` (`facts`, `install`), `tagPages` (tags that have a page), `title`,
   `description`, `crumbs`, `readme` (README tab only: `view` (`readme` · `long` · `none`), `entry`, `longHtml`, `rawHref`, `readmeHref`,
@@ -447,6 +447,9 @@ input: "C35" fails on the place of the first result) and `ALIRE_THEME=86-contrac
 first result ends in its place, "C35" fails on the CLS assertion only, review r1 F3). The F1 tests also fail where they should on the existing fixtures: `96-contract-broken-search`
 fails "F1 a" (the facet click never reaches the island, so the box does not get the term) and "F1 b" (the sort select is stopped), and
 `92-contract-broken-header` fails "F1 c" (its header form has no suggestions).
+
+Lot F6 adds `ALIRE_THEME=77-contract-broken-provides` (its `pages/CrateDependents.astro` is the socle's page with the direct dependents also
+listed in every "Via provides" group: C42 fails on "C42: the direct dependent coap_spark is not listed under Via provides"), a demo build.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -569,6 +572,7 @@ which runs for every theme too.
 | C23 Versions sub-page | crate | each version is a link | partiel: marqueurs pre-release et withdrawn non vérifiés |
 | C24 Dependencies sub-page | crate septum | each dependency is named | automatisé |
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
+| C42 Dependents via provides (F6) | crate gnat_native, tzif | gnat_native's Dependents page: a region named "Via provides…"; in it a heading "Via provides: gnat" with the count of `dependents.json` `via_provides.gnat_native`; its crate links (compared by URL `crates/<name>.html`) are exactly that list in name order, apart from the unmet ones; no direct dependent (coap_spark) among them; each unmet crate's constraint (`gnat =2019`) shown under "Constraint not met by provided versions". tzif: no such region | automatisé (négatif : `77-contract-broken-provides`, its via list also holds the direct dependents: fails on "C42: the direct dependent coap_spark is not listed under Via provides") ; partiel : the "+ N via provides" fact of the README page and the folded list are checked for the socle only (`via-provides.spec.ts`) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
 | C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
@@ -579,7 +583,7 @@ contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[we
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 56 OBLIGATOIRE rows; 47 automated, 9 partial or manual (lot F1 added C32–C35, lot F2 C36) (listed with the reason above). The socle defects found by this contract
+Summary: 57 OBLIGATOIRE rows; 47 automated, 10 partial or manual (lot F1 added C32–C35, lot F2 C36, lot F6 C42, automated for the page and partial for the README mention) (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -949,3 +953,34 @@ CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Cod
 - Crate pages of a readable crate (640 of 870): one more tab "Code" after "Builds"; the new page `crates/<name>/code.html`.
 - Release pages of a readable release: "· Browse code" after the source link of "Source (pinned)".
 - The Code pages' CSP (connect-src above); every other page's policy is unchanged.
+
+## Dépendants via provides (lot F6)
+
+CDC C42. A crate that `provides` a name (gnat_native provides `gnat=…`) has, on its Dependents page, after "Used by", a section "Via provides"
+listing the crates that depend on that NAME, grouped by provided name. They are apart from the direct dependents and never added to them:
+Used by, `sort:dependents` and the home's "Most used crates" stay the direct counts (`tests/unit/via-provides.test.mts`, non-regression on
+tzif, hal, gnat_native and the home list).
+
+- **Rule** (`docs/data-model.md`, "Dependents via provides"; shown on the page, `data-method="via-provides"`): latest release of each crate, any
+  case() branch, constraint checked against every version the crate's releases declare for the name; a constraint none meets moves the crate
+  to "Constraint not met by provided versions" (shown, not counted); no declared version (gnat_external) or an unparsable constraint: listed,
+  marked "constraint not checked" (said once for a whole group without versions). A direct dependent is not repeated.
+- **Data.** `CrateData.usedBy.viaProvides` (`groups[]`: `name`, `versions`, `dependents`, `unchecked`, `unmet` (`{name, constraint}`);
+  `total` = distinct crates), `usedBy.viaProvidesMethod`, `usedBy.viaProvidesHref` (the section: the Dependents page, or the README page when
+  the theme inlines the dependents). `groups` is `[]` for a crate that provides nothing (no section). A provider without an entry in
+  `dependents.json` stops the build (`viaProvidesOf`, `src/lib/crate-view.ts`), never an empty section.
+- **Socle rendering** (`src/components/crate/ViaProvides.astro`, zero JS): `<section aria-labelledby="via-provides">`, heading "Via provides
+  (N crates, not counted in Used by)", the rule, then per name a heading "Via provides: <name> (count)", the provided versions, the links
+  (40, the rest in the kit's `Disclosure`), the unmet list. Hooks: `data-via-provides`, `data-via-group`, `data-count`, `data-via-unmet`,
+  `data-empty`, `data-unchecked`. The README fact "Used by" keeps its direct count and adds, when N > 0, a second line "+ N via provides"
+  (`data-via-provides-count`) linking to the section: inside the same fact, so no new grid cell. Utility classes and tokens only, no new CSS.
+- **Theme.** A theme with its own `CrateDependents` renders `<ViaProvides name via method rel />` (or its own markup passing C42). Impact on a
+  theme that replaced that page before F6 (05): C42 fails until it does.
+- **Captures** `ux-analysis/themes-r5/F6/` (gnat_native, tzif, gnat_native README; 1440 and 390, light and dark).
+
+### Expected differences of 00-base after lot F6
+
+- Dependents page of the 17 crates that provide a name: the section "Via provides" (gnat_* toolchains, ppag, florist_blady, the a0b_* platform
+  crates). Every other Dependents page is unchanged.
+- README page of a provider with at least one crate via provides: "+ N via provides" under the Used by count (gnat_native: + 115).
+- `api/v1/dependents.json`: keys `via_provides_method`, `via_provides`; crate records: field `provided`. Every other key is unchanged.

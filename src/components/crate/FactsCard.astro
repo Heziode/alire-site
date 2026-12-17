@@ -13,13 +13,15 @@ import { chipHref } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
 import { licenseList } from '../../lib/license';
 import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
-import { tabHref, usedByOf } from '../../lib/crate-view';
+import { tabHref, usedByOf, viaProvidesHref, viaProvidesOf } from '../../lib/crate-view';
 /** B3-9 (layout.crate.facts): 'top' = the facts as a bordered grid in a band above the README (no card, cells of 16 rem or more, 2 to 4
  * columns on a wide page); 'right' = the card of the aside, one column (the site as it was). The reading order is the same. */
 interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top' }
 const { crate: c, r, tagPages, layout = 'right' } = Astro.props;
 const top = layout === 'top';
 const usedBy = usedByOf(c.name);
+// Lot F6: dependents via provides stay out of the Used by count (direct); a secondary line inside the same fact links to their section.
+const via = viaProvidesOf(c).total;
 type Person = { name: string | null; email_obf: string | null };
 const LINK = 'link';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
@@ -54,7 +56,8 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
             <dd><a class="font-mono font-semibold link" href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html`} data-release-link>{latest.version}</a>{latestDate && latestDate.kind !== 'unknown' && <> · {latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</>}</dd></div>
         )}
         <div data-used-by-count><dt class={DT}>Used by</dt>
-          <dd><a class={LINK} href={tabHref(r, c.name, 'dependents')}>{usedBy.direct.length} {usedBy.direct.length === 1 ? 'crate' : 'crates'}</a></dd></div>
+          {/* With the second line, both links are 24 px high targets (WCAG 2.5.8: two stacked 18 px links would be too close). */}
+          <dd><a class={via > 0 ? `inline-flex min-h-6 items-center ${LINK}` : LINK} href={tabHref(r, c.name, 'dependents')}>{usedBy.direct.length} {usedBy.direct.length === 1 ? 'crate' : 'crates'}</a>{via > 0 && <span class="block text-xs" data-via-provides-count><a class={`inline-flex min-h-6 items-center ${LINK}`} href={viaProvidesHref(r, c.name)}>+ {via} via provides</a></span>}</dd></div>
         <div data-depends-count><dt class={DT}>Depends on</dt>
           <dd><a class={LINK} href={tabHref(r, c.name, 'dependencies')}>{c.dependencies.length} {c.dependencies.length === 1 ? 'crate' : 'crates'}</a></dd></div>
         <div>

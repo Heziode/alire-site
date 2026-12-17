@@ -872,6 +872,36 @@ test.describe('crate sub-pages (CDC §4)', () => {
     await expect(page.getByText(/indirect|transitive/i).first()).toBeVisible();
   });
 
+  // C42 (lot F6): dependents via provides. Reference gnat_native: it provides gnat; coap_spark depends on gnat_native by name (Direct);
+  // 115 crates depend on gnat with a constraint a provided version meets, asis (gnat =2019) with one none meets (data: dependents.json
+  // `via_provides`, read here, never from the page). A region named "Via provides…" holds a group "Via provides: gnat" with its count, the
+  // links of exactly those crates in name order, asis apart under "Constraint not met by provided versions"; no direct dependent is in it
+  // (fixture 77-contract-broken-provides lists coap_spark there and must fail on that assertion); a crate that provides nothing (tzif) has
+  // no such region. Links are compared by their URL (crates/<name>.html), so a demo build's "→ current site" links count too.
+  test('C42 Dependents via provides: gnat_native lists the crates depending on gnat apart from its direct dependents (F6)', async ({ page }) => {
+    const dj = JSON.parse(readFileSync(new URL('../../src/generated/dependents.json', import.meta.url), 'utf8'));
+    const via = dj.via_provides.gnat_native as { groups: { name: string; dependents: string[]; unmet: { name: string; constraint: string }[] }[]; total: number };
+    const direct: string[] = dj.crates.gnat_native.direct;
+    const g = via.groups.find((x) => x.name === 'gnat')!;
+    expect(g && g.dependents.length > 40 && direct.length > 0, 'C42 reference data: gnat_native provides gnat, has direct dependents and more than 40 via gnat').toBe(true);
+    await page.goto(SUB + 'crates/gnat_native/dependents.html');
+    const region = page.getByRole('region', { name: /^Via provides\b/ });
+    await expect(region, 'C42: a region named "Via provides…"').toBeVisible();
+    await expect(region.getByRole('heading', { name: new RegExp(`^Via provides: gnat\\b.*\\b${g.dependents.length}\\b`) }), `C42: the group heading "Via provides: gnat" with its count ${g.dependents.length}`).toBeVisible();
+    // includeHidden: a long list may be folded (a closed <details>): its links count too
+    const names = (await region.getByRole('link', { includeHidden: true }).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href)))
+      .map((h) => /\/crates\/([^/?#]+)\.html$/.exec(h)?.[1]).filter((n): n is string => !!n).map(decodeURIComponent);
+    for (const d of direct) expect(names.includes(d), `C42: the direct dependent ${d} is not listed under Via provides`).toBe(false);
+    const unmet = new Set(g.unmet.map((u) => u.name));
+    expect(names.filter((n) => !unmet.has(n)), 'C42: the crates via gnat, exactly, in name order').toEqual(g.dependents);
+    for (const u of g.unmet) {
+      await expect(region.getByText(/constraint not met by provided versions/i).first(), 'C42: the unmet constraints are said apart').toBeAttached();
+      await expect(region.getByText(new RegExp(`gnat\\s*${esc(u.constraint)}`)).first(), `C42: ${u.name}'s constraint gnat ${u.constraint} is shown`).toBeAttached();
+    }
+    await page.goto(SUB + 'crates/tzif/dependents.html');
+    await expect(page.getByRole('region', { name: /^Via provides\b/ }), 'C42: tzif provides nothing: no Via provides region').toHaveCount(0);
+  });
+
   test('C26 Builds: the crate-CI matrix (or the sentence that the crate has no release)', async ({ page }) => {
     await page.goto(SUB + 'crates/tzif/builds.html');
     await expect(page.getByRole('heading', { name: /Crate-CI results|build/i }).first()).toBeVisible();

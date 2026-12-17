@@ -66,7 +66,8 @@ test('dependents.json: deterministic, shape, method sentence, every live crate p
   assert.equal(a, buildOutputs(real().crates, git).api.get('dependents.json'));
   assert.ok(a.endsWith('}\n') && !a.includes('\n  '));
   const j = JSON.parse(a);
-  assert.deepEqual(Object.keys(j), ['schema_version', 'method', 'crates']);
+  // lot F6 added via_provides_method and via_provides after `crates` (tests/unit/via-provides.test.mts checks them)
+  assert.deepEqual(Object.keys(j), ['schema_version', 'method', 'crates', 'via_provides_method', 'via_provides']);
   assert.equal(j.method, DEPENDENTS_METHOD);
   assert.deepEqual(Object.keys(j.crates), real().crates.map((c) => c.name));
   for (const [n, d] of Object.entries<any>(j.crates)) {

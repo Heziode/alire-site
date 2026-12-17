@@ -57,6 +57,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'tombstone.spec.ts': ['Crate', 'CratesIndex'],
   'used-by.spec.ts': ['CrateDependents'],
   'ux-pass.spec.ts': ['Home', 'Crate', 'Release', 'CratesIndex'],
+  'via-provides.spec.ts': ['Crate', 'CrateDependents'], // F6: the socle's Via provides section and the "+ N via provides" fact
   'zz-escapes.spec.ts': [],
 };
 

@@ -6,6 +6,7 @@
 import Base from '../../../layouts/Base.astro';
 import CrateLayout from '../../../components/crate/CrateLayout.astro';
 import UsedBy from '../../../components/crate/UsedBy.astro';
+import ViaProvides from '../../../components/crate/ViaProvides.astro';
 import { rootPrefix } from '../../../lib/paths';
 import { subTabPaths } from '../../../lib/crate-view';
 import { crateData } from '../../../lib/theme-data';
@@ -23,6 +24,7 @@ const Page = themePage('CrateDependents');
   {Page ? <Page data={data} /> : (
     <CrateLayout data={data}>
       <UsedBy name={c.name} direct={data.usedBy.direct} transitive={data.usedBy.transitive} method={data.usedBy.method} rel={r} />
+      <ViaProvides name={c.name} via={data.usedBy.viaProvides} method={data.usedBy.viaProvidesMethod} rel={r} />
     </CrateLayout>
   )}
 </Envelope>

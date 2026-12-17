@@ -44,6 +44,15 @@ export function providedNames(provides: unknown): string[] {
   return strs(provides).map((p) => p.split(/[\s=^~<>|&!]/)[0]!).filter(Boolean);
 }
 
+/** Lot F6: the versions a manifest `provides` declares, per name (["gnat=13.1.0", "x"] -> [["gnat", "13.1.0"], ["x", null]]).
+ *  Only `name=version` declares a version; any other form (bare name, another operator) gives null. */
+export function providedPairs(provides: unknown): [string, string | null][] {
+  return strs(provides).map((p) => {
+    const m = /^\s*([^\s=^~<>|&!]+)\s*=\s*([^\s=^~<>|&!]+)\s*$/.exec(p);
+    return m ? [m[1]!, m[2]!] : [p.split(/[\s=^~<>|&!]/)[0]!, null];
+  }).filter(([n]) => n !== '') as [string, string | null][];
+}
+
 /** Operating systems named in the first level of a platform-specific origin ("case(os)" keys). */
 export function originHosts(origin: unknown): string[] {
   if (!origin || typeof origin !== 'object') return [];

@@ -1,0 +1,2 @@
+/* Negative fixture (lot F6, C42): the base tokens, unchanged. The only difference of this theme is its Dependents page (pages/CrateDependents.astro). */
+@import "../00-base/tokens.css";

@@ -24,6 +24,11 @@ export function isInline(tab: Tab): tab is InlineTab {
   return (tab === 'versions' || tab === 'dependencies' || tab === 'dependents') && theme.inlineOnReadme[tab];
 }
 export interface Used { direct: string[]; transitive: string[] }
+/** Lot F6 (scripts/lib/dependents.mts buildViaProvides): dependents via a name the crate provides, grouped by that name. */
+export interface ViaProvidesGroup {
+  name: string; versions: string[]; dependents: string[]; unchecked: string[]; unmet: { name: string; constraint: string }[];
+}
+export interface ViaProvides { groups: ViaProvidesGroup[]; total: number }
 export type Ci = { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
 
 /** Global lookups, computed once per module instance (the build imports this module once). */
@@ -36,7 +41,9 @@ export const ctx = (() => {
     providers: providersOf(all),
     tagPages: tagPageSet(all),
     ci: ciData as Ci,
-    dependents: dependentsData as { method: string; crates: Record<string, Used> },
+    dependents: dependentsData as unknown as {
+      method: string; crates: Record<string, Used>; via_provides_method: string; via_provides: Record<string, ViaProvides>;
+    },
   };
 })();
 
@@ -56,6 +63,20 @@ export function usedByOf(name: string): Used {
   return u;
 }
 
+/** Lot F6: dependents via provides of a live crate. A crate that provides no name has none (groups [], total 0); one that provides
+ * a name and has no entry in dependents.json means the data step and the page disagree: a build error, never an empty section. */
+export function viaProvidesOf(c: { name: string; provided?: { name: string }[] }): ViaProvides {
+  const v = ctx.dependents.via_provides?.[c.name];
+  if (v) return v;
+  if ((c.provided ?? []).every((p) => p.name === c.name)) return { groups: [], total: 0 };
+  throw new Error(`dependents.json has no via_provides entry for "${c.name}", which provides a name: the data step and the page disagree`);
+}
+
+/** Href of the "Via provides" section of a crate: on the Dependents sub-page, or on the README page when the theme inlines it. */
+export function viaProvidesHref(r: string, name: string): string {
+  return `${tabHref(r, name, 'dependents').replace(/#.*$/, '')}#via-provides`;
+}
+
 /** cacheKey inputs shared by every tab of a crate: the crate record, what the header, install, facts and tab counts print from
  * other data (dependency status, tag chip hrefs, dependents, latest CI cells, SITE_URL for the badges). */
 export function crateKeyInputs(c: any): Record<string, unknown> {
@@ -65,6 +86,7 @@ export function crateKeyInputs(c: any): Record<string, unknown> {
     deps: c.dependencies.map((d: any) => [d.name, depStatus(d.name)]),
     tags: c.tags.map((t: string) => chipHref('', t, ctx.tagPages)),
     usedBy: ctx.dependents.crates[c.name] ?? null, usedByMethod: ctx.dependents.method,
+    viaProvides: ctx.dependents.via_provides?.[c.name] ?? null, viaProvidesMethod: ctx.dependents.via_provides_method ?? null,
     ci: [ctx.ci.snapshot_at, latest ? ctx.ci.crates[c.name]?.[latest.version] ?? null : null],
     siteUrl: process.env.SITE_URL ?? null,
   };

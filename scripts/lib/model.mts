@@ -3,7 +3,7 @@ import { compareVersions, isPrerelease } from './semver.mts';
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
 import { safeUrl } from './url.mts';
 import { normalizeDependencies, normalizeOrigin, type Dependency, type Origin } from './deps.mts';
-import { availableOs, systemPackages, toolchainInfo, type SystemPackageSet, type ToolchainInfo } from './variants.mts';
+import { availableOs, providedNames, providedPairs, systemPackages, toolchainInfo, type SystemPackageSet, type ToolchainInfo } from './variants.mts';
 
 const KNOWN = new Set([
   'name', 'version', 'description', 'long-description', 'licenses', 'maintainers', 'maintainers-logins',
@@ -60,6 +60,11 @@ export interface CrateRecord {
   toolchain: ToolchainInfo | null;
   /** Toolchains only: sorted crates (latest releases) depending on this crate or on a virtual crate it provides. */
   provided_to: string[];
+  /** Lot F6: the virtual names this crate provides (same rule as src/lib/providers.ts providersOf: the latest release's
+   *  `provides`, plus, for a toolchain, what its externals provide) with, per name, every version a release of the crate
+   *  declares for it (`name=version` in any release's `provides`), newest first; [] = no release declares a version
+   *  (gnat_external: the version is detected on the user's system). Sorted by name. */
+  provided: { name: string; versions: string[] }[];
   /** Earliest release date, only when EVERY release has a known date (else null: history window too short). */
   indexed_since: string | null;
 }
@@ -81,6 +86,15 @@ function versionRecord(m: Manifest): VersionRecord {
     origin: normalizeOrigin(m.data.origin),
     extra,
   };
+}
+
+function providedOf(latestProvides: unknown, toolchain: ToolchainInfo | null, releases: Manifest[]): CrateRecord['provided'] {
+  const names = new Set([...providedNames(latestProvides), ...(toolchain?.provides ?? [])]);
+  return [...names].sort().map((name) => {
+    const vs = new Set<string>();
+    for (const m of releases) for (const [n, v] of providedPairs(m.data.provides)) if (n === name && v !== null) vs.add(v);
+    return { name, versions: [...vs].sort((a, b) => compareVersions(b, a)) };
+  });
 }
 
 export function buildCrates(manifests: Manifest[]): CrateRecord[] {
@@ -133,6 +147,7 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
       system_packages: systemPackages(externals),
       toolchain,
       provided_to: [],
+      provided: providedOf(d.provides, toolchain, releases),
       indexed_since: null,
     });
   }

@@ -19,7 +19,7 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
 `tags`, `maintainers`, `maintainers_logins`, `authors`, `website`, `dependencies`, `dependents`, `external`,
 `externals` (raw `[[external]]` tables), `provides` (raw), `forbids` (raw), `last_modified`, `freshness`,
 `docs_url`, `source_link`, then (additive, schema 1.0) `variant`, `executables`, `maintainer_count`,
-`system_packages`, `toolchain`, `provided_to`, `indexed_since` (see "Variants" below), `os_available` (additive, T5: see "Search" below). `versions[]` also carries `added_on`.
+`system_packages`, `toolchain`, `provided_to`, `indexed_since` (see "Variants" below), `os_available` (additive, T5: see "Search" below), `provided` (additive, lot F6: see "Dependents via provides" below). `versions[]` also carries `added_on`.
 * `tags` are normalized once when the manifests are loaded (`normalizeTags` in `scripts/lib/model.mts`, dette/008): trimmed, lowercased, empty ones dropped, duplicates merged (first occurrence kept). `facets.json`, `tags.json`, the tag pages, the crate-page chips and `tagSlug()` therefore share one key per tag. Before T5 a tag spelled `Ada` or ` ada ` was published as written.
 
 * Metadata (description, tags, maintainers, ...) comes from the LATEST release only; external-only crates use the external manifest.
@@ -34,7 +34,7 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
   AND-chain `[{on:"os", is:"macos"}, ...]` from `case()` blocks (branch keys kept verbatim, e.g. `homebrew|macports`, `...`).
   Non-string constraints give `version: null` plus `raw`.
 * `dependents`: sorted names of crates whose latest release depends on this crate (conditional dependencies included).
-* `/api/v1/dependents.json` ("Used by", `scripts/lib/dependents.mts`): `{schema_version, method, crates}`. `method` is the plain-words sentence shown
+* `/api/v1/dependents.json` ("Used by", `scripts/lib/dependents.mts`): `{schema_version, method, crates, via_provides_method, via_provides}` (the last two: lot F6, below). `method` is the plain-words sentence shown
   on every crate page (`data-method="dependents"`); `crates` maps EVERY live crate name (code-point order) to `{direct, transitive}`, two sorted name lists.
   Definition: only the latest release of each crate is read; a crate X is a direct dependent of Y when that release declares Y, whatever the version
   constraint and in any case() branch (conditional dependencies count); `transitive` is the closure of that relation (any chain), so it contains `direct`;
@@ -45,6 +45,23 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
   (no JS, the full count is always in the heading and the summary). Output is deterministic (tested byte-for-byte).
   Observation, not a test (index a690a2d, 2026-12-05; direct/transitive): gnatcoll 31/59, hal 30/61, xmlada 13/63, aaa 10/11, ada_caser 0/0. Obtained with
   `buildDependents(buildCrates(readIndex(<clone>/index)))`. `tests/unit/dependents.test.mts` checks invariants only, because the live index moves.
+* **Dependents via provides** (lot F6, CDC C42; `scripts/lib/dependents.mts` `buildViaProvides`, tests `tests/unit/via-provides.test.mts`). Two keys are
+  ADDED after `crates` in `dependents.json`: `via_provides_method` (the plain-words rule shown above the section, `data-method="via-provides"`) and
+  `via_provides`, which maps each live crate that provides a name (17 at index a690a2d) to `{groups: [{name, versions, dependents, unchecked, unmet}], total}`.
+  `crates` is unchanged: every existing count (Used by, `sort:dependents`, Most used) stays the DIRECT count.
+  - Provided names = crate record field `provided` (`[{name, versions}]`, sorted by name): the names of the latest release's `provides` plus, for a
+    toolchain, what its externals provide (the rule of `src/lib/providers.ts` `providersOf`, used by the Dependencies tab); `versions` = every version a
+    release of the crate declares for that name (`name=version` in ANY release's `provides`, newest first); `[]` when none is declared (`gnat_external`:
+    the compiler's version is detected on the user's system).
+  - For a crate P and a name N it provides (N != P): the crates X != P whose LATEST release declares N (the release rule of direct dependents), in any
+    case() branch, and that are not direct dependents of P (a crate is listed once, under Direct). X's constraint is met when a version in `versions`
+    satisfies it (`scripts/lib/semver.mts` `satisfies`: `* any = /= > >= < <= ^ ~`, a bare version = exactly it, `&` and `|` with parentheses; `^0.y` = same
+    minor). With several declarations of N in X (case() branches), one met declaration is enough. Met -> `dependents`; unparsable constraint, or no
+    declared version -> `dependents` AND `unchecked`; no declared version meets any declaration -> `unmet` (`{name, constraint}`, listed apart, NOT
+    counted). `total` = distinct names over the groups' `dependents`. A name nobody depends on keeps a group with empty lists.
+  - Index a690a2d: gnat_native 115 via gnat (18 versions; `asis` gnat =2019 unmet), gnat_external 116 (all unchecked), gnat_arm_elf 115, ppag 0
+    (`gnoga_ppag`, no consumer), the a0b_* platform crates 0 to 2. No crate of that index is both a direct dependent and a consumer of a provided name.
+  - `provided_to` (toolchains) is unchanged and still counts every consumer of `gnat` without checking constraints.
 * `last_modified` / `freshness`: `git log -1 --format="%H %cI" -- index/<pp>/<crate>`. If that commit is a shallow-clone
   boundary commit the answer is `null` + `"outside-window"`; no commit at all gives `null` + `"untracked"`; otherwise `"in-window"`.
 * `versions[].added_on`: RFC 3339 date of the commit that FIRST added the release manifest (`git log --name-status`, one pass over

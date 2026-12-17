@@ -12,7 +12,7 @@ import { README_DIR, readmeFiles } from './readme-files';
 import { rawReadmeHref } from './readme-raw';
 import readmeMd from '../generated/readme-md.json';
 import { sectionsOf } from './sections';
-import { ctx, isInline, tabHref, usedByOf, type Tab } from './crate-view';
+import { ctx, isInline, tabHref, usedByOf, viaProvidesHref, viaProvidesOf, type Tab, type ViaProvides } from './crate-view';
 import { licenseList } from './license';
 import { theme } from './theme';
 import { groupByTag, listItems, tagPageSet } from './tags';
@@ -165,8 +165,14 @@ export interface CrateData {
   licenses: ReturnType<typeof licenseList>;
   /** `<base>crates/<name>/<version>.html` of the latest version, or null. */
   versionHref: string | null;
-  /** Direct and transitive dependents (the Dependents tab and the summary of the README tab). */
-  usedBy: { direct: string[]; transitive: string[]; method: string };
+  /** Direct and transitive dependents (the Dependents tab and the summary of the README tab). Every count of the site (Used by,
+   * sort:dependents, Most used) is `direct`. Lot F6: `viaProvides` = the crates that depend on a name this crate PROVIDES
+   * (`provides`), grouped by that name, kept apart and never added to `direct` (groups [] when the crate provides nothing);
+   * `viaProvidesMethod` = the rule in plain words; `viaProvidesHref` = the section on the Dependents page (C42). */
+  usedBy: {
+    direct: string[]; transitive: string[]; method: string;
+    viaProvides: ViaProvides; viaProvidesMethod: string; viaProvidesHref: string;
+  };
   /** The tab bar (inline tabs are not listed). */
   tabs: TabLink[];
   /** Lists the theme shows in full on the README page (manifest inlineOnReadme). */
@@ -403,7 +409,10 @@ export async function crateData(opts: {
     executables,
     licenses: licenseList(c.licenses),
     versionHref: c.version && latest ? `${r}crates/${encodeURIComponent(c.name)}/${c.version}.html` : null,
-    usedBy: { direct: usedBy.direct, transitive: usedBy.transitive, method: ctx.dependents.method },
+    usedBy: {
+      direct: usedBy.direct, transitive: usedBy.transitive, method: ctx.dependents.method,
+      viaProvides: viaProvidesOf(c), viaProvidesMethod: ctx.dependents.via_provides_method, viaProvidesHref: viaProvidesHref(r, c.name),
+    },
     tabs,
     inline: { versions: isInline('versions'), dependencies: isInline('dependencies'), dependents: isInline('dependents') },
     layout: { facts: theme.layout.crate.facts, install: theme.layout.crate.install },

@@ -1,0 +1,18 @@
+---
+// Negative fixture (lot F6, C42): the socle's Dependents page, except that each "Via provides" group also lists the crate's DIRECT
+// dependents (the two lists mixed). Everything else (region, headings, counts of the data, the unmet constraints) is as in the socle, so
+// C42 fails here on its "not listed under Via provides" assertion only.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import UsedBy from '../../../components/crate/UsedBy.astro';
+import ViaProvides from '../../../components/crate/ViaProvides.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const u = data.usedBy;
+const mixed = { ...u.viaProvides, groups: u.viaProvides.groups.map((g) => ({ ...g, dependents: [...new Set([...u.direct, ...g.dependents])].sort() })) };
+---
+<CrateLayout data={data}>
+  <UsedBy name={data.crate.name} direct={u.direct} transitive={u.transitive} method={u.method} rel={data.base} />
+  <ViaProvides name={data.crate.name} via={mixed} method={u.viaProvidesMethod} rel={data.base} />
+</CrateLayout>

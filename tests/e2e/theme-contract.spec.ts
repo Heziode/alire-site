@@ -654,6 +654,12 @@ test.describe('crate page, README tab (CDC §4)', () => {
     const row = region.getByRole('listitem').filter({ hasText: plain(dep.name) }).filter({ hasText: plain(dep.from) }).filter({ hasText: plain(dep.to) });
     await expect(row.first(), `C30: one list item names ${plain(dep.name)}, ${plain(dep.from)} and ${plain(dep.to)}`).toBeVisible();
     await expect(row.first(), 'C30: the change is worded, not only coloured').toContainText('Changed');
+    // review r1 F3: the direction. After the dependency name, the old constraint is read BEFORE the new one (a theme that shows
+    // "^4.0.0 → ^3.0.0" fails here; fixture 88-contract-broken-release-order)
+    const t = (await row.first().innerText()).replace(/\s+/g, ' ');
+    const rest = t.slice(t.indexOf(plain(dep.name)) + plain(dep.name).length);
+    const [iFrom, iTo] = [rest.indexOf(plain(dep.from)), rest.indexOf(plain(dep.to))];
+    expect(iFrom >= 0 && iTo >= 0 && iFrom < iTo, `C30: "${plain(dep.from)}" (before) is read before "${plain(dep.to)}" (after) in "${t}"`).toBe(true);
   });
 
   test('C12 every tag of the crate is shown on its page', async ({ page }) => {

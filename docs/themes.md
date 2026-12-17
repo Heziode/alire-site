@@ -429,7 +429,8 @@ stopped before the island sees them; every element a presence check looks at is 
 `ALIRE_THEME=98-contract-broken` (its home has no search: the A2 test fails) and `ALIRE_THEME=97-contract-broken-list` (its list has no
 cards/table switch: the R9 test fails). All three are demo builds; none is submitted. Lot F5 adds a fourth:
 `ALIRE_THEME=91-contract-broken-release` (its `pages/Release.astro` gives the socle's release page a `changes` dropped to "first release":
-the C30 test fails), also a demo build.
+the C30 test fails), also a demo build; review r1 F3 adds `ALIRE_THEME=88-contract-broken-release-order` (its changed dependencies show
+the new constraint before the old one: the C30 direction check fails), a demo build too.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -550,7 +551,7 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
-| C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed" (data: `releases.json` `diff`) | automatisé (fixture négative `91-contract-broken-release` : sa page release montre chaque release comme une première et doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
+| C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed", the old constraint read before the new one after the name (review r1 F3) (data: `releases.json` `diff`) | automatisé (fixtures négatives `91-contract-broken-release` : sa page release montre chaque release comme une première ; `88-contract-broken-release-order` : contraintes inversées ; chacune doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base

@@ -136,7 +136,7 @@ const isLatest = data.isLatest;
             <li>
               {m.name && <span><Parts text={m.name} /> </span>}
               {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+                class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs state-control">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
             </li>
           ))}</ul></dd></div>
       )}

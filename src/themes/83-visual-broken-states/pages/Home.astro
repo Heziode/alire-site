@@ -1,0 +1,20 @@
+---
+// Fixture 83-visual-broken-states (lot SB): four deliberate state defects above the socle's home page, which follows and passes. Check (h)
+// must fail on each of them (the failures name them by their text); checks (a) to (g) pass.
+import HomePage from '../../../components/pages/HomePage.astro';
+import type { HomeData } from '../../../lib/theme-data';
+
+interface Props { data: HomeData }
+const { data } = Astro.props;
+---
+<div class="mb-6 flex flex-wrap items-center gap-4">
+  <!-- 1. partial hover: the fill is on the label only, not on the button's box -->
+  <button type="button" data-slot="button" class="focus-ring border-border bg-card rounded-md border px-4 py-2 text-sm"><span class="hover:bg-hover">Partial hover</span></button>
+  <!-- 2. one-sided ring: the focus draws a bottom border, no outline -->
+  <a href="#one-sided" class="link focus-visible:border-primary focus-visible:border-b-2 focus-visible:outline-none">One-sided ring</a>
+  <!-- 3. cut ring: a ring on the border box, inside a container that clips at that box -->
+  <span class="inline-flex overflow-hidden"><button type="button" class="focus-ring state-control border-border bg-card rounded-md border px-4 py-2 text-sm">Cut ring</button></span>
+  <!-- 4. thin ring: the base outline narrowed to 1 px -->
+  <a href="#thin" class="link focus-visible:outline-1">Thin ring</a>
+</div>
+<HomePage data={data} />

@@ -23,7 +23,7 @@ const crateHref = (n: string) => demoCrateHref(r, n);
           <ul class="mt-1 grid gap-1">
             {c.crates.map((k) => (
               <li>
-                <a class="font-mono underline hover:underline hover:decoration-primary hover:decoration-2" href={crateHref(k.name)}>{k.name}{offDemo(k.name) && <DemoMark />}</a>
+                <a class="font-mono underline hover:underline hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)" href={crateHref(k.name)}>{k.name}{offDemo(k.name) && <DemoMark />}</a>
                 {k.description && <span class="text-sm text-muted-foreground"> — <span data-user-content><Parts text={k.description} /></span></span>}
               </li>
             ))}

@@ -82,26 +82,47 @@
   --text-7xl: calc(var(--font-size-display) * 2);
 }
 
-/* Focus ring of a control (B6-1/B6-2): the ring Tailwind's `ring-2` drew, but its width and colour are the tokens. `focus-ring` rings the
-   focused control itself; `focus-within-ring` rings a GROUP (a field and its button) while anything inside it has the focus, so the ring
-   covers the whole group (B6-5 c). Both sit on the border box (no offset) and keep the element's corner (--radius). */
+/* Focus ring of a control (B6-1/B6-2, lot SB): an OUTLINE of --focus-ring-width in --focus-ring-color, the same ring as the base
+   :focus-visible of the links (one ring everywhere, owner rule P05e). An outline, not a box-shadow: it never fights the hover shadow
+   (--state-hover-shadow) and it stays visible in forced colours (Windows contrast themes drop box-shadows). `focus-ring` rings the focused
+   control itself; `focus-within-ring` rings a GROUP (a field and its button) while anything inside it has the focus, so the ring covers the
+   whole group (B6-5 c). Both sit on the border box (offset 0) and follow the element's corner (--radius). */
 @utility focus-ring {
   outline: none;
-  &:focus-visible {
-    --tw-ring-shadow: 0 0 0 var(--focus-ring-width) var(--ring);
-    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
-  }
+  &:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
 }
 @utility focus-within-ring {
   /* the group draws the ring when the field OR its button has the KEYBOARD focus (a text field always matches :focus-visible) */
-  &:has(:focus-visible) {
-    --tw-ring-shadow: 0 0 0 var(--focus-ring-width) var(--ring);
-    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+  &:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
+}
+/* Focus ring INSIDE the element (an outline with a negative offset): the children of a joined group, which clips them (review r2), and the
+   cells a container clips (tabs in their scrolling row, the crate rows, which are paint-contained): a ring outside would be cut (lot SB). */
+@utility focus-ring-inset {
+  &:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
+}
+/* Hover states (lot SB, docs/themes.md "États survol / focus"): one utility per family, tokens only. The fill is the element's own
+   background, so it covers the whole element; a disabled control, a pressed segment and a current cell have none. A control that keeps a
+   fill of its own (the accent Button: --primary-hover; the solid search button: --solid-hover) names it in --state-fill on itself
+   (`[--state-fill:var(--primary-hover)]`): the same rule, the same hover shadow. */
+@utility state-control {
+  /* a boxed control (a button): the wash + the hover shadow */
+  &:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--state-fill, var(--state-hover-wash));
+    --tw-shadow: var(--state-hover-shadow);
+    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
   }
 }
-/* Focus ring INSIDE the control (an outline with a negative offset): for the children of a joined group, which clips them (review r2). */
-@utility focus-ring-inset {
-  &:focus-visible { outline: var(--focus-ring-width) solid var(--ring); outline-offset: calc(-1 * var(--focus-ring-width)); }
+@utility state-tag {
+  /* a tag that is a link or a button: the strong wash (a tag rests on --code-bg) + the same hover shadow */
+  &:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--state-fill, var(--state-hover-wash-strong));
+    --tw-shadow: var(--state-hover-shadow);
+    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  }
+}
+@utility state-cell {
+  /* a cell or a segment (a tile, a row, a theme choice): the wash over the whole cell; not on the pressed / current one */
+  &:hover:not([aria-pressed="true"], [aria-current="page"]) { background-color: var(--state-hover-wash); }
 }
 /* A pressable control (Button, the SearchField button): its own shadow (--shadow-pressable), lifted by --hover-lift on both axes on hover
    and pushed back flat on press (the shadow goes). 00-base: no shadow, no lift, nothing moves. Independent of --radius, --border-w and
@@ -114,10 +135,10 @@
 }
 /* The bar that marks a pressed or selected item (theme switch, active suggestion): under it, or on its left. */
 @utility indicator-b {
-  box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) 0 var(--active-indicator);
+  box-shadow: inset 0 calc(-1 * var(--active-indicator-width)) 0 var(--active-indicator);
 }
 @utility indicator-l {
-  box-shadow: inset calc(2 * var(--focus-ring-width)) 0 0 var(--active-indicator);
+  box-shadow: inset calc(2 * var(--active-indicator-width)) 0 0 var(--active-indicator);
 }
 
 @layer base {
@@ -126,7 +147,7 @@
   body { min-height: 100vh; display: flex; flex-direction: column; }
   main { flex: 1; }
   a { color: inherit; }
-  :focus-visible { outline: var(--focus-ring-width) solid var(--ring); outline-offset: var(--focus-ring-offset); border-radius: var(--focus-ring-radius); }
+  :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); border-radius: var(--focus-ring-radius); }
   code, kbd, pre, samp { font-family: var(--font-mono); }
   /* Headings take --font-heading (theme token; 00-base: the body font). A theme without it keeps the h1 font of before, --font-display. */
   h1, h2, h3 { font-family: var(--font-heading, var(--font-display)); }
@@ -142,12 +163,13 @@
   a time[title], a span[title], a code[title] { text-decoration: none; cursor: inherit; }
 }
 
-/* One hover language for links and pills (UX audit G4/G5/H4). `link`: underlined, the underline turns amber and thicker on hover.
-   `pill`: a rounded tag, at least 24px tall; `pill-link` is the bordered, linked variant: the border turns amber on hover. */
+/* One hover language for links and pills (UX audit G4/G5/H4, lot SB). `link`: underlined, the underline takes --link-hover and thickens
+   to --state-link-underline-hover on hover. `pill`: a rounded tag, at least 24px tall; `pill-link` is the bordered, linked variant: the
+   hover of a tag (state-tag: the strong wash + the hover shadow). */
 @layer components { :where(.link) { color: var(--link); } } /* a colour class on the link (text-*) wins */
 @utility link {
   text-decoration: underline; text-underline-offset: 2px;
-  &:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+  &:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
 }
 /* B6-3 `Tag`: a pill is the tag of the kit (src/lib/components/ui/tag); its corner is --radius-pill (B6-5 d). */
 @utility pill {
@@ -156,7 +178,11 @@
 }
 @utility pill-link {
   border: var(--border-w, 1px) solid var(--border);
-  &:hover { border-color: var(--link-hover); }
+  &:hover {
+    background-color: var(--state-hover-wash-strong);
+    --tw-shadow: var(--state-hover-shadow);
+    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  }
 }
 /* Theme shape (docs/themes.md, "Tokens"): a card or a panel takes the theme's shadow (--shadow-card; 00-base: 0 0 #0000, invisible).
    The box-shadow list is Tailwind's own (ring, inset, offset, then the shadow), so a card that also has a ring keeps it (shadcn Card). */
@@ -207,7 +233,7 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
 /* Lot F1 (search island, src/components/search/CrateSearch.svelte). A facet value of the Filters: the kit's tag chip, one class because the
    first HTML of /crates.html carries every chip of the build-time Filters (F1-7). Pressed = aria-pressed (the query holds the term). */
 @layer components {
-  .facet-chip { @apply focus-ring rounded-tag border-border text-muted-foreground min-h-6 border px-2.5 py-0.5 text-xs; }
+  .facet-chip { @apply focus-ring state-tag rounded-tag border-border text-muted-foreground min-h-6 border px-2.5 py-0.5 text-xs; }
   .facet-chip:hover { @apply text-foreground; }
   .facet-chip[aria-pressed="true"] { @apply border-primary bg-code text-foreground font-semibold; }
   /* The count, then words for assistive tech only: generated here (one rule instead of a span in each of the chips of the first HTML);
@@ -259,6 +285,12 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
   .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"]::after { content: " direct dependents"; }
   .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"][data-one]::after { content: " direct dependent"; }
   .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-ring min-w-0 rounded-sm text-lg font-semibold underline [overflow-wrap:anywhere]; }
+  /* Lot SB: a row is a cell. The hover wash covers the whole row; the focused name rings the whole row (the row is paint-contained by
+     content-visibility, so a ring around the name alone was cut at the row's left edge). */
+  .crate-rows > li:hover { background: var(--state-hover-wash); }
+  .crate-rows > li:has(.crate-name:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
+  .crate-rows .crate-name:focus-visible { outline: none; }
+  .crate-rows .crate-name:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
   .crate-rows > li > div:nth-child(3) > p { @apply text-foreground text-sm; }
   .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }
   .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-ring; }
@@ -310,6 +342,7 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
 .prose-md p, .prose-md ul, .prose-md ol, .prose-md pre, .prose-md table, .prose-md blockquote { margin: .8em 0; }
 .prose-md ul { list-style: disc; padding-left: 1.5rem; } .prose-md ol { list-style: decimal; padding-left: 1.5rem; }
 .prose-md a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
+.prose-md a:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); } /* lot SB: a text link */
 /* inline-block (Tailwind's preflight makes img a block): a row of README badges flows on one line, and a link around a badge keeps the
    image's height as its target size (owner feedback 2026-12-09 #3; as a block inside an inline <a> the link box was 1px tall) */
 .prose-md img { max-width: 100%; height: auto; display: inline-block; vertical-align: middle; }
@@ -403,6 +436,8 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] { padding: 0; }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li, .home-panel li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; padding: .5rem var(--space-panel-head-x); }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li + li, .home-panel li + li { border-top: var(--border-w) solid var(--border); }
+/* a ruled row is a cell: the hover wash covers the whole row (lot SB) */
+[data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li:hover, .home-panel li:hover { background: var(--state-hover-wash); }
 [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li > :last-child:not(:first-child), .home-panel li > :last-child { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Tabs: a row of tabs joined to the panel of their content (the current tab takes the panel's surface and opens into it). On a narrow
@@ -421,8 +456,10 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
   border: var(--border-w) solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0;
   font-size: var(--font-size-small); font-weight: 500; color: var(--muted-foreground); text-decoration: none;
 }
-[data-slot="tab"]:hover { color: var(--foreground); background: var(--hover-bg); }
-[data-slot="tab"][aria-current="page"] { color: var(--foreground); background: var(--card); border-color: var(--border); box-shadow: inset 0 var(--focus-ring-width) 0 var(--active-indicator); }
+[data-slot="tab"]:hover { color: var(--foreground); background: var(--state-hover-wash); }
+/* the row scrolls (overflow): a ring outside the tab would be cut, so it is drawn inside (lot SB) */
+[data-slot="tab"]:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
+[data-slot="tab"][aria-current="page"] { color: var(--foreground); background: var(--card); border-color: var(--border); box-shadow: inset 0 var(--active-indicator-width) 0 var(--active-indicator); }
 [data-slot="tabs-panel"] { background: var(--card); border: var(--border-w) solid var(--border); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); padding: var(--space-panel); }
 
 /* Disclosure ("Show N more"): a native <details>; the summary is a "+" / "−" box and its text in the link colour. */
@@ -433,7 +470,7 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
   border: var(--border-w) solid currentColor; border-radius: var(--radius-sm); text-decoration: none;
 }
 [data-slot="disclosure"][open] > summary::before { content: "−"; }
-[data-slot="disclosure"] > summary:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+[data-slot="disclosure"] > summary:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
 
 /* Joined group (review r2, B6-R2-1): SearchField, ThemeToggle and any group declared `data-joined`. The frame takes --radius and CLIPS its
    children, so their fills follow its corners whatever the theme's CSS. A child's focus ring is drawn inside it (`focus-ring-inset`) or by
@@ -466,8 +503,7 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="license-tree"] li { padding-top: .35rem; }
 [data-slot="license-tree"] li:target > [data-slot="license-node"] { outline: var(--focus-ring-width) solid var(--ring); outline-offset: var(--focus-ring-offset); border-radius: var(--focus-ring-radius); }
 [data-slot="license-node"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .75rem; min-width: 0; }
-[data-slot="license-node"] a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
-[data-slot="license-node"] a:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+[data-slot="license-node"] a { color: var(--link); } /* underline and hover thickening: the `link` utility (lot SB) */
 [data-node-name] { font-family: var(--font-mono); font-weight: 600; overflow-wrap: anywhere; }
 [data-node-version] { font-weight: 400; }
 [data-node-constraint] { font-family: var(--font-mono); color: var(--muted-foreground); overflow-wrap: anywhere; }
@@ -573,12 +609,15 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="view-switch-group"] { display: inline-flex; border: var(--border-w) solid var(--border); background: var(--control-bg); }
 [data-slot="view-switch-group"] > label { position: relative; display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 .75rem; color: var(--muted-foreground); }
 [data-slot="view-switch-group"] > label + label { border-left: var(--border-w) solid var(--border); }
-[data-slot="view-switch-group"] > label:hover { background: var(--control-hover-bg); color: var(--foreground); }
-[data-slot="view-switch-group"] > label:has(:checked) { background: var(--active-bg); color: var(--foreground); font-weight: 600; box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) 0 var(--active-indicator); }
-[data-slot="view-switch-group"] > label:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--ring); outline-offset: calc(-1 * var(--focus-ring-width)); }
+[data-slot="view-switch-group"] > label:hover { background: var(--state-hover-wash); color: var(--foreground); }
+[data-slot="view-switch-group"] > label:has(:checked) { background: var(--active-bg); color: var(--foreground); font-weight: 600; box-shadow: inset 0 calc(-1 * var(--active-indicator-width)) 0 var(--active-indicator); }
+[data-slot="view-switch-group"] > label:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
 [data-slot="view-switch-group"] input { appearance: none; position: absolute; inset: 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
 [data-slot="view-switch-group"] input:focus-visible { outline: none; }
 
+/* CopyButton without the Clipboard API (lot SB-4, public/assets/site.js): the text to copy is put in a temporary field outside the
+   viewport, selected, copied with document.execCommand('copy'), then removed. A class, never a style="" (CSP). */
+.copy-offscreen { position: fixed; inset: 0 auto auto 0; translate: -100% -100%; opacity: 0; pointer-events: none; resize: none; }
 /* CodeBrowser (lot F2, src/lib/components/ui/code-browser; filled by src/lib/code-browser/mount.ts): ONE frame, a head band flush with it
    (the path, the forge and archive links), then the tree beside the file (from a 44 rem wide frame; stacked below). The tree's
    rows are links that fill the row (hover and current fill the whole width, the indent is inside the link: --code-depth, set per level
@@ -593,7 +632,7 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-code-crumbs] [aria-current] { font-weight: 600; }
 [data-code-actions], .code-file-head, .code-error-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-unit) calc(var(--space-unit) * 4); margin: 0; }
 :is([data-code-crumbs], [data-code-actions], .code-file-head, .code-error-links, [data-code-truncated]) a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
-:is([data-code-crumbs], [data-code-actions], .code-file-head, .code-error-links, [data-code-truncated]) a:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+:is([data-code-crumbs], [data-code-actions], .code-file-head, .code-error-links, [data-code-truncated]) a:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
 [data-slot="code-body"] { display: grid; grid-template-columns: minmax(0, 1fr); }
 [data-slot="code-tree"] { max-height: var(--code-tree-max-height); overflow: auto; padding: calc(var(--space-unit) * 1.5) 0; border-bottom: var(--border-w) solid var(--border); font-family: var(--font-mono); font-size: var(--font-size-small); }
 @container (min-width: 44rem) {
@@ -613,9 +652,9 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="code-tree"] summary::before { content: "▸"; display: inline-block; width: calc(var(--space-unit) * 4); color: var(--muted-foreground); }
 [data-slot="code-tree"] details[open] > summary::before { content: "▾"; }
 [data-slot="code-tree"] .code-empty { padding-left: calc(var(--space-unit) * 7 + (var(--code-depth, 0) + 1) * var(--code-indent)); }
-[data-slot="code-tree"] :is(a, summary):hover { background: var(--hover-bg); }
+[data-slot="code-tree"] :is(a, summary):hover { background: var(--state-hover-wash); } /* lot SB: a row of the tree is a cell */
 :is([data-slot="code-tree"] :is(a, summary), .code-text):focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); border-radius: 0; }
-[data-slot="code-tree"] a[aria-current] { background: var(--active-bg); font-weight: 600; box-shadow: inset calc(2 * var(--focus-ring-width)) 0 0 var(--active-indicator); }
+[data-slot="code-tree"] a[aria-current] { background: var(--active-bg); font-weight: 600; box-shadow: inset calc(2 * var(--active-indicator-width)) 0 0 var(--active-indicator); }
 [data-slot="code-panel"] { min-width: 0; min-height: var(--code-panel-min-height); }
 [data-code-content][aria-busy="true"] > .code-lines { opacity: var(--disabled-opacity); }
 .code-file-head { padding: calc(var(--space-unit) * 2) var(--space-panel-head-x); border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
@@ -629,10 +668,27 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 /* the numbers sit on the panel's own surface: --muted-foreground is AA on --card, not on --code-bg (axe, light) */
 .code-gutter { text-align: right; color: var(--muted-foreground); border-right: var(--border-w) solid var(--border); user-select: none; }
 .code-text { overflow-x: auto; white-space: pre; tab-size: 4; }
-[data-code-error] { margin: var(--space-panel); padding: var(--space-unit) 0 var(--space-unit) var(--space-panel); border-left: calc(2 * var(--focus-ring-width)) solid var(--danger); }
+[data-code-error] { margin: var(--space-panel); padding: var(--space-unit) 0 var(--space-unit) var(--space-panel); border-left: calc(2 * var(--active-indicator-width)) solid var(--danger); }
 [data-code-error] > p { margin: 0 0 var(--space-unit); }
 .code-error-title { font-weight: 600; }
 .code-error-links { margin-top: calc(var(--space-unit) * 3); }
 [data-code-retry] { min-height: calc(var(--space-unit) * 7); padding: 0 calc(var(--space-unit) * 3); border: var(--border-w) solid var(--border); border-radius: var(--radius); background: var(--control-bg); color: var(--foreground); font-size: var(--font-size-small); cursor: pointer; }
-[data-code-retry]:hover { background: var(--control-hover-bg); }
+[data-code-retry]:hover { background: var(--state-hover-wash); box-shadow: var(--state-hover-shadow); } /* lot SB: a boxed control */
 } /* @layer components (kit) */
+
+/* States and user preferences (lot SB). Reduced motion: no animated state change and no hover lift. Forced colours (Windows contrast
+   themes): fills and box-shadows are dropped by the browser, so a hovered control or cell is outlined in Highlight (thin, inside) and the
+   selected tab / segment is underlined; the focus ring is an outline, which forced colours keep. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="button"], [data-slot="copy-button"], [data-slot="tag"], [data-slot="badge"], .pressable, .state-control, .state-tag, .state-cell { transition: none; }
+  .pressable:hover, .pressable:active { translate: none; }
+}
+@media (forced-colors: active) {
+  :is([data-slot="button"], [data-slot="copy-button"], [data-slot="search-field-button"], [data-slot="tag"]:is(a, button), .pill-link, .state-control, .state-tag, .state-cell,
+    [data-slot="tab"], [data-slot="nav-item"] > a, [data-slot="theme-toggle"] > button, [data-slot="view-switch-group"] > label, .crate-rows > li):hover:not(:focus-visible) {
+    outline: var(--border-w) solid Highlight; outline-offset: calc(-1 * var(--border-w));
+  }
+  [data-slot="tab"][aria-current="page"], [data-slot="theme-toggle"] > button[aria-pressed="true"], [data-slot="view-switch-group"] > label:has(:checked) {
+    text-decoration: underline; text-decoration-thickness: var(--active-indicator-width); text-underline-offset: var(--space-unit);
+  }
+}

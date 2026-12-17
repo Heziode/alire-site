@@ -27,7 +27,7 @@
     {#if l.tokens === null}
       <span data-license-text>{l.text}</span>
     {:else}
-      <span data-license-expr>{#each l.tokens as t, j}{#if j > 0 && l.tokens[j - 1].text !== '(' && t.text !== ')'}{' '}{/if}{#if t.kind === 'op'}<small data-spdx-op>{t.text}</small>{:else if (t.kind === 'license' || t.kind === 'exception') && t.href}<a href={t.href} target="_blank" rel={USER_REL} data-spdx-id>{t.text}<span class="sr-only" data-new-tab-hint>{NEW_TAB_HINT}</span></a>{:else}<span>{t.text}</span>{/if}{/each}</span>
+      <span data-license-expr>{#each l.tokens as t, j}{#if j > 0 && l.tokens[j - 1].text !== '(' && t.text !== ')'}{' '}{/if}{#if t.kind === 'op'}<small data-spdx-op>{t.text}</small>{:else if (t.kind === 'license' || t.kind === 'exception') && t.href}<a class="link" href={t.href} target="_blank" rel={USER_REL} data-spdx-id>{t.text}<span class="sr-only" data-new-tab-hint>{NEW_TAB_HINT}</span></a>{:else}<span>{t.text}</span>{/if}{/each}</span>
     {/if}
   {/each}
 {/snippet}
@@ -35,14 +35,14 @@
 {#snippet node(n: LicenseNodeView)}
   <li id={n.id} data-status={n.status} data-ref={n.ref ? '' : undefined}>
     <div data-slot="license-node">
-      <span data-node-name>{#if n.href}<a href={n.href}>{n.crate}{#if n.offDemo}<span class="demo-ext"> → current site</span>{/if}</a>{:else}<span>{n.crate}</span>{/if}{#if n.version}{' '}<span data-node-version>{n.version}</span>{/if}</span>
+      <span data-node-name>{#if n.href}<a class="link" href={n.href}>{n.crate}{#if n.offDemo}<span class="demo-ext"> → current site</span>{/if}</a>{:else}<span>{n.crate}</span>{/if}{#if n.version}{' '}<span data-node-version>{n.version}</span>{/if}</span>
       {#if n.constraint}<span data-node-constraint>{n.constraint}</span>{/if}
       {#if n.condition}<span data-node-condition>when {n.condition}</span>{/if}
       {#if n.licenses.length > 0}<span data-node-licenses>{@render license(n)}</span>{/if}
       {#if n.status !== 'declared'}
         <span data-node-status><Status tone={STATUS[n.status].tone} label={STATUS[n.status].label} />{#if n.reason}<span data-node-reason>{n.reason}</span>{/if}</span>
       {/if}
-      {#if n.ref}<a href={`#${n.ref}`} data-node-ref>{n.cycle ? 'Cycle: back to' : n.status === 'virtual' ? 'Same alternatives as above' : 'Listed above'}<span class="sr-only"> ({n.crate}{n.version ? ` ${n.version}` : ''})</span></a>{/if}
+      {#if n.ref}<a class="link" href={`#${n.ref}`} data-node-ref>{n.cycle ? 'Cycle: back to' : n.status === 'virtual' ? 'Same alternatives as above' : 'Listed above'}<span class="sr-only"> ({n.crate}{n.version ? ` ${n.version}` : ''})</span></a>{/if}
     </div>
     {#if n.children.length > 0}
       {#if n.status === 'virtual'}<p data-node-alternatives>Any one of:</p>{/if}

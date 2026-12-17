@@ -677,6 +677,18 @@ test.describe('crate page, README tab (CDC §4)', () => {
     await expect(page.getByText('Copied').first()).toBeVisible({ timeout: 2000 });
   });
 
+  test('C39 without the Clipboard API (http origin), the Copy button is shown and confirms "Copied" (JS)', async ({ page }) => {
+    // an http origin has no navigator.clipboard: removed before the page's scripts run; the copy goes through document.execCommand
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); });
+    await page.goto(SUB + PAGES.tzif.path, { waitUntil: 'load' });
+    const btn = page.getByRole('button', { name: /^Copy.*alr with tzif/ }).first();
+    await expect(btn, 'the Copy button of "alr with tzif" is shown without the Clipboard API').toBeVisible();
+    await page.waitForTimeout(300); // a theme script that hides it late (on load) must be caught
+    await expect(btn).toBeVisible();
+    await btn.click();
+    await expect(page.getByText('Copied').first()).toBeVisible({ timeout: 2000 });
+  });
+
   test('C5 the executables are listed (septum), and the toolchain note is shown', async ({ page }) => {
     await page.goto(SUB + PAGES.septum.path);
     for (const e of byName('septum').executables ?? []) await expect(page.getByText(e).first()).toBeVisible();

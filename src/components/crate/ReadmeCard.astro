@@ -61,7 +61,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
           {rawHref && (
             <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-copy-md-wrap>
               <a class={LINK} href={rawHref} data-copy-md-raw>Markdown</a>
-              <button type="button" hidden class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs hover:border-primary" data-copy-md={rawHref}>Copy as Markdown</button>
+              <button type="button" hidden class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs state-control" data-copy-md={rawHref}>Copy as Markdown</button>
               <span role="status" aria-live="polite" class="text-xs text-muted-foreground" data-copy-md-status></span>
             </p>
           )}
@@ -73,7 +73,7 @@ const empty = view === 'long' && (longHtml ?? '').trim() === '';
               <summary class="px-4 py-2 font-medium sm:px-6">Sections <span class="text-muted-foreground">({sections.length})</span></summary>
               <nav aria-label={view === 'readme' ? 'Sections of the README' : 'Sections of the description'} class="absolute inset-x-0 top-full z-10 max-h-[min(20rem,calc(100dvh-var(--site-header-h,5rem)-3rem))] overflow-y-auto border-x border-b border-border bg-background px-4 py-2 shadow-md sm:px-6">
                 <ol class="grid gap-0.5" data-user-content>
-                  {sections.map((s) => <li class={INDENT[s.level] || undefined}><a class="block rounded-sm px-1 py-0.5 hover:bg-hover hover:underline" href={`#${s.id}`}>{s.text}</a></li>)}
+                  {sections.map((s) => <li class={INDENT[s.level] || undefined}><a class="block rounded-sm px-1 py-0.5 state-cell hover:underline" href={`#${s.id}`}>{s.text}</a></li>)}
                 </ol>
               </nav>
             </details>

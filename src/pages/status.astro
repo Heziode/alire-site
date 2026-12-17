@@ -20,7 +20,7 @@ import { humanUtc } from '../lib/pending';
 import { crateCiRow, indexRow, installRow, pendingRow, type CrateCiInput, type InstallInput, type PendingInput } from '../lib/status';
 
 const r = rootPrefix(Astro.url.pathname);
-const link = 'underline hover:underline hover:decoration-primary hover:decoration-2';
+const link = 'underline hover:underline hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)';
 const p = pending as unknown as PendingInput;
 const rows = [
   indexRow(index.index_branch, index.generated_at, p.checked_at),

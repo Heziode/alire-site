@@ -189,6 +189,63 @@ test('B7-3 Copy refused by the clipboard: the command is selected and the status
   expect(await page.evaluate(() => String(window.getSelection()))).toBe('alr with hal');
 });
 
+// Lot SB-4: an http origin (the owner's preview over the LAN / Tailscale) has no navigator.clipboard. Simulated by removing it before the
+// page's scripts run; the button must still be shown and copy through document.execCommand('copy') on a temporary off-screen field.
+const NO_CLIPBOARD = () => { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); };
+
+test('SB-4 Copy without the Clipboard API (http): shown, copies with execCommand, "Copied" announced', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(SUB).origin });
+  await page.addInitScript(NO_CLIPBOARD);
+  await page.addInitScript(() => {
+    // record what execCommand('copy') copies: the field's text, its class, and whether it carried a style attribute (CSP: never)
+    const orig = document.execCommand.bind(document);
+    (window as any).__copies = [];
+    document.execCommand = (cmd: string, ...rest: any[]) => {
+      const f = document.activeElement as HTMLTextAreaElement | null;
+      (window as any).__copies.push({ cmd, text: f?.value?.slice(f.selectionStart ?? 0, f.selectionEnd ?? 0), cls: f?.className, style: f?.hasAttribute('style') });
+      return orig(cmd, ...rest);
+    };
+  });
+  await page.goto(SUB + 'crates/hal.html');
+  expect(await page.evaluate(() => 'clipboard' in navigator && navigator.clipboard === undefined)).toBe(true);
+  const btn = page.locator('[data-install] [data-slot="copy-button"]').first();
+  await expect(btn).toBeVisible();
+  await btn.click();
+  await expect(btn).toContainText('Copied');
+  await expect(btn.locator('svg[data-icon="check"]')).toBeVisible();
+  await expect(page.locator('[data-install] [data-copy-status]')).toHaveText('Copied: alr with hal');
+  expect(await page.evaluate(() => (window as any).__copies)).toEqual([{ cmd: 'copy', text: 'alr with hal', cls: 'copy-offscreen', style: false }]);
+  await expect(btn).toBeFocused(); // the temporary field gave the focus back
+  expect(await page.locator('textarea.copy-offscreen').count(), 'the temporary field is removed').toBe(0);
+  // the system clipboard holds the command (read from a page of the same origin that has the API)
+  const reader = await context.newPage();
+  await reader.goto(SUB + 'crates/hal.html');
+  expect(await reader.evaluate(() => navigator.clipboard.readText())).toBe('alr with hal');
+  await reader.close();
+});
+
+test('SB-4 Copy without the Clipboard API, execCommand fails: the command is selected and "press Ctrl+C / ⌘C" is announced', async ({ page }) => {
+  await page.addInitScript(NO_CLIPBOARD);
+  await page.addInitScript(() => { document.execCommand = () => false; });
+  await page.goto(SUB + 'crates/hal.html');
+  const btn = page.locator('[data-install] [data-slot="copy-button"]').first();
+  await expect(btn).toBeVisible();
+  await btn.click();
+  await expect(page.locator('[data-install] [data-copy-status]')).toHaveText(/^Could not copy automatically\. The text is selected: press (⌘C|Ctrl\+C) to copy it\.$/);
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('alr with hal');
+  await expect(btn).not.toContainText('Copied');
+  await expect(btn).toContainText('Copy');
+});
+
+test('SB-4 Copy without the Clipboard API, execCommand throws: the same manual-copy message', async ({ page }) => {
+  await page.addInitScript(NO_CLIPBOARD);
+  await page.addInitScript(() => { document.execCommand = () => { throw new Error('not allowed'); }; });
+  await page.goto(SUB + 'crates/hal.html');
+  await page.locator('[data-install] [data-slot="copy-button"]').first().click();
+  await expect(page.locator('[data-install] [data-copy-status]')).toContainText(/The text is selected: press (⌘C|Ctrl\+C)/);
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('alr with hal');
+});
+
 test('B7-3 Copy without JS: no button, the command selects whole in one click (user-select: all)', async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const page = await ctx.newPage();

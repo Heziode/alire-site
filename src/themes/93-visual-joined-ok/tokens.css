@@ -53,6 +53,7 @@
   --primary-foreground: #0D0F0E;
   --ring: #FFB224;
   --code-bg: #161A18;
+  --state-hover-wash: color-mix(in srgb, var(--foreground) 10%, transparent); /* lot SB: as 00-base */
 }
 
 /* No JS = System: the same dark tokens when the OS prefers dark and no theme was resolved (assets/theme-init.js sets data-theme). */
@@ -68,5 +69,6 @@
     --primary-foreground: #0D0F0E;
     --ring: #FFB224;
     --code-bg: #161A18;
+    --state-hover-wash: color-mix(in srgb, var(--foreground) 10%, transparent); /* lot SB: as 00-base */
   }
 }

@@ -62,6 +62,8 @@
   --ring: #6FB3FF;
   --code-bg: #0F1C29;
   --panel-head-bg: #1B3350;
+  /* lot SB: the hover wash (the default, --hover-bg = --code-bg, is the card's colour in dark: invisible on a card, check h) */
+  --state-hover-wash: #1B3350;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -77,5 +79,6 @@
     --ring: #6FB3FF;
     --code-bg: #0F1C29;
     --panel-head-bg: #1B3350;
+    --state-hover-wash: #1B3350;
   }
 }

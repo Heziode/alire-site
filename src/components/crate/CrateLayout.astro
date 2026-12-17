@@ -59,9 +59,11 @@ const latestDate = data.latest ? releaseDate(data.latest.added_on ?? null) : nul
     </ul>
   </nav>
 
+    <!-- Lot T2: the aside sticks 1rem under the site header (its real height, --site-header-h from assets/site.js, as the README's sticky
+         bar), not at a fixed 6rem: with a shorter aside, a fixed 6rem pushed it 3 px below the header's top on load (93 px). -->
     <!-- Mobile order (CDC §4): header, tab bar, Install, the key facts, then the tab content. Below lg the aside is `display: contents`,
          so its blocks are grid items ordered with the others; from lg it is the sticky right column spanning the three rows. -->
-  <aside aria-label="Crate facts" class={top ? 'min-w-0' : 'min-w-0 max-lg:contents lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:flex lg:flex-col lg:gap-6 lg:self-start'}>
+  <aside aria-label="Crate facts" class={top ? 'min-w-0' : 'min-w-0 max-lg:contents lg:sticky lg:top-[calc(var(--site-header-h,4rem)+1rem)] lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:flex lg:flex-col lg:gap-6 lg:self-start'}>
     {!top && <div class="order-3 min-w-0 lg:order-none"><InstallCard name={c.name} variant={variant} executables={executables} band={installBand} /></div>}
     <div class={top ? 'min-w-0' : 'order-4 min-w-0 lg:order-none'}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout={top ? 'top' : 'right'} /></div>
   </aside>

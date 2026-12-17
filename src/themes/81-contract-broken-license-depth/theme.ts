@@ -1,6 +1,6 @@
 // Negative fixture of the theme contract (lot F3, review r1 F2): a theme whose Licenses tab is the socle's (notice, summary, statuses) but
-// whose tree stops at the direct dependencies. The contract spec must FAIL on it (test "C31 Licenses tab (tzif): … every node of the WHOLE
-// tree …"): tests/e2e/theme-contract.spec.ts, run against `ALIRE_THEME=81-contract-broken-license-depth ALIRE_DEMO=1`. Never for the vote.
+// whose tree stops at the direct dependencies, and (review r2 F4) a release page whose tree is reduced to the root. The contract spec must
+// FAIL on it (tests "C31 Licenses tab (tzif)" and "C31 release page (termicap|tzif)": "… every node of the WHOLE tree …"): tests/e2e/theme-contract.spec.ts, run against `ALIRE_THEME=81-contract-broken-license-depth ALIRE_DEMO=1`. Never for the vote.
 import type { ThemeManifest } from '../../lib/theme-schema.ts';
 
 const manifest: ThemeManifest = {

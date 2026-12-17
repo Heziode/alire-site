@@ -770,42 +770,42 @@ test.describe('declared licenses (CDC C31, lot F3)', () => {
     expect(new URL((await tab.getAttribute('href'))!, page.url()).pathname).toMatch(/\/crates\/tzif\/licenses\.html$/);
   });
 
-  for (const crate of LIC_TREES) {
-    test(`C31 Licenses tab (${crate}): the notice ABOVE the tree, every node of the WHOLE tree (descendants included), conditions and statuses`, async ({ page }) => {
-      const v = latest(crate).version as string;
-      const nodes = expectedLicenseNodes(crate, v);
-      if (crate === LIC_CRATE) {
-        expect(nodes.some((n) => n.condition !== null), 'the reference release keeps a case() dependency').toBe(true);
-        expect(nodes.some((n) => n.status === 'to verify'), 'the reference release has a node to verify').toBe(true);
-      } else {
-        expect(Math.max(...nodes.map((n) => n.depth)), `${crate}: the tree has descendants below the direct dependencies`).toBeGreaterThanOrEqual(2);
-      }
-      await page.goto(SUB + `crates/${crate}/licenses.html`);
-      const tree = page.getByRole('list', { name: new RegExp(`license tree of ${esc(crate)} ${esc(v)}`, 'i') });
-      await expect(tree).toBeVisible();
-      await expectNoticeBefore(page, tree);
-      for (const n of nodes) {
-        // demo mode: a link to a crate outside the demo ends with "→ current site" between the name and the version
-        const label = new RegExp(`(^|[^\\w])${esc(n.crate)}(\\s*→ current site)?${n.version ? `\\s+${esc(n.version)}` : ''}($|[^\\w.-])`);
-        await expect(tree, `C31: node ${n.crate} ${n.version ?? ''} (depth ${n.depth}) in the tree`).toContainText(label);
-        // the node's own item: the innermost list item holding its label
-        const own = tree.getByRole('listitem').filter({ hasText: label }).filter({ hasNot: page.getByRole('listitem').filter({ hasText: label }) }).first();
-        if (n.condition) await expect(own, `C31: ${n.crate} shows its case() condition`).toContainText(n.condition);
-        if (n.status) await expect(own, `C31: ${n.crate} is marked ${n.status}`).toContainText(new RegExp(n.status, 'i'));
-      }
-      expect(await page.locator('main, body').first().innerText(), 'C31: no compatibility verdict').not.toMatch(/\bincompatible\b|\bcompatible with\b/i);
-    });
+  // The same expectations on the Licenses tab (latest release) and on the release page of that release (review r2 F4): the notice before
+  // the tree, then every node of the whole tree with its case() condition and its status. On the release page the tree may be folded in a
+  // <details>: every <details> holding it is opened first.
+  for (const where of ['Licenses tab', 'release page'] as const) {
+    for (const crate of LIC_TREES) {
+      test(`C31 ${where} (${crate}): the notice ABOVE the tree, every node of the WHOLE tree (descendants included), conditions and statuses`, async ({ page }) => {
+        const v = latest(crate).version as string;
+        const nodes = expectedLicenseNodes(crate, v);
+        if (crate === LIC_CRATE) {
+          expect(nodes.some((n) => n.condition !== null), 'the reference release keeps a case() dependency').toBe(true);
+          expect(nodes.some((n) => n.status === 'to verify'), 'the reference release has a node to verify').toBe(true);
+        } else {
+          expect(Math.max(...nodes.map((n) => n.depth)), `${crate}: the tree has descendants below the direct dependencies`).toBeGreaterThanOrEqual(2);
+        }
+        await page.goto(SUB + (where === 'Licenses tab' ? `crates/${crate}/licenses.html` : `crates/${crate}/${v}.html`));
+        const name = new RegExp(`license tree of ${esc(crate)} ${esc(v)}`, 'i');
+        const folded = page.getByRole('list', { name, includeHidden: true });
+        await expect(folded, `C31: the ${where} holds the list "License tree of ${crate} ${v}"`).toHaveCount(1);
+        await folded.evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true; });
+        const tree = page.getByRole('list', { name });
+        await expect(tree).toBeVisible();
+        await expectNoticeBefore(page, tree);
+        for (const n of nodes) {
+          // demo mode: a link to a crate outside the demo ends with "→ current site" between the name and the version
+          const label = new RegExp(`(^|[^\\w])${esc(n.crate)}(\\s*→ current site)?${n.version ? `\\s+${esc(n.version)}` : ''}($|[^\\w.-])`);
+          await expect(tree, `C31 ${where}: node ${n.crate} ${n.version ?? ''} (depth ${n.depth}) in the tree`).toContainText(label);
+          // the node's own item: the innermost list item holding its label
+          const own = tree.getByRole('listitem').filter({ hasText: label }).filter({ hasNot: page.getByRole('listitem').filter({ hasText: label }) }).first();
+          if (n.condition) await expect(own, `C31 ${where}: ${n.crate} shows its case() condition`).toContainText(n.condition);
+          if (n.status) await expect(own, `C31 ${where}: ${n.crate} is marked ${n.status}`).toContainText(new RegExp(n.status, 'i'));
+        }
+        if (crate === LIC_CRATE) await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
+        expect(await page.locator('main, body').first().innerText(), 'C31: no compatibility verdict').not.toMatch(/\bincompatible\b|\bcompatible with\b/i);
+      });
+    }
   }
-
-  test('C31 release page (termicap): the tree of THAT release (folding allowed) and the notice above it', async ({ page }) => {
-    const v = latest(LIC_CRATE).version as string;
-    await page.goto(SUB + `crates/${LIC_CRATE}/${v}.html`);
-    // folded in a closed <details> is allowed: the list is then hidden from the accessibility tree until opened
-    const tree = page.getByRole('list', { name: new RegExp(`license tree of ${esc(LIC_CRATE)} ${esc(v)}`, 'i'), includeHidden: true });
-    await expect(tree).toBeAttached();
-    await expectNoticeBefore(page, tree);
-    await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
-  });
 
   test('C31 the README page shows at most a summary, never the tree (budget of the README page)', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);

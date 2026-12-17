@@ -535,7 +535,7 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
-| C31 declared licenses (F3) | crate tzif, termicap (Licenses tab), termicap release | a "Licenses" link in "Crate pages" to `crates/<name>/licenses.html`; on the tabs of termicap and tzif, the notice's four statements (declared in the manifests, not verified, not legal advice, indicative resolution) each BEFORE the list named "License tree of <crate> <v>"; every node of the whole tree walked from the data (descendants included, a repeated release once) in it; the case() condition ("os = windows") on its own item; "to verify" on a release declaring no license, "external" / "unresolved" on those nodes; no "compatible"/"incompatible" word; the release page holds the same list (folding allowed), the notice before it and "N to verify"; the README page has no tree; the tab is in the weight/axe/overflow/links checks | automatisé (négatifs : `90-contract-broken-licenses`, `81-contract-broken-license-depth`) |
+| C31 declared licenses (F3) | crate tzif, termicap (Licenses tab and release page) | a "Licenses" link in "Crate pages" to `crates/<name>/licenses.html`; on the tabs of termicap and tzif, the notice's four statements (declared in the manifests, not verified, not legal advice, indicative resolution) each BEFORE the list named "License tree of <crate> <v>"; every node of the whole tree walked from the data (descendants included, a repeated release once) in it; the case() condition ("os = windows") on its own item; "to verify" on a release declaring no license, "external" / "unresolved" on those nodes; no "compatible"/"incompatible" word; the release pages of termicap and tzif get the same assertions (the list may be folded in a `<details>`: it is opened first; review r2 F4); the README page has no tree; the tab is in the weight/axe/overflow/links checks | automatisé (négatifs : `90-contract-broken-licenses`, `81-contract-broken-license-depth`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
@@ -787,8 +787,9 @@ or "incompatible".
   `ALIRE_THEME=<id> ALIRE_DEMO=1 npm run build` then `theme-contract.spec.ts`:
   `90-contract-broken-licenses` (its Licenses tab has the tree without the notice: both "C31 Licenses tab" tests fail on the notice; its
   release page is the socle's, so the release-page test passes)
-  and `81-contract-broken-license-depth` (the socle's tab, tree cut after the direct dependencies: only "C31 Licenses tab (tzif)" fails, on
-  libgpr). Each also has the three failures of any fixture built on the 00-base tokens and judged as a candidate theme (weight of the tzif
+  and `81-contract-broken-license-depth` (the socle's tab with the tree cut after the direct dependencies: "C31 Licenses tab (tzif)" fails
+  on a depth-2 node; its release page, review r2 F4, is the socle's with the tree reduced to the root: both "C31 release page" tests fail
+  on the first dependency node). Each also has the three failures of any fixture built on the 00-base tokens and judged as a candidate theme (weight of the tzif
   and hal README pages, home overflow at 320 px): fixture 92 has the same three (checked 2026-12-17).
 - **Themes.** A theme that replaces the crate frame must list the Licenses tab in its "Crate pages" navigation and may provide
   `pages/CrateLicenses.astro`; a theme with its own `Release` page must show `data.licenseTree` (the notice and the tree, folding allowed).

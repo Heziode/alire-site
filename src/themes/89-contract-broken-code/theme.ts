@@ -1,5 +1,5 @@
-// Negative fixture of the theme contract (lot F2, C32): a theme whose Code page (pages/CrateCode.astro) keeps the crate frame and its tabs
-// but drops the code browser (no mount point, no file list). The contract spec must FAIL on it (test "C32 Code: hal has the tab "Code"; its
+// Negative fixture of the theme contract (lot F2, C36): a theme whose Code page (pages/CrateCode.astro) keeps the crate frame and its tabs
+// but drops the code browser (no mount point, no file list). The contract spec must FAIL on it (test "C36 Code: hal has the tab "Code"; its
 // page lists the files…"): tests/e2e/theme-contract.spec.ts, run against `ALIRE_THEME=89-contract-broken-code`. Never submitted, never built
 // for the vote.
 import type { ThemeManifest } from '../../lib/theme-schema.ts';

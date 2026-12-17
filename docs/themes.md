@@ -539,14 +539,14 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
-| C32 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
+| C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 52 OBLIGATOIRE rows (C32 added by lot F2); 44 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
+Summary: 52 OBLIGATOIRE rows (C36 added by lot F2); 44 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -759,7 +759,7 @@ stays the theme's.
 
 ## Onglet Code (lot F2)
 
-CDC C32. A crate whose LATEST release is readable from its forge gets a tab "Code" (last tab) and the page `/crates/<name>/code.html`
+CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Code" (last tab) and the page `/crates/<name>/code.html`
 (page template `CrateCode`). The reader's browser reads the tree and the files from the forge: no server, no pre-generation.
 
 - **Readable (decided at build, `codeSourceOf`, `src/lib/code-browser/source.ts`).** (1) A git origin on `github.com`, `gitlab.com` or
@@ -792,9 +792,9 @@ CDC C32. A crate whose LATEST release is readable from its forge gets a tab "Cod
 - **CSP per page.** `scripts/write-headers.mjs`: the Code pages (`CODE_PAGE`) get the site policy with `connect-src 'self'
   https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org`; every other page keeps `connect-src 'self'`.
 - **Tests.** Unit: `tests/unit/code-source.test.mts` (URL shapes), `tests/unit/code-browser.test.mts` (adapters on recorded answers, errors,
-  pagination, subdir, cache), `tests/unit/meta-csp.test.mts`. E2E: `tests/e2e/code-browser.spec.ts` (socle) and the contract C32; the forges are
+  pagination, subdir, cache), `tests/unit/meta-csp.test.mts`. E2E: `tests/e2e/code-browser.spec.ts` (socle) and the contract C36; the forges are
   SIMULATED by `stubForges()` of `tests/e2e/base.ts` (the no-real-network guard answers them locally; an unanswered forge request still fails).
-- **Fixture 89.** `ALIRE_THEME=89-contract-broken-code ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the first C32 test
+- **Fixture 89.** `ALIRE_THEME=89-contract-broken-code ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the first C36 test
   fails (its `CrateCode` page has no code browser).
 
 ### Expected differences of 00-base after lot F2

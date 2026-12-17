@@ -75,7 +75,7 @@ export function mount(root: HTMLElement): void {
     if (!(e instanceof ForgeError)) return { title: 'The code could not be shown', text: String(e instanceof Error ? e.message : e), retry: true };
     switch (e.kind) {
       case 'rate-limit':
-        return { title: `${label} rate limit reached, ${retryText(e.retryAt)}`, text: `${QUOTA[src.forge]}. ${e.message} Meanwhile, read the code on ${label} or download the archive.`, retry: true };
+        return { title: `${label} rate limit reached, ${retryText(e.retryAt)}`, text: `${QUOTA[src.forge]}. Meanwhile, read the code on ${label} or download the archive.`, retry: true };
       case 'not-found':
         return what === 'tree'
           ? { title: `${label} cannot find this source`, text: `The ${src.sourceKind === 'git' ? `commit ${src.ref.slice(0, 12)}` : `ref ${src.ref}`} of ${src.projectPath} is not on ${label}: it may have been removed, or the repository made private, renamed or deleted. (${e.message})`, retry: false }
@@ -195,7 +195,11 @@ export function mount(root: HTMLElement): void {
     current = path ? fileEls.get(path) ?? null : null;
     if (current) {
       current.setAttribute('aria-current', 'page');
-      current.scrollIntoView({ block: 'nearest' });
+      // bring it into view inside the tree's own scroll box only: the page itself never moves
+      const r = current.getBoundingClientRect();
+      const b = treeBox.getBoundingClientRect();
+      if (r.top < b.top) treeBox.scrollTop -= b.top - r.top;
+      else if (r.bottom > b.bottom) treeBox.scrollTop += r.bottom - b.bottom;
     }
   }
 

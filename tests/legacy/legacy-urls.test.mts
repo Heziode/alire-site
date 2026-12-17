@@ -7,11 +7,15 @@ import { fileURLToPath } from 'node:url';
 import { STATUS_PAGE, UNKNOWN_SYNC, normalizeVolatile } from '../support/volatile.mjs';
 import { emailHits } from '../support/emails.mts';
 import { CODE_PAGE, computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
+import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
 const index = JSON.parse(readFileSync(join(dist, 'api/v1/index.json'), 'utf8')) as { crates: { name: string }[] };
 const names = index.crates.map((c) => c.name);
+// F2: the crates with a Code page (crates/<name>/code.html)
+const codeCrates = new Set((JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as { name: string; versions?: { origin?: unknown }[] }[])
+  .filter((c) => codeSourceOf(c.versions?.[0]?.origin as Parameters<typeof codeSourceOf>[0])).map((c) => c.name));
 // write-headers.mjs injects our own meta CSP into every page, stubs included; its img-src lists https:// hosts. Stub checks look at
 // the stub itself, so exactly ONE string is removed: the tag rebuilt here from the built pages (computeCsp() rescans dist for the
 // inline script/style hashes, independently of what the build wrote) through the same injectMetaCsp(). Any other tag (a different,
@@ -266,7 +270,8 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);
     // the directory holds the stub, the release pages of this crate (releases.json) and, for a live crate, its three tab pages
     // (D-UX1: versions, dependencies, dependents; a version is never one of those words), nothing else
-    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html', 'builds.html'] : [];
+    // F2: plus code.html when the latest release is readable from its forge (the build's own rule, codeSourceOf)
+    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html', 'builds.html', ...(codeCrates.has(n) ? ['code.html'] : [])] : [];
     const want = ['index.html', ...tabs, ...(releasesOf.get(n) ?? []).map((v) => `${v}.html`)].sort().join();
     if (readdirSync(join(dir, n)).sort().join() !== want) bad.push(`${n}: stub directory is not exactly index.html + this crate's tab and release pages (collision)`);
   }

@@ -8,7 +8,7 @@ import Time from '../Time.astro';
 import Parts from '../crate/Parts.astro';
 import License from '../crate/License.astro';
 import { hasEmail, maskAttr, toParts } from '../../../scripts/lib/diff-view.mts';
-import ReleaseDiff from '../crate/ReleaseDiff.astro';
+import { ReleaseDiff } from '../../lib/components/ui/release-diff/index.ts';
 import CiMatrix from '../crate/CiMatrix.astro';
 import LicensesView from '../crate/LicensesView.astro';
 import { chipHref } from '../../lib/tags';
@@ -86,6 +86,7 @@ const isLatest = data.isLatest;
           {origin.source_href && <> · {linkable(origin.source_href)
             ? <ExternalLink ugc class={LINK} data-user-link href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></ExternalLink>
             : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
+          {data.codeHref && <> · <a class={LINK} href={data.codeHref} data-browse-code>Browse code<span class="sr-only"> of {rel.crate} {rel.version}</span></a></>}
         </p>
       </section>
     )}
@@ -109,7 +110,7 @@ const isLatest = data.isLatest;
 
     <LicensesView part={data.licenseTree} crate={rel.crate} folded />
 
-    <ReleaseDiff diff={rel.diff} prev={rel.prev} />
+    <ReleaseDiff changes={data.changes} />
   </div>
 
   <aside aria-label="Release facts" class="min-w-0">

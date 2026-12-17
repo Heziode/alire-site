@@ -1,0 +1,2 @@
+/* Negative fixture (lot F5): the base tokens, unchanged. The only difference of this theme is its release page (pages/Release.astro). */
+@import "../00-base/tokens.css";

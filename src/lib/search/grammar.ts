@@ -23,16 +23,32 @@ export type CrateDoc = {
   flags?: string[];
   state?: string;
   updated?: string | null;
+  /** Direct dependents of the latest release (the "Used by" count of the crate page, scripts/lib/dependents.mts); key of `sort:dependents`.
+   * Absent in an index built before lot F1: the crate then counts as 0. */
+  used?: number;
 };
-export type SortKey = 'relevance' | 'name-asc' | 'name-desc' | 'updated';
+export type SortKey = 'relevance' | 'name-asc' | 'name-desc' | 'updated' | 'dependents';
 
-export const SORT_KEYS: readonly SortKey[] = ['relevance', 'name-asc', 'name-desc', 'updated'];
+/** Every sort, in the order of the sort select (the select is built from this list and SORT_LABELS). */
+export const SORT_KEYS: readonly SortKey[] = ['relevance', 'name-asc', 'name-desc', 'updated', 'dependents'];
+/** Visible label of each sort (the select of the list page). */
+export const SORT_LABELS: Readonly<Record<SortKey, string>> = {
+  relevance: 'Relevance',
+  'name-asc': 'Name A–Z',
+  'name-desc': 'Name Z–A',
+  updated: 'Recently released',
+  dependents: 'Most used (dependents)',
+};
+/** The two views of the list page (CDC R9): `view:cards`, `view:table`. */
+export type ViewKey = 'cards' | 'table';
+export const VIEW_KEYS: readonly ViewKey[] = ['cards', 'table'];
 
 /**
  * Query grammar (docs/data-model.md "Search"). Terms are separated by one space; qualifier names and values are
  * case-insensitive; every other term is free text. A qualifier that is malformed (empty value) or whose value is not
  * in its fixed vocabulary (is:, state:, sort:) is NOT an error: the whole term degrades to free text.
- *   #tag  -#tag  @login  depends:<crate>  target:<target>  os:<os>  is:<flag>  state:<state>  sort:<key>
+ *   #tag  -#tag  @login  depends:<crate>  target:<target>  os:<os>  is:<flag>  state:<state>  sort:<key>  view:<cards|table>
+ * A term that is repeated counts once (the first occurrence is kept), so `parseQueryFull(serializeQuery(p))` equals `p`.
  */
 export type Filters = {
   tags: string[];
@@ -46,7 +62,8 @@ export type Filters = {
   states?: string[];
 };
 export type ParsedQuery = { text: string; tags: string[]; logins: string[] };
-export type FullQuery = Required<Filters> & { text: string; sort?: SortKey };
+/** `partial`: the bare sigils `#` and `@` of the query (a term being typed: no filter), present only when there are some. */
+export type FullQuery = Required<Filters> & { text: string; sort?: SortKey; view?: ViewKey; partial?: string[] };
 
 /** `sort:` values -> SortKey. `new` and `name` are the SM:94-108 spellings. */
 export const SORT_QUALIFIER: Readonly<Record<string, SortKey>> = {
@@ -56,6 +73,15 @@ export const SORT_QUALIFIER: Readonly<Record<string, SortKey>> = {
   'name-desc': 'name-desc',
   new: 'updated',
   updated: 'updated',
+  dependents: 'dependents',
+};
+/** Canonical `sort:` value of each key, written by serializeQuery (one spelling per key; SORT_QUALIFIER also reads the others). */
+export const SORT_TOKEN: Readonly<Record<SortKey, string>> = {
+  relevance: 'relevance',
+  'name-asc': 'name',
+  'name-desc': 'name-desc',
+  updated: 'new',
+  dependents: 'dependents',
 };
 /** `state:` aliases: a query value that stands for several doc states. */
 export const STATE_ALIASES: Readonly<Record<string, readonly string[]>> = { active: ['stable', 'prerelease'] };
@@ -63,21 +89,28 @@ export const STATE_ALIASES: Readonly<Record<string, readonly string[]>> = { acti
 /** Own-property lookup: vocabularies are plain objects, and `constructor`/`__proto__`/`toString` must not resolve to inherited members. */
 const own = <T>(o: Readonly<Record<string, T>>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
 
-const QUALIFIERS = new Set(['depends', 'target', 'os', 'is', 'state', 'sort']);
+/** Qualifier names of the grammar (`name:value`). */
+export const QUALIFIER_NAMES: readonly string[] = ['depends', 'target', 'os', 'is', 'state', 'sort', 'view'];
+const QUALIFIERS = new Set(QUALIFIER_NAMES);
+/** Appends `v` unless already there: a repeated term counts once. */
+const add = (xs: string[], v: string) => {
+  if (!xs.includes(v)) xs.push(v);
+};
 
 /** Full parse. Never throws. */
 export function parseQueryFull(q: string): FullQuery {
   const out: FullQuery = { text: '', tags: [], logins: [], notTags: [], depends: [], targets: [], os: [], is: [], states: [] };
   const rest: string[] = [];
   for (const term of q.split(' ')) {
-    if (term.startsWith('#')) {
-      const t = term.slice(1).toLowerCase();
-      if (t) out.tags.push(t);
+    if (term === '#' || term === '@') {
+      // a sigil being typed: no filter yet, but kept, so a control that rewrites the query does not erase it (review r1, F1)
+      (out.partial ??= []).push(term);
+    } else if (term.startsWith('#')) {
+      add(out.tags, term.slice(1).toLowerCase());
     } else if (term.startsWith('@')) {
-      const l = term.slice(1).toLowerCase();
-      if (l) out.logins.push(l);
+      add(out.logins, term.slice(1).toLowerCase());
     } else if (term.startsWith('-#') && term.length > 2) {
-      out.notTags.push(term.slice(2).toLowerCase());
+      add(out.notTags, term.slice(2).toLowerCase());
     } else if (!applyQualifier(out, term)) {
       rest.push(term);
     }
@@ -95,28 +128,33 @@ function applyQualifier(out: FullQuery, term: string): boolean {
   if (!QUALIFIERS.has(name) || value === '') return false;
   switch (name) {
     case 'depends':
-      out.depends.push(value);
+      add(out.depends, value);
       return true;
     case 'target':
-      out.targets.push(value);
+      add(out.targets, value);
       return true;
     case 'os':
-      out.os.push(value);
+      add(out.os, value);
       return true;
     case 'is': {
       const tag = own(IS_TAG_ALIASES, value);
       if (tag) {
-        out.tags.push(tag); // legacy is:spark / is:spark-declared == #spark
+        add(out.tags, tag); // legacy is:spark / is:spark-declared == #spark
         return true;
       }
       if (!IS_FLAGS.includes(value)) return false;
-      out.is.push(value);
+      add(out.is, value);
       return true;
     }
     case 'state': {
       const s = own(STATE_ALIASES, value) ?? (STATES.includes(value) ? [value] : null);
       if (!s) return false;
-      out.states.push(...s);
+      for (const x of s) add(out.states, x);
+      return true;
+    }
+    case 'view': {
+      if (!(VIEW_KEYS as readonly string[]).includes(value)) return false;
+      out.view = value as ViewKey; // the last valid view: wins
       return true;
     }
     default: {
@@ -126,6 +164,83 @@ function applyQualifier(out: FullQuery, term: string): boolean {
       return true;
     }
   }
+}
+
+/**
+ * The query of a state, canonical: the free text first (as typed, unknown qualifiers included), then the terms in a fixed order
+ * (#tag, -#tag, @login, depends:, target:, os:, is:, state:, sort:, view:), each value once, in the order of its list, then the bare
+ * sigils `#` / `@` being typed (nothing the reader typed is lost: an incomplete qualifier such as `sort:` is free text). For every state
+ * produced by parseQueryFull, `parseQueryFull(serializeQuery(p))` deep-equals `p` (tests/unit/search-serialize.test.mts). The list page
+ * writes its controls (filters, sort, view) back into the query with it: the query is the one source of truth (lot F1).
+ */
+export function serializeQuery(p: FullQuery): string {
+  const parts: string[] = [];
+  const text = p.text.trim();
+  if (text) parts.push(text);
+  for (const t of p.tags) parts.push(`#${t}`);
+  for (const t of p.notTags) parts.push(`-#${t}`);
+  for (const l of p.logins) parts.push(`@${l}`);
+  for (const d of p.depends) parts.push(`depends:${d}`);
+  for (const t of p.targets) parts.push(`target:${t}`);
+  for (const o of p.os) parts.push(`os:${o}`);
+  for (const f of p.is) parts.push(`is:${f}`);
+  for (const s of p.states) parts.push(`state:${s}`);
+  if (p.sort) parts.push(`sort:${SORT_TOKEN[p.sort]}`);
+  if (p.view) parts.push(`view:${p.view}`);
+  for (const s of p.partial ?? []) parts.push(s); // last: where the reader goes on typing
+  return parts.join(' ');
+}
+
+/** The sort a query gets when it names none: relevance for a text query, else name A-Z (see effectiveSort). */
+export const defaultSort = (p: Pick<FullQuery, 'text'>): SortKey => (p.text === '' ? 'name-asc' : 'relevance');
+
+/** Kind of a term of the query, for its colour in the search box (lot F1-4). */
+export type TermKind = 'text' | 'tag' | 'not-tag' | 'login' | 'filter' | 'order' | 'partial' | 'invalid';
+export type QueryTerm = { start: number; end: number; text: string; kind: TermKind; message?: string };
+
+const VOCABULARY: Readonly<Record<string, () => readonly string[]>> = {
+  is: () => [...IS_FLAGS, ...Object.keys(IS_TAG_ALIASES)],
+  state: () => [...STATES, ...Object.keys(STATE_ALIASES)],
+  sort: () => Object.keys(SORT_QUALIFIER),
+  view: () => VIEW_KEYS,
+};
+
+/**
+ * The terms of `q` with their offsets and kind, exactly as parseQueryFull reads them (terms separated by one space). `partial`: a sigil
+ * or a qualifier without its value yet (`#`, `@`, `is:`), not an error while typing. `invalid`: a qualifier whose value is outside its
+ * fixed vocabulary (`is:`, `state:`, `sort:`, `view:`), or an unknown qualifier name (`foo:bar`); both are read as free text, and
+ * `message` says so in words (shown under the box and tied to it by aria-describedby).
+ */
+export function queryTerms(q: string): QueryTerm[] {
+  const out: QueryTerm[] = [];
+  let at = 0;
+  for (const text of q.split(' ')) {
+    const start = at;
+    at += text.length + 1;
+    if (text === '') continue;
+    const t: QueryTerm = { start, end: start + text.length, text, kind: 'text' };
+    if (text.startsWith('#')) t.kind = text.length > 1 ? 'tag' : 'partial';
+    else if (text.startsWith('@')) t.kind = text.length > 1 ? 'login' : 'partial';
+    else if (text.startsWith('-#')) t.kind = text.length > 2 ? 'not-tag' : 'partial';
+    else {
+      const i = text.indexOf(':');
+      const name = i > 0 ? text.slice(0, i).toLowerCase() : '';
+      const value = i > 0 ? text.slice(i + 1).toLowerCase() : '';
+      if (QUALIFIERS.has(name)) {
+        const vocab = own(VOCABULARY, name)?.();
+        if (value === '') t.kind = 'partial';
+        else if (vocab && !vocab.includes(value)) {
+          t.kind = 'invalid';
+          t.message = `“${text}”: ${name}: takes ${vocab.join(', ')}; read as free text.`;
+        } else t.kind = name === 'sort' || name === 'view' ? 'order' : 'filter';
+      } else if (/^[a-z][a-z0-9_-]*$/.test(name)) {
+        t.kind = 'invalid';
+        t.message = `“${text}”: ${name}: is not a qualifier (${QUALIFIER_NAMES.map((n) => `${n}:`).join(' ')}); read as free text.`;
+      }
+    }
+    out.push(t);
+  }
+  return out;
 }
 
 /** Legacy-shaped projection of parseQueryFull: free text plus #tag and @login. */
@@ -151,7 +266,7 @@ export function filterDocs<T extends CrateDoc>(docs: T[], p: Filters): T[] {
 }
 
 /** The ONE set of index options: createIndex (build + tests) and loadIndex (browser) must agree, or loadJSON misreads. */
-export const DOC_KEYS = ['id', 'name', 'description', 'tags', 'logins', 'version', 'depends', 'targets', 'os', 'flags', 'state', 'updated'] as const;
+export const DOC_KEYS = ['id', 'name', 'description', 'tags', 'logins', 'version', 'depends', 'targets', 'os', 'flags', 'state', 'updated', 'used'] as const;
 export const INDEX_OPTIONS = {
   idField: 'id',
   fields: ['name', 'description'],
@@ -181,7 +296,7 @@ export function allDocs(ms: MiniSearch<CrateDoc>): CrateDoc[] {
 }
 
 /** The order search() really applies: a query `sort:` wins over the argument; 'relevance' only exists for a text query, else A-Z. */
-export function effectiveSort(q: string, sort: SortKey): SortKey {
+export function effectiveSort(q: string, sort: SortKey = 'relevance'): SortKey {
   const p = parseQueryFull(q);
   const s = p.sort ?? sort;
   return s === 'relevance' && p.text === '' ? 'name-asc' : s;
@@ -202,6 +317,8 @@ const byUpdated = (a: CrateDoc, b: CrateDoc) => {
   const y = b.updated ?? '';
   return x === y ? byName(a, b) : x < y ? 1 : -1;
 };
+// Most direct dependents first (the rule of the home page's "Most used crates", scripts/lib/home.mts); ties A-Z.
+const byDependents = (a: CrateDoc, b: CrateDoc) => (b.used ?? 0) - (a.used ?? 0) || byName(a, b);
 
 /** Relevance order, except that the crate whose name IS the free text (case-insensitive, trimmed) comes first: a short exact
  * name can score below longer names that repeat the term (boosted prefix and fuzzy matches) and must not be buried. */
@@ -231,10 +348,12 @@ export function search(
     out = filterDocs(found, p); // filter keeps relevance order
     if (s === 'name-asc') return [...out].sort(byName);
     if (s === 'name-desc') return [...out].sort(byName).reverse();
+    if (s === 'dependents') return [...out].sort(byDependents);
     if (s !== 'updated') out = exactNameFirst(out, p.text);
   } else {
     out = filterDocs(docs, p);
     if (s === 'name-desc') return [...out].sort(byName).reverse();
+    if (s === 'dependents') return [...out].sort(byDependents);
     if (s !== 'updated') return [...out].sort(byName);
   }
   return s === 'updated' ? [...out].sort(byUpdated) : out;

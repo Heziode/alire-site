@@ -33,7 +33,7 @@ const WITH_ISLAND = [ // (the home page has no header box any more, owner decisi
 ];
 // Pages whose main content IS a search box: no second box in the header (showHeaderSearch={false}).
 const SEARCH_PAGES = [
-  { name: 'crates page', path: 'crates.html', role: 'searchbox' }, // no suggestion dropdown there: the list below is the result
+  { name: 'crates page', path: 'crates.html', role: 'combobox' }, // lot F1: a combobox (term suggestions in a #tag or @login term only), no crate suggestions: the list below is the result
 ] as const;
 
 const plain = (page: Page) => page.locator('header form[role="search"]');

@@ -5,7 +5,9 @@ import { manifest, homeHas, themeWordmark } from './theme';
 import { test, expect } from './base';
 import { SUB, watch } from './helpers';
 
-const TABS = ['README', 'Versions', 'Dependencies', 'Dependents', 'Builds', 'Licenses']; // Licenses: lot F3
+// F3: every crate has the Licenses tab. F2: hal's latest release is readable from GitHub, so it has the Code tab last (its page is tested in
+// code-browser.spec.ts)
+const TABS = ['README', 'Versions', 'Dependencies', 'Dependents', 'Builds', 'Licenses', 'Code'];
 
 test('tabs are plain links with aria-current; each sub-page has its own URL, the same h1 and frame, zero framework JS', async ({ page }) => {
   const w = watch(page, SUB);

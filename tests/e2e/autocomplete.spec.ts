@@ -218,7 +218,7 @@ for (const p of pages) {
       await b.press('Enter');
       if (p.compact) {
         await page.waitForURL(`${SUB}crates.html?${new URLSearchParams({ q })}`);
-        await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue(q); // the crates page reads the same ?q=
+        await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue(q); // the crates page reads the same ?q=
       } else {
         await expect(b).toHaveAttribute('aria-expanded', 'false');
         await expect(page).toHaveURL(`${SUB}crates.html?${new URLSearchParams({ q })}`);
@@ -364,7 +364,7 @@ for (const p of pages) {
     await b.press('Enter'); // no active option for the new text: query handed on, never the old active crate
     await page.waitForTimeout(400);
     expect(page.url()).not.toContain('/crates/');
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue(Q2); // handed on to the crates page
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue(Q2); // handed on to the crates page
   });
 
   test(`${p.name}: a hover on a suggestion of the OLD text, then Enter, both before the debounce fires, opens nothing`, async ({ page }) => {
@@ -397,6 +397,6 @@ for (const p of pages) {
     expect(page.url()).not.toContain('/crates/');
     // what Enter with no active option does: the query goes to the search page (home) / stays there (search page)
     await expect(page).toHaveURL(`${SUB}crates.html?q=${Q2}`);
-    await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue(Q2); // landed on the crates page
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue(Q2); // landed on the crates page
   });
 }

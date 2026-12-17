@@ -71,7 +71,7 @@ test('crates.html hydrates with facets; counts match the query; q round-trips', 
   // facet click edits the query, URL and results
   await facet(page, /^#spark /).click();
   await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark');
-  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('#spark');
+  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('#spark');
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.n('tags', 'spark')));
   await expect(facet(page, /^#spark /)).toHaveAttribute('aria-pressed', 'true');
   w.assertClean();
@@ -144,7 +144,7 @@ test('legacy /crates.html?q= links keep working, and understand the extended gra
   await expect(page.getByTestId('result-count')).toHaveText(/^\d[\d,\s.]* crates?$/);
   await page.goto(SUB + 'crates.html?s=hal');
   await hydrated(page);
-  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('hal'); // legacy ?s= alias, read into the box
+  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('hal'); // legacy ?s= alias, read into the box
   await page.goto(SUB + 'crates.html?q=depends%3Ahal');
   await hydrated(page);
   await expect(page.getByTestId('result-count')).toHaveText(crates(d.dependsHal));
@@ -173,12 +173,16 @@ test('Back/Forward restores query and facet state', async ({ page }) => {
   expect(await count(page)).toBe(n2);
 });
 
-test('sort select edits the query: changing it drops a sort: term', async ({ page }) => {
+test('sort select edits the query: changing it replaces the sort: term (lot F1: the query holds the sort)', async ({ page }) => {
   await page.goto(SUB + 'crates.html?q=%23spark+sort%3Anew');
   const box = await hydrated(page);
   await page.getByLabel('Sort').selectOption('name-desc');
+  await expect(box).toHaveValue('#spark sort:name-desc');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark+sort%3Aname-desc');
+  // the default order of the query (A-Z without text) drops the term
+  await page.getByLabel('Sort').selectOption('name-asc');
   await expect(box).toHaveValue('#spark');
-  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark&sort=name-desc');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=%23spark');
 });
 
 test('keyboard-only: / focuses the box, type, Tab reaches a facet, Space toggles it, Enter on a result link', async ({ page }) => {

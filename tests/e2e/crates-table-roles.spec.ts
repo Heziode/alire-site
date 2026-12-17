@@ -159,7 +159,11 @@ test.describe('crates list: a long unbroken name on a narrow screen (B1b-r2-3)',
               // the column header in cards is a 1 px clip box: its cells are not visible
               const head = el.closest<HTMLElement>('.crate-table-head');
               if (head && head.getBoundingClientRect().width <= 1) return false;
-              return el.closest('.sr-only') === null && r.width > 1 && r.right > window.innerWidth + 1;
+              // lot F1: what an ancestor clips (overflow not visible, e.g. the coloured copy of the search text, which scrolls with
+              // the input) is not drawn past its edge: the right edge that counts is the clipped one
+              let right = r.right;
+              for (let a = el.parentElement; a; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') right = Math.min(right, a.getBoundingClientRect().right);
+              return el.closest('.sr-only') === null && r.width > 1 && right > window.innerWidth + 1;
             })
             .slice(0, 6)
             .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 40)}" in <${el.parentElement?.tagName.toLowerCase()} class="${String(el.parentElement?.className).slice(0, 50)}"> right=${Math.round(el.getBoundingClientRect().right)}`);

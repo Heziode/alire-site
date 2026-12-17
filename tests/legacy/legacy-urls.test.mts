@@ -6,18 +6,24 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STATUS_PAGE, UNKNOWN_SYNC, normalizeVolatile } from '../support/volatile.mjs';
 import { emailHits } from '../support/emails.mts';
-import { computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
+import { CODE_PAGE, computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
+import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
 const index = JSON.parse(readFileSync(join(dist, 'api/v1/index.json'), 'utf8')) as { crates: { name: string }[] };
 const names = index.crates.map((c) => c.name);
+// F2: the crates with a Code page (crates/<name>/code.html)
+const codeCrates = new Set((JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as { name: string; versions?: { origin?: unknown }[] }[])
+  .filter((c) => codeSourceOf(c.versions?.[0]?.origin as Parameters<typeof codeSourceOf>[0])).map((c) => c.name));
 // write-headers.mjs injects our own meta CSP into every page, stubs included; its img-src lists https:// hosts. Stub checks look at
 // the stub itself, so exactly ONE string is removed: the tag rebuilt here from the built pages (computeCsp() rescans dist for the
 // inline script/style hashes, independently of what the build wrote) through the same injectMetaCsp(). Any other tag (a different,
 // weakened or extended policy) stays and fails the stub checks. The meta tag is the only CSP the host delivers (GitHub Pages).
-const builtCsp = (await computeCsp(dist)).csp;
+const { csp: builtCsp, codeCsp: builtCodeCsp } = await computeCsp(dist);
 const expectedMetaCsp = injectMetaCsp('<head>', builtCsp).slice('<head>'.length);
+// F2: the Code pages (crates/<name>/code.html) carry the same policy with the forge hosts added to connect-src, nothing else
+const expectedCodeMetaCsp = injectMetaCsp('<head>', builtCodeCsp).slice('<head>'.length);
 // The expected tag must be there exactly once and no other CSP meta may remain: a weakened policy (e.g. `default-src *`, no https://)
 // would otherwise pass the stub checks unnoticed.
 const withoutMetaCsp = (html: string, where: string) => {
@@ -133,6 +139,8 @@ test('CSP: every HTML page carries the generated meta policy exactly once, first
   for (const d of ["object-src 'none'", "base-uri 'none'", "default-src 'self'"]) assert.ok(builtCsp.split('; ').includes(d), d);
   // frame-ancestors cannot be delivered by a meta policy (browsers ignore it there): not emitted, accepted on Pages (RUNBOOK 7c)
   assert.ok(!builtCsp.includes('frame-ancestors'));
+  // F2: the Code pages' policy differs ONLY by the four forge hosts in connect-src
+  assert.equal(builtCodeCsp, builtCsp.replace("connect-src 'self'", "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org"));
   assert.equal(existsSync(join(dist, '_headers')), false, 'dist/_headers is not written (GitHub Pages ignores it)');
   const bad: string[] = [];
   let pages = 0;
@@ -143,8 +151,9 @@ test('CSP: every HTML page carries the generated meta policy exactly once, first
     const head = /<head(\s[^>]*)?>/i.exec(html);
     const where = f.slice(dist.length + 1);
     if (!head) { bad.push(`${where}: no <head>`); continue; }
-    if (!html.startsWith(expectedMetaCsp, head.index + head[0].length)) bad.push(`${where}: the generated meta CSP is not the first child of <head>`);
-    if (html.split(expectedMetaCsp).length - 1 !== 1) bad.push(`${where}: the generated meta CSP is not there exactly once`);
+    const tag = CODE_PAGE.test(where) ? expectedCodeMetaCsp : expectedMetaCsp;
+    if (!html.startsWith(tag, head.index + head[0].length)) bad.push(`${where}: the generated meta CSP is not the first child of <head>`);
+    if (html.split(tag).length - 1 !== 1) bad.push(`${where}: the generated meta CSP is not there exactly once`);
     if ((html.match(/http-equiv=["']?Content-Security-Policy/gi) ?? []).length !== 1) bad.push(`${where}: another CSP meta tag`);
   }
   assert.ok(pages > 1000, `${pages} pages`);
@@ -261,7 +270,8 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
     if (/<script|astro-island|https?:\/\//.test(h)) bad.push(`${n}: script/absolute URL in stub`);
     // the directory holds the stub, the release pages of this crate (releases.json) and, for a live crate, its three tab pages
     // (D-UX1: versions, dependencies, dependents; a version is never one of those words), nothing else
-    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html', 'builds.html'] : [];
+    // F2: plus code.html when the latest release is readable from its forge (the build's own rule, codeSourceOf); F3: licenses.html for every live crate
+    const tabs = existsSync(join(dist, 'api/v1/crates', `${n}.json`)) ? ['versions.html', 'dependencies.html', 'dependents.html', 'builds.html', 'licenses.html', ...(codeCrates.has(n) ? ['code.html'] : [])] : [];
     const want = ['index.html', ...tabs, ...(releasesOf.get(n) ?? []).map((v) => `${v}.html`)].sort().join();
     if (readdirSync(join(dir, n)).sort().join() !== want) bad.push(`${n}: stub directory is not exactly index.html + this crate's tab and release pages (collision)`);
   }

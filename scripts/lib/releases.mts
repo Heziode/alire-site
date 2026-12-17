@@ -110,7 +110,10 @@ export function buildReleases(manifests: Manifest[], dates: Map<string, string>,
         prev: prev ? prev.version! : null,
         next: i + 1 < ms.length ? ms[i + 1]!.version! : null,
         latest: ms[ms.length - 1]!.version!,
-        diff: prev ? toView(diffManifests(redactPeople(prev.data, warn), redactPeople(d, warn)), PEOPLE_KEYS) : null,
+        diff: prev
+          ? toView(diffManifests(redactPeople(prev.data, warn), redactPeople(d, warn)), PEOPLE_KEYS,
+            { version: prev.version!, prerelease: isPrerelease(prev.version!), withdrawn: prev.data.available === false })
+          : null,
         description: str(d.description),
         licenses: Array.isArray(lic) ? lic.join(', ') : lic ? String(lic) : null,
         licenses_list: Array.isArray(lic) ? lic.map(String) : lic ? [String(lic)] : [],

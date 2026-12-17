@@ -24,6 +24,18 @@ const isNonLocal = (url: string): boolean => {
   return ['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol) && !isLocal(u);
 };
 
+/** F2: the hosts the Code page reads (CODE_CONNECT_HOSTS of src/lib/code-browser/source.ts). */
+export const FORGE_API_HOSTS = new Set(['api.github.com', 'raw.githubusercontent.com', 'gitlab.com', 'codeberg.org']);
+/** `delayMs`: answer that long after the request (a slow forge), to test what the page does meanwhile. */
+export interface ForgeAnswer { status?: number; headers?: Record<string, string>; contentType?: string; body: string | Buffer; delayMs?: number }
+type ForgeStub = (url: URL) => ForgeAnswer | null;
+let forgeStub: ForgeStub | null = null;
+/** The forge URLs the stub answered during the current test (cleared before each test). */
+export const forgeRequests: string[] = [];
+/** F2: answer the forge API requests of this test with `stub` (reset before each test). Nothing leaves the machine: the guard route
+ * fulfils them, so they count as answered; a request the stub returns null for is refused and fails the test as unstubbed. */
+export function stubForges(stub: ForgeStub): void { forgeStub = stub; }
+
 // one test at a time per worker
 const unstubbed: string[] = []; // non-local requests the guard refused (route abort, or the request API)
 const seen: Request[] = []; // every non-local request the browser issued
@@ -51,7 +63,7 @@ async function guard(ctx: BrowserContext) {
   ctx.on('request', (req) => { if (isNonLocal(req.url())) { seen.push(req); pending.add(req); lastNonLocalAt = Date.now(); } });
   ctx.on('requestfailed', (req) => pending.delete(req));
   ctx.on('requestfinished', (req) => pending.delete(req));
-  await ctx.route((u) => !isLocal(u), (route) => {
+  await ctx.route((u) => !isLocal(u), async (route) => {
     const req = route.request();
     answered.add(req);
     pending.delete(req);
@@ -59,6 +71,23 @@ async function guard(ctx: BrowserContext) {
     const host = new URL(url).hostname;
     const forgeImage = req.resourceType() === 'image' && (isImageHostAllowed(host) || host === 'raw.githubusercontent.com');
     if (isBadgeRequest(url) || forgeImage) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 });
+    // F2: the Code page reads the forge APIs; a test that installed stubForges() answers them here, locally, with the CORS headers of the
+    // real forges (probed 2026-12-17). A forge request the stub does not answer (null) is refused and recorded like any other.
+    const forge = forgeStub && FORGE_API_HOSTS.has(host) && req.resourceType() !== 'image' ? forgeStub(new URL(url)) : null;
+    if (forge) {
+      forgeRequests.push(url);
+      if (forge.delayMs) await new Promise((r) => setTimeout(r, forge.delayMs));
+      return route.fulfill({
+        status: forge.status ?? 200,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'X-Next-Page, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After',
+          'content-type': forge.contentType ?? 'application/json',
+          ...forge.headers,
+        },
+        body: forge.body,
+      });
+    }
     unstubbed.push(url);
     return route.abort();
   });
@@ -78,6 +107,8 @@ export const test = base.extend<{ noRealNetwork: void; settle: void }, { browser
     unstubbed.length = 0;
     seen.length = 0;
     pending.clear();
+    forgeStub = null;
+    forgeRequests.length = 0;
     await use();
     const bypassed = seen.filter((r) => !answered.has(r)).map((r) => r.url());
     expect({ unstubbed, bypassed }, 'no-real-network guard: requests to a real host that no stub answers (unstubbed), or answered by a route that bypassed the guard (bypassed)')

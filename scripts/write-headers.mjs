@@ -9,6 +9,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { imgSrcHosts } from '../src/lib/readme-forges.ts';
+import { CODE_CONNECT_HOSTS } from '../src/lib/code-browser/source.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -55,7 +56,12 @@ export async function scanInline(dist) {
   return { scripts, styles, styleAttrs };
 }
 
-export function buildCsp({ scriptHashes, styleHashes }) {
+/** F2: the Code page of a crate (/crates/<name>/code.html) is the only page whose script reads another origin: the forge APIs. Its policy is
+ * the site's policy plus those hosts in connect-src (CODE_CONNECT_HOSTS, src/lib/code-browser/source.ts); every other page keeps
+ * `connect-src 'self'`. Delivered per page, like every policy here (a <meta> per file). */
+export const CODE_PAGE = /(?:^|[\\/])crates[\\/][^\\/]+[\\/]code\.html$/;
+
+export function buildCsp({ scriptHashes, styleHashes, connectHosts = [] }) {
   return [
     "default-src 'self'",
     `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
@@ -63,7 +69,7 @@ export function buildCsp({ scriptHashes, styleHashes }) {
     // README images are loaded from the forge (D-J28): the hosts of src/lib/readme-forges.ts, nothing else off-origin
     `img-src 'self' data: ${imgSrcHosts().join(' ')}`,
     "font-src 'self' data:", // Vite inlines small woff/woff2 as data: URIs
-    "connect-src 'self'",
+    ["connect-src 'self'", ...connectHosts].join(' '),
     "object-src 'none'",
     // Trusted Types (require-trusted-types-for 'script') deliberately NOT set: the Svelte runtime writes
     // innerHTML/DOM sinks without a policy, so enforcing it would break hydration.
@@ -100,8 +106,10 @@ export async function computeCsp(dist) {
   if (styleAttrs > 0) {
     throw new Error(`${styleAttrs} element(s) carry style="" attributes: not coverable by hashes without 'unsafe-inline'`);
   }
+  const hashes = { scriptHashes: [...scripts.keys()], styleHashes: [...styles.keys()] };
   return {
-    csp: buildCsp({ scriptHashes: [...scripts.keys()], styleHashes: [...styles.keys()] }),
+    csp: buildCsp(hashes),
+    codeCsp: buildCsp({ ...hashes, connectHosts: [...CODE_CONNECT_HOSTS] }),
     scripts,
     styles,
   };
@@ -110,14 +118,17 @@ export async function computeCsp(dist) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // output dir: argv, else dist
   const dist = resolve(root, process.argv[2] ?? 'dist');
-  const { csp, scripts, styles } = await computeCsp(dist);
-  // The policy as <meta> in every page. Inline hashes are unaffected: the tag is not a script/style.
-  let pages = 0;
+  const { csp, codeCsp, scripts, styles } = await computeCsp(dist);
+  // The policy as <meta> in every page (the Code pages: with the forge hosts in connect-src). Inline hashes are unaffected: the tag is
+  // not a script/style.
+  let pages = 0, codePages = 0;
   for await (const f of walk(dist)) {
-    await writeFile(f, injectMetaCsp(await readFile(f, 'utf8'), csp));
+    const code = CODE_PAGE.test(f);
+    await writeFile(f, injectMetaCsp(await readFile(f, 'utf8'), code ? codeCsp : csp));
     pages++;
+    if (code) codePages++;
   }
-  console.log(`[write-headers] CSP <meta> written into ${pages} page(s)`);
+  console.log(`[write-headers] CSP <meta> written into ${pages} page(s), ${codePages} of them Code pages (connect-src + forge APIs)`);
   console.log(`[write-headers] ${scripts.size} inline script hash(es), ${styles.size} inline style hash(es):`);
   for (const [h, e] of scripts) console.log(`  script ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);
   for (const [h, e] of styles) console.log(`  style  ${h} (${e.pages} pages) ${JSON.stringify(e.text.slice(0, 60))}`);

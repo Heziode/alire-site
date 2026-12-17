@@ -12,7 +12,9 @@ import { demoPaths } from './demo';
 import { theme } from './theme';
 import { licenseSummary, treeOf } from './licenses';
 
-export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds' | 'licenses';
+/** `licenses` (lot F3) exists for every live crate. `code` (lot F2) exists only for a crate whose latest release is readable from its forge
+ * (CrateData.code); it has its own route and is not a SUB_TABS entry. */
+export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds' | 'licenses' | 'code';
 export const SUB_TABS = ['versions', 'dependencies', 'dependents', 'builds', 'licenses'] as const;
 /** The tabs the theme may show in full on the README page (manifest `inlineOnReadme`, CDC C23-C25). */
 export type InlineTab = 'versions' | 'dependencies' | 'dependents';

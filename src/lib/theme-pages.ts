@@ -17,6 +17,7 @@ export const PAGE_NAMES = [
   'CrateDependents',
   'CrateBuilds',
   'CrateLicenses',
+  'CrateCode',
   'Release',
   'CratesIndex',
   'Tags',

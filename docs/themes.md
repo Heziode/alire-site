@@ -329,6 +329,7 @@ Any other file name in `pages/` stops the build (a typo would otherwise be ignor
 | `Home` | `/` | `HomePage.astro` | `HomeData` |
 | `Crate` | `/crates/<name>.html` (README tab) | `CrateReadmePage.astro` | `CrateData`, tab `readme` |
 | `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds`, `CrateLicenses` (F3) | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
+| `CrateCode` (F2) | `/crates/<name>/code.html`, only for a readable source (section "Onglet Code (lot F2)") | the route with `CrateLayout` and the kit's `CodeBrowser` | `CrateData`, tab `code` |
 | `Release` | `/crates/<name>/<version>.html` | `ReleasePage.astro` | `ReleaseData` |
 | `CratesIndex` | `/crates.html` (list and search) | `CratesIndexPage.astro` | `CratesIndexData` |
 | `Tags`, `Tag` | `/tags.html`, `/tags/<tag>.html` | `TagsPage.astro`, `TagPage.astro` | `TagsData`, `TagData` |
@@ -347,24 +348,48 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `spark_embedded`, `as_of`, `index_commit`, facets), `freshness` (`builtAt`, `indexSyncedAt`, `ciSnapshotAt`, `ciSource`), `releases`,
   `stats`, `newCrates` and `updates` (CDC A8 and A15, `splitReleases`), `latestUpdates` (`optional.latestUpdates`), `layout` (the manifest's
   `layout.home`), `demo` (undefined outside demo mode: `names`, `site`), `search` (`indexUrl`, `action`).
-- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds`), `crate` (the crate record of `crates.json`:
+- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds` · `code`), `crate` (the crate record of `crates.json`:
   `name`, `description`, `version`, `versions`, `dependencies`, `licenses`, `executables`, `system_packages`, `toolchain`, …), `variant`
   (`source` · `system` · `toolchain`), `typeLabel` (library, executable, system package, toolchain), `latest` (the latest release record),
   `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`),
   `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed), `inline` (`versions`, `dependencies`,
   `dependents`: the lists shown on the README page), `layout` (`facts`, `install`), `tagPages` (tags that have a page), `title`,
   `description`, `crumbs`, `readme` (README tab only: `view` (`readme` · `long` · `none`), `entry`, `longHtml`, `rawHref`, `readmeHref`,
-  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `demo`.
+  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `code` (F2, every tab; null when the latest release is
+  not readable, then there is no tab `code` and no Code page: `source` (`CodeSource`: `forge` (`github` · `gitlab` · `codeberg`), `owner`,
+  `repo`, `projectPath`, `ref` (the commit, or the snapshot's tag), `subdir` ('' = the root), `sourceKind` (`git` · `archive-snapshot`),
+  `webUrl`, `archiveUrl` and `archiveName` (snapshot only), `downloadUrl`), `href` (the Code page), `origins` (Code tab only: every release with
+  an origin, newest first, compact `[version, kind, url, commit, subdir, archive_name]`, for `?version=`)), `demo`.
 - `ReleaseData`: `base`, `release` (the release record of `releases.json`: `crate`, `version`, `latest`, `prev`, `next`, `available`,
   `prerelease`, `description`, `website`, `origin`, `dependencies`, `licenses_list`, `maintainers`, `authors`, `tags`, `diff`, …), `tagPages`,
-  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `title`,
-  `description`, `demo`.
+  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `codeHref` (F2: "Browse code", the Code page, `?version=<v>`
+  for a release other than the latest; null when this release is not readable or the crate has no Code page), `date` (`iso`, `text`, `kind`),
+  `isLatest`, `changes` (F5, below), `title`, `description`, `demo`.
+- `ReleaseData.changes` (F5, `ReleaseChanges`; rendered by the kit `ReleaseDiff`): `crate`, `version`, `state` (`first` no earlier release ·
+  `none` nothing but the version differs · `source` only the pinned source moved · `changes` anything else), `prev` (the previous release
+  in version order, pre-releases and withdrawn releases included: `version`, `href` (its page), `prerelease`, `withdrawn`; null for the
+  first), `depHrefs` (page of each dependency named in the diff that is a crate of the build) and `diff` (`scripts/lib/diff-view.mts`
+  `DiffView`, null for the first; every text is a list of parts, an address a click-to-reveal part): `against` (= `prev`'s version and
+  states), `license` (`from` → `to`, a side null when the manifest has none; null when unchanged), `origin` (`from` → `to` one-line
+  summaries "git <repository> at <12 hex>" or "archive <url>", and `compare` {`href`, `forge`}: the forge's comparison page, ONLY when
+  both sides are commits of the same https repository on GitHub, GitLab or Codeberg; sr.ht has no comparison page; `changed` (the summary
+  differs) and `details` (review r1: every other field of the origin table that changed, e.g. `hashes`, `archive-name`, `binary`: `label`,
+  `attr`, `from` / `to`, a side null when the field is absent); null when unchanged, or for a per-platform origin, then in `changed`), `dependencies` (`added` / `removed` {`name`, `constraint`, `when`}
+  and `changed` {`name`, `when`, `from`, `to`}; `when` is the case() condition, "os = linux and …", null when always), `lists` (a key
+  whose value is a string or a list of strings: `added` / `removed` items, `reordered` when only the order changed), `changed` (other
+  values: `from` / `to`, a string as written, anything else as canonical JSON; `people` for maintainers / authors), `added` / `removed`
+  (keys present in one release only, with their `value`). Every manifest key lands in one of these groups (the frozen index has 27
+  top-level keys; `version` is never reported, `name` never differs within a crate).
 - `CratesIndexData`: `base` (`./`), `crates` (sorted by name), `cardMeta` (`search.cardMeta`), `dependents` (direct dependents per crate,
   only with `cardMeta: ['dependents']`), `demo`. Since lot B7 each crate is a `CrateCard`: `name`, `version` (latest), `description`,
   `tags`, `logins` (maintainers), `license` (the manifest's expression as text, or null), `usedBy` (direct dependents of the latest release,
   the "Used by" count), `published` (`iso`, `text` = YYYY-MM-DD: the date the latest release entered the index, the key of the sort
   "Recently released"; null when unknown or before the index migration). The socle's rows show `published` after the version; `usedBy`
   with `cardMeta: ['dependents']`; `license` is for the themes' cards (the socle's rows stay under the size guard of `/crates.html`).
+  Since lot F1: `syntax` (the help "Query syntax": one `SyntaxEntry` per term, `term`, `example`, `href` = `?q=<example>`, `text`), `facets`
+  (the Filters for the empty query, computed at build: per group `tags`, `logins`, `is`, `target`, `os`, `state` its first values with
+  their counts and `total`, the number of values) and `facetsProp` (the same, encoded for the island's `initialFacets`). See "Recherche à
+  la GitHub (lot F1)".
 - `CrateData.versions` (B7-4; Versions tab, and the README tab when `inlineOnReadme.versions`; else null): `list` (newest first; each
   `version`, `href` (its release page), `date` (`iso`, `text`, `kind`), `state` (`stable` · `prerelease` · `withdrawn`), `latest`,
   `sourceHref`, `sourceMasked` (a source URL holding an address: text for `Parts`, never a link), `dependencies` (of THAT release: `name`, `href` or null, `constraint` (text parts), `when`)) and `groups` (by major version,
@@ -414,7 +439,16 @@ A theme must keep the behaviour of its own templates (`99-smoke` shows how). Thr
 `ALIRE_THEME=96-contract-broken-search` (review r2, F1: the socle's list page, but a click on a facet and a change of the sort select are
 stopped before the island sees them; every element a presence check looks at is there: the R6 and R7 behaviour tests fail),
 `ALIRE_THEME=98-contract-broken` (its home has no search: the A2 test fails) and `ALIRE_THEME=97-contract-broken-list` (its list has no
-cards/table switch: the R9 test fails). All three are demo builds; none is submitted.
+cards/table switch: the R9 test fails). All three are demo builds; none is submitted. Lot F5 adds a fourth:
+`ALIRE_THEME=91-contract-broken-release` (its `pages/Release.astro` gives the socle's release page a `changes` dropped to "first release":
+the C30 test fails), also a demo build; review r1 F3 adds `ALIRE_THEME=88-contract-broken-release-order` (its changed dependencies show
+the new constraint before the old one: the C30 direction check fails), a demo build too.
+
+Lot F1 adds `ALIRE_THEME=87-contract-broken-shift` (the socle's list page, plus a block inserted above the results after `load`, without
+input: "C35" fails on the place of the first result) and `ALIRE_THEME=86-contract-broken-cls` (the same block, removed 300 ms later: the
+first result ends in its place, "C35" fails on the CLS assertion only, review r1 F3). The F1 tests also fail where they should on the existing fixtures: `96-contract-broken-search`
+fails "F1 a" (the facet click never reaches the island, so the box does not get the term) and "F1 b" (the sort select is stopped), and
+`92-contract-broken-header` fails "F1 c" (its header form has no suggestions).
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -502,18 +536,22 @@ which runs for every theme too.
 | A5 as-of line | home | "As of", an exact date, "index commit" + seven hex digits | automatisé |
 | A6 tags | home | link "All tags" to tags.html | automatisé |
 | R1 h1 "Crates" | list | heading level 1 "Crates" + usage phrase | automatisé |
-| R2 no suggestion dropdown | list | no `listbox` after typing | automatisé |
-| R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it) | automatisé |
-| R4 URL and history | list | `?q=` in the URL, Back restores (JS) | automatisé |
+| R2 no suggestion dropdown | list | no `listbox` after typing plain text (lot F1: term suggestions open only inside a `#tag` / `@login` term, C34) | automatisé |
+| R3 query syntax | list | details "Query syntax" lists the nine qualifiers (`os:` added in lot B5, review r2: the engine handles it), and since lot F1 `view:` and `dependents` | automatisé |
+| R4 URL and history | list | `?q=` in the URL, Back restores (JS); lot F1: the sort and the view are terms of `q` | automatisé |
 | R5 result count announced | list | a `role=status` with the count | automatisé |
 | R6 filters with counts | list | region "Filters" with numbers; review r2: the facet of the most frequent tag of the data is clicked: pressed, the URL `q` and the box hold `#tag`, the list shows exactly the crates of the data with that tag; a second click restores the full list (JS); results = main links (review r3, F6) | automatisé (négatif : `96-contract-broken-search`) |
 | R7 sort | list | combobox "Sort": relevance, name both ways, newest; review r2: each option is applied and the first eight crates compared with the orders computed from `src/generated` (A–Z, Z–A, newest `added_on` first); on the query "hal", A–Z order, then relevance puts `hal` first, same set (JS); order = order of the main links (review r3, F6) | automatisé (négatif : `96-contract-broken-search`) |
 | R8 full list server-rendered | list (no JS) | one result (main link to `crates/<name>.html`) per crate of the data, the full set (review r3, F6) | automatisé |
-| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box, the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS); headers, row and cells by accessible role, explicit or implicit (review r3, F5) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
+| R9 cards/table switch | list | radios "Cards" and "Table" in group "View"; a table with column headers; review r2: with a query and a pressed facet, each switch keeps the URL, the box (lot F1: compared without their `view:` term, the view being a term of the query), the pressed facet and the shown crates; the table view draws its column headers, the cards view does not, and the cells of a row are laid out differently (JS); headers, row and cells by accessible role, explicit or implicit (review r3, F5) | automatisé (r1 F1: the negative fixture `97-contract-broken-list` has no switch and must fail here) |
 | R10 row content | list | name link, version link to its release, tag links, maintainer links (version link added in lot B5, review r2) | automatisé |
 | R12 many tags | list | five tags and five maintainers, then a native disclosure "Show N more tags and maintainers" (lot B5, review r2) | automatisé |
 | R13 long names | list | the full name in the link (the cut after `_` is visual) | partiel: la coupure visuelle après `_` est manuelle (capture) |
 | R14 empty search | list | "no crates match", "Clear search", a link to the tags | automatisé |
+| C32 query = filters (lot F1) | list | "F1 a": a click on the most frequent tag's facet writes `#tag` into the box, a second click takes it out; typing `#tag` presses the facet, erasing it releases it (JS) | automatisé (négatif : `96-contract-broken-search`) |
+| C33 sort by dependents (lot F1) | list | "F1 b": an option "dependents" / "most used" in the combobox "Sort"; it, and `?q=sort:dependents`, show first the three crates with the most direct dependents computed from `src/generated` (JS) | automatisé (négatif : `96-contract-broken-search`) |
+| C34 coloured terms and term suggestions (lot F1) | header (reading pages) | "F1 c": "#sp" in the header search opens a listbox, the combobox is expanded and controls it, the first option is the most used "sp…" tag with its count, ArrowDown sets `aria-activedescendant`, Enter completes the term (JS) | partiel: les couleurs, le message d'un jeton invalide et les suggestions de la page liste sont vérifiés par `f1-search.spec.ts` (socle) (négatif de l'en-tête : `92-contract-broken-header`) |
+| C35 no layout shift of the list, every theme (lot F1) | list | "F1 d": the first result has the same place and width in the server HTML (scripts blocked) and once hydrated; CLS < 0.01 at 1440 px | automatisé (négatifs : `87-contract-broken-shift` pour la place, `86-contract-broken-cls` pour le CLS) |
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
 | C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
 | C4 Copy + "Copied" | crate | a Copy button shows "Copied" (JS) | automatisé |
@@ -536,13 +574,15 @@ which runs for every theme too.
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
 | C31 declared licenses (F3) | crate tzif, termicap (Licenses tab and release page) | a "Licenses" link in "Crate pages" to `crates/<name>/licenses.html`; on the tabs of termicap and tzif, the notice's four statements (declared in the manifests, not verified, not legal advice, indicative resolution) each BEFORE the list named "License tree of <crate> <v>"; every node of the whole tree walked from the data (descendants included, a repeated release once) in it; the case() condition ("os = windows") on its own item; "to verify" on a release declaring no license, "external" / "unresolved" on those nodes; no "compatible"/"incompatible" word; the release pages of termicap and tzif get the same assertions (the list may be folded in a `<details>`: it is opened first; review r2 F4); the README page has no tree; the tab is in the weight/axe/overflow/links checks | automatisé (négatifs : `90-contract-broken-licenses`, `81-contract-broken-license-depth`) |
+| C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
+| C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed", the old constraint read before the new one after the name (review r1 F3) (data: `releases.json` `diff`) | automatisé (fixtures négatives `91-contract-broken-release` : sa page release montre chaque release comme une première ; `88-contract-broken-release-order` : contraintes inversées ; chacune doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 52 OBLIGATOIRE rows (C31 added by lot F3); 44 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
+Summary: 57 OBLIGATOIRE rows; 48 automated, 9 partial or manual (lot F1 added C32–C35, lot F2 C36, lot F3 C31) (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -593,12 +633,15 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--link` / `--link-hover` | link colour / underline of a hovered link | `text-link`, `link` utility | `currentColor` / = `--primary` |
 | `--danger` | state colour (freshness banner "red") | | `#B42318` / dark `#FF8A80` |
 | `--status-ok`, `--status-fail`, `--status-warn`, `--status-untested`, `--status-unknown` | colour of a result (B7-5: kit `Status`, the Builds page, the CI cells of the release pages): pass; fail; missing dependencies, unavailable, alr or CI error; never tested; no recent data. Always with an icon and a word | `[data-tone]` (kit rule) | `#1A7531` `#B42318` `#8A4B00` `#5F6461` `#4E5480` / dark `#6FD58D` `#FF8A80` `#F2B45A` `#A3A59D` `#A9B0E8`. Contrast as text, light on `--background` / `--card` / `--code-bg`: 5.54 5.78 5.11 · 6.30 6.57 5.82 · 6.52 6.80 6.02 · 5.78 6.03 5.34 · 6.93 7.23 6.40; dark on `--background` / `--card`: 10.60 9.69 · 8.43 7.70 · 10.49 9.58 · 7.72 7.05 · 9.22 8.42 (AA everywhere). A theme that changes its surfaces measures them again |
+| `--diff-added`, `--diff-removed`, `--diff-changed` | colour of a change of a release (F5, kit `ReleaseDiff`): the mark "Added", "Removed", "Changed" (always an icon and the word) and the border of the licence box | `[data-change]` (kit rule) | `var(--status-ok)`, `var(--status-fail)`, `var(--status-warn)` (their contrasts, light and dark) |
+| `--diff-mark-width`, `--diff-label-weight`, `--diff-icon-size` | layout of `ReleaseDiff` (review r1): width of the mark column of a change row, weight of the marks and of the group headings, size of the mark icons. Every other spacing of the kit rule is a multiple of `--space-unit` | (kit rule) | `5.5rem`, `600`, `1em` |
 | `--border` / `--border-w` | colour / width of every border and rule | `border-border`, `border` | `#E2E1DB` / `1px` |
 | `--radius` | corner of the controls; every `rounded-*` step is a multiple of it | `rounded-md` (= it), `rounded-sm` (×2/3), `rounded-lg` (×4/3), `rounded-xl` (×2) ... | `0.375rem` |
 | `--radius-pill` | corner of a tag: derived from `--radius`, a pill when it is > 0, square when it is 0 (review r1) | `rounded-tag`, `pill` | `min(9999px, calc(var(--radius) * 99999))` = `9999px` |
 | `--primary-hover`, `--solid`, `--solid-foreground`, `--solid-hover`, `--control-bg`, `--control-hover-bg`, `--row-hover-bg`, `--active-count-bg`, `--disabled-opacity` | state fills (review r1: no fixed opacity in a state of the socle): accent hover (Button, Badge), the solid button (home search) and its hover, an outline control at rest / hovered, a hovered table row, the count of the current tab, a disabled control | `bg-primary-hover`, `bg-solid`, `hover:bg-solid-hover`, `bg-control`, `hover:bg-control-hover`, `hover:bg-row-hover`, `bg-active-count`, `disabled:opacity-(--disabled-opacity)` | the values of before as mixes: `--primary` 80 %, `--foreground` (dark `--primary`) 90 % over `--background`, `--background` (dark `--border` 30 %, hover 50 %), `--code-bg` 50 %, `--primary` 15 %, `0.5` |
 | `--space-unit` | spacing unit (every `p-*`, `m-*`, `gap-*`) | `--spacing` | `0.25rem` |
 | `--space-panel`, `--space-panel-head-y/-x` | padding of a panel body / of its head | (kit rules) | `1rem`, `0.6rem` / `0.9rem` |
+| `--code-tree-width`, `--code-tree-max-height`, `--code-tree-max-height-wide`, `--code-indent`, `--code-body-min-height`, `--code-panel-min-height` | CodeBrowser (F2): the tree's width beside the file, its height stacked / beside, one folder level, the minimum heights kept while loading | (kit rules) | `--space-unit` × 64, × 80, `80vh`, × 3.5, × 96, × 48 |
 | `--font-size-meta`, `-small`, `-body`, `-lead`, `-h3`, `-h2`, `-h1`, `-display` | type scale | `text-xs` ... `text-4xl` (`text-5xl`, `text-7xl` derived) | `.75`, `.875`, `1`, `1.125`, `1.25`, `1.5`, `1.875`, `2.25rem` |
 | `--font-sans`, `--font-mono`, `--font-heading`, `--heading-weight`, `--heading-tracking`, `--subheading-weight`, `--measure` | fonts and headings (lot B2) | `font-mono`, `heading-weight`... | see `00-base/tokens.css` |
 | `--ring`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-radius` | focus ring: colour, width, offset of the outline, its corner | `focus-ring`, `focus-within-ring`, base `:focus-visible` | `#9A5E00`, `2px`, `2px`, `min(--radius, 2px)` |
@@ -639,6 +682,8 @@ native `<details>`, not Bits UI.
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
 | `LicenseTree` (F3) | `license-tree` | `root` (a `LicensesPart.tree.root`), `label` (accessible name of the list: keep "License tree of <crate> <version>", the contract finds it so), `class`; needs the `StatusSprite` once on the page | `<StatusSprite /> <LicenseTree root={part.tree.root} label={`License tree of ${part.crate} ${part.version}`} />` |
+| `CodeBrowser` (F2) | `code-browser` | `crate`, `version` (latest), `code` (`CrateData.code`), `base`, `level` (2); static markup, the Code route's script fills it (section "Onglet Code (lot F2)") | `<CodeBrowser crate={c.name} version={c.version} code={data.code} base={data.base} />` |
+| `ReleaseDiff` (F5) | `release-diff` | `changes` (`ReleaseData.changes`), `id` ("changes", the heading id), `level` (2; group headings one below). A region "Changes since <previous>": the comparison note (previous release linked, "a pre-release", "withdrawn"), then the licence change in one box, the pinned source (with "Compare the two commits on <forge>" when the data has the link), Dependencies, Changed values, Manifest keys, as ruled rows; each change = icon + word (Added, Removed, Changed) in `--diff-*`; long values fold in a native `<details>`; no JS. States: "Nothing to compare with: there is no earlier release of <crate> in the index.", "No manifest changes besides the version.", "No other manifest changes besides the version and the pinned source." | `<ReleaseDiff changes={data.changes} />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -800,3 +845,158 @@ or "incompatible".
 - README page: one line "Licenses in the dependency tree: … · N to verify · License tree →" after the dependencies / dependents summary.
 - Release pages: a section "Declared licenses of <crate> <version> and its dependencies" (notice, summary, tree folded) before "Changes since".
 - CSS: the rules of the kit `LicenseTree` (`global.css`, "License tree").
+### Lot F5: changes between releases
+
+- Data: `ReleaseData.changes` (above, "Pages de thème"); built from the release record's `diff` (`scripts/lib/releases.mts` →
+  `scripts/lib/manifest-diff.mts` `diffManifests` → `scripts/lib/diff-view.mts` `toView`), plus `releaseChanges` in `src/lib/theme-data.ts`.
+- Kit: `ReleaseDiff` (`src/lib/components/ui/release-diff`), tokens `--diff-added`, `--diff-removed`, `--diff-changed`. The socle's
+  release page (`ReleasePage.astro`) renders it in place of the former `components/crate/ReleaseDiff.astro` (removed). A theme with its own
+  `pages/Release.astro` renders `<ReleaseDiff changes={data.changes} />` or its own markup that passes C30.
+- Expected differences of 00-base: on every release page but a first one, "Changes since <previous>" now starts with a sentence linking
+  the previous release (and saying when it is a pre-release or withdrawn); the licence change is boxed first; the pinned source is a
+  before / after summary with, on GitHub, GitLab and Codeberg, a link "Compare the two commits on <forge>" (new tab); dependencies show
+  the constraint before → after and their case() condition; list values (tags, executables, project files, provides, logins) show the
+  items added and removed instead of the two JSON arrays; a string value is shown as written (no JSON quotes); a key that appears or
+  disappears shows its value. A first release reads "Nothing to compare with: there is no earlier release of <crate> in the index." under the heading "Changes".
+- Tests: `tests/unit/release-diff.test.mts` (every category, exact values; first release; nothing but the version; only the source;
+  the forge link), `tests/e2e/release.spec.ts` (tzif 3.0.3, sparknacl 3.0.0, tzif 2.0.0 on the full build), contract C30 and fixture 91.
+
+## Recherche « à la GitHub » (lot F1)
+
+Everything the list page lets you do is a term of the search box, and the reverse (CDC C32–C35). The query `?q=` is the one source of
+truth: the filters, the sort and the view write it; editing it presses the filters, sets the sort and the view.
+
+### Grammar (`src/lib/search/grammar.ts`)
+
+Terms are separated by one space; names and values are case-insensitive; a repeated term counts once (the first is kept).
+
+| Term | Meaning | Control of the list page |
+| --- | --- | --- |
+| `#tag`, `-#tag` | has / has not the tag (`is:spark` is the old spelling of `#spark`) | Tags group; an excluded tag is a pressed chip `-#tag` of that group |
+| `@login` | maintained by a login containing the text; several logins match any of them | Maintainers group (new in F1; its counts follow the substring rule: what a click shows) |
+| `depends:<crate>` | directly depends on the crate | none (a term only) |
+| `target:<t>`, `os:<os>`, `is:<flag>`, `state:<s>` | target, declared OS, type, state (`state:active` = stable or prerelease) | Target, OS (declared), Type, State groups |
+| `sort:<key>` | `name`, `name-desc`, `new`, `relevance`, `dependents` (new: most direct dependents first, ties A–Z) | the Sort select, built from `SORT_KEYS` / `SORT_LABELS` |
+| `view:<v>` | `cards` or `table` (new; does not filter) | the radios named `crates-view` (StaticList, CDC R9) |
+| anything else | free text (name and description); an unknown qualifier or a value outside a fixed vocabulary too, flagged in the box | the box |
+
+Other controls have no term because they do not change the result: the "Filter tags…" fields narrow a group's list of values; "Clear
+search" empties the query; the removable terms of the empty state and the `#tag` / `@login` chips of the rows edit or replace it.
+
+- `serializeQuery(state)` writes a state back, canonical: the free text first, then `#tag -#tag @login depends: target: os: is: state: sort:
+  view:` in that order. For every state `p` produced by `parseQueryFull`, `parseQueryFull(serializeQuery(p))` deep-equals `p`
+  (`tests/unit/search-serialize.test.mts`: quotes, `-#tag`, duplicates, case, aliases, invalid terms). The island calls it whenever a control
+  changes; typing never rewrites the box (no lost focus, no caret jump). Nothing typed is lost by a control (review r1 F1): a bare `#` or
+  `@` being typed is kept (`partial`, written last), an incomplete qualifier (`sort:`) is free text; only case, aliases (`is:spark`,
+  `state:active`, `sort:updated`) and repeated terms are normalised.
+- A control set to the default writes no term: the sort the query would get anyway (A–Z without text, relevance with text), the view the
+  page shows first (the manifest's `searchDefault`).
+- Backward compatibility: `?q=…&sort=<key>` (bookmarks, `search.html` stubs, `?s=`) still opens that order: the island adds
+  `sort:<key>` to the query and rewrites the URL in place (`replaceState`, no history entry) without `?sort=`.
+- `queryTerms(q)` gives each term its offsets and kind (`tag`, `not-tag`, `login`, `filter`, `order`, `partial`, `invalid`, `text`), and
+  an invalid term its message in words.
+- `search()` orders `sort:dependents` by the search document's `used` (direct dependents of the latest release, the graph of
+  `dependents.json` and of the home page's "Most used crates", emitted by `scripts/lib/emit.mts`); a document without `used` counts 0.
+
+### The search box (`src/components/search/CrateSearch.svelte`, every variant)
+
+- **Coloured terms** (C34): once the island is live, the input's text is transparent and a mirror ABOVE it (`.query-mirror`,
+  `pointer-events: none`, `aria-hidden`) draws the same text, each term in its colour. The caret, the selection, IME composition and the
+  clipboard stay the input's own; while an IME composes or a part of the text is selected, the mirror is hidden and the input shows its
+  own text (the composition underline and the selected glyphs are the browser's; review r1 F2); same font, size and horizontal padding, no weight change, so the coloured glyphs sit on the input's;
+  the mirror follows the input's horizontal scroll. Without JS: a plain `<input>` of a GET form. `forced-colors: active`: no mirror, the
+  input shows its own text. An invalid term is underlined (wavy) and explained under the box (`aria-describedby`, `aria-invalid`), e.g.
+  "“is:nope”: is: takes binary, embedded, …; read as free text."
+- **Term suggestions** (C34): with the caret in a `#tag`, `-#tag` or `@login` term, a listbox "Tag suggestions" / "Maintainer suggestions"
+  (`src/lib/search/suggest.ts`): values starting with the typed text first, then those containing it, most used first, 8 at most, each
+  with its number of crates. APG combobox: `role=combobox`, `aria-expanded`, `aria-controls`, `aria-activedescendant`; arrows move,
+  Enter or Tab accepts (the term is completed and followed by a space), Escape closes; the status region says "N tag suggestions". The
+  header and home boxes suggest crates elsewhere (B7-1 unchanged); the list page never suggests crates (CDC R2).
+- **Filters in the first HTML** (C35): the route computes the Filters of the empty query at build with the island's own functions
+  (`cratesIndexData`: `deriveSearchDoc`, `computeFacets`, `loginFacets`; `FACET_FIRST_PAINT` = 16 values of each long group; meanwhile
+  a long group's box has its final 15 rem height, so nothing moves when the others arrive; the count words " crates" are generated by
+  CSS, `.facet-chip > span::after`: the raw `/crates.html` of 00-base is 499 374 bytes, under the 500 000-byte guard) and passes them to the island (`initialFacets` = `CratesIndexData.facetsProp`, a compact text). The island renders
+  them at once, server-side, with `aria-busy` until the index is loaded; then the live counts of the current results replace them. A value
+  of the query that is not among them shows "…" ("counting" for assistive tech) until then. Without the prop the column waits for the
+  index as before.
+
+### Query tokens (design system)
+
+| Token | Role | 00-base light | 00-base dark |
+| --- | --- | --- | --- |
+| `--query-token-tag` | `#tag` | `#1F5BA8` | `#8CB8FF` |
+| `--query-token-not-tag` | `-#tag` | `#A3261C` | `#FF9A8F` |
+| `--query-token-login` | `@login` | `#7A3C9C` | `#D7A8F5` |
+| `--query-token-filter` | `depends:` `target:` `os:` `is:` `state:` | `#1A6B3A` | `#7FD69A` |
+| `--query-token-order` | `sort:` `view:` | `#8A4B00` | `#F2B45A` |
+| `--query-token-invalid` | an invalid term (also wavy underline) and its message | `#B42318` | `#FF8A80` |
+
+Declared in `src/styles/tokens.css` (light, dark, no-JS dark); a theme may set them in its `tokens.css`. Contrast measured by
+`tests/unit/query-tokens-contrast.test.mts` (asserts ≥ 4.5:1) on `--background` / `--card` / `--code-bg` of 00-base: light 5.79 to 7.37,
+dark 7.70 to 10.98. A term being typed (`#`, `is:` with no value) is `--muted-foreground`.
+
+### For a theme
+
+- A theme that keeps the socle's island and list (`CrateSearch` + `StaticList`, or radios named `crates-view`) gets all of the above. Pass
+  `initialFacets={data.facetsProp}` to the island to have the Filters in the first HTML; render the help from `data.syntax` (each entry:
+  `term`, a link `href` with its `example`, `text`) instead of a copy.
+- The contract (section "Couverture du contrat", rows C32–C35; tests "F1 a" to "F1 d") checks, for every theme: a facet click writes
+  `#tag` into the box and typing it presses the facet; the sort "dependents" exists and orders the first three crates as the data says;
+  the header search suggests tags for `#sp` as an ARIA combobox; the list page does not shift when it hydrates (first result: same place
+  and width, CLS < 0.01), whether or not the theme replaces the list template.
+
+### Expected differences of 00-base after lot F1
+
+- `/crates.html`: the box is a combobox once live (term suggestions only); the sort select has "Most used (dependents)"; the Filters
+  have a Maintainers group, are in the first HTML (build-time counts) and use one class per chip (`.facet-chip`, same look); the help
+  "Query syntax" is a list of terms with clickable examples (and `view:`, `sort:dependents`); the URL carries the sort and the view in
+  `q` (`?sort=` is absorbed).
+- Every search box (header, home, list): the terms are coloured; an invalid term is underlined and explained.
+- `api/v1/search-minisearch.json`: each document has `used`.
+
+## Onglet Code (lot F2)
+
+CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Code" (last tab) and the page `/crates/<name>/code.html`
+(page template `CrateCode`). The reader's browser reads the tree and the files from the forge: no server, no pre-generation.
+
+- **Readable (decided at build, `codeSourceOf`, `src/lib/code-browser/source.ts`).** (1) A git origin on `github.com`, `gitlab.com` or
+  `codeberg.org` pinned to a full commit; (2) an archive origin that is a forge SNAPSHOT of a ref: `github.com/<o>/<r>/archive/<ref>.(zip|tar.gz)`,
+  `…/archive/refs/tags/<tag>…`, `…/archive/<ref>/<name>.zip`, `gitlab.com/<p>/-/archive/<ref>/<name>…`, `codeberg.org/<o>/<r>/archive/<ref>…`.
+  The page then says "source archive <name>, read from <project> on <forge> at <ref>" and that the files are not checked against the
+  index's hash of the archive. Anything else (release assets `…/releases/download/…`, sr.ht, SourceForge, Savannah, chiselapp, bzip2,
+  external and platform-specific origins): no tab, no page; the README page keeps its source link. `origin.subdir` is the root of the tree.
+  Frozen index (2026-12-04, 870 crates), latest releases: GitHub git 535, GitLab git 39, GitHub snapshot 65, Codeberg snapshot 1 (`wren`),
+  Codeberg git 0, GitLab snapshot 0: **640 readable**, 230 not. 5 crates have an older readable release but an unreadable latest one: no
+  tab (the Code page follows the latest release).
+- **Data.** `CrateData.code` (every tab; `origins` on the Code tab only) and `ReleaseData.codeHref` (section "Data API").
+- **Client** (`src/lib/code-browser/`): `forges.ts` (adapters GitHub, GitLab, Codeberg behind `listTree` / `readFile`; errors as
+  `ForgeError` kinds `rate-limit` (403 with quota 0, or 429; reset from `Retry-After` / `X-RateLimit-Reset` when the forge exposes it, GitLab
+  does not: "retry in a few minutes"), `not-found`, `offline`, `network`, `http`, `bad-response`), `tree.ts` (the tree under the subdir, the
+  `#path=` hash, the bounded `sessionStorage` cache: 2 000 000 characters, oldest first), `mount.ts` (the DOM, `textContent` only). GitHub:
+  one API request per tree (60 per hour per IP without an account), files from `raw.githubusercontent.com` (outside the API quota; CORS `*`,
+  probed 2026-12-17). GitLab: the tree in pages of 100 (`X-Next-Page`), at most 100 pages, beyond: "partial file list". Codeberg: pages while
+  `truncated`. A file above 1 MiB (known from the tree, or `Content-Length`) is not fetched or not shown; a NUL byte in its first 8 KiB = binary:
+  not shown; both with the raw link. `?version=<v>` reads another release (an unknown one or an unreadable one is said so); `#path=<file>` opens
+  a file (a folder ends with `/`), so a link is shareable and Back returns to the previous file.
+- **Kit** `CodeBrowser` (`$lib/components/ui/code-browser`): the provenance sentence, the no-JS note with the links to the forge and the
+  archive (`[data-no-js]`), then ONE frame (`[data-needs-js]`): a head band (path bar "File path", "View on <forge>", "Download the archive"),
+  the tree ("Files", nested `<details>` and links, the current file `aria-current`) beside the panel from a 44 rem wide frame (container
+  query), stacked below; the panel: for a folder its entry count and its forge link (its entries are in the tree, opened, never listed twice), or the file (line numbers `aria-hidden`, the text in a focusable `<pre>` named
+  "<path>, N lines, scrollable"), a polite status region, errors as `role="alert"` with the fallback links and "Try again". Tokens only
+  (`src/styles/global.css`, "CodeBrowser"; the `--code-*` tokens below); the indent of a level is `--code-depth`, set by the kit's rules on
+  `ul[data-depth]` (0 to 8): no `style` attribute, neither in the HTML nor in the DOM after mounting (checked by `code-browser.spec.ts`).
+- **JS only on the Code page.** The route `src/pages/crates/[name]/code.astro` has the module `<script>` (it mounts every
+  `[data-code-browser]`, so a theme's `CrateCode` template only places the kit component). The README page loads nothing new.
+- **CSP per page.** `scripts/write-headers.mjs`: the Code pages (`CODE_PAGE`) get the site policy with `connect-src 'self'
+  https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org`; every other page keeps `connect-src 'self'`.
+- **Tests.** Unit: `tests/unit/code-source.test.mts` (URL shapes), `tests/unit/code-browser.test.mts` (adapters on recorded answers, errors,
+  pagination, subdir, cache), `tests/unit/meta-csp.test.mts`. E2E: `tests/e2e/code-browser.spec.ts` (socle) and the contract C36; the forges are
+  SIMULATED by `stubForges()` of `tests/e2e/base.ts` (the no-real-network guard answers them locally; an unanswered forge request still fails).
+- **Fixture 89.** `ALIRE_THEME=89-contract-broken-code ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the first C36 test
+  fails (its `CrateCode` page has no code browser).
+
+### Expected differences of 00-base after lot F2
+
+- Crate pages of a readable crate (640 of 870): one more tab "Code" after "Builds"; the new page `crates/<name>/code.html`.
+- Release pages of a readable release: "· Browse code" after the source link of "Source (pinned)".
+- The Code pages' CSP (connect-src above); every other page's policy is unchanged.

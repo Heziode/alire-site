@@ -8,7 +8,7 @@ const count = (page: Page) => page.getByTestId('result-count').innerText();
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 async function typeAndCommit(page: Page, text: string) {
-  const box = page.getByRole('searchbox', { name: 'Search crates' });
+  const box = page.getByRole('combobox', { name: 'Search crates' });
   await box.focus();
   await box.press('ControlOrMeta+a');
   await box.pressSequentially(text);
@@ -103,7 +103,7 @@ test('sort changes are history entries; Back restores the sort; an old ?page=N i
   const sort = page.getByLabel('Sort');
   const asc = await first(page);
   await sort.selectOption('name-desc');
-  await expect(page).toHaveURL(SUB + 'crates.html?sort=name-desc');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=sort%3Aname-desc'); // lot F1: the sort is a term of the query
   const desc = await first(page);
   expect(desc).not.toBe(asc);
   await page.goBack();
@@ -111,7 +111,7 @@ test('sort changes are history entries; Back restores the sort; an old ?page=N i
   await expect(sort).toHaveValue('name-asc');
   expect(await first(page)).toBe(asc);
   await page.goForward();
-  await expect(page).toHaveURL(SUB + 'crates.html?sort=name-desc');
+  await expect(page).toHaveURL(SUB + 'crates.html?q=sort%3Aname-desc');
   expect(await first(page)).toBe(desc);
   await page.goto(SUB + 'crates.html?sort=name-desc&page=2'); // a bookmarked paginated URL: same single list
   await hydrated(page);

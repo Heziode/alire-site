@@ -11,7 +11,7 @@ import { rootPrefix } from '../../../lib/paths';
 import { chipHref, tagPageSet } from '../../../lib/tags';
 import { pageKey } from '../../../lib/page-key';
 import { demoPaths } from '../../../lib/demo';
-import { releaseData } from '../../../lib/theme-data';
+import { releaseCodeHref, releaseData } from '../../../lib/theme-data';
 import { treeOf } from '../../../lib/licenses';
 import { themePage, shellComponent } from '../../../lib/theme-pages';
 
@@ -30,8 +30,9 @@ export function getStaticPaths() {
       deps: r.dependencies.map((d: any) => [d.name, known.has(d.name)]),
       tags: r.tags.map((t: string) => chipHref('', t, pages)),
       ci: [ci.snapshot_at, ci.crates[r.crate]?.[r.version] ?? null, Boolean(ci.crates[r.crate])],
-      // F3: the licence tree reads the manifests and resolutions of OTHER releases (src/lib/licenses.ts)
+      // F3: the license tree reads the manifests and resolutions of OTHER releases (src/lib/licenses.ts)
       licenses: treeOf(r.crate, r.version),
+      code: releaseCodeHref(r, ''), // F2 "Browse code": also depends on the crate's latest release (its Code page exists or not)
     });
     return { params: { name: r.crate, version: r.version }, props: { release: r }, cacheKey };
   });

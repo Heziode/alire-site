@@ -2,7 +2,35 @@
 // (contract and fixtures 72-74); here, the pure parts: the licence-expression pattern and the expected facts built from the data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { factQuery, licensePattern } from '../e2e/fact-places.ts';
+import { factQuery, licensePattern, wholeNumberPattern } from '../e2e/fact-places.ts';
+
+// Review r2 F2: a count followed by sentence punctuation is a count; a piece of a version or an identifier is not.
+const count = (n: number, text: string) => new RegExp(wholeNumberPattern(n)).test(text);
+
+test('wholeNumberPattern: sentence punctuation around the number is still the number', () => {
+  assert.equal(count(1, 'Used by: 1.'), true);
+  assert.equal(count(0, 'Dependencies: 0.'), true);
+  assert.equal(count(1, '(1)'), true);
+  assert.equal(count(1, 'Used by 1, then'), true);
+  assert.equal(count(30, 'Dependents 30'), true);
+  assert.equal(count(3, 'Dependencies\n3'), true);
+  assert.equal(count(2, 'Dependents2'), true); // a label glued to its count (no space)
+});
+
+test('wholeNumberPattern: never a piece of a version or an identifier', () => {
+  for (const n of [3, 0]) assert.equal(count(n, '3.0.3'), false, `3.0.3 / ${n}`);
+  for (const n of [16, 2, 0]) assert.equal(count(n, '16.2.0-pre0'), false, `16.2.0-pre0 / ${n}`);
+  assert.equal(count(3, 'BSD-3-Clause'), false);
+  assert.equal(count(1, '1.0rc1'), false);
+  assert.equal(count(3, 'Dependents 30'), false);
+  assert.equal(count(0, 'Dependents 30'), false);
+  assert.equal(count(1, 'GCC-exception-3.1'), false);
+});
+
+test('factQuery: the page fills the whole-number template with each count', () => {
+  const q = factQuery({ name: 'x', licenses: 'MIT', dependencies: [], versions: [{ version: '1.0.0', added_on: '2026-01-01' }] }, { crates: { x: { direct: [] } } });
+  assert.equal(q.wholeTemplate.split('#').join('7'), wholeNumberPattern(7));
+});
 
 const finds = (expr: string, text: string) => new RegExp(licensePattern(expr)).test(text);
 

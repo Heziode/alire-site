@@ -17,6 +17,8 @@ export interface FactQuery {
   licenses: { id: string; n: number }[];
   /** licensePattern(the crate's expression); '' when the crate declares none. */
   licenseText: string;
+  /** wholeNumberPattern('#'): the page replaces '#' with each count. */
+  wholeTemplate: string;
   deps: number;
   direct: number;
   via: number;
@@ -31,6 +33,14 @@ export function licensePattern(expression: string): string {
   return `(?<![\\w.+-])${tokens.join('\\s+')}(?![\\w+-]|\\.\\w)`;
 }
 
+/** Review r2 F2: a count printed as a whole number, as a RegExp source. Not counted: a piece of a version or an identifier (a digit or a
+ * hyphen glued to it, "BSD-3-Clause"; a dot between digits, "3.0.3"; the tail of a pre-release suffix, "16.2.0-pre0", "1.0rc1"). Counted:
+ * a sentence's punctuation around it ("Used by: 1.", "Dependencies: 0.", "(1)", "1,"): a dot after the number is a version only when a
+ * digit follows it. `n` may be '#' (a template the page fills in). */
+export function wholeNumberPattern(n: number | string): string {
+  return `(?<![\\d-])(?<!\\d\\.)(?<![\\d.][-+]?[A-Za-z]+)${n}(?![\\d-]|\\.\\d)`;
+}
+
 /** The expected facts of a crate, from the generated data (crates.json record, dependents.json), never from the page. */
 export function factQuery(crate: any, dependents: any): FactQuery {
   const latest = crate.versions[0];
@@ -39,7 +49,7 @@ export function factQuery(crate: any, dependents: any): FactQuery {
   const licenses = [...new Set(ids)].map((id) => ({ id, n: ids.filter((x) => x === id).length }));
   return {
     name: crate.name, version: latest.version, date: String(latest.added_on).slice(0, 10), licenses,
-    licenseText: expression ? licensePattern(expression) : '',
+    licenseText: expression ? licensePattern(expression) : '', wholeTemplate: wholeNumberPattern('#'),
     deps: crate.dependencies.length, direct: dependents.crates[crate.name].direct.length, via: dependents.via_provides?.[crate.name]?.total ?? 0,
   };
 }
@@ -69,9 +79,8 @@ export function factPlaces(q: FactQuery): FactPlaces {
     const hit = all.filter((e) => pred(e, text.get(e)!));
     return hit.filter((e) => !hit.some((o) => o !== e && e.contains(o))).map((e) => clip(text.get(e)!));
   };
-  // a whole number, not a piece of a version or an identifier: no digit, dot or hyphen around it ("BSD-3-Clause"), and not the tail of a
-  // pre-release suffix ("16.2.0-pre0", "1.0rc1")
-  const whole = (n: number) => `(?<![\\d.-])(?<![\\d.][-+]?[A-Za-z]+)${n}(?![\\d.-])`;
+  // a whole number (wholeNumberPattern, built in node and unit-tested; '#' stands for the number)
+  const whole = (n: number) => q.wholeTemplate.split('#').join(String(n));
   const near = (words: string, n: number) => new RegExp(`(${words})[^\\d]{0,24}${whole(n)}|${whole(n)}[^\\d]{0,24}(${words})`, 'i');
   const toTab = (e: Element, tab: string) => {
     if (!(e instanceof HTMLAnchorElement) || !e.href) return false;

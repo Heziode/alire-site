@@ -1,36 +1,31 @@
 ---
 // Registry facts of a crate (generated from the manifests, Alire's voice): one <dl> in a card of the aside, on every crate tab.
 // Every link built from manifest data: marker attr + rel (SPEC-DIGEST §6); hrefs come from safeUrl() only. Manifest strings go
-// through <Parts> (shared e-mail detector); a URL holding an address is not linked. The license is the first monospace value
-// (tests/e2e/license.spec.ts reads `aside dd.font-mono`).
+// through <Parts> (shared e-mail detector); a URL holding an address is not linked.
+// Lot T2 (CDC C6 amended 2026-12-17: each fact once on the page, placement free): the license, the latest version and its date are in the
+// header (CrateLayout.astro, data-meta), the counts of dependencies and direct dependents in the tabs (C16), "+ N via provides" in the
+// README summary (RelationsSummary.astro). This card no longer repeats them, nor "Last updated" (the date of the latest release).
 import Time from '../Time.astro';
 import Parts from './Parts.astro';
-import License from './License.astro';
 import ExternalLink from '../ExternalLink.astro';
 import { Card, CardContent, CardHeader, CardTitle } from '../../lib/components/ui/card/index.ts';
 import { badgeImages } from '../../lib/badges';
 import { chipHref } from '../../lib/tags';
 import { releaseDate } from '../../lib/dates';
-import { licenseList } from '../../lib/license';
 import { hasEmail, maskAttr } from '../../../scripts/lib/diff-view.mts';
-import { tabHref, usedByOf, viaProvidesHref, viaProvidesOf } from '../../lib/crate-view';
+import { tabHref } from '../../lib/crate-view';
 /** B3-9 (layout.crate.facts): 'top' = the facts as a bordered grid in a band above the README (no card, cells of 16 rem or more, 2 to 4
  * columns on a wide page); 'right' = the card of the aside, one column (the site as it was). The reading order is the same. */
 interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top' }
 const { crate: c, r, tagPages, layout = 'right' } = Astro.props;
 const top = layout === 'top';
-const usedBy = usedByOf(c.name);
-// Lot F6: dependents via provides stay out of the Used by count (direct); a secondary line inside the same fact links to their section.
-const via = viaProvidesOf(c).total;
 type Person = { name: string | null; email_obf: string | null };
 const LINK = 'link';
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
 const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
 const variant = c.variant ?? 'source';
-const licenses = licenseList(c.licenses);
 const latest = c.versions?.[0] ?? null;
 const origin = latest?.origin ?? null;
-const latestDate = latest ? releaseDate(latest.added_on) : null;
 const indexedSince = releaseDate(c.indexed_since ?? null);
 const logins: string[] = c.maintainers_logins ?? [];
 const maintainers: Person[] = c.maintainers ?? [];
@@ -50,20 +45,6 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
          tags are the last cell, a full row (data-fact-wide), and the last fact fills its row, so no empty cell shows (global.css). -->
     <CardContent data-slot={top ? 'facts-grid-host' : undefined}>
       <dl class={top ? 'text-sm' : 'grid grid-cols-[minmax(0,1fr)] gap-3 text-sm'} data-facts-grid={top ? '' : undefined} data-slot={top ? 'facts-grid' : undefined}>
-        {licenses.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={licenses} /></dd></div>}
-        {latest && (
-          <div data-latest><dt class={DT}>Latest release</dt>
-            <dd><a class="font-mono font-semibold link" href={`${r}crates/${encodeURIComponent(c.name)}/${latest.version}.html`} data-release-link>{latest.version}</a>{latestDate && latestDate.kind !== 'unknown' && <> · {latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</>}</dd></div>
-        )}
-        <div data-used-by-count><dt class={DT}>Used by</dt>
-          {/* With the second line, both links are 24 px high targets (WCAG 2.5.8: two stacked 18 px links would be too close). */}
-          <dd><a class={via > 0 ? `inline-flex min-h-6 items-center ${LINK}` : LINK} href={tabHref(r, c.name, 'dependents')}>{usedBy.direct.length} {usedBy.direct.length === 1 ? 'crate' : 'crates'}</a>{via > 0 && <span class="block text-xs" data-via-provides-count><a class={`inline-flex min-h-6 items-center ${LINK}`} href={viaProvidesHref(r, c.name)}>+ {via} via provides</a></span>}</dd></div>
-        <div data-depends-count><dt class={DT}>Depends on</dt>
-          <dd><a class={LINK} href={tabHref(r, c.name, 'dependencies')}>{c.dependencies.length} {c.dependencies.length === 1 ? 'crate' : 'crates'}</a></dd></div>
-        <div>
-          <dt class={DT}>Last updated</dt>
-          <dd class="freshness">{c.last_modified ? <Time iso={c.last_modified} /> : <span>before the indexed history window</span>}</dd>
-        </div>
         {indexedSince && c.versions.length > 0 && (
           <div>
             <dt class={DT}>Indexed since</dt>

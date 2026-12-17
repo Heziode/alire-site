@@ -12,7 +12,9 @@ import Parts from './Parts.astro';
 import License from './License.astro';
 import InstallCard from './InstallCard.astro';
 import FactsCard from './FactsCard.astro';
+import Time from '../Time.astro';
 import { Badge } from '../../lib/components/ui/badge/index.ts';
+import { releaseDate } from '../../lib/dates';
 import type { CrateData } from '../../lib/theme-data';
 
 interface Props { data: CrateData }
@@ -25,14 +27,18 @@ const variant = data.variant;
 const executables = data.executables;
 const licenses = data.licenses;
 const r = data.base;
+// The date the latest release entered the index (the same rule as everywhere: src/lib/dates.ts); 'unknown' prints nothing.
+const latestDate = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
 ---
 <article class={top ? 'grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 break-words' : 'grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 break-words lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]'} data-variant={variant} data-tab={data.tab} data-facts-layout={top ? 'top' : 'right'}>
   <header class={top ? 'min-w-0' : 'order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1'} data-crate-header>
     <Breadcrumb items={data.crumbs} />
     <h1 class="mt-1 text-3xl heading-weight heading-tracking [overflow-wrap:anywhere]" data-req="C2">{c.name}</h1>
     {c.description && <p class="mt-2 text-lg" data-user-content><Parts text={c.description} /></p>}
+    <!-- Lot T2 (each fact once on the page): the latest version, its date and the license are here only (not in the facts). -->
     <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-meta>
       {data.versionHref && <a class="font-mono font-semibold link" href={data.versionHref} data-meta-version>{c.version}</a>}
+      {latestDate && latestDate.kind !== 'unknown' && <span class="text-muted-foreground" data-meta-date>{latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</span>}
       <Badge variant="outline" data-crate-type>{data.typeLabel}</Badge>
       {licenses.length > 0 && <span class="font-mono text-muted-foreground" data-spdx><License entries={licenses} /></span>}
     </p>

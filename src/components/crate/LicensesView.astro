@@ -21,7 +21,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
   ) : !t ? (
     <p class="text-muted-foreground" data-license-empty="not-resolved">The license tree of {part.crate} {part.version} is not in the data of this build.</p>
   ) : (<>
-    <div role="note" aria-label="About these licenses" class="mb-4 grid gap-2 rounded-md border border-border bg-card p-4 text-sm" data-license-notice>
+    <!-- Lot T2: a band (fill only), not a second full frame inside the tab panel's frame (no stacked frames, lot-F-common). -->
+    <div role="note" aria-label="About these licenses" class="mb-4 grid gap-2 rounded-md bg-code px-4 py-3 text-sm" data-license-notice>
       <p><strong>Declared, not verified.</strong> {part.notice}</p>
       <p data-license-resolution>{part.resolution} Index commit <code class="font-mono">{part.indexCommit}</code>.</p>
     </div>

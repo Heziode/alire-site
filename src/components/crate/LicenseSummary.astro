@@ -12,6 +12,6 @@ const SHOWN = 3;
     <span class="font-semibold">Licenses in the dependency tree:</span>
     {' '}<span class="font-mono">{s.licenses.slice(0, SHOWN).map((l) => l.license).join(', ')}</span>{s.licenses.length > SHOWN && <> and {s.licenses.length - SHOWN} more</>}
     {' '}<span data-license-to-verify={s.toVerify}>· {s.toVerify === 0 ? '0 nodes flagged for review' : `${s.toVerify} to verify`}</span>
-    {' '}· <a class="link" href={s.tabHref}>License tree<span class="sr-only"> of {s.version}</span> →</a>
+    {' '}· <a class="link" href={s.tabHref}>License tree<span class="sr-only"> of the latest release</span> →</a>
   </p>
 )}

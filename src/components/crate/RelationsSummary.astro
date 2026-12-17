@@ -2,10 +2,11 @@
 // Summary on the README page (CDC C29): the first 5 dependencies and the first 5 dependents, each with an "All dependencies →" /
 // "All dependents →" link to the complete list (the sub-page, or the same list further down the README page when the theme inlines it).
 // Static links, no JS. A list the theme shows in full on this page is left out here.
-// Lot T2 (owner rule: no number twice on a page): the counts are NOT repeated here; they are the "Used by" and "Depends on" facts
-// (FactsCard.astro), the only place the README page prints them (contract "T2 one direct-dependents count", theme-contract.spec.ts).
+// Lot T2 (each fact once on the page, contract "T2 each fact once"): the counts are NOT repeated here; the tabs "Dependencies N" and
+// "Dependents N" print them (CrateLayout.astro). The one number of this block is lot F6's "+ N via provides →" under the dependents (the
+// crates using a name this crate provides, apart from the direct count): its only place on the README page.
 // A crate name breaks only after `_` (a <wbr> after each `_`), never inside a word.
-import { depStatus, isInline, tabHref } from '../../lib/crate-view';
+import { depStatus, isInline, tabHref, viaProvidesHref, viaProvidesOf } from '../../lib/crate-view';
 import { crateHref as demoCrateHref, offDemo } from '../../lib/demo';
 import DemoMark from '../theme/DemoMark.astro';
 import Parts from './Parts.astro';
@@ -20,6 +21,7 @@ const parts = (n: string) => n.split(/(?<=_)/);
 const deps: string[] = c.dependencies.map((d: any) => d.name);
 const showDeps = !isInline('dependencies');
 const showRdeps = !isInline('dependents');
+const via = viaProvidesOf(c).total;
 ---
 {(showDeps || showRdeps) && (
   <section aria-labelledby="relations-h" class="mb-6 grid gap-6 text-sm sm:grid-cols-2" data-relations>
@@ -47,6 +49,7 @@ const showRdeps = !isInline('dependents');
           </ul>
         )}
         {direct.length > 0 && <p class="mt-1"><a class={LINK} href={tabHref(r, c.name, 'dependents')}>All dependents →</a></p>}
+        {via > 0 && <p class="mt-1" data-via-provides-count><a class={LINK} href={viaProvidesHref(r, c.name)}>+ {via} via provides →</a></p>}
       </div>
     )}
   </section>

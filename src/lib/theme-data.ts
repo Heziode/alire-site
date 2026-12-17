@@ -48,8 +48,8 @@ import { EXPLORE_TOPICS, type ExploreTopicId } from './explore-config';
 /** Demo mode (src/lib/demo.ts): links to a crate outside the demo set go to the current site. Undefined outside the demo mode. */
 export interface DemoLinks { names: string[]; site: string }
 
-/** A tab of the crate page. `count`: Versions and Dependencies only (C16); undefined on the Dependents tab (lot T2: the direct count is the
- * "Used by" fact, printed once on the page) and the other tabs. */
+/** A tab of the crate page. `count`: Versions, Dependencies and Dependents (direct) (C16); undefined on the other tabs. Lot T2: in 00-base
+ * these tabs are the only place a README page prints those counts. */
 export interface TabLink { id: Tab; label: string; count?: number; href: string; anchor?: string; current: boolean }
 
 /** The README tab's part of a crate page (null on the other tabs). */
@@ -376,9 +376,9 @@ export async function crateData(opts: {
     { id: 'readme' },
     { id: 'versions', count: c.versions.length, anchor: 'versions' },
     { id: 'dependencies', count: c.dependencies.length, anchor: 'deps' },
-    // Lot T2 (owner rule: no number twice on a page): no count on the Dependents tab; the direct count is the "Used by" fact, shown on
-    // every crate tab (FactsCard.astro). C16 asks a count of Versions and Dependencies only (theme-contract.spec.ts).
-    { id: 'dependents', anchor: 'rdeps' },
+    // Lot T2 (each fact once on the page): the tabs carry the counts of dependencies and direct dependents in 00-base; the facts card
+    // no longer repeats them (FactsCard.astro).
+    { id: 'dependents', count: usedBy.direct.length, anchor: 'rdeps' },
     { id: 'builds' },
     { id: 'licenses' },
     ...(code ? [{ id: 'code' as const }] : []),

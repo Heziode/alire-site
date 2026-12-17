@@ -1,4 +1,4 @@
-// Site chrome + crate list feedback (owner list 2026-12-09, items 4, 11, 13): the top menu (Docs, Install, Crates, Tags, Publish with
+// Site chrome + crate list feedback (owner list 2026-12-09, items 4, 11, 13): the top menu (Docs, Install, Crates, Explore (lot F4), Tags, Publish with
 // aria-current), the one-page crate list without suggestion dropdown (the header search keeps its dropdown), old paginated URLs, and the
 // legacy `is:spark-declared` URL meaning #spark.
 import { type Page } from '@playwright/test';
@@ -24,6 +24,8 @@ test.describe('top menu', () => {
     ['install.html', 'Install'],
     ['crates.html', 'Crates'],
     ['crates/hal.html', null],
+    ['explore.html', 'Explore'], // lot F4 (C41)
+    ['explore/embedded.html', 'Explore'],
     ['tags.html', 'Tags'],
     ['docs/publishing.html', 'Publish'],
     ['publish/pending.html', 'Publish'],
@@ -32,7 +34,7 @@ test.describe('top menu', () => {
     test(`/${path}: ${current ?? 'no item'} is the current page (aria-current), and only that one`, async ({ page }) => {
       await page.goto(SUB + path);
       const nav = mainNav(page);
-      await expect(nav.getByRole('link')).toHaveText(['Docs', 'Install', 'Crates', 'Tags', 'Publish']);
+      await expect(nav.getByRole('link')).toHaveText(['Docs', 'Install', 'Crates', 'Explore', 'Tags', 'Publish']); // lot F4: Explore after Crates (C41)
       const cur = nav.locator('[aria-current="page"]');
       if (current === null) await expect(cur).toHaveCount(0);
       else await expect(cur).toHaveText(current);
@@ -45,7 +47,7 @@ test.describe('top menu', () => {
       await page.goto(SUB + path);
       const hrefs = await mainNav(page).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
       // B7-7: Docs is the file docs/index.html (a folder URL 404s in `astro preview` with trailingSlash 'never')
-      expect(hrefs).toEqual([`${up}docs/index.html`, `${up}install.html`, `${up}crates.html`, `${up}tags.html`, `${up}docs/publishing.html`]);
+      expect(hrefs).toEqual([`${up}docs/index.html`, `${up}install.html`, `${up}crates.html`, `${up}explore.html`, `${up}tags.html`, `${up}docs/publishing.html`]);
       for (const a of await mainNav(page).getByRole('link').all()) {
         const res = await request.get((await a.evaluate((e) => (e as HTMLAnchorElement).href)));
         expect(res.status(), await a.innerText()).toBe(200);

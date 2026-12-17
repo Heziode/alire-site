@@ -3,7 +3,7 @@
 // B1b-1: every row is exactly three cells (name, version, description + chips), in the header's order, in both views, after filtering,
 // and for a row the island builds itself (a crate missing from the server HTML). B1b-r2-4: the contents of each cell, by position.
 // B1b-r2-3: a long unbroken crate name does not make the page or the row wider than a narrow screen.
-import { test, expect, type Page } from './base';
+import { test, expect, type Locator, type Page } from './base';
 import { SUB } from './helpers';
 import { manifest } from './theme';
 
@@ -34,6 +34,19 @@ async function rowsOf(page: Page): Promise<RowCells[]> {
   );
 }
 
+/** Une seule évaluation (pas un aller-retour Playwright par ligne) : les lignes de données qui n'ont pas exactement `expected`
+ * cellules visibles (role="cell", comme getByRole). Renvoie le nom de chaque ligne fautive avec son décompte. */
+async function rowsWithWrongCellCount(dataRows: Locator, expected: number): Promise<string[]> {
+  return dataRows.evaluateAll((rows, n) =>
+    rows.flatMap((row) => {
+      const name = (row as HTMLElement).dataset.name ?? '(sans data-name)';
+      const count = [...row.querySelectorAll<HTMLElement>('[role="cell"]')].filter(
+        (c) => c.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false,
+      ).length;
+      return count === n ? [] : [`${name} (${count} cellule(s) au lieu de ${n})`];
+    }), expected);
+}
+
 // Three cells per row in the accessibility tree too, under the three column headers.
 async function expectThreeCellRows(page: Page, rows: number) {
   const table = page.getByRole('table', { name: 'Crates' });
@@ -41,7 +54,8 @@ async function expectThreeCellRows(page: Page, rows: number) {
   await expect(table.getByRole('row')).toHaveCount(rows + 1); // header row + one per crate
   const dataRows = table.locator('[role="row"]:not(:has([role="columnheader"]))');
   await expect(dataRows).toHaveCount(rows);
-  for (let i = 0; i < rows; i++) await expect(dataRows.nth(i).getByRole('cell')).toHaveCount(CELLS);
+  const defauts = await rowsWithWrongCellCount(dataRows, CELLS);
+  expect(defauts, `lignes sans ${CELLS} cellules : ${defauts.join(' ; ') || 'aucune'}`).toEqual([]);
   const all = await rowsOf(page);
   expect(all).toHaveLength(rows);
   for (const r of all) expect(r.cellCount, `row ${r.name}`).toBe(CELLS);

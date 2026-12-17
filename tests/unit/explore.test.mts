@@ -270,3 +270,16 @@ test('ExplorePage: no "By target" block on a topic without targets (SPARK)', asy
   const html = await render(page({ id: 'spark', targets: null, targetsHidden: [] }));
   assert.doesNotMatch(text(html), /By target/);
 });
+
+test('ExploreIndexPage: the as-of day (spaced), one tile per topic with its count, linking its page', async () => {
+  const html = await container.renderToString((await server.ssrLoadModule(join(root, 'src/components/pages/ExploreIndexPage.astro'))).default, {
+    props: { data: { base: './', asOf: '2026-12-04', topics: [
+      { id: 'spark', title: 'SPARK crates', blurb: 'B1.', tag: 'spark', count: 58, href: './explore/spark.html' },
+      { id: 'embedded', title: 'Embedded Ada', blurb: 'B2.', tag: 'embedded', count: 1195, href: './explore/embedded.html' },
+    ] } },
+  });
+  assert.match(html.replace(/\s+/g, ' '), /as of <time[^>]*>2026-12-04<\/time>\./, 'a space before the day');
+  assert.match(text(html), /SPARK crates → 58 crates tagged #spark B1\. Embedded Ada → 1,195 crates tagged #embedded B2\./);
+  assert.match(html, /href="\.\/explore\/spark\.html"/);
+  assert.match(html, /href="\.\/explore\/embedded\.html"/);
+});

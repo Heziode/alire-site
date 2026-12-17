@@ -132,7 +132,7 @@ const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded
               <span class="min-w-0 flex-[1_1_16rem] text-sm">
                 {t.crates.map((c, i) => <>{i > 0 && <span aria-hidden="true"> · </span>}<a class="link font-mono" href={c.href}>{wbr(c.name).map((p, j) => <>{j > 0 && <wbr />}{p}</>)}{c.offDemo && <DemoMark />}</a>{c.dependents > 0 && <span class="text-muted-foreground"> {fmt(c.dependents)}<span class="sr-only"> direct dependents</span></span>}</>)}
               </span>
-              <span class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              <span class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 lg:w-96">
                 <DistributionBar value={t.count} max={d.targets![0]!.count} text={crates(t.count)} />
                 <a class="link text-sm" href={t.href} data-count={t.count}><code>{t.query}</code></a>
               </span>

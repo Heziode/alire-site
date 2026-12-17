@@ -11,6 +11,6 @@
 
 <svelte:element this={href ? 'a' : 'div'} data-slot="stat-tile" data-tile={href ? '' : undefined} {href} class={cn('card-frame', href && 'card-link focus-ring', className)} {...restProps}>
   <span data-slot="stat-tile-value">{value}</span>
-  <span data-slot="stat-tile-label">{label}{#if href}<span aria-hidden="true"> →</span>{/if}</span>
+  <span data-slot="stat-tile-label">{label}{#if href}<span aria-hidden="true">&#160;→</span>{/if}</span>
   {#if sub}<span data-slot="stat-tile-sub">{sub}</span>{/if}
 </svelte:element>

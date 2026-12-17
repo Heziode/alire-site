@@ -974,6 +974,9 @@ tzif, hal, gnat_native and the home list).
   (40, the rest in the kit's `Disclosure`), the unmet list. Hooks: `data-via-provides`, `data-via-group`, `data-count`, `data-via-unmet`,
   `data-empty`, `data-unchecked`. The README fact "Used by" keeps its direct count and adds, when N > 0, a second line "+ N via provides"
   (`data-via-provides-count`) linking to the section: inside the same fact, so no new grid cell. Utility classes and tokens only, no new CSS.
+- **One number per page** (orchestrator decision B): the Toolchain section of a toolchain's README page no longer prints "provided to N
+  crates"; it says which crates are meant and links to the Dependents page (`data-provided-to-link`). `Toolchain.astro` now takes `r` (the
+  root prefix, `data.base`) and no `providedTo`: a theme page still passing the old props stops the build with an explicit error.
 - **Theme.** A theme with its own `CrateDependents` renders `<ViaProvides name via method rel />` (or its own markup passing C42). Impact on a
   theme that replaced that page before F6 (05): C42 fails until it does.
 - **Captures** `ux-analysis/themes-r5/F6/` (gnat_native, tzif, gnat_native README; 1440 and 390, light and dark).

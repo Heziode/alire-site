@@ -61,7 +61,10 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
     counted). `total` = distinct names over the groups' `dependents`. A name nobody depends on keeps a group with empty lists.
   - Index a690a2d: gnat_native 115 via gnat (18 versions; `asis` gnat =2019 unmet), gnat_external 116 (all unchecked), gnat_arm_elf 115, ppag 0
     (`gnoga_ppag`, no consumer), the a0b_* platform crates 0 to 2. No crate of that index is both a direct dependent and a consumer of a provided name.
-  - `provided_to` (toolchains) is unchanged and still counts every consumer of `gnat` without checking constraints.
+  - `provided_to` (toolchains) is DERIVED from this data (one source of truth, orchestrator decision B, 2026-12-17): direct + via provides
+    (met or unchecked) + unmet, three disjoint lists (gnat_native 117 = 1 + 115 + 1; gnat_arm_elf 154 = 38 + 115 + 1). Its set is the one the
+    older rule gave (every consumer of the crate or of what it provides). The crate page prints no count from it: the Toolchain section links
+    to the Dependents page, where the crates are counted (`tests/unit/variants.test.mts`).
 * `last_modified` / `freshness`: `git log -1 --format="%H %cI" -- index/<pp>/<crate>`. If that commit is a shallow-clone
   boundary commit the answer is `null` + `"outside-window"`; no commit at all gives `null` + `"untracked"`; otherwise `"in-window"`.
 * `versions[].added_on`: RFC 3339 date of the commit that FIRST added the release manifest (`git log --name-status`, one pass over

@@ -21,7 +21,7 @@ const r = data.base;
 const readme = data.readme!;
 ---
 <CrateLayout data={data}>
-  {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} providedTo={c.provided_to} hasReleases={c.versions.length > 0} />}
+  {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} hasReleases={c.versions.length > 0} r={r} />}
   {data.variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
   <RelationsSummary crate={c} r={r} direct={data.usedBy.direct} />
   <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}

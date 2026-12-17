@@ -9,6 +9,7 @@ import { buildCrates } from '../../scripts/lib/model.mts';
 import { parseManifest } from '../../scripts/lib/manifest.mts';
 import { buildOutputs } from '../../scripts/lib/emit.mts';
 import { homeFacts } from '../../scripts/lib/home.mts';
+import { viaProvidesFrom } from '../../src/lib/providers.ts';
 import { real } from './helpers.mts';
 
 test('satisfies: the operators of the index, & | and parentheses, semantic comparison', () => {
@@ -100,6 +101,29 @@ test('synthetic: a crate depending on two provided names counts once in total', 
   const v = buildViaProvides(crates, buildDependents(crates)).get('two')!;
   assert.deepEqual(v.groups.map((g) => [g.name, g.dependents]), [['p1', ['x']], ['p2', ['x', 'y']]]);
   assert.equal(v.total, 2);
+});
+
+test('synthetic: several unmet declarations (case() branches) are merged into one constraint; identical ones once', () => {
+  const crates = buildCrates([
+    man('prov', '1.0.0', 'provides=["virt=1.0.0"]\n'),
+    man('two', '1.0.0', "[depends-on.'case(os)'.linux]\nvirt=\"^3\"\n[depends-on.'case(os)'.macos]\nvirt=\">=4 & <5\"\n"),
+    man('same', '1.0.0', "[depends-on.'case(os)'.linux]\nvirt=\"^3\"\n[depends-on.'case(os)'.macos]\nvirt=\"^3\"\n"),
+    man('mixed', '1.0.0', "[depends-on.'case(os)'.linux]\nvirt=\"^3\"\n[depends-on.'case(os)'.macos]\nvirt=\"(\"\n"), // unmet + unparsable
+  ]);
+  const g = buildViaProvides(crates, buildDependents(crates)).get('prov')!.groups[0]!;
+  assert.deepEqual(g.unmet, [{ name: 'same', constraint: '^3' }, { name: 'two', constraint: '(^3) | (>=4 & <5)' }]);
+  assert.deepEqual([g.dependents, g.unchecked], [['mixed'], ['mixed']], 'one unparsable branch: not provably unmet, listed unchecked');
+});
+
+test('viaProvidesFrom (crate-view viaProvidesOf): entry, no provides, own name only, and the exact error of a missing entry', () => {
+  const entry = { groups: [{ name: 'gnat' }], total: 3 };
+  assert.equal(viaProvidesFrom({ gnat_native: entry }, { name: 'gnat_native', provided: [{ name: 'gnat' }] }), entry);
+  assert.deepEqual(viaProvidesFrom({}, { name: 'tzif', provided: [] }), { groups: [], total: 0 });
+  assert.deepEqual(viaProvidesFrom(undefined, { name: 'tzif' }), { groups: [], total: 0 });
+  assert.deepEqual(viaProvidesFrom({}, { name: 'selfp', provided: [{ name: 'selfp' }] }), { groups: [], total: 0 });
+  assert.throws(() => viaProvidesFrom({ other: entry }, { name: 'gnat_native', provided: [{ name: 'gnat' }] }), {
+    message: 'dependents.json has no via_provides entry for "gnat_native", which provides a name: the data step and the page disagree',
+  });
 });
 
 // Real index (a690a2d, 2026-12-04): exact values. A newer index may change them: update the numbers, never the rule.

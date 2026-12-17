@@ -386,7 +386,10 @@ test('system package page: SYSTEM PACKAGE text + distro names, never an alr with
   assert.ok(gmp.includes('debian, ubuntu') && gmp.includes('libgmp-dev') && gmp.includes('gmp-devel'));
   for (const n of ['gnat_native', 'gnat_arm_elf', 'gprbuild']) {
     const h = readFileSync(join(dist, `crates/${n}.html`), 'utf8');
-    assert.match(h, /provided to <strong data-provided-to>\d+<\/strong> crates?/, n);
+    // lot F6 (one number per page): the toolchain sentence names no count and links to the Dependents page, where the crates are counted
+    assert.match(h, new RegExp(`<strong>TOOLCHAIN:</strong> the crates whose latest release depends on ${n}\\b[^<]*`), n);
+    assert.match(h, new RegExp(`<a class="link" href="[^"]*crates/${n}/dependents\\.html" data-provided-to-link>Dependents page</a>`), n);
+    assert.ok(!h.includes('data-provided-to>'), `${n}: no count in the toolchain sentence`);
     assert.ok(h.includes(`alr toolchain --select ${n}`), n);
     assert.ok(!new RegExp(`alr (with|get|install) ${n}\\b`).test(h), n);
   }

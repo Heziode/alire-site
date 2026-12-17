@@ -90,12 +90,12 @@ test('crate with releases AND an external (ncursesada) shows both, the external 
   await expect(page.getByText('SYSTEM PACKAGE:')).toBeVisible();
 });
 
-test('toolchain page (gnat_arm_elf): provided to N crates, target, alr toolchain --select, no alr with', async ({ page }) => {
+test('toolchain page (gnat_arm_elf): the Dependents page named (no count, lot F6), target, alr toolchain --select, no alr with', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'crates/gnat_arm_elf.html');
-  const n = Number(await page.locator('[data-provided-to]').innerText());
-  expect(n).toBeGreaterThan(50);
-  await expect(page.getByText(`provided to ${n} crates`)).toBeVisible();
+  const sentence = page.locator('[data-variant-section="toolchain"] p').first();
+  await expect(sentence).toHaveText('TOOLCHAIN: the crates whose latest release depends on gnat_arm_elf or on what it provides (gnat) are listed on its Dependents page.');
+  await expect(sentence.getByRole('link', { name: 'Dependents page' })).toHaveAttribute('href', /crates\/gnat_arm_elf\/dependents\.html$/);
   await expect(page.locator('[data-variant-section="toolchain"] dd', { hasText: 'arm-elf' })).toBeVisible();
   await expect(page.locator('code.prompt')).toHaveText('alr toolchain --select gnat_arm_elf');
   await expect(page.locator('[data-crate-type]')).toHaveText('toolchain');

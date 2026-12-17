@@ -21,6 +21,10 @@ test('README fact: gnat_native keeps "Used by 1 crate" and adds "+ 115 via provi
   const more = fact.locator('[data-via-provides-count] a');
   await expect(more).toHaveText(`+ ${via!.total} via provides`);
   await expect(more).toHaveAttribute('href', /crates\/gnat_native\/dependents\.html#via-provides$/);
+  // one number per page (lot F6 decision B): the Toolchain section names no count, it links to the Dependents page
+  const tc = page.locator('[data-variant-section="toolchain"] p').first();
+  await expect(tc).not.toContainText(/\d/);
+  await expect(tc.getByRole('link', { name: 'Dependents page' })).toHaveAttribute('href', /crates\/gnat_native\/dependents\.html$/);
   await more.click();
   await expect(page).toHaveURL(/crates\/gnat_native\/dependents\.html#via-provides$/);
   await expect(page.locator('#via-provides')).toBeInViewport();

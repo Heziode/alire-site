@@ -2,15 +2,19 @@
 // Toolchain section (gnat_* compilers, gprbuild) of the README tab. Selected with `alr toolchain`, never `alr with`: the command is in
 // the install card (InstallCard.astro).
 // provides/targets/hosts come from manifests: shown through Parts (shared e-mail detector).
+// Lot F6 (owner rule: no number twice on a page): the crates that use the toolchain are counted in ONE place, the Used by fact and the
+// Dependents page (direct, via provides, unmet constraint); this section names no count and links there.
 import Parts from './Parts.astro';
+import { tabHref } from '../../lib/crate-view';
 import type { ToolchainInfo } from '../../../scripts/lib/variants.mts';
-interface Props { name: string; toolchain: ToolchainInfo; providedTo: string[]; hasReleases: boolean }
-const { name, toolchain, providedTo, hasReleases } = Astro.props;
-const n = providedTo.length;
+interface Props { name: string; toolchain: ToolchainInfo; hasReleases: boolean; r: string }
+const { name, toolchain, hasReleases, r } = Astro.props;
+// A theme still passing the pre-F6 props (providedTo, no r) would print a broken link: stop the build instead.
+if (typeof r !== 'string') throw new Error(`Toolchain (${name}): the prop r (root prefix, data.base) is required since lot F6; providedTo is gone`);
 ---
 <section aria-labelledby="toolchain" class="mb-8" data-variant-section="toolchain">
   <h2 id="toolchain" class="mb-2 text-xl subheading-weight">Toolchain</h2>
-  <p class="mb-3"><strong>TOOLCHAIN:</strong> provided to <strong data-provided-to>{n}</strong> {n === 1 ? 'crate' : 'crates'}, counting the latest releases that depend on {name}{toolchain.provides.length ? <> or on what it provides ({toolchain.provides.map((p, i) => <>{i > 0 && ', '}<code><Parts text={p} /></code></>)})</> : null}.</p>
+  <p class="mb-3"><strong>TOOLCHAIN:</strong> the crates whose latest release depends on {name}{toolchain.provides.length ? <> or on what it provides ({toolchain.provides.map((p, i) => <>{i > 0 && ', '}<code><Parts text={p} /></code></>)})</> : null} are listed on its <a class="link" href={tabHref(r, name, 'dependents')} data-provided-to-link>Dependents page</a>.</p>
   <dl class="card-frame mb-3 grid gap-x-6 gap-y-2 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-[max-content_1fr]">
     {toolchain.targets.length > 0 && <><dt class="text-muted-foreground">Targets</dt><dd class="font-mono"><Parts text={toolchain.targets.join(', ')} /></dd></>}
     {toolchain.hosts.length > 0 && <><dt class="text-muted-foreground">Hosts</dt><dd class="font-mono"><Parts text={toolchain.hosts.join(', ')} /></dd></>}

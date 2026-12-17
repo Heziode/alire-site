@@ -5,6 +5,7 @@ import { systemPackages, targetFromName, toolchainInfo, providedNames } from '..
 import { normalizeOrigin } from '../../scripts/lib/deps.mts';
 import { parseManifest } from '../../scripts/lib/manifest.mts';
 import { buildCrates } from '../../scripts/lib/model.mts';
+import { buildDependents, buildViaProvides } from '../../scripts/lib/dependents.mts';
 import { real } from './helpers.mts';
 
 const crate = (n: string) => real().crates.find((c) => c.name === n)!;
@@ -45,7 +46,7 @@ test('toolchain rule: provides gnat, or gprbuild; exact set on the real index', 
   assert.deepEqual(crate('gnat_external').versions, []);
 });
 
-test('toolchain: "provided to N crates" = dependents of it or of what it provides (gnat), never itself', () => {
+test('toolchain: provided_to = dependents of it or of what it provides (gnat), never itself', () => {
   const gnat = new Set(real().crates.filter((c) => c.dependencies.some((d) => d.name === 'gnat')).map((c) => c.name));
   const n = crate('gnat_native');
   const expected = new Set([...n.dependents, ...gnat]);
@@ -55,6 +56,26 @@ test('toolchain: "provided to N crates" = dependents of it or of what it provide
   assert.deepEqual(crate('hal').provided_to, [], 'non-toolchains carry no provided_to');
   // gprbuild provides nothing virtual: only direct dependents count
   assert.deepEqual(crate('gprbuild').provided_to, crate('gprbuild').dependents.filter((d) => d !== 'gprbuild'));
+});
+
+// Lot F6 (one source of truth): provided_to is the disjoint union of the Dependents data: direct + via provides + unmet constraint.
+// Exact values on the frozen index a690a2d.
+test('toolchain: provided_to = direct + via provides + unmet of dependents.mts, exact split per toolchain', () => {
+  const crates = real().crates;
+  const direct = buildDependents(crates);
+  const via = buildViaProvides(crates, direct);
+  const split = Object.fromEntries(crates.filter((c) => c.toolchain).map((c) => {
+    const gs = via.get(c.name)?.groups ?? [];
+    const parts = [direct.get(c.name)!.direct, gs.flatMap((g) => g.dependents), gs.flatMap((g) => g.unmet.map((u) => u.name))];
+    assert.deepEqual(c.provided_to, [...new Set(parts.flat())].sort(), `${c.name}: provided_to is the union`);
+    assert.equal(parts.flat().length, c.provided_to.length, `${c.name}: the three parts are disjoint`);
+    return [c.name, [c.provided_to.length, ...parts.map((p) => p.length)]];
+  }));
+  assert.deepEqual(split, {
+    gnat_aarch64_elf: [117, 1, 111, 5], gnat_arm_elf: [154, 38, 115, 1], gnat_avr_elf: [119, 3, 113, 3], gnat_external: [116, 0, 116, 0],
+    gnat_native: [117, 1, 115, 1], gnat_riscv64_elf: [116, 0, 115, 1], gnat_x86_64_elf: [116, 0, 111, 5], gnat_xtensa_esp32_elf: [116, 0, 112, 4],
+    gprbuild: [1, 1, 0, 0],
+  });
 });
 
 test('toolchain targets derive from the gnat_<target> convention only', () => {

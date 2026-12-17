@@ -7,7 +7,7 @@ import dependentsData from '../generated/dependents.json';
 import ciData from '../generated/ci.json';
 import { chipHref, tagPageSet } from './tags';
 import { pageKey } from './page-key';
-import { providersOf } from './providers';
+import { providersOf, viaProvidesFrom } from './providers';
 import { demoPaths } from './demo';
 import { theme } from './theme';
 
@@ -66,10 +66,7 @@ export function usedByOf(name: string): Used {
 /** Lot F6: dependents via provides of a live crate. A crate that provides no name has none (groups [], total 0); one that provides
  * a name and has no entry in dependents.json means the data step and the page disagree: a build error, never an empty section. */
 export function viaProvidesOf(c: { name: string; provided?: { name: string }[] }): ViaProvides {
-  const v = ctx.dependents.via_provides?.[c.name];
-  if (v) return v;
-  if ((c.provided ?? []).every((p) => p.name === c.name)) return { groups: [], total: 0 };
-  throw new Error(`dependents.json has no via_provides entry for "${c.name}", which provides a name: the data step and the page disagree`);
+  return viaProvidesFrom(ctx.dependents.via_provides, c); // pure rule and its error: src/lib/providers.ts (unit-tested)
 }
 
 /** Href of the "Via provides" section of a crate: on the Dependents sub-page, or on the README page when the theme inlines it. */

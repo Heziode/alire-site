@@ -3,6 +3,7 @@ import { compareVersions, isPrerelease } from './semver.mts';
 import { parseMaintainer, type Maintainer } from './obfuscate.mts';
 import { safeUrl } from './url.mts';
 import { normalizeDependencies, normalizeOrigin, type Dependency, type Origin } from './deps.mts';
+import { buildDependents, buildViaProvides } from './dependents.mts';
 import { availableOs, providedNames, providedPairs, systemPackages, toolchainInfo, type SystemPackageSet, type ToolchainInfo } from './variants.mts';
 
 const KNOWN = new Set([
@@ -58,7 +59,8 @@ export interface CrateRecord {
   system_packages: SystemPackageSet[];
   /** Non-null for toolchains (see variants.mts toolchainInfo for the detection rule). */
   toolchain: ToolchainInfo | null;
-  /** Toolchains only: sorted crates (latest releases) depending on this crate or on a virtual crate it provides. */
+  /** Toolchains only: sorted crates (latest releases) depending on this crate or on a virtual crate it provides = direct dependents
+   *  + via provides (met or unchecked) + unmet constraint, derived from dependents.mts (lot F6); [] for the other crates. */
   provided_to: string[];
   /** Lot F6: the virtual names this crate provides (same rule as src/lib/providers.ts providersOf: the latest release's
    *  `provides`, plus, for a toolchain, what its externals provide) with, per name, every version a release of the crate
@@ -161,12 +163,17 @@ export function buildCrates(manifests: Manifest[]): CrateRecord[] {
     }
   }
   for (const c of crates) c.dependents = [...(rev.get(c.name) ?? [])].sort();
-  // "provided to N crates": dependents of the toolchain itself or of any virtual crate it provides (gnat).
+  // Toolchains: provided_to is DERIVED from the Dependents data (lot F6, one source of truth): the direct dependents (dependents.json
+  // `crates`) plus, per provided name, the crates via provides and those with an unmet constraint (`via_provides`). Never itself.
+  const direct = buildDependents(crates);
+  const via = buildViaProvides(crates, direct);
   for (const c of crates) {
     if (!c.toolchain) continue;
-    const s = new Set<string>(c.dependents);
-    for (const v of c.toolchain.provides) for (const n of rev.get(v) ?? []) s.add(n);
-    s.delete(c.name);
+    const s = new Set<string>(direct.get(c.name)!.direct);
+    for (const g of via.get(c.name)?.groups ?? []) {
+      for (const n of g.dependents) s.add(n);
+      for (const u of g.unmet) s.add(u.name);
+    }
     c.provided_to = [...s].sort();
   }
   return crates;

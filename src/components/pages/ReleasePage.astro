@@ -85,6 +85,7 @@ const isLatest = data.isLatest;
           {origin.source_href && <> · {linkable(origin.source_href)
             ? <ExternalLink ugc class={LINK} data-user-link href={origin.source_href}>source<span class="sr-only"> of {rel.crate} {rel.version}</span></ExternalLink>
             : <span class="break-all">source: <Parts text={origin.source_href} /></span>}</>}
+          {data.codeHref && <> · <a class={LINK} href={data.codeHref} data-browse-code>Browse code<span class="sr-only"> of {rel.crate} {rel.version}</span></a></>}
         </p>
       </section>
     )}

@@ -6,7 +6,7 @@
 // Under 00-base nothing is replaced, so the whole suite runs as before.
 //
 // Reading the table: a spec listed with pages is "socle seulement" (its assertions are about the socle markup of those pages); a spec
-// with no page is "tous thèmes". Pages: Home, Crate (README tab), CrateVersions, CrateDependencies, CrateDependents, CrateBuilds, Release,
+// with no page is "tous thèmes". Pages: Home, Crate (README tab), CrateVersions, CrateDependencies, CrateDependents, CrateBuilds, CrateCode, Release,
 // CratesIndex, Tags, Tag, NotFound (the same names as PAGE_NAMES in src/lib/theme-pages.ts).
 
 export const SPEC_PAGES: Record<string, readonly string[]> = {
@@ -14,6 +14,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'aria.spec.ts': ['Home', 'Crate', 'CrateBuilds'],
   'autocomplete.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
   'b7-pages.spec.ts': ['Crate', 'CrateVersions', 'CrateBuilds', 'CratesIndex'], // B7: the socle's list page, sub-pages, copy button, alr download
+  'code-browser.spec.ts': ['Crate', 'CrateCode', 'Release'], // F2: the socle's Code page (kit CodeBrowser), its tab and the release links
   'badges.spec.ts': ['Crate'],
   'crate-b1a.spec.ts': ['Crate'],
   'crate-ci.spec.ts': ['Crate', 'CrateBuilds', 'Release'],

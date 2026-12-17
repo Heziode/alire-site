@@ -19,6 +19,7 @@ import { groupByTag, listItems, tagPageSet } from './tags';
 import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref } from './demo';
 import { CI_STATUS, compareDotted, isStale, type CiCell, type CiGroup, type CiStatus } from './ci';
 import type { Part } from '../../scripts/lib/diff-view.mts';
+import { codeSourceOf, compactOrigin, type CodeSource, type CompactOrigin } from './code-browser/source';
 import { VERSION_GROUP_AT, majorOf } from './versions';
 import { splitReleases } from './home-updates';
 import { releaseDate } from './dates';
@@ -131,6 +132,19 @@ export interface BuildsPart {
   older: BuildRelease[];
 }
 
+export type { CodeSource, CompactOrigin };
+/** F2: the Code tab of a crate whose latest release is readable from its forge (src/lib/code-browser/source.ts, codeSourceOf). */
+export interface CodePart {
+  /** Where the latest release is read: forge, owner, repo, projectPath, ref, subdir, sourceKind ('git' | 'archive-snapshot'), webUrl,
+   * archiveUrl, archiveName, downloadUrl. */
+  source: CodeSource;
+  /** The Code page (`<base>crates/<name>/code.html`); another release adds `?version=<v>`. */
+  href: string;
+  /** Every release of the crate with an origin, newest first, in compact form ([version, kind, url, commit, subdir, archive_name]):
+   * the page's script reads `?version=` against it. Code tab only (empty on the other tabs). */
+  origins: CompactOrigin[];
+}
+
 /** Every crate page (the README tab and its sub-tabs) reads this object. `crate` is the crate record of crates.json. */
 export interface CrateData {
   /** Root prefix of the site from this page (`../../` on a sub-tab). */
@@ -168,6 +182,8 @@ export interface CrateData {
   versions: VersionsPart | null;
   /** B7-5: the CI results (Builds tab); null elsewhere. */
   builds: BuildsPart | null;
+  /** F2: the Code tab, null when the latest release is not readable (then the tab and its page do not exist). */
+  code: CodePart | null;
   demo: DemoLinks | undefined;
 }
 
@@ -228,6 +244,9 @@ export interface ReleaseData {
   known: Set<string>;
   /** Crate-CI of this release: the matrix cells and the snapshot date. */
   ci: { snapshotAt: string | null; cells: any[] | undefined; crateHasCi: boolean };
+  /** F2: "Browse code" of this release (the crate's Code page, `?version=` for a release other than the latest), null when this
+   * release is not readable or the crate has no Code page (its latest release is not readable). */
+  codeHref: string | null;
   date: ReturnType<typeof releaseDate>;
   isLatest: boolean;
   title: string;
@@ -285,7 +304,8 @@ export async function crateData(opts: {
   const origin = latest?.origin ?? null;
   const executables: string[] = c.executables ?? [];
   const usedBy = usedByOf(c.name);
-  const LABELS: Record<Tab, string> = { readme: 'README', versions: 'Versions', dependencies: 'Dependencies', dependents: 'Dependents', builds: 'Builds' };
+  const LABELS: Record<Tab, string> = { readme: 'README', versions: 'Versions', dependencies: 'Dependencies', dependents: 'Dependents', builds: 'Builds', code: 'Code' };
+  const code = codePart(c, r, tab === 'code');
   const typeLabel = variant === 'toolchain' ? 'toolchain' : variant === 'system' ? 'system package' : executables.length > 0 ? 'executable' : 'library';
   const tabsAll: { id: Tab; count?: number; anchor?: string }[] = [
     { id: 'readme' },
@@ -293,6 +313,7 @@ export async function crateData(opts: {
     { id: 'dependencies', count: c.dependencies.length, anchor: 'deps' },
     { id: 'dependents', count: usedBy.direct.length, anchor: 'rdeps' },
     { id: 'builds' },
+    ...(code ? [{ id: 'code' as const }] : []),
   ];
   const tabs: TabLink[] = tabsAll
     .filter((t) => !isInline(t.id))
@@ -349,8 +370,34 @@ export async function crateData(opts: {
     readme,
     versions: tab === 'versions' || (tab === 'readme' && isInline('versions')) ? versionsPart(c, r) : null,
     builds: tab === 'builds' ? buildsPart(c, r) : null,
+    code,
     demo: demoLinks(),
   };
+}
+
+// ---- code (F2) ----
+
+/** The Code tab of a crate: its latest release must be readable (codeSourceOf), else null. `origins` (every release, compact) only when
+ * `withOrigins` (the Code page itself). */
+export function codePart(c: any, r: string, withOrigins: boolean): CodePart | null {
+  const latest = c.versions?.[0] ?? null;
+  const source = codeSourceOf(latest?.origin);
+  if (!source) return null;
+  return {
+    source,
+    href: `${r}crates/${encodeURIComponent(c.name)}/code.html`,
+    // every release with an origin: one the page cannot read is kept, so `?version=` says "cannot be read here", not "no release"
+    origins: withOrigins ? (c.versions as any[]).filter((v) => v.origin).map((v) => compactOrigin(v.version, v.origin)) : [],
+  };
+}
+
+const crateByName = new Map((crates as any[]).map((x) => [x.name, x]));
+/** F2: the "Browse code" link of a release page, see ReleaseData.codeHref. */
+export function releaseCodeHref(rel: any, r: string): string | null {
+  const c = crateByName.get(rel.crate);
+  const page = c ? codePart(c, r, false) : null;
+  if (!page || !codeSourceOf(rel.origin)) return null;
+  return rel.version === c.versions[0].version ? page.href : `${page.href}?version=${encodeURIComponent(rel.version)}`;
 }
 
 // ---- versions (B7-4) ----
@@ -514,6 +561,7 @@ export function releaseData(opts: { release: any; base: string; tagPages?: Set<s
     tagPages: opts.tagPages ?? tagPageSet(crates as any[]),
     known: new Set((crates as any[]).map((c) => c.name)),
     ci: { snapshotAt: ci.snapshot_at, cells: ci.crates[rel.crate]?.[rel.version], crateHasCi: Boolean(ci.crates[rel.crate]) },
+    codeHref: releaseCodeHref(rel, opts.base),
     date: releaseDate(rel.date),
     isLatest: rel.version === rel.latest,
     title: `${rel.crate} ${rel.version} — Alire`,

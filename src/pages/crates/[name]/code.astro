@@ -1,0 +1,40 @@
+---
+// Crate page, Code tab (lot F2): /crates/<name>/code.html, only for a crate whose latest release is readable from its forge (CrateData.code,
+// src/lib/code-browser/source.ts): a git commit or a forge snapshot archive on GitHub, GitLab or Codeberg. The files are read by the
+// reader's browser from the forge (src/lib/code-browser/mount.ts, the module script below, loaded by THIS page only); `?version=<v>` opens
+// another release, `#path=<file>` a file. The CSP of this page alone adds the forge hosts to connect-src (scripts/write-headers.mjs).
+// Data: CrateData of tab 'code' (src/lib/theme-data.ts). The page is the theme's pages/CrateCode.astro when the theme has one.
+import Base from '../../../layouts/Base.astro';
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import { CodeBrowser } from '../../../lib/components/ui/code-browser/index.ts';
+import { rootPrefix } from '../../../lib/paths';
+import { ctx, crateKeyInputs } from '../../../lib/crate-view';
+import { pageKey } from '../../../lib/page-key';
+import { demoPaths } from '../../../lib/demo';
+import { codePart, crateData } from '../../../lib/theme-data';
+import { themePage, shellComponent } from '../../../lib/theme-pages';
+
+// cacheKey (D-J44): the inputs shared by every crate tab (the crate record holds every release's origin, all this page reads).
+export function getStaticPaths() {
+  return demoPaths(ctx.all, (c) => c.name)
+    .filter((c) => codePart(c, '', false) !== null)
+    .map((c) => ({ params: { name: c.name }, props: { crate: c }, cacheKey: pageKey({ tab: 'code', ...crateKeyInputs(c) }) }));
+}
+
+const { crate: c } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const data = await crateData({ crate: c, tab: 'code', base: r });
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('CrateCode');
+---
+<Envelope title={data.title} description={data.description} wide>
+  {Page ? <Page data={data} /> : (
+    <CrateLayout data={data}>
+      <CodeBrowser crate={c.name} version={c.version} code={data.code!} base={r} />
+    </CrateLayout>
+  )}
+</Envelope>
+<script>
+  import { mountAll } from '../../../lib/code-browser/mount';
+  mountAll();
+</script>

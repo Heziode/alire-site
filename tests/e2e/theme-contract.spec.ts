@@ -16,6 +16,8 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from './base';
 import { SUB } from './helpers';
 import { THEME } from './theme';
+import { stubGithub } from './code-forge';
+import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
 const releases: any[] = JSON.parse(readFileSync(new URL('../../src/generated/releases.json', import.meta.url), 'utf8'));
@@ -729,6 +731,30 @@ test.describe('crate sub-pages (CDC §4)', () => {
   test('C26 Builds: the crate-CI matrix (or the sentence that the crate has no release)', async ({ page }) => {
     await page.goto(SUB + 'crates/tzif/builds.html');
     await expect(page.getByRole('heading', { name: /Crate-CI results|build/i }).first()).toBeVisible();
+  });
+
+  // C32 (lot F2): the Code tab. hal's latest release is a git commit on GitHub: the tab exists, its page holds the code browser's mount point
+  // ([data-req="code-browser"]); with JS and the forge simulated (no network), the page lists the files and opens one. Behaviour only.
+  test('C32 Code: hal has the tab "Code"; its page lists the files of the pinned commit read from the forge and opens one', async ({ page }) => {
+    const src = codeSourceOf(latest('hal').origin)!;
+    stubGithub(src.projectPath, src.ref, { 'README.md': 'HAL readme\n', 'src/hal.ads': 'package HAL is\nend HAL;\n' });
+    await page.goto(SUB + PAGES.hal.path);
+    const tab = page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: /^Code$/ });
+    await expect(tab, 'C32: the tab "Code" of a readable crate').toBeVisible();
+    expect(new URL((await tab.getAttribute('href'))!, page.url()).href).toBe(SUB + 'crates/hal/code.html');
+    await tab.click();
+    await expect(page.locator('[data-req="code-browser"]'), 'C32: the mount point of the code browser').toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'README.md' }).first(), 'C32: the file list of the forge').toBeVisible();
+    await page.goto(SUB + 'crates/hal/code.html#path=src/hal.ads');
+    await expect(page.getByText('package HAL is').first(), 'C32: the text of a file').toBeVisible();
+  });
+
+  test('C32 Code: no tab and no page where the source is not readable (gnat_native, platform-specific; aws, a release asset)', async ({ page, request }) => {
+    for (const name of ['gnat_native', 'aws']) {
+      await page.goto(`${SUB}crates/${name}.html`);
+      await expect(page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: /^Code$/ }), name).toHaveCount(0);
+      expect((await request.get(`${SUB}crates/${name}/code.html`)).status(), name).toBe(404);
+    }
   });
 });
 

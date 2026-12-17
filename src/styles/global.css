@@ -497,4 +497,56 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="view-switch-group"] > label:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--ring); outline-offset: calc(-1 * var(--focus-ring-width)); }
 [data-slot="view-switch-group"] input { appearance: none; position: absolute; inset: 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
 [data-slot="view-switch-group"] input:focus-visible { outline: none; }
+
+/* CodeBrowser (lot F2, src/lib/components/ui/code-browser; filled by src/lib/code-browser/mount.ts): ONE frame, a head band flush with it
+   (the path, the forge and archive links), then the tree beside the file (from a 44 rem wide frame; stacked below). The tree and the
+   listing are rows whose link fills the row (hover and current fill the whole width, the indent is inside the link: --code-depth, set per
+   level through the CSSOM); the file is two <pre> side by side, the line numbers (not read, not selectable) and the text, scrolling sideways.
+   Before the tree arrives the body keeps its height (min-height): nothing below it moves. */
+[data-slot="code-frame"] { container-type: inline-size; border: var(--border-w) solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+[data-slot="code-head"] { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; padding: var(--space-panel-head-y) var(--space-panel-head-x); background: var(--panel-head-bg); border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
+[data-code-crumbs] ol { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); overflow-wrap: anywhere; }
+[data-code-crumbs] li + li::before { content: "/"; padding: 0 .25rem; color: var(--muted-foreground); }
+[data-code-crumbs] [aria-current] { font-weight: 600; }
+[data-code-actions], .code-file-head, .code-error-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin: 0; }
+:is([data-code-crumbs], [data-code-actions], .code-file-head, .code-error-links, [data-code-truncated]) a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+:is([data-code-crumbs], [data-code-actions], .code-file-head, .code-error-links, [data-code-truncated]) a:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: 2px; }
+[data-slot="code-body"] { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 24rem; }
+[data-slot="code-tree"] { max-height: 20rem; overflow: auto; padding: .375rem 0; border-bottom: var(--border-w) solid var(--border); font-family: var(--font-mono); font-size: var(--font-size-small); }
+@container (min-width: 44rem) {
+  [data-slot="code-body"] { grid-template-columns: 16rem minmax(0, 1fr); }
+  [data-slot="code-tree"] { max-height: 80vh; border-bottom: 0; border-right: var(--border-w) solid var(--border); }
+}
+[data-slot="code-tree"] ul { margin: 0; padding: 0; list-style: none; }
+[data-slot="code-tree"] :is(a, summary, .code-muted) { display: block; padding: .125rem .75rem .125rem calc(.75rem + var(--code-depth, 0) * .875rem); overflow-wrap: anywhere; }
+[data-slot="code-tree"] a { padding-left: calc(1.75rem + var(--code-depth, 0) * .875rem); color: var(--foreground); text-decoration: none; }
+[data-slot="code-tree"] summary { list-style: none; cursor: pointer; }
+[data-slot="code-tree"] summary::-webkit-details-marker { display: none; }
+[data-slot="code-tree"] summary::before { content: "▸"; display: inline-block; width: 1rem; color: var(--muted-foreground); }
+[data-slot="code-tree"] details[open] > summary::before { content: "▾"; }
+[data-slot="code-tree"] .code-empty { padding-left: calc(1.75rem + var(--code-depth, 0) * .875rem + .875rem); }
+:is([data-slot="code-tree"] :is(a, summary), [data-code-listing] a):hover { background: var(--hover-bg); }
+:is([data-slot="code-tree"] :is(a, summary), [data-code-listing] a, .code-text):focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); border-radius: 0; }
+[data-slot="code-tree"] a[aria-current] { background: var(--active-bg); font-weight: 600; box-shadow: inset calc(2 * var(--focus-ring-width)) 0 0 var(--active-indicator); }
+[data-slot="code-panel"] { min-width: 0; }
+[data-code-content][aria-busy="true"] > :is(.code-lines, [data-code-listing]) { opacity: var(--disabled-opacity); }
+.code-file-head { padding: .5rem var(--space-panel-head-x); border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
+.code-file-head > :first-child { margin-right: auto; }
+.code-muted { color: var(--muted-foreground); }
+.code-pad { margin: 0; padding: var(--space-panel); }
+[data-code-truncated] { margin: 0 0 .375rem; padding: .25rem .75rem .5rem; border-bottom: var(--border-w) solid var(--border); font-family: var(--font-sans); color: var(--muted-foreground); }
+[data-code-listing] { margin: 0; padding: .375rem 0; list-style: none; font-family: var(--font-mono); font-size: var(--font-size-small); }
+[data-code-listing] a { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem var(--space-panel-head-x); color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
+[data-code-listing] > li > .code-muted { display: block; padding: .25rem var(--space-panel-head-x); }
+.code-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); font-family: var(--font-mono); font-size: var(--font-size-small); line-height: 1.5; }
+.code-lines > pre { margin: 0; padding: .75rem var(--space-panel-head-x); font: inherit; }
+/* the numbers sit on the panel's own surface: --muted-foreground is AA on --card, not on --code-bg (axe, light) */
+.code-gutter { text-align: right; color: var(--muted-foreground); border-right: var(--border-w) solid var(--border); user-select: none; }
+.code-text { overflow-x: auto; white-space: pre; tab-size: 4; }
+[data-code-error] { margin: var(--space-panel); padding: .25rem 0 .25rem var(--space-panel); border-left: calc(2 * var(--focus-ring-width)) solid var(--danger); }
+[data-code-error] > p { margin: 0 0 .25rem; }
+.code-error-title { font-weight: 600; }
+.code-error-links { margin-top: .75rem; }
+[data-code-retry] { min-height: 1.75rem; padding: 0 .75rem; border: var(--border-w) solid var(--border); border-radius: var(--radius); background: var(--control-bg); color: var(--foreground); font-size: var(--font-size-small); cursor: pointer; }
+[data-code-retry]:hover { background: var(--control-hover-bg); }
 } /* @layer components (kit) */

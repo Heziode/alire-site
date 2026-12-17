@@ -329,6 +329,7 @@ Any other file name in `pages/` stops the build (a typo would otherwise be ignor
 | `Home` | `/` | `HomePage.astro` | `HomeData` |
 | `Crate` | `/crates/<name>.html` (README tab) | `CrateReadmePage.astro` | `CrateData`, tab `readme` |
 | `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds` | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
+| `CrateCode` (F2) | `/crates/<name>/code.html`, only for a readable source (section "Onglet Code (lot F2)") | the route with `CrateLayout` and the kit's `CodeBrowser` | `CrateData`, tab `code` |
 | `Release` | `/crates/<name>/<version>.html` | `ReleasePage.astro` | `ReleaseData` |
 | `CratesIndex` | `/crates.html` (list and search) | `CratesIndexPage.astro` | `CratesIndexData` |
 | `Tags`, `Tag` | `/tags.html`, `/tags/<tag>.html` | `TagsPage.astro`, `TagPage.astro` | `TagsData`, `TagData` |
@@ -347,18 +348,23 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `spark_embedded`, `as_of`, `index_commit`, facets), `freshness` (`builtAt`, `indexSyncedAt`, `ciSnapshotAt`, `ciSource`), `releases`,
   `stats`, `newCrates` and `updates` (CDC A8 and A15, `splitReleases`), `latestUpdates` (`optional.latestUpdates`), `layout` (the manifest's
   `layout.home`), `demo` (undefined outside demo mode: `names`, `site`), `search` (`indexUrl`, `action`).
-- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds`), `crate` (the crate record of `crates.json`:
+- `CrateData`: `base`, `tab` (`readme` · `versions` · `dependencies` · `dependents` · `builds` · `code`), `crate` (the crate record of `crates.json`:
   `name`, `description`, `version`, `versions`, `dependencies`, `licenses`, `executables`, `system_packages`, `toolchain`, …), `variant`
   (`source` · `system` · `toolchain`), `typeLabel` (library, executable, system package, toolchain), `latest` (the latest release record),
   `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`),
   `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed), `inline` (`versions`, `dependencies`,
   `dependents`: the lists shown on the README page), `layout` (`facts`, `install`), `tagPages` (tags that have a page), `title`,
   `description`, `crumbs`, `readme` (README tab only: `view` (`readme` · `long` · `none`), `entry`, `longHtml`, `rawHref`, `readmeHref`,
-  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `demo`.
+  `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `code` (F2, every tab; null when the latest release is
+  not readable, then there is no tab `code` and no Code page: `source` (`CodeSource`: `forge` (`github` · `gitlab` · `codeberg`), `owner`,
+  `repo`, `projectPath`, `ref` (the commit, or the snapshot's tag), `subdir` ('' = the root), `sourceKind` (`git` · `archive-snapshot`),
+  `webUrl`, `archiveUrl` and `archiveName` (snapshot only), `downloadUrl`), `href` (the Code page), `origins` (Code tab only: every release with
+  an origin, newest first, compact `[version, kind, url, commit, subdir, archive_name]`, for `?version=`)), `demo`.
 - `ReleaseData`: `base`, `release` (the release record of `releases.json`: `crate`, `version`, `latest`, `prev`, `next`, `available`,
   `prerelease`, `description`, `website`, `origin`, `dependencies`, `licenses_list`, `maintainers`, `authors`, `tags`, `diff`, …), `tagPages`,
-  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `date` (`iso`, `text`, `kind`), `isLatest`, `title`,
-  `description`, `demo`.
+  `known` (crate names of the build), `ci` (`snapshotAt`, `cells`, `crateHasCi`), `codeHref` (F2: "Browse code", the Code page, `?version=<v>`
+  for a release other than the latest; null when this release is not readable or the crate has no Code page), `date` (`iso`, `text`, `kind`),
+  `isLatest`, `title`, `description`, `demo`.
 - `CratesIndexData`: `base` (`./`), `crates` (sorted by name), `cardMeta` (`search.cardMeta`), `dependents` (direct dependents per crate,
   only with `cardMeta: ['dependents']`), `demo`. Since lot B7 each crate is a `CrateCard`: `name`, `version` (latest), `description`,
   `tags`, `logins` (maintainers), `license` (the manifest's expression as text, or null), `usedBy` (direct dependents of the latest release,
@@ -533,13 +539,14 @@ which runs for every theme too.
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
+| C32 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
 contrat : `tests/e2e/theme-contract.spec.ts` la mesure et écrit son poids (`[weight] … (measured only)`) pour tous les thèmes, 00-base
 compris. Le plafond de 160 KiB reste assert sur le README de `tzif` et `hal`. Le garde-fou brut de 00-base (`crates-list.spec.ts`,
 500 000 octets) est inchangé.
 
-Summary: 51 OBLIGATOIRE rows; 43 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
+Summary: 52 OBLIGATOIRE rows (C32 added by lot F2); 44 automated, 8 partial or manual (listed with the reason above). The socle defects found by this contract
 (G6 without JS, R3 `os:`, R10 version link, R12 tag disclosure, and the focusable code block and table of the README, axe
 `scrollable-region-focusable`) are fixed in lot B5 (review r2), and the differences they cause on 00-base are listed in "Expected
 differences of 00-base after lot B5".
@@ -635,6 +642,7 @@ native `<details>`, not Bits UI.
 | `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
+| `CodeBrowser` (F2) | `code-browser` | `crate`, `version` (latest), `code` (`CrateData.code`), `base`, `level` (2); static markup, the Code route's script fills it (section "Onglet Code (lot F2)") | `<CodeBrowser crate={c.name} version={c.version} code={data.code} base={data.base} />` |
 
 The socle uses them: `layouts/Base.astro` (NavItem, ThemeToggle), `components/search/CrateSearch.svelte` (SearchField, Input),
 `components/crate/FactsCard.astro` (the FactsGrid markup in `layout="top"`); `99-smoke` uses Panel, Tag, Tabs and FactsGrid.
@@ -748,3 +756,49 @@ stays the theme's.
 - Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
   Release pages: the recent CI cells take the colour of their state.
 - `/install.html` and `docs/publishing.html`: the download box first.
+
+## Onglet Code (lot F2)
+
+CDC C32. A crate whose LATEST release is readable from its forge gets a tab "Code" (last tab) and the page `/crates/<name>/code.html`
+(page template `CrateCode`). The reader's browser reads the tree and the files from the forge: no server, no pre-generation.
+
+- **Readable (decided at build, `codeSourceOf`, `src/lib/code-browser/source.ts`).** (1) A git origin on `github.com`, `gitlab.com` or
+  `codeberg.org` pinned to a full commit; (2) an archive origin that is a forge SNAPSHOT of a ref: `github.com/<o>/<r>/archive/<ref>.(zip|tar.gz)`,
+  `…/archive/refs/tags/<tag>…`, `…/archive/<ref>/<name>.zip`, `gitlab.com/<p>/-/archive/<ref>/<name>…`, `codeberg.org/<o>/<r>/archive/<ref>…`.
+  The page then says "source archive <name>, read from <project> on <forge> at <ref>" and that the files are not checked against the
+  index's hash of the archive. Anything else (release assets `…/releases/download/…`, sr.ht, SourceForge, Savannah, chiselapp, bzip2,
+  external and platform-specific origins): no tab, no page; the README page keeps its source link. `origin.subdir` is the root of the tree.
+  Frozen index (2026-12-04, 870 crates), latest releases: GitHub git 535, GitLab git 39, GitHub snapshot 65, Codeberg snapshot 1 (`wren`),
+  Codeberg git 0, GitLab snapshot 0: **640 readable**, 230 not. 5 crates have an older readable release but an unreadable latest one: no
+  tab (the Code page follows the latest release).
+- **Data.** `CrateData.code` (every tab; `origins` on the Code tab only) and `ReleaseData.codeHref` (section "Data API").
+- **Client** (`src/lib/code-browser/`): `forges.ts` (adapters GitHub, GitLab, Codeberg behind `listTree` / `readFile`; errors as
+  `ForgeError` kinds `rate-limit` (403 with quota 0, or 429; reset from `Retry-After` / `X-RateLimit-Reset` when the forge exposes it, GitLab
+  does not: "retry in a few minutes"), `not-found`, `offline`, `network`, `http`, `bad-response`), `tree.ts` (the tree under the subdir, the
+  `#path=` hash, the bounded `sessionStorage` cache: 2 000 000 characters, oldest first), `mount.ts` (the DOM, `textContent` only). GitHub:
+  one API request per tree (60 per hour per IP without an account), files from `raw.githubusercontent.com` (outside the API quota; CORS `*`,
+  probed 2026-12-17). GitLab: the tree in pages of 100 (`X-Next-Page`), at most 100 pages, beyond: "partial file list". Codeberg: pages while
+  `truncated`. A file above 1 MiB (known from the tree, or `Content-Length`) is not fetched or not shown; a NUL byte in its first 8 KiB = binary:
+  not shown; both with the raw link. `?version=<v>` reads another release (an unknown one or an unreadable one is said so); `#path=<file>` opens
+  a file (a folder ends with `/`), so a link is shareable and Back returns to the previous file.
+- **Kit** `CodeBrowser` (`$lib/components/ui/code-browser`): the provenance sentence, the no-JS note with the links to the forge and the
+  archive (`[data-no-js]`), then ONE frame (`[data-needs-js]`): a head band (path bar "File path", "View on <forge>", "Download the archive"),
+  the tree ("Files", nested `<details>` and links, the current file `aria-current`) beside the panel from a 44 rem wide frame (container
+  query), stacked below; the panel: a folder listing or the file (line numbers `aria-hidden`, the text in a focusable `<pre>` named
+  "<path>, N lines, scrollable"), a polite status region, errors as `role="alert"` with the fallback links and "Try again". Tokens only
+  (`src/styles/global.css`, "CodeBrowser"); the indent of a level is `--code-depth`, set through the CSSOM (no `style=""`).
+- **JS only on the Code page.** The route `src/pages/crates/[name]/code.astro` has the module `<script>` (it mounts every
+  `[data-code-browser]`, so a theme's `CrateCode` template only places the kit component). The README page loads nothing new.
+- **CSP per page.** `scripts/write-headers.mjs`: the Code pages (`CODE_PAGE`) get the site policy with `connect-src 'self'
+  https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org`; every other page keeps `connect-src 'self'`.
+- **Tests.** Unit: `tests/unit/code-source.test.mts` (URL shapes), `tests/unit/code-browser.test.mts` (adapters on recorded answers, errors,
+  pagination, subdir, cache), `tests/unit/meta-csp.test.mts`. E2E: `tests/e2e/code-browser.spec.ts` (socle) and the contract C32; the forges are
+  SIMULATED by `stubForges()` of `tests/e2e/base.ts` (the no-real-network guard answers them locally; an unanswered forge request still fails).
+- **Fixture 89.** `ALIRE_THEME=89-contract-broken-code ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the first C32 test
+  fails (its `CrateCode` page has no code browser).
+
+### Expected differences of 00-base after lot F2
+
+- Crate pages of a readable crate (640 of 870): one more tab "Code" after "Builds"; the new page `crates/<name>/code.html`.
+- Release pages of a readable release: "· Browse code" after the source link of "Source (pinned)".
+- The Code pages' CSP (connect-src above); every other page's policy is unchanged.

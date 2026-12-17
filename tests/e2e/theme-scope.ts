@@ -6,8 +6,8 @@
 // Under 00-base nothing is replaced, so the whole suite runs as before.
 //
 // Reading the table: a spec listed with pages is "socle seulement" (its assertions are about the socle markup of those pages); a spec
-// with no page is "tous thèmes". Pages: Home, Crate (README tab), CrateVersions, CrateDependencies, CrateDependents, CrateBuilds, CrateCode, Release,
-// CratesIndex, Tags, Tag, NotFound, Explore, ExploreIndex (the same names as PAGE_NAMES in src/lib/theme-pages.ts).
+// with no page is "tous thèmes". Pages: Home, Crate (README tab), CrateVersions, CrateDependencies, CrateDependents, CrateBuilds, CrateLicenses,
+// CrateCode, Release, CratesIndex, Tags, Tag, NotFound, Explore, ExploreIndex (the same names as PAGE_NAMES in src/lib/theme-pages.ts).
 
 export const SPEC_PAGES: Record<string, readonly string[]> = {
   'a11y.spec.ts': ['Home', 'Crate', 'CrateVersions', 'CrateDependencies', 'CrateDependents', 'CratesIndex', 'Tags'],
@@ -19,7 +19,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'crate-b1a.spec.ts': ['Crate'],
   'crate-ci.spec.ts': ['Crate', 'CrateBuilds', 'Release'],
   'crate-feedback.spec.ts': ['Crate', 'CrateVersions'],
-  'crate-tabs.spec.ts': ['Crate', 'CrateVersions', 'CrateDependencies'],
+  'crate-tabs.spec.ts': ['Crate', 'CrateVersions', 'CrateDependencies', 'CrateLicenses'],
   'crates-list.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
   'crates-one-page.spec.ts': ['Crate', 'Release', 'CratesIndex', 'Tags'],
   'crates-page.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
@@ -36,6 +36,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'keyboard.spec.ts': ['Home', 'Crate', 'CratesIndex'],
   'legacy-pages.spec.ts': ['Crate', 'CrateDependents', 'CratesIndex'],
   'license.spec.ts': ['Crate'],
+  'license-tree.spec.ts': ['Crate', 'CrateLicenses', 'Release'], // F3: the socle's Licenses tab, README summary and release section
   'logo.spec.ts': ['Home'],
   'menu-links.spec.ts': [], // B7-7: every menu link answers, build, dev and preview, every theme
   'overflow.spec.ts': ['Crate', 'Release', 'CratesIndex'],

@@ -10,6 +10,7 @@ import License from '../crate/License.astro';
 import { hasEmail, maskAttr, toParts } from '../../../scripts/lib/diff-view.mts';
 import { ReleaseDiff } from '../../lib/components/ui/release-diff/index.ts';
 import CiMatrix from '../crate/CiMatrix.astro';
+import LicensesView from '../crate/LicensesView.astro';
 import { chipHref } from '../../lib/tags';
 import { Button } from '../../lib/components/ui/button/index.ts';
 import { crateHref as demoCrateHref, offDemo } from '../../lib/demo';
@@ -106,6 +107,8 @@ const isLatest = data.isLatest;
     </section>
 
     <CiMatrix crate={rel.crate} version={rel.version} cells={data.ci.cells} snapshotAt={data.ci.snapshotAt} jsonHref={data.ci.crateHasCi ? `${r}api/v1/ci/${encodeURIComponent(rel.crate)}.json` : `${r}api/v1/ci.json`} />
+
+    <LicensesView part={data.licenseTree} crate={rel.crate} folded />
 
     <ReleaseDiff changes={data.changes} />
   </div>

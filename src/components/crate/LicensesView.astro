@@ -1,0 +1,49 @@
+---
+// Lot F3 (CDC C31): the declared-license tree of one release. Used by the Licenses tab (/crates/<name>/licenses.html, the LATEST release,
+// tree shown) and by every release page (that release, tree folded in a native <details>). Order: the heading, the notice (declared, not
+// verified, not legal advice) and the resolution rule ABOVE the tree, the summary (distinct licenses with their counts, the number to
+// verify), then the tree (kit LicenseTree). No compatibility verdict: none is computed. Static HTML, no JS. Data: LicensesPart
+// (src/lib/theme-data.ts); `part` null = the crate has no release (a system package): said so, never an empty section.
+import { LicenseTree } from '../../lib/components/ui/license-tree/index.ts';
+import { Status, StatusSprite } from '../../lib/components/ui/status/index.ts';
+import { Disclosure } from '../../lib/components/ui/disclosure/index.ts';
+import type { LicensesPart } from '../../lib/theme-data';
+interface Props { part: LicensesPart | null; crate: string; folded?: boolean; headingId?: string }
+const { part, crate, folded = false, headingId = 'licenses-h' } = Astro.props;
+const t = part?.tree;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+---
+<section aria-labelledby={headingId} class="mb-8" data-req="C31" data-license-section>
+  <StatusSprite />
+  <h2 id={headingId} class="mb-2 text-lg subheading-weight">Declared licenses{part && <> of {part.crate} <span class="font-mono">{part.version}</span> and its dependencies</>}</h2>
+  {!part ? (
+    <p class="text-muted-foreground" data-license-empty="no-release">{crate} has no release in the index, so there is no dependency tree to show.</p>
+  ) : !t ? (
+    <p class="text-muted-foreground" data-license-empty="not-resolved">The license tree of {part.crate} {part.version} is not in the data of this build.</p>
+  ) : (<>
+    <div role="note" aria-label="About these licenses" class="mb-4 grid gap-2 rounded-md border border-border bg-card p-4 text-sm" data-license-notice>
+      <p><strong>Declared, not verified.</strong> {part.notice}</p>
+      <p data-license-resolution>{part.resolution} Index commit <code class="font-mono">{part.indexCommit}</code>.</p>
+    </div>
+    <div class="mb-4 text-sm" data-license-summary>
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span>{plural(t.licenses.length, 'distinct license', 'distinct licenses')} in {plural(t.nodes, 'node', 'nodes')} (depth {t.depth})</span>
+        {t.toVerify > 0
+          ? <span data-license-to-verify={t.toVerify}><Status tone="warn" label={`${t.toVerify} to verify`} /></span>
+          : <span data-license-to-verify="0">0 nodes flagged for review by the automatic classification of the declarations</span>}
+      </p>
+      <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Distinct licenses">
+        {t.licenses.map((l) => (
+          <li data-license-term={l.status}><span class="font-mono">{l.license}</span> <span class="text-muted-foreground">×{l.count}</span>{l.status === 'to-verify' && <span class="text-muted-foreground"> · to verify</span>}</li>
+        ))}
+      </ul>
+    </div>
+    {folded ? (
+      <Disclosure summary={`Show the license tree (${plural(t.nodes, 'node', 'nodes')})`} class="license-tree-fold">
+        <LicenseTree root={t.root} label={`License tree of ${part.crate} ${part.version}`} class="mt-3" />
+      </Disclosure>
+    ) : (
+      <LicenseTree root={t.root} label={`License tree of ${part.crate} ${part.version}`} />
+    )}
+  </>)}
+</section>

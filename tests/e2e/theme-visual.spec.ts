@@ -30,7 +30,7 @@ const HAL = codeSourceOf(originOf('hal'))!;
 const HAL_REPO: Repo = { 'README.md': '# HAL\n', 'hal.gpr': 'project HAL is\nend HAL;\n', 'src/hal.ads': 'package HAL is\n   pragma Pure;\nend HAL;\n', 'src/hal-gpio.ads': 'package HAL.GPIO is\nend HAL.GPIO;\n' };
 
 /** The pages every check a-e and h looks at: the home page, a crate README page, a crate sub-page (socle tabs and facts), the list, a
- *  release page and a Code page. */
+ *  release page, a Code page and a Licenses page. */
 const PAGES = [
   { name: 'home', path: '' },
   { name: 'crate tzif', path: 'crates/tzif.html' },
@@ -39,6 +39,8 @@ const PAGES = [
   // lot SB (r2): a release page (the F5 changes, the F2 "Browse code") and a Code page (F2 CodeBrowser; the forge is simulated)
   { name: 'release tzif', path: `crates/tzif/${tzif.versions[0].version}.html` },
   { name: 'code hal', path: 'crates/hal/code.html#path=src/hal.ads', setup: () => stubGithub(HAL.projectPath, HAL.ref, HAL_REPO) },
+  // lot F3: the Licenses tab (kit LicenseTree: links, statuses, the tab bar)
+  { name: 'crate tzif licenses', path: 'crates/tzif/licenses.html' },
   // lot F4: an Explore page (stat tiles, search tiles, cards, ruled crate rows, target rows, tag chips)
   { name: 'explore spark', path: 'explore/spark.html' },
 ];

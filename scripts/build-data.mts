@@ -8,6 +8,7 @@ import { applyReleaseDates, buildCrates } from './lib/model.mts';
 import { crateFreshness, git as runGit, indexSyncOverride, readIndexGit, readIndexSync } from './lib/git.mts';
 import { readHistory } from './lib/history.mts';
 import { buildReleases, releasesFeed, releasesJson } from './lib/releases.mts';
+import { buildLicenseGraph } from './lib/license-tree.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
 import { homeFacts, parseCollections, type Collection } from './lib/home.mts';
@@ -146,6 +147,10 @@ out.api.set('releases.json', releasesJson(releases));
 const ci = ciOutputs(ciLoad, crates, toJson);
 for (const [k, v] of ci.api) out.api.set(k, v);
 if (ci.dropped > 0) console.warn(`build-data: crate-ci: ${ci.dropped} result(s) belong to releases that are not in the index and are not published`);
+// Lot F3: the declared-licence graph (one resolved edge per dependency of every release), expanded into trees by the pages.
+const licenseT0 = performance.now();
+const licenseGraph = buildLicenseGraph(manifests, new Set(tombstones.map((t) => t.name)));
+console.log(`build-data: license graph: ${Object.keys(licenseGraph.releases).length} releases resolved in ${Math.round(performance.now() - licenseT0)} ms`);
 const feed = releasesFeed(releases);
 if (feed.skippedUndated > 0) console.warn(`build-data: ${feed.skippedUndated} release(s) without a known date are not in feeds/releases.xml (older than the index history window)`);
 
@@ -176,6 +181,7 @@ writeFileSync(join(gen, 'explore.json'), toJson(explore));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'dependents.json'), toJson(out.dependentsJson));
 writeFileSync(join(gen, 'releases.json'), toJson(releases));
+writeFileSync(join(gen, 'license-graph.json'), toJson(licenseGraph));
 writeFileSync(join(gen, 'tombstones.json'), toJson(out.tombstonesJson));
 writeFileSync(join(gen, 'ci.json'), toJson(ci.pages));
 writeFileSync(join(gen, 'ci-meta.json'), toJson(ci.meta));

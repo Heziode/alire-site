@@ -10,10 +10,12 @@ import { pageKey } from './page-key';
 import { providersOf, viaProvidesFrom } from './providers';
 import { demoPaths } from './demo';
 import { theme } from './theme';
+import { licenseSummary, treeOf } from './licenses';
 
-/** `code` (lot F2) exists only for a crate whose latest release is readable from its forge (CrateData.code). */
-export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds' | 'code';
-export const SUB_TABS = ['versions', 'dependencies', 'dependents', 'builds'] as const;
+/** `licenses` (lot F3) exists for every live crate. `code` (lot F2) exists only for a crate whose latest release is readable from its forge
+ * (CrateData.code); it has its own route and is not a SUB_TABS entry. */
+export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds' | 'licenses' | 'code';
+export const SUB_TABS = ['versions', 'dependencies', 'dependents', 'builds', 'licenses'] as const;
 /** The tabs the theme may show in full on the README page (manifest `inlineOnReadme`, CDC C23-C25). */
 export type InlineTab = 'versions' | 'dependencies' | 'dependents';
 /** In-page anchor of an inline list on the README page (also the anchor the tab links used to carry). */
@@ -86,6 +88,8 @@ export function crateKeyInputs(c: any): Record<string, unknown> {
     viaProvides: ctx.dependents.via_provides?.[c.name] ?? null, viaProvidesMethod: ctx.dependents.via_provides_method ?? null,
     ci: [ctx.ci.snapshot_at, latest ? ctx.ci.crates[c.name]?.[latest.version] ?? null : null],
     siteUrl: process.env.SITE_URL ?? null,
+    // F3: the README summary of the latest release's license tree (other crates' licenses and resolutions; the Licenses tab adds the tree)
+    licenses: latest ? licenseSummary(c.name, latest.version, '') : null,
   };
 }
 
@@ -102,7 +106,9 @@ export function crateSummary(name: string): { description: string | null; versio
 export function subTabPaths(tab: (typeof SUB_TABS)[number]) {
   if (isInline(tab)) return []; // the theme shows this list on the README page: no sub-page
   return demoPaths(ctx.all, (c) => c.name).map((c) => { // demo mode: the demo crates only (src/lib/demo.ts)
-    const related = tab === 'dependencies' ? c.dependencies.map((d: any) => [d.name, crateSummary(d.name)]) : null;
+    const latest = c.versions?.[0] ?? null;
+    const related = tab === 'dependencies' ? c.dependencies.map((d: any) => [d.name, crateSummary(d.name)])
+      : tab === 'licenses' && latest ? treeOf(c.name, latest.version) : null;
     return { params: { name: c.name }, props: { crate: c }, cacheKey: pageKey({ tab, ...crateKeyInputs(c), related }) };
   });
 }

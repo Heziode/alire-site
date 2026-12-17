@@ -1,0 +1,11 @@
+---
+// Negative fixture (lot F3, review r2 F4): the socle's release page, but its license tree is reduced to the root (no dependency at all).
+// The contract tests "C31 release page (termicap|tzif): … every node of the WHOLE tree …" must fail on the first dependency node.
+import ReleasePage from '../../../components/pages/ReleasePage.astro';
+import type { ReleaseData } from '../../../lib/theme-data';
+interface Props { data: ReleaseData }
+const { data } = Astro.props;
+const lt = data.licenseTree;
+const empty = lt.tree ? { ...lt, tree: { ...lt.tree, root: { ...lt.tree.root, children: [] } } } : lt;
+---
+<ReleasePage data={{ ...data, licenseTree: empty }} />

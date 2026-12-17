@@ -53,8 +53,8 @@ export function compareVersions(a: string, b: string): number {
   return compareCore(a, b) || cmpStr(a, b);
 }
 
-/** Semantic comparison only (0 = equal in precedence). */
-function compareCore(a: string, b: string): number {
+/** Semantic comparison only (0 = equal in precedence; build metadata ignored). Exported for the constraint matcher of license-tree.mts. */
+export function compareCore(a: string, b: string): number {
   const pa = parseVersion(a), pb = parseVersion(b);
   if (!pa || !pb) {
     if (pa) return 1;

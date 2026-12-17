@@ -5,18 +5,19 @@ import { manifest, homeHas, themeWordmark } from './theme';
 import { test, expect } from './base';
 import { SUB, watch } from './helpers';
 
-// F2: hal's latest release is readable from GitHub, so it has the Code tab last (its page is tested in code-browser.spec.ts)
-const TABS = ['README', 'Versions', 'Dependencies', 'Dependents', 'Builds', 'Code'];
+// F3: every crate has the Licenses tab. F2: hal's latest release is readable from GitHub, so it has the Code tab last (its page is tested in
+// code-browser.spec.ts)
+const TABS = ['README', 'Versions', 'Dependencies', 'Dependents', 'Builds', 'Licenses', 'Code'];
 
 test('tabs are plain links with aria-current; each sub-page has its own URL, the same h1 and frame, zero framework JS', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'crates/hal.html');
   const nav = page.getByRole('navigation', { name: 'Crate pages' });
   const links = nav.getByRole('link');
-  await expect(links).toHaveCount(6);
+  await expect(links).toHaveCount(TABS.length);
   for (const [i, t] of TABS.entries()) await expect(links.nth(i)).toContainText(t);
   await expect(nav.locator('a[aria-current="page"]')).toHaveText('README');
-  for (const [label, path, heading] of [['Versions', 'versions', /^Releases/], ['Dependencies', 'dependencies', /^Dependencies/], ['Dependents', 'dependents', /^Used by/], ['Builds', 'builds', /^Crate-CI results/]] as const) {
+  for (const [label, path, heading] of [['Versions', 'versions', /^Releases/], ['Dependencies', 'dependencies', /^Dependencies/], ['Dependents', 'dependents', /^Used by/], ['Builds', 'builds', /^Crate-CI results/], ['Licenses', 'licenses', /^Declared licenses/]] as const) {
     await page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
     await expect(page).toHaveURL(new RegExp(`/crates/hal/${path}\\.html$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('hal');

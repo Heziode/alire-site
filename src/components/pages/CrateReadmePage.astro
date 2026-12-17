@@ -5,6 +5,7 @@
 import CrateLayout from '../crate/CrateLayout.astro';
 import ReadmeCard from '../crate/ReadmeCard.astro';
 import RelationsSummary from '../crate/RelationsSummary.astro';
+import LicenseSummary from '../crate/LicenseSummary.astro';
 import VersionsList from '../crate/VersionsList.astro';
 import DependencyList from '../crate/DependencyList.astro';
 import UsedBy from '../crate/UsedBy.astro';
@@ -24,6 +25,7 @@ const readme = data.readme!;
   {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} hasReleases={c.versions.length > 0} r={r} />}
   {data.variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
   <RelationsSummary crate={c} r={r} direct={data.usedBy.direct} />
+  <LicenseSummary summary={data.licenseSummary} />
   <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
     readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
   {/* The full lists, when the theme shows them on this page (manifest inlineOnReadme, CDC C23-C25): then their tabs do not exist. */}

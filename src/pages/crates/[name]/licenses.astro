@@ -1,0 +1,29 @@
+---
+// Crate page, Licenses tab (lot F3, CDC C31): /crates/<name>/licenses.html. The declared-license tree of the LATEST release: the notice and
+// the resolution rule above it, the distinct licenses and the number to verify, then the tree (LicensesView.astro, kit LicenseTree). Each
+// release page shows the tree of its own release, folded. Static HTML, no JS. The cacheKey holds the tree (src/lib/crate-view.ts
+// subTabPaths): it reads other releases' manifests. Data: CrateData of tab 'licenses' (src/lib/theme-data.ts). The page is the theme's
+// pages/CrateLicenses.astro when the theme has one.
+import Base from '../../../layouts/Base.astro';
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import LicensesView from '../../../components/crate/LicensesView.astro';
+import { rootPrefix } from '../../../lib/paths';
+import { subTabPaths } from '../../../lib/crate-view';
+import { crateData } from '../../../lib/theme-data';
+import { themePage, shellComponent } from '../../../lib/theme-pages';
+
+export function getStaticPaths() { return subTabPaths('licenses'); }
+
+const { crate: c } = Astro.props as { crate: any };
+const r = rootPrefix(Astro.url.pathname);
+const data = await crateData({ crate: c, tab: 'licenses', base: r });
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('CrateLicenses');
+---
+<Envelope title={data.title} description={data.description} wide>
+  {Page ? <Page data={data} /> : (
+    <CrateLayout data={data}>
+      <LicensesView part={data.licenseTree} crate={c.name} />
+    </CrateLayout>
+  )}
+</Envelope>

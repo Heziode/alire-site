@@ -1,0 +1,14 @@
+---
+// Negative fixture (lot F3, review r1 F2): the socle's Licenses tab (LicensesView: notice, summary, statuses), the tree CUT after the direct
+// dependencies of the root. Only the contract test on a tree with descendants (tzif) must fail; termicap (depth 1) still passes.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import LicensesView from '../../../components/crate/LicensesView.astro';
+import type { CrateData } from '../../../lib/theme-data';
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const p = data.licenseTree;
+const cut = p?.tree ? { ...p, tree: { ...p.tree, root: { ...p.tree.root, children: p.tree.root.children.map((c) => ({ ...c, children: [] })) } } } : p;
+---
+<CrateLayout data={data}>
+  <LicensesView part={cut} crate={data.crate.name} />
+</CrateLayout>

@@ -156,6 +156,7 @@ const PAGES = {
   septum: { path: 'crates/septum.html', name: 'crate septum (executables, dependencies)' },
   curl: { path: 'crates/curl.html', name: 'crate curl (system package)' },
   gnat: { path: 'crates/gnat_native.html', name: 'crate gnat_native (toolchain)' },
+  licenses: { path: 'crates/termicap/licenses.html', name: 'crate termicap, Licenses tab (F3)' },
   notFound: { path: '404.html', name: '404' },
   // lot F4: the Explore pages (C40, C41) take every global check too (hooks, axe light and dark, overflow, links, weight measured only)
   exploreIndex: { path: 'explore.html', name: 'explore (landing)' },
@@ -877,6 +878,110 @@ test.describe('crate page, README tab (CDC §4)', () => {
     for (const d of (byName('septum').dependencies as any[]).slice(0, 5).map((x) => x.name)) {
       await expect(page.getByRole('link', { name: d }).first(), `dependency ${d}`).toBeAttached();
     }
+  });
+});
+
+// ---- lot F3: declared licenses (CDC C31) ------------------------------------------------------------------------------------------------
+// Reference crate: termicap (demo set; its latest release has a case() dependency, win32ada when os = windows, whose manifest declares no
+// license: one node "to verify"). Expected values are read from src/generated/license-graph.json (the edges the data step resolved).
+
+const licenseGraph: { releases: Record<string, { licenses: string[]; deps: { name: string; condition: { on: string; is: string }[]; target: any }[] }> } =
+  JSON.parse(readFileSync(new URL('../../src/generated/license-graph.json', import.meta.url), 'utf8'));
+const LIC_CRATE = 'termicap';
+// Review r1 F2: a second reference with descendants (tzif: gnatcoll -> libgpr -> xmlada, depth 4, an external gnat provider), so a theme that
+// renders only the direct dependencies fails.
+const LIC_TREES = [LIC_CRATE, 'tzif'];
+
+interface ExpectedNode { crate: string; version: string | null; depth: number; condition: string | null; status: 'to verify' | 'external' | 'unresolved' | null }
+/** Every node a complete tree must show, walked from the data step's edges like scripts/lib/license-tree.mts: a release once (a repeated
+ * release is a reference, not expanded again), virtual names through their providers (the virtual node itself is not listed: its name is a
+ * prefix of its providers'), externals and unresolved names. Status asserted: a release declaring no license -> "to verify", an external
+ * node -> "external", an unresolved one -> "unresolved" (free-text licenses are "to verify" too, but recognising SPDX is the data step's job). */
+function expectedLicenseNodes(crate: string, version: string): ExpectedNode[] {
+  const out: ExpectedNode[] = [];
+  const seen = new Set<string>();
+  const cond = (c: { on: string; is: string }[]) => (c.length ? c.map((x) => `${x.on} = ${x.is}`).join(' and ') : null);
+  const release = (c: string, v: string, depth: number, condition: string | null) => {
+    const key = `${c}@${v}`;
+    const rec = licenseGraph.releases[key];
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ crate: c, version: v, depth, condition, status: rec && rec.licenses.length === 0 ? 'to verify' : null });
+    for (const e of rec?.deps ?? []) edge(e.name, e.target, depth + 1, cond(e.condition));
+  };
+  const edge = (name: string, t: any, depth: number, condition: string | null) => {
+    if (t.kind === 'release') release(t.crate, t.version, depth, condition);
+    else if (t.kind === 'external') { if (!seen.has(`ext:${t.crate}`)) { seen.add(`ext:${t.crate}`); out.push({ crate: t.crate, version: null, depth, condition, status: 'external' }); } }
+    else if (t.kind === 'virtual') for (const p of t.providers) edge(p.crate, p, depth + 1, null);
+    else out.push({ crate: name, version: null, depth, condition, status: 'unresolved' });
+  };
+  release(crate, version, 0, null);
+  return out;
+}
+
+/** Review r1 F3: the notice says the licenses are DECLARED by the manifests, NOT verified, NOT legal advice, and the resolution is
+ * INDICATIVE; each statement is shown and comes before the tree in reading order. */
+async function expectNoticeBefore(page: Page, tree: import('@playwright/test').Locator) {
+  const handle = await tree.elementHandle();
+  for (const [what, re] of [
+    ['declared by the manifests', /declared in the manifests/i], ['not verified', /not (verified|checked)/i],
+    ['not legal advice', /not legal advice/i], ['indicative resolution', /indicative resolution/i],
+  ] as const) {
+    const el = page.getByText(re).first();
+    await expect(el, `C31: the notice says "${what}"`).toBeVisible();
+    const before = await el.evaluate((n, t) => Boolean(n.compareDocumentPosition(t as Node) & Node.DOCUMENT_POSITION_FOLLOWING), handle);
+    expect(before, `C31: "${what}" comes before the tree`).toBe(true);
+  }
+}
+
+test.describe('declared licenses (CDC C31, lot F3)', () => {
+  test('C31 the crate navigation has a Licenses tab, to crates/<name>/licenses.html', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const tab = page.getByRole('navigation', { name: 'Crate pages' }).getByRole('link', { name: /^Licenses/ });
+    await expect(tab).toBeVisible();
+    expect(new URL((await tab.getAttribute('href'))!, page.url()).pathname).toMatch(/\/crates\/tzif\/licenses\.html$/);
+  });
+
+  // The same expectations on the Licenses tab (latest release) and on the release page of that release (review r2 F4): the notice before
+  // the tree, then every node of the whole tree with its case() condition and its status. On the release page the tree may be folded in a
+  // <details>: every <details> holding it is opened first.
+  for (const where of ['Licenses tab', 'release page'] as const) {
+    for (const crate of LIC_TREES) {
+      test(`C31 ${where} (${crate}): the notice ABOVE the tree, every node of the WHOLE tree (descendants included), conditions and statuses`, async ({ page }) => {
+        const v = latest(crate).version as string;
+        const nodes = expectedLicenseNodes(crate, v);
+        if (crate === LIC_CRATE) {
+          expect(nodes.some((n) => n.condition !== null), 'the reference release keeps a case() dependency').toBe(true);
+          expect(nodes.some((n) => n.status === 'to verify'), 'the reference release has a node to verify').toBe(true);
+        } else {
+          expect(Math.max(...nodes.map((n) => n.depth)), `${crate}: the tree has descendants below the direct dependencies`).toBeGreaterThanOrEqual(2);
+        }
+        await page.goto(SUB + (where === 'Licenses tab' ? `crates/${crate}/licenses.html` : `crates/${crate}/${v}.html`));
+        const name = new RegExp(`license tree of ${esc(crate)} ${esc(v)}`, 'i');
+        const folded = page.getByRole('list', { name, includeHidden: true });
+        await expect(folded, `C31: the ${where} holds the list "License tree of ${crate} ${v}"`).toHaveCount(1);
+        await folded.evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true; });
+        const tree = page.getByRole('list', { name });
+        await expect(tree).toBeVisible();
+        await expectNoticeBefore(page, tree);
+        for (const n of nodes) {
+          // demo mode: a link to a crate outside the demo ends with "→ current site" between the name and the version
+          const label = new RegExp(`(^|[^\\w])${esc(n.crate)}(\\s*→ current site)?${n.version ? `\\s+${esc(n.version)}` : ''}($|[^\\w.-])`);
+          await expect(tree, `C31 ${where}: node ${n.crate} ${n.version ?? ''} (depth ${n.depth}) in the tree`).toContainText(label);
+          // the node's own item: the innermost list item holding its label
+          const own = tree.getByRole('listitem').filter({ hasText: label }).filter({ hasNot: page.getByRole('listitem').filter({ hasText: label }) }).first();
+          if (n.condition) await expect(own, `C31 ${where}: ${n.crate} shows its case() condition`).toContainText(n.condition);
+          if (n.status) await expect(own, `C31 ${where}: ${n.crate} is marked ${n.status}`).toContainText(new RegExp(n.status, 'i'));
+        }
+        if (crate === LIC_CRATE) await expect(page.getByText(/\d+ to verify/i).first()).toBeVisible();
+        expect(await page.locator('main, body').first().innerText(), 'C31: no compatibility verdict').not.toMatch(/\bincompatible\b|\bcompatible with\b/i);
+      });
+    }
+  }
+
+  test('C31 the README page shows at most a summary, never the tree (budget of the README page)', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.getByRole('list', { name: /license tree of/i })).toHaveCount(0);
   });
 });
 

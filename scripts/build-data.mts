@@ -11,6 +11,8 @@ import { buildReleases, releasesFeed, releasesJson } from './lib/releases.mts';
 import { buildTombstones, readTombstoneOverrides } from './lib/tombstones.mts';
 import { buildOutputs, toJson } from './lib/emit.mts';
 import { homeFacts, parseCollections, type Collection } from './lib/home.mts';
+import { exploreData } from './lib/explore.mts';
+import { EXPLORE_TOPICS } from '../src/lib/explore-config.ts';
 import { loadExternal, pendingFetchClock } from './lib/external.mts';
 import { httpFetcher, fixtureFetcher, type Fetcher } from './lib/fetch.mts';
 import { ReadmeCache, fixtureRawFetcher, httpRawFetcher, type RawFetcher } from './lib/readme.mts';
@@ -63,6 +65,8 @@ if (existsSync(collectionsFile)) {
   console.warn(`build-data: collections: ${collectionsFile} not found, no collections shown`);
 }
 const home = homeFacts(crates, git, collections);
+// Lot F4: the Explore pages (SPARK, Embedded), computed from the same records; "recent" counts back from the index commit, not the build.
+const explore = exploreData(crates, git, EXPLORE_TOPICS);
 
 // INDEX_SYNCED_AT pins it in fixture builds only (determinism A/B); see indexSyncOverride.
 const sync = indexSyncOverride({ fixture: fixtureMod !== null, env: process.env.INDEX_SYNCED_AT }) ?? readIndexSync(cloneDir);
@@ -168,6 +172,7 @@ mkdirSync(gen, { recursive: true });
 writeFileSync(join(gen, 'index.json'), toJson(out.indexJson));
 writeFileSync(join(gen, 'stats.json'), toJson(out.statsJson));
 writeFileSync(join(gen, 'home.json'), toJson(home));
+writeFileSync(join(gen, 'explore.json'), toJson(explore));
 writeFileSync(join(gen, 'crates.json'), toJson(crates));
 writeFileSync(join(gen, 'dependents.json'), toJson(out.dependentsJson));
 writeFileSync(join(gen, 'releases.json'), toJson(releases));

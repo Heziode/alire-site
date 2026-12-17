@@ -45,7 +45,7 @@ const r = data.base;
       {data.tabs.map((t) => (
         <li>
           <a href={t.href} id={data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-tab-link={t.id}
-            class="inline-flex items-baseline gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-border hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground aria-[current=page]:[&_[data-tab-count]]:bg-active-count">
+            class="inline-flex items-baseline gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground state-cell hover:border-border hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground aria-[current=page]:[&_[data-tab-count]]:bg-active-count">
             {t.label}{t.count !== undefined && <span class="rounded-tag bg-code px-1.5 font-mono text-xs text-foreground" data-tab-count>{t.count}</span>}
           </a>
         </li>

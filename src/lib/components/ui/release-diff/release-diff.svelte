@@ -38,7 +38,7 @@
 
 {#snippet people(label: string, list: { name: string | null; email_obf: string | null }[])}
   <dt class="text-muted-foreground">{label}</dt>
-  <dd class="min-w-0"><ul class="grid gap-1">{#if list.length === 0}<li class="text-muted-foreground">none</li>{:else}{#each list as m}<li>{#if m.name}<span data-user-content><Parts text={m.name} />{' '}</span>{/if}{#if m.email_obf}<button type="button" hidden data-email-obf={m.email_obf} class="focus-ring rounded-md border border-border px-1.5 py-0.5 text-xs hover:border-primary">Show email{#if m.name}<span class="sr-only">{' '}of {maskAttr(m.name)}</span>{/if}</button>{/if}</li>{/each}{/if}</ul></dd>
+  <dd class="min-w-0"><ul class="grid gap-1">{#if list.length === 0}<li class="text-muted-foreground">none</li>{:else}{#each list as m}<li>{#if m.name}<span data-user-content><Parts text={m.name} />{' '}</span>{/if}{#if m.email_obf}<button type="button" hidden data-email-obf={m.email_obf} class="focus-ring state-control rounded-md border border-border px-1.5 py-0.5 text-xs">Show email{#if m.name}<span class="sr-only">{' '}of {maskAttr(m.name)}</span>{/if}</button>{/if}</li>{/each}{/if}</ul></dd>
 {/snippet}
 
 {#snippet beforeAfter(from: Part[], to: Part[])}

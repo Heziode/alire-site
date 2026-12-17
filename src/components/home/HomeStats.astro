@@ -9,7 +9,7 @@ interface Props { home: HomeFacts }
 const { home } = Astro.props;
 const r = rootPrefix(Astro.url.pathname);
 // Every tile is a link (owner decision 3): the border turns amber on hover/focus, and the label ends in an arrow.
-const linkTile = 'card-frame card-link block h-full rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary';
+const linkTile = 'card-frame card-link block h-full rounded-lg border border-border bg-card p-4 transition-colors state-cell';
 const tiles = figureTiles(home, r);
 ---
 <section aria-label="Index statistics" class="my-8" data-testid="home-stats" data-as-of={home.as_of} data-req="A4">

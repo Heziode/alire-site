@@ -1,0 +1,17 @@
+---
+// Negative fixture of the theme contract (lot F4, C40): the socle's Explore template, given two wrong lists (THE DEFECTS, below):
+//  - "Also widely used" starts with the first crate of "Start here" (a crate twice on the page): "C40 a" must FAIL on that list;
+//  - every ready-made search links the topic alone (`#<tag>`), whatever its label says: "C40 b" must FAIL on the list of queries.
+// Everything else (blocks, figures, other lists, the menu) is the socle's. Never submitted, never built for the vote.
+import ExplorePage from '../../../components/pages/ExplorePage.astro';
+import type { ExploreData } from '../../../lib/theme-data';
+
+interface Props { data: ExploreData }
+const { data } = Astro.props;
+const broken: ExploreData = {
+  ...data,
+  widely: data.start[0] ? [data.start[0], ...data.widely] : data.widely,
+  presets: data.presets.map((p) => ({ ...p, href: `${data.base}crates.html?q=${encodeURIComponent(`#${data.tag}`)}` })),
+};
+---
+<ExplorePage data={broken} />

@@ -8,11 +8,11 @@
 		base: "h-5 gap-1 rounded-tag border border-transparent px-2 py-0.5 text-xs font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-3! group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-ring [&>svg]:pointer-events-none",
 		variants: {
 			variant: {
-				default: "bg-primary text-primary-foreground [a]:hover:bg-primary-hover",
-				secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-hover",
-				outline: "border-border text-foreground [a]:hover:bg-hover [a]:hover:text-muted-foreground",
-				ghost: "hover:bg-hover hover:text-muted-foreground",
-				link: "text-link underline-offset-4 hover:underline",
+				default: "bg-primary text-primary-foreground [a]:state-tag [a]:[--state-fill:var(--primary-hover)]",
+				secondary: "bg-secondary text-secondary-foreground [a]:state-tag",
+				outline: "border-border text-foreground [a]:state-tag",
+				ghost: "[a]:state-tag",
+				link: "text-link underline-offset-4 hover:underline hover:decoration-link-hover hover:decoration-(length:--state-link-underline-hover)",
 			},
 		},
 		defaultVariants: {

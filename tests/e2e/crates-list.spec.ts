@@ -1,4 +1,4 @@
-// Site chrome + crate list feedback (owner list 2026-12-09, items 4, 11, 13): the top menu (Docs, Install, Crates, Tags, Publish with
+// Site chrome + crate list feedback (owner list 2026-12-09, items 4, 11, 13): the top menu (Docs, Install, Crates, Explore (lot F4), Tags, Publish with
 // aria-current), the one-page crate list without suggestion dropdown (the header search keeps its dropdown), old paginated URLs, and the
 // legacy `is:spark-declared` URL meaning #spark.
 import { type Page } from '@playwright/test';
@@ -24,6 +24,8 @@ test.describe('top menu', () => {
     ['install.html', 'Install'],
     ['crates.html', 'Crates'],
     ['crates/hal.html', null],
+    ['explore.html', 'Explore'], // lot F4 (C41)
+    ['explore/embedded.html', 'Explore'],
     ['tags.html', 'Tags'],
     ['docs/publishing.html', 'Publish'],
     ['publish/pending.html', 'Publish'],
@@ -32,7 +34,7 @@ test.describe('top menu', () => {
     test(`/${path}: ${current ?? 'no item'} is the current page (aria-current), and only that one`, async ({ page }) => {
       await page.goto(SUB + path);
       const nav = mainNav(page);
-      await expect(nav.getByRole('link')).toHaveText(['Docs', 'Install', 'Crates', 'Tags', 'Publish']);
+      await expect(nav.getByRole('link')).toHaveText(['Docs', 'Install', 'Crates', 'Explore', 'Tags', 'Publish']); // lot F4: Explore after Crates (C41)
       const cur = nav.locator('[aria-current="page"]');
       if (current === null) await expect(cur).toHaveCount(0);
       else await expect(cur).toHaveText(current);
@@ -45,7 +47,7 @@ test.describe('top menu', () => {
       await page.goto(SUB + path);
       const hrefs = await mainNav(page).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
       // B7-7: Docs is the file docs/index.html (a folder URL 404s in `astro preview` with trailingSlash 'never')
-      expect(hrefs).toEqual([`${up}docs/index.html`, `${up}install.html`, `${up}crates.html`, `${up}tags.html`, `${up}docs/publishing.html`]);
+      expect(hrefs).toEqual([`${up}docs/index.html`, `${up}install.html`, `${up}crates.html`, `${up}explore.html`, `${up}tags.html`, `${up}docs/publishing.html`]);
       for (const a of await mainNav(page).getByRole('link').all()) {
         const res = await request.get((await a.evaluate((e) => (e as HTMLAnchorElement).href)));
         expect(res.status(), await a.innerText()).toBe(200);
@@ -128,13 +130,16 @@ test.describe('crate list page', () => {
       await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);
       const html = await (await request.get(SUB + 'crates.html')).body();
       // The official page-weight budget is the transferred byte (CDC §5, measured by theme-contract.spec.ts). Under 00-base the raw HTML
-      // is also guarded internally (an orchestrator choice at lot B3, not an owner decision): 500 000 B. The guard was 450 000 B; lot B5
-      // (review r2) raised it because R10 (CAHIER: each version of a row is a link to its release page) adds ~36 KB of version links
-      // (about 870 rows). The markup of the list is not reduced. R9 table semantics add ~41 KB raw on top. Any other theme is measured by
+      // is also guarded internally (an orchestrator choice at lot B3, not an owner decision): 550 000 B. The guard was 450 000 B; lot B5
+      // (review r2) raised it to 500 000 B because R10 (CAHIER: each version of a row is a link to its release page) adds ~36 KB of
+      // version links (about 870 rows). The markup of the list is not reduced. R9 table semantics add ~41 KB raw on top.
+      // 2026-12-17 (lot F4, orchestrator decision): raised to 550 000 B. Lot F1 renders the search facets at build time (16 values per
+      // group, unchanged) plus the syntax help, which brought the page to 499 374 B, leaving only 626 B under 500 000 B. This remains an
+      // internal guard, not an owner decision: the crate list page is exempt from the transferred-byte budget.
       // Decision of the owner (2026-12-16): the crate list is an exception to the 160 KiB ceiling. For every other theme its gzip weight
       // is measured and written to the test output, not asserted (theme-contract.spec.ts does the same).
       if (THEME === '00-base') {
-        expect(html.length, 'raw HTML of the crate list (00-base)').toBeLessThan(500_000);
+        expect(html.length, 'raw HTML of the crate list (00-base)').toBeLessThan(550_000);
       } else {
         const gz = gzipSync(html).length;
         console.log(`[weight] ${THEME} crates list (gzip): ${gz} B = ${(gz / 1024).toFixed(1)} KiB (measured only)`);

@@ -1,0 +1,17 @@
+---
+// Negative fixture (lot SB, CDC C39): the socle's crate page, plus a script that keeps the behaviour of before lot SB: the Copy buttons are
+// hidden again when the browser has no Clipboard API (an http origin). The contract test C39 must fail on it; C4 (with the API) passes.
+// Do not "fix" this file.
+import CrateReadmePage from '../../../components/pages/CrateReadmePage.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+---
+<CrateReadmePage data={data} />
+<script>
+  window.addEventListener('load', () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) return;
+    for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) b.hidden = true;
+  });
+</script>

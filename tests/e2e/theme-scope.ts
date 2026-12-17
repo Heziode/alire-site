@@ -7,7 +7,7 @@
 //
 // Reading the table: a spec listed with pages is "socle seulement" (its assertions are about the socle markup of those pages); a spec
 // with no page is "tous thèmes". Pages: Home, Crate (README tab), CrateVersions, CrateDependencies, CrateDependents, CrateBuilds, CrateCode, Release,
-// CratesIndex, Tags, Tag, NotFound (the same names as PAGE_NAMES in src/lib/theme-pages.ts).
+// CratesIndex, Tags, Tag, NotFound, Explore, ExploreIndex (the same names as PAGE_NAMES in src/lib/theme-pages.ts).
 
 export const SPEC_PAGES: Record<string, readonly string[]> = {
   'a11y.spec.ts': ['Home', 'Crate', 'CrateVersions', 'CrateDependencies', 'CrateDependents', 'CratesIndex', 'Tags'],

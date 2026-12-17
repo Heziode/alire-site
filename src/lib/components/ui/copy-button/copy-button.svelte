@@ -1,11 +1,12 @@
 <!-- Kit B7-3 `CopyButton`: copies `text` to the clipboard. An icon and a visible label ("Copy"); the accessible name is completed by `name`
      (default: the text itself, so every button of a page has its own name). Static markup driven by public/assets/site.js (no island):
-     - hidden without JS and without the Clipboard API (CDC C4); the text next to it stays selectable (give its element `select-all`: one
-       click selects it whole, without JS);
+     - hidden without JS (CDC C4); the text next to it stays selectable (give its element `select-all`: one click selects it whole,
+       without JS). Without the Clipboard API (an http origin) it is shown and copies through document.execCommand('copy') (lot SB-4);
      - a click copies: the label reads "Copied" and the icon becomes a check for 2 s (at least 1.5 s), and the status region (`aria-live`)
        announces it. The region is the button's own (rendered right after it) unless `status={false}`: then the `[data-copy-status]` of its
        `[data-install]` / `[data-copy-scope]` ancestor (one region for several buttons);
-     - the clipboard refused (no permission): the element whose id is `target` is selected and the region says how to copy it by hand.
+     - the clipboard refused (no permission), or the execCommand fallback failed: the element whose id is `target` is selected and the
+       region says how to copy it by hand (Ctrl+C / ⌘C).
      Example: <code id="cmd-1" class="select-all">alr with hal</code> <CopyButton text="alr with hal" target="cmd-1" /> -->
 <script lang="ts">
   import { cn } from '../../../utils.ts';

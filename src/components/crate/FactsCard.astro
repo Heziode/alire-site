@@ -102,7 +102,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
               <li>
                 {m.name && <span><Parts text={m.name} /> </span>}
                 {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                  class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs hover:border-primary">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+                  class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs state-control">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
               </li>
             ))}</ul></dd></div>
         )}
@@ -118,7 +118,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
             ))}</ul></dd></div>
         )}
         {projectFiles.length > 0 && <div><dt class={DT}>Project files</dt><dd class="font-mono [overflow-wrap:anywhere]"><Parts text={projectFiles.join(', ')} /></dd></div>}
-        <div data-builds-link><dt class={DT}>CI</dt><dd><a class="underline underline-offset-2 hover:decoration-2" href={tabHref(r, c.name, 'builds')}>Builds</a> (latest release)</dd></div>
+        <div data-builds-link><dt class={DT}>CI</dt><dd><a class="underline underline-offset-2 hover:decoration-(length:--state-link-underline-hover)" href={tabHref(r, c.name, 'builds')}>Builds</a> (latest release)</dd></div>
         <div><dt class={DT}>Data</dt>
           <dd><a class={LINK} href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a>{' · '}<a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a>{' · '}<a class={LINK} href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
         {badges && (
@@ -128,7 +128,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
                 <div class="grid min-w-0 gap-1" data-copy-scope data-badge={b.kind}>
                   <pre class="max-w-full overflow-x-auto rounded-sm border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label={b.kind === 'version' ? 'Badge Markdown' : 'State badge Markdown'} data-badge-markdown={b.kind}><code>{b.markdown}</code></pre>
                   <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" hidden class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs hover:border-primary" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
+                    <button type="button" hidden class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs state-control" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
                     <span role="status" aria-live="polite" class="text-xs text-muted-foreground" data-copy-status></span>
                   </div>
                 </div>

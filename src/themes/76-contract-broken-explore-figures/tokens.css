@@ -1,0 +1,2 @@
+/* Negative fixture (lot F4, C40, review r1 F1): the base tokens, unchanged. The only difference of this theme is its Explore template (pages/Explore.astro). */
+@import "../00-base/tokens.css";

@@ -8,4 +8,4 @@
   const list: Part[] = $derived(parts ?? (text ? toParts(text) : []));
 </script>
 
-{#each list as p}{#if typeof p === 'string'}{p}{:else}<button type="button" hidden data-email-obf={p.email_obf} class="focus-ring rounded-md border border-border px-1.5 py-0.5 font-sans text-xs hover:border-primary">Show email<span class="sr-only"> (address in this value)</span></button>{/if}{/each}
+{#each list as p}{#if typeof p === 'string'}{p}{:else}<button type="button" hidden data-email-obf={p.email_obf} class="focus-ring state-control rounded-md border border-border px-1.5 py-0.5 font-sans text-xs">Show email<span class="sr-only"> (address in this value)</span></button>{/if}{/each}

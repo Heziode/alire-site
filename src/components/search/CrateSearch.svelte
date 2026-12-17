@@ -6,17 +6,24 @@
     allDocs,
     parseQueryFull,
     loadIndex,
-    withoutSortQualifier,
     readQueryParam,
     effectiveSort,
-    parseQuery,
     readSortParam,
     search,
     writeQueryParam,
+    serializeQuery,
+    defaultSort,
+    queryTerms,
+    SORT_KEYS,
+    SORT_LABELS,
+    SORT_TOKEN,
     type CrateDoc,
+    type FullQuery,
     type SortKey,
+    type ViewKey,
   } from '../../lib/search/grammar.ts';
-  import { computeFacets, facetLabel, facetTerm, hasTerm, toggleTerm, type FacetGroup } from '../../lib/search/facets.ts';
+  import { computeFacets, decodeFacets, facetLabel, facetTerm, loginFacets, FACET_FIRST_PAINT, type ListFacetGroup } from '../../lib/search/facets.ts';
+  import { acceptTerm, loginVocabulary, suggestValues, termAt } from '../../lib/search/suggest.ts';
   import { MIGRATION_CUTOFF } from '../../lib/dates.ts';
 
   let {
@@ -33,8 +40,12 @@
     demo = undefined,
     cardMeta = [],
     dependents = {},
+    initialFacets = '',
   }: {
     indexUrl: string;
+    /** Lot F1-7: the Filters for the empty query, computed at build (CratesIndexData.facetsProp, encodeFacets): rendered in the first
+     * HTML, replaced by the live counts once the index is loaded. '' = none (the column then waits for the index). */
+    initialFacets?: string;
     /** B2-6 (search.cardMeta of the theme): `dependents` adds each row's direct dependents (`data-meta`). Empty = none (the default). */
     cardMeta?: string[];
     dependents?: Record<string, number>;
@@ -50,8 +61,12 @@
     /** Demo mode only (src/lib/demo.ts): the crates this build renders and the current site's URL, where every other crate opens. */
     demo?: { names: string[]; site: string };
   } = $props();
-  // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a plain
-  // search field (role searchbox, no suggestion dropdown, the results are listed right below it), every match is on ONE page (no
+  // Lot F1: the QUERY is the one source of truth. Every control of the list page (a filter value, the sort, the cards/table view) writes
+  // its term into the query (serializeQuery) and the URL ?q=; editing the query presses the filters, sets the sort and the view. In every
+  // variant the recognised terms are coloured in the box (a mirror behind the transparent text of the input, `.query-field`), an invalid
+  // one is underlined and explained (aria-describedby), and a `#tag` / `@login` term under the caret gets term suggestions (combobox).
+  // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a
+  // search field with no CRATE suggestions (only term suggestions inside a #/@ term; the results are listed right below it), every match is on ONE page (no
   // pagination), with the facets and the sort. The list itself is server-rendered (StaticList.astro, also the no-JS page) and adopted in
   // place (see adoptRows); its rows are content-visibility: auto, so the browser skips layout and paint of everything off screen
   // (docs/crates-page/README.md has the measured numbers). The page variant's root is display: contents: its parts are items of the
@@ -70,7 +85,6 @@
   let ms = $state.raw<ReturnType<typeof loadIndex> | null>(null);
   let status = $state<'loading' | 'ready' | 'error'>('loading');
   let query = $state('');
-  let sort = $state<SortKey>('relevance');
   let open = $state(false);
   let active = $state(-1);
   let inputEl = $state<HTMLInputElement | null>(null);
@@ -90,19 +104,96 @@
   const listId = `crate-listbox-${uid}`;
   const optId = (i: number) => `crate-opt-${uid}-${i}`;
 
-  // Same function feeds dropdown and page list, so their order is identical.
-  const results = $derived(ms && !lite ? search(ms, docs, query, sort) : []);
-  const dropdown = $derived(ms && lite && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, lite ? 'relevance' : sort).slice(0, DROPDOWN_MAX) : []);
-  // Options are shown (and so selectable by click, hover or Enter) only while they were computed from the text now in the input.
-  const showPanel = $derived(open && query.trim() !== '' && query === dropQuery && status === 'ready' && dropdown.length > 0);
+  // Same function feeds dropdown and page list, so their order is identical. The sort is the query's own (`sort:`, else the default).
+  const parsed = $derived(parseQueryFull(query));
+  const results = $derived(ms && !lite ? search(ms, docs, query) : []);
+  const dropdown = $derived(ms && lite && dropQuery.trim() !== '' ? search(ms, docs, dropQuery, 'relevance').slice(0, DROPDOWN_MAX) : []);
   const hasText = $derived(query.trim() !== '');
   // Filter-only/empty queries are always A-Z: show that instead of a misleading 'Relevance'.
-  const relevanceAvailable = $derived(parseQuery(query).text !== '');
-  const shownSort = $derived(effectiveSort(query, sort));
+  const relevanceAvailable = $derived(parsed.text !== '');
+  const shownSort = $derived(effectiveSort(query));
+  // The sort select shows the query's order: a state bound to the select (its options are built from SORT_KEYS), set from the query.
+  let sortValue = $state<SortKey>('name-asc');
+  $effect.pre(() => {
+    sortValue = shownSort;
+  });
+
+  // F1-5 term suggestions: the `#tag`, `-#tag` or `@login` term the caret is in (null elsewhere), its values (prefix first, then
+  // substring, most used first, TERM_SUGGESTIONS_MAX), from the whole index. In such a term the panel shows them and never crates.
+  let caret = $state<number | null>(null);
+  const tagVocab = $derived(docs.length > 0 ? computeFacets(docs).tags : []);
+  const loginVocab = $derived(docs.length > 0 ? loginVocabulary(docs) : []);
+  const term = $derived(live && status === 'ready' && caret !== null ? termAt(query, caret) : null);
+  const termOptions = $derived(term ? suggestValues(term.sigil === '@' ? loginVocab : tagVocab, term.prefix) : []);
+  // Options are shown (and so selectable by click, hover or Enter) only while they were computed from the text now in the input.
+  const showPanel = $derived(
+    term
+      ? open && termOptions.length > 0
+      : lite && open && query.trim() !== '' && query === dropQuery && status === 'ready' && dropdown.length > 0,
+  );
+  const optionCount = $derived(term ? termOptions.length : dropdown.length);
+  const panelLabel = $derived(term ? (term.sigil === '@' ? 'Maintainer suggestions' : 'Tag suggestions') : 'Crate suggestions');
+
+  // F1-4 the terms of the query, coloured by kind in the mirror; an invalid one is also explained in words (aria-describedby).
+  const terms = $derived(queryTerms(query));
+  const segments = $derived.by(() => {
+    const out: { text: string; kind: string | null }[] = [];
+    let at = 0;
+    for (const t of terms) {
+      if (t.start > at) out.push({ text: query.slice(at, t.start), kind: null });
+      out.push({ text: t.text, kind: t.kind });
+      at = t.end;
+    }
+    if (at < query.length) out.push({ text: query.slice(at), kind: null });
+    return out;
+  });
+  const problems = $derived(terms.filter((t) => t.kind === 'invalid').map((t) => t.message ?? ''));
+  const msgId = `query-msg-${uid}`;
+  // The text box and its mirror share these (horizontal padding and size): the coloured text must sit exactly under the caret.
+  const textClass = $derived(compact ? 'px-4 text-base md:text-base' : header ? 'px-3 text-sm md:text-sm' : 'px-3 text-base md:text-sm');
+  let mirrorEl = $state<HTMLElement | null>(null);
+  function syncScroll() {
+    if (mirrorEl && inputEl) mirrorEl.scrollLeft = inputEl.scrollLeft;
+  }
+  /** The caret (null with a selection or without focus), then the mirror's scroll. */
+  // Review r1, F2: while an IME composes (its underline is drawn in the text colour) or a part of the text is selected, the input shows
+  // its own text and the mirror is hidden: the composition and the selected glyphs are the browser's, never covered or transparent.
+  let composing = $state(false);
+  let selecting = $state(false);
+  const coloured = $derived(live && !composing && !selecting);
+  function syncCaret() {
+    const el = inputEl;
+    selecting = !!el && document.activeElement === el && el.selectionStart !== el.selectionEnd;
+    const at = el && document.activeElement === el && el.selectionStart === el.selectionEnd ? el.selectionStart : null;
+    if (at !== caret) {
+      const before = term;
+      caret = at;
+      if (before?.start !== term?.start || before?.sigil !== term?.sigil) active = -1;
+    }
+    requestAnimationFrame(syncScroll);
+  }
+  $effect(() => {
+    void query;
+    requestAnimationFrame(syncScroll);
+  });
+  async function acceptOption(i: number) {
+    const f = termOptions[i];
+    if (!term || !f) return;
+    const next = acceptTerm(query, term, f.value);
+    query = next.query;
+    active = -1;
+    open = true;
+    await tick();
+    inputEl?.focus();
+    inputEl?.setSelectionRange(next.caret, next.caret);
+    syncCaret();
+    scheduleSync();
+  }
 
   // Facet counts over the whole current result set (not just the visible page); a click edits the query string.
-  const GROUPS: { key: FacetGroup; label: string }[] = [
+  const GROUPS: { key: ListFacetGroup; label: string }[] = [
     { key: 'tags', label: 'Tags' },
+    { key: 'logins', label: 'Maintainers' },
     { key: 'is', label: 'Type' },
     { key: 'target', label: 'Target' },
     { key: 'os', label: 'OS (declared)' },
@@ -116,36 +207,61 @@
   // over a thousand, and every one of them as a button weighed on each keystroke and on assistive tech. The field reaches the others.
   const FACET_RENDER_MAX = 100;
   // every key set: a bind:value to a bindable prop with a fallback must never be undefined (Svelte 5)
-  let facetFilter = $state<Record<FacetGroup, string>>({ tags: '', is: '', target: '', os: '', state: '' });
-  const rawFacets = $derived(facets && status === 'ready' ? computeFacets(results) : null);
-  // Values already in the query always render (pressed, count 0 when no result has them), so an empty result set
-  // never takes the controls away: the user can always un-press.
+  let facetFilter = $state<Record<ListFacetGroup, string>>({ tags: '', logins: '', is: '', target: '', os: '', state: '' });
+  // F1-7: until the index is loaded, the values and counts computed at build for the empty query (the same functions), so the column is
+  // in the first HTML with its final size; then the live counts over the current results. On a load error: no column (the alert says why).
+  const first = decodeFacets(initialFacets);
+  const counting = $derived(status !== 'ready');
+  type ShownFacet = { value: string; count: number | null };
+  const rawFacets = $derived.by((): Record<ListFacetGroup, ShownFacet[]> | null => {
+    if (!facets) return null;
+    if (status === 'ready') return { ...computeFacets(results), logins: loginFacets(results, loginVocab.map((l) => l.value)) };
+    if (status === 'loading' && first) return Object.fromEntries(GROUPS.map((g) => [g.key, first[g.key].values])) as Record<ListFacetGroup, ShownFacet[]>;
+    return null;
+  });
+  /** The values of each group that the query holds (they are pressed). */
+  const chosen = $derived<Record<ListFacetGroup, string[]>>({
+    tags: parsed.tags, logins: parsed.logins, is: parsed.is, target: parsed.targets, state: parsed.states, os: parsed.os,
+  });
+  const isOn = (g: ListFacetGroup, v: string) => chosen[g].includes(v);
+  // Values already in the query always render (pressed), so an empty result set never takes the controls away: the user can always
+  // un-press. Their count is 0 when no result has them, and unknown (shown "…") while the build-time values stand in for the live ones.
   const facetData = $derived.by(() => {
     if (!rawFacets) return null;
-    const p = parseQueryFull(query);
-    const chosen: Record<FacetGroup, string[]> = { tags: p.tags, is: p.is, target: p.targets, state: p.states, os: p.os };
-    const out = {} as typeof rawFacets;
+    const out = {} as Record<ListFacetGroup, ShownFacet[]>;
     for (const g of GROUPS) {
       const list = [...rawFacets[g.key]];
-      for (const v of new Set(chosen[g.key])) {
-        if (hasTerm(query, facetTerm(g.key, v)) && !list.some((f) => f.value === v)) list.push({ value: v, count: 0 });
-      }
+      for (const v of chosen[g.key]) if (!list.some((f) => f.value === v)) list.push({ value: v, count: counting ? null : 0 });
       out[g.key] = list;
     }
     return out;
   });
-  const showFacets = $derived(!!facetData && GROUPS.some((g) => facetData[g.key].length > 0));
+  const showFacets = $derived(!!facetData && (parsed.notTags.length > 0 || GROUPS.some((g) => facetData[g.key].length > 0)));
+  /** Number of values of a group: the live list, or the build-time total while the index loads (same filter field, same note). */
+  const groupSize = (g: ListFacetGroup) => (counting && first ? Math.max(first[g].total, facetData?.[g].length ?? 0) : (facetData?.[g].length ?? 0));
   // The values of a group that match its filter text (case-insensitive, on the shown label), plus every value already in the query.
-  const shownFacets = (g: FacetGroup) => {
+  const shownFacets = (g: ListFacetGroup) => {
     const all = facetData ? facetData[g] : [];
     const needle = (facetFilter[g] ?? '').trim().toLowerCase();
     if (needle === '') return all;
-    return all.filter((f) => facetLabel(g, f.value).toLowerCase().includes(needle) || hasTerm(query, facetTerm(g, f.value)));
+    return all.filter((f) => facetLabel(g, f.value).toLowerCase().includes(needle) || isOn(g, f.value));
   };
-  function toggleFacet(g: FacetGroup, value: string) {
-    query = toggleTerm(query, facetTerm(g, value));
+  /** The query with one value of a group added or removed, canonical (serializeQuery): the filters write the query. */
+  function edit(change: (p: FullQuery) => void) {
+    const p = parseQueryFull(query);
+    change(p);
+    query = serializeQuery(p);
     commit();
   }
+  const flip = (xs: string[], v: string) => {
+    const i = xs.indexOf(v);
+    if (i >= 0) xs.splice(i, 1);
+    else xs.push(v);
+  };
+  function toggleFacet(g: ListFacetGroup, value: string) {
+    edit((p) => flip({ tags: p.tags, logins: p.logins, is: p.is, target: p.targets, state: p.states, os: p.os }[g], value));
+  }
+  const toggleExcluded = (tag: string) => edit((p) => flip(p.notTags, tag));
   // Filters panel: open from md up, a closed disclosure below it so the results start on the first screen (UX audit S2). The width is
   // followed, not sampled once: crossing md (resize, rotation) re-applies the rule, and from md up the panel cannot stay closed (its summary
   // is not clickable there, so a closed panel would be unreachable by pointer).
@@ -156,9 +272,29 @@
     const d = e.currentTarget as HTMLDetailsElement;
     if (!d.open && window.matchMedia(DESKTOP).matches) d.open = true;
   }
-  const activeFilters = $derived.by(() => {
+  const activeFilters = $derived(
+    parsed.tags.length + parsed.notTags.length + parsed.logins.length + parsed.is.length + parsed.targets.length + parsed.states.length + parsed.os.length,
+  );
+
+  // F1-1 the view (CDC R9) is a term too: `view:table` / `view:cards`. The radios named `crates-view` of the page (the socle's StaticList,
+  // or a theme's list that keeps the name) follow the query; checking one writes the query. The view the page renders first (its checked
+  // radio, the manifest's searchDefault) is the default: choosing it drops the term.
+  let viewRadios = $state.raw<HTMLInputElement[]>([]);
+  let defaultView: ViewKey | null = null;
+  function adoptView() {
+    viewRadios = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"][name="crates-view"]')];
+    defaultView = (viewRadios.find((r) => r.defaultChecked)?.value as ViewKey | undefined) ?? null;
+    for (const r of viewRadios) r.addEventListener('change', () => r.checked && setView(r.value as ViewKey));
+  }
+  function setView(v: ViewKey) {
     const p = parseQueryFull(query);
-    return p.tags.length + p.is.length + p.targets.length + p.states.length + p.os.length;
+    const want = v === defaultView ? undefined : v;
+    if (p.view === want) return;
+    edit((q) => (q.view = want));
+  }
+  $effect(() => {
+    const v = parsed.view ?? defaultView;
+    for (const r of viewRadios) if (r.checked !== (r.value === v)) r.checked = r.value === v;
   });
   // Results column of the page grid (index.astro, group/crates): column 2 from md up once the filters column exists. Same class as the list's.
   const RIGHT = 'min-w-0 md:group-has-[[data-facets]]/crates:col-start-2';
@@ -183,7 +319,7 @@
    */
   function writeUrl(commit: boolean) {
     if (lite) return;
-    const next = writeQueryParam(location.search, query, sort, 1); // 1: an old ?page=N link is dropped by the next write
+    const next = writeQueryParam(location.search, query, undefined, 1); // the sort is in q; 1: an old ?page=N link is dropped by the next write
     if (next !== location.search) {
       const url = `${location.pathname}${next}${location.hash}`;
       if (entryOpen) history.replaceState(history.state, '', url);
@@ -213,10 +349,20 @@
     if (q) location.assign(`${action}${writeQueryParam('', q)}`);
     else if (header) location.assign(action); // the header's Search button with an empty box: the crates page, as the no-JS form does
   }
+  /**
+   * ?q= into the box. F1-2 backward compatibility: a URL of before lot F1 (`?q=…&sort=name-desc`, bookmarks, the legacy search page) keeps
+   * its order: its ?sort= becomes a `sort:` term at the end of the query (unless the query has its own, which wins as before), and the URL
+   * is rewritten in place (replaceState, no new history entry) without ?sort=.
+   */
   function readUrl() {
     if (lite) return;
-    query = readQueryParam(location.search);
-    sort = readSortParam(location.search) ?? 'relevance';
+    let q = readQueryParam(location.search);
+    const legacy = readSortParam(location.search);
+    if (legacy && !parseQueryFull(q).sort && legacy !== defaultSort(parseQueryFull(q))) q = `${q.trim()} sort:${SORT_TOKEN[legacy]}`.trim();
+    query = q;
+    if (new URLSearchParams(location.search).has('sort')) {
+      history.replaceState(history.state, '', `${location.pathname}${writeQueryParam(location.search, query)}${location.hash}`);
+    }
   }
   function onPopState() {
     clearTimeout(timer);
@@ -226,10 +372,9 @@
     open = false;
     active = -1;
   }
+  /** The sort select writes `sort:` (none when it is the default order of the query). */
   function setSort(next: SortKey) {
-    query = withoutSortQualifier(query); // a sort: term in the query would override the select
-    sort = next;
-    commit();
+    edit((p) => (p.sort = next === defaultSort(p) ? undefined : next));
   }
 
   function clearQuery() {
@@ -243,6 +388,7 @@
   function onInput() {
     open = true;
     active = -1;
+    syncCaret();
     scheduleSync();
   }
 
@@ -252,17 +398,23 @@
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      dropQuery = query; // arrows act on what the input says now, not on a list one debounce behind
-      const n = dropdown.length;
-      if (hasText && status === 'ready' && n > 0) {
+      if (!term) dropQuery = query; // arrows act on what the input says now, not on a list one debounce behind
+      const n = optionCount;
+      if ((term ? true : lite && hasText) && status === 'ready' && n > 0) {
         e.preventDefault();
         open = true;
         const step = e.key === 'ArrowDown' ? 1 : -1;
         active = active < 0 ? (step > 0 ? 0 : n - 1) : (active + step + n) % n;
         queueMicrotask(scrollActive);
       }
+    } else if (e.key === 'Tab' && term && showPanel && active >= 0) {
+      e.preventDefault(); // Tab accepts the highlighted term (APG combobox), as Enter does
+      acceptOption(active);
     } else if (e.key === 'Enter') {
-      if (showPanel && active >= 0 && dropdown[active]) {
+      if (term && showPanel && active >= 0) {
+        e.preventDefault();
+        acceptOption(active);
+      } else if (!term && showPanel && active >= 0 && dropdown[active]) {
         e.preventDefault();
         location.assign(href(dropdown[active].name));
       } else {
@@ -419,7 +571,10 @@
     const desktop = window.matchMedia(DESKTOP);
     filtersOpen = desktop.matches;
     desktop.addEventListener('change', (e) => (filtersOpen = e.matches));
-    if (!lite) adoptRows();
+    if (!lite) {
+      adoptRows();
+      adoptView();
+    }
     if (header && autofocus) {
       open = true;
       await tick();
@@ -427,6 +582,7 @@
       const [s, e] = initialSelection ?? [query.length, query.length];
       inputEl?.setSelectionRange(Math.min(s, query.length), Math.min(e, query.length));
     }
+    syncCaret();
     try {
       const res = await fetch(indexUrl);
       if (!res.ok) throw new Error(String(res.status));
@@ -439,14 +595,17 @@
     }
   });
 
+  // The term suggestions say what they are ("3 tag suggestions"); the crate ones keep their wording; the list page announces its count.
   const liveText = $derived(
     status !== 'ready'
       ? ''
-      : lite
-        ? showPanel
-          ? `${dropdown.length} ${dropdown.length === 1 ? 'suggestion' : 'suggestions'}`
-          : ''
-        : `${results.length} ${results.length === 1 ? 'crate' : 'crates'} found`,
+      : showPanel && term
+        ? `${termOptions.length} ${term.sigil === '@' ? 'maintainer' : 'tag'} ${termOptions.length === 1 ? 'suggestion' : 'suggestions'}`
+        : lite
+          ? showPanel
+            ? `${dropdown.length} ${dropdown.length === 1 ? 'suggestion' : 'suggestions'}`
+            : ''
+          : `${results.length} ${results.length === 1 ? 'crate' : 'crates'} found`,
   );
 </script>
 
@@ -477,28 +636,54 @@
       button={compact || header || !live ? 'Search' : ''}
       buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
+    <!-- F1-4: once live, the input's text is transparent and a mirror ABOVE it (pointer-events: none, aria-hidden) draws the same text
+         coloured by term (--query-token-*); the caret, the selection, IME and copy-paste stay the input's own. Without JS: a plain input. -->
+    <!-- self-stretch: the box keeps the whole height of the SearchField frame (the input's h-full resolves against it), as before F1 -->
+    <div class="query-field relative flex min-w-0 flex-1 self-stretch" data-highlight={coloured ? '' : undefined}>
     <Input
       grouped
       bind:ref={inputEl}
       bind:value={query}
       name="q"
       type="text"
-      role={lite ? (live ? 'combobox' : undefined) : 'searchbox'}
+      role={live ? 'combobox' : lite ? undefined : 'searchbox'}
       aria-label={header ? 'Search crates (header)' : 'Search crates'}
       data-site-search={header ? '' : undefined}
-      aria-expanded={lite && live ? showPanel : undefined}
-      aria-controls={lite && live ? listId : undefined}
-      aria-autocomplete={lite && live ? 'list' : undefined}
-      aria-activedescendant={lite && showPanel && active >= 0 ? optId(active) : undefined}
+      aria-expanded={live ? showPanel : undefined}
+      aria-controls={live ? listId : undefined}
+      aria-autocomplete={live ? 'list' : undefined}
+      aria-activedescendant={live && showPanel && active >= 0 ? optId(active) : undefined}
+      aria-describedby={live && problems.length > 0 ? msgId : undefined}
+      aria-invalid={live && problems.length > 0 ? 'true' : undefined}
       autocomplete="off"
       spellcheck="false"
       placeholder="Search crates, #tag, @maintainer"
       class={compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : header ? 'px-3 py-1.5 text-sm md:text-sm' : ''}
       oninput={onInput}
       onkeydown={onKeydown}
-      onfocus={() => (open = true)}
-      onblur={commit}
+      onkeyup={syncCaret}
+      onclick={syncCaret}
+      onselect={syncCaret}
+      oncompositionstart={() => (composing = true)}
+      oncompositionend={() => {
+        composing = false;
+        syncCaret();
+      }}
+      onscroll={syncScroll}
+      onfocus={() => {
+        open = true;
+        syncCaret();
+      }}
+      onblur={() => {
+        caret = null;
+        selecting = false;
+        commit();
+      }}
     />
+    {#if live}
+      <div bind:this={mirrorEl} class="query-mirror {textClass}" aria-hidden="true" hidden={!coloured} data-testid="query-mirror"><span>{#each segments as s, si (si)}{#if s.kind}<span data-term={s.kind}>{s.text}</span>{:else}{s.text}{/if}{/each}</span></div>
+    {/if}
+    </div>
     <!-- Shown only while the box is empty (no clear button): the hint gives way to the x as soon as there is text. -->
     {#if !header && live && query === ''}
     <span class="text-muted-foreground mr-3 hidden self-center text-xs md:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
@@ -515,15 +700,31 @@
       </button>
     {/if}
     </SearchField>
-    {#if lite && live}
+    {#if live}
     <ul
       id={listId}
       role="listbox"
-      aria-label="Crate suggestions"
+      aria-label={panelLabel}
       tabindex="-1"
       hidden={!showPanel}
-      class="bg-popover text-popover-foreground border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
+      class="bg-popover text-popover-foreground border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : lite ? 'right-0' : 'w-full sm:w-[22rem]'} max-h-80 overflow-auto rounded-md border shadow-md"
     >
+      {#if term}
+      {#each termOptions as f, i (f.value)}
+        <li
+          id={optId(i)}
+          role="option"
+          aria-selected={i === active}
+          class="flex items-baseline justify-between gap-3 px-3 py-2 text-sm {i === active ? 'bg-active text-foreground indicator-l' : ''}"
+          onmousedown={(e) => e.preventDefault()}
+          onclick={() => acceptOption(i)}
+          onmousemove={() => (active = i)}
+        >
+          <span class="font-mono" data-term={term.sigil === '@' ? 'login' : term.sigil === '-#' ? 'not-tag' : 'tag'}>{term.sigil}{f.value}</span>{' '}
+          <span class="text-muted-foreground font-mono text-xs">{f.count} {f.count === 1 ? 'crate' : 'crates'}</span>
+        </li>
+      {/each}
+      {:else}
       {#each dropdown as c, i (c.name)}
         <li
           id={optId(i)}
@@ -546,10 +747,19 @@
           {/if}
         </li>
       {/each}
+      {/if}
     </ul>
+    {/if}
+    <!-- F1-4: an invalid term in words (the box's aria-describedby). Header and home: a note under the box while it has the focus and no
+         suggestion is open; list page: a line in the flow, under the box. -->
+    {#if live && lite && problems.length > 0}
+      <p id={msgId} class="query-problem bg-popover border-border absolute left-0 z-20 mt-1 w-full rounded-md border px-3 py-2 text-xs shadow-md sm:w-[22rem]" hidden={!open || showPanel}>{problems.join(' ')}</p>
     {/if}
   </div>
   </div>
+  {#if live && !lite && problems.length > 0}
+    <p id={msgId} class="query-problem col-span-full -mt-2 text-sm">{problems.join(' ')}</p>
+  {/if}
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 
@@ -566,14 +776,13 @@
     <label class="text-muted-foreground flex items-center gap-2 text-sm">
       Sort
       <select
-        value={shownSort}
+        bind:value={sortValue}
         onchange={(e) => setSort(e.currentTarget.value as SortKey)}
-        class="border-border bg-background text-foreground focus-ring h-9 rounded-md border px-2"
+        class="border-border bg-background text-foreground focus-ring state-control h-9 rounded-md border px-2"
       >
-        <option value="relevance" disabled={!relevanceAvailable}>Relevance</option>
-        <option value="name-asc">Name A–Z</option>
-        <option value="name-desc">Name Z–A</option>
-        <option value="updated">Recently released</option>
+        {#each SORT_KEYS as k (k)}
+          <option value={k} disabled={k === 'relevance' && !relevanceAvailable}>{SORT_LABELS[k]}</option>
+        {/each}
       </select>
     </label>
     {/if}
@@ -582,19 +791,20 @@
   <!-- From md up the page grid gets its filters column as soon as this section exists ([data-facets]); it spans the status row and the list. -->
   {#if status === 'loading' || (facetData && showFacets)}
     <!-- named (a region "Filters") once the values are there: the server-rendered placeholder only holds the place of the column -->
-    <section aria-labelledby={facetData ? 'facets-h' : undefined} aria-busy={facetData ? undefined : 'true'} data-facets class="md:col-start-1 md:row-span-2">
+    <!-- F1-7: with the build-time values (initialFacets) the region is complete in the first HTML (aria-busy while the live counts load) -->
+    <section aria-labelledby={facetData ? 'facets-h' : undefined} aria-busy={counting ? 'true' : undefined} data-facets class="md:col-start-1 md:row-span-2">
     <details bind:open={filtersOpen} ontoggle={keepFiltersOpenOnDesktop} class="space-y-4 max-md:border-border max-md:rounded-md max-md:border max-md:px-3 max-md:py-2" data-testid="facets">
       <summary class="text-lg font-semibold md:pointer-events-none md:list-none md:[&::-webkit-details-marker]:hidden"><h2 id="facets-h" class="inline">Filters{#if activeFilters > 0}<span class="text-muted-foreground ml-1.5 text-sm font-normal">({activeFilters} active)</span>{/if}</h2></summary>
       {#if facetData}
       {#each GROUPS as g (g.key)}
-        {#if facetData[g.key].length > 0}
-          {@const all = facetData[g.key]}
+        {#if facetData[g.key].length > 0 || (g.key === 'tags' && parsed.notTags.length > 0)}
           {@const shown = shownFacets(g.key)}
-          {@const listed = shown.length > FACET_RENDER_MAX ? shown.filter((f, i) => i < FACET_RENDER_MAX || hasTerm(query, facetTerm(g.key, f.value))) : shown}
+          {@const listed = shown.length > FACET_RENDER_MAX ? shown.filter((f, i) => i < FACET_RENDER_MAX || isOn(g.key, f.value)) : shown}
+          {@const size = groupSize(g.key)}
           <!-- the whole list of the group, in a box of bounded height that scrolls (never a longer page), with its filter field -->
           <div data-facet-group={g.key}>
             <h3 class="text-muted-foreground mb-1 text-sm font-medium">{g.label}</h3>
-            {#if all.length > FACET_SEARCH_MIN}
+            {#if size > FACET_SEARCH_MIN}
               <Input
                 type="search"
                 aria-label={`Filter ${g.label.toLowerCase()}`}
@@ -607,25 +817,24 @@
               />
             {/if}
             <!-- bounded and scrolling; the padding keeps the focus ring of the first and last chips inside the scrollport -->
-            <ul class="mt-1.5 flex max-h-60 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain p-0.5" aria-label={`${g.label} values`}>
+            <!-- F1-7: while the build-time values stand in (fewer than the live ones), a long group's box already has its final height -->
+            <ul class="mt-1.5 flex max-h-60 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain p-0.5 {counting && size > FACET_FIRST_PAINT ? 'h-60' : ''}" aria-label={`${g.label} values`}>
+              <!-- F1-1: an excluded tag (`-#tag`) is a pressed chip of the Tags group: a click takes the exclusion out of the query -->
+              {#if g.key === 'tags'}
+                {#each parsed.notTags as t (t)}
+                  <li><button type="button" aria-pressed="true" onclick={() => toggleExcluded(t)} data-slot="tag" class="facet-chip" data-excluded>-#{t}<span class="sr-only">{' '}(excluded)</span></button></li>
+                {/each}
+              {/if}
               {#each listed as f (f.value)}
-                {@const on = hasTerm(query, facetTerm(g.key, f.value))}
-                <li>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onclick={() => toggleFacet(g.key, f.value)}
-                    data-slot="tag"
-                    class="focus-ring state-tag rounded-tag min-h-6 border px-2.5 py-0.5 text-xs {on
-                      ? 'border-primary bg-code text-foreground font-semibold'
-                      : 'border-border text-muted-foreground hover:text-foreground'}"
-                    >{facetLabel(g.key, f.value)} <span class="font-mono">{f.count}<span class="sr-only">{' '}crates</span></span></button
-                  >
-                </li>
+                <!-- `.facet-chip` (global.css): the kit's tag chip, one class (the first HTML of /crates.html carries these chips) -->
+                <!-- the words after the count (" crates", " (counting)") are generated by global.css: hidden, in the accessible name -->
+                <li><button type="button" aria-pressed={isOn(g.key, f.value)} onclick={() => toggleFacet(g.key, f.value)} data-slot="tag" class="facet-chip">{facetLabel(g.key, f.value)} <span data-counting={f.count === null ? '' : undefined}>{f.count ?? '…'}</span></button></li>
               {/each}
             </ul>
-            {#if shown.length === 0}
+            {#if shown.length === 0 && facetFilter[g.key].trim() !== ''}
               <p class="text-muted-foreground mt-1 text-xs">No {g.label.toLowerCase()} match “{facetFilter[g.key]}”.</p>
+            {:else if Math.max(size, shown.length) > FACET_RENDER_MAX && facetFilter[g.key].trim() === ''}
+              <p class="text-muted-foreground mt-1 text-xs" data-facet-more>The {FACET_RENDER_MAX} most used of {Math.max(size, shown.length)}; type in the field to find the others.</p>
             {:else if listed.length < shown.length}
               <p class="text-muted-foreground mt-1 text-xs" data-facet-more>The {FACET_RENDER_MAX} most used of {shown.length}; type in the field to find the others.</p>
             {/if}

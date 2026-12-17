@@ -64,6 +64,45 @@ test('crate Versions tab links its releases; release page links back', async ({ 
   await page.waitForURL(SUB + 'crates/hal.html');
 });
 
+// F5 on real releases of the frozen index (a690a2d): tzif 3.0.3 (a dependency constraint changed, pinned source moved on GitHub),
+// sparknacl 3.0.0 (licence BSD-2-Clause -> BSD-3-Clause and gnat >=2020 -> >=11.2.1), tzif 2.0.0 (the first release).
+test('F5 changes: tzif 3.0.3, a changed dependency before -> after, the source and its GitHub comparison, without JS', async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto(SUB + 'crates/tzif/3.0.3.html');
+  const changes = page.getByRole('region', { name: 'Changes since 2.0.0' });
+  await expect(changes.getByRole('link', { name: 'tzif 2.0.0', exact: true })).toHaveAttribute('href', '../../crates/tzif/2.0.0.html');
+  const dep = changes.locator('[data-dep-changed]');
+  await expect(dep).toHaveCount(1);
+  await expect(dep).toHaveText('Changed functional ^3.0.0 → becomes ^4.0.0');
+  await expect(dep.getByRole('link', { name: 'functional' })).toHaveAttribute('href', '../../crates/functional.html');
+  const src = changes.locator('[data-diff-changed="origin"]');
+  await expect(src).toContainText('git https://github.com/abitofhelp/tzif_ada at b99616a3d5c5');
+  await expect(src).toContainText('git https://github.com/abitofhelp/tzif_ada at e2a782a787a7');
+  await expect(changes.getByRole('link', { name: /^Compare the two commits on GitHub/ })).toHaveAttribute('href',
+    'https://github.com/abitofhelp/tzif_ada/compare/b99616a3d5c5664cd43ef4e4486340d5e2b58cde...e2a782a787a7351ac8776749288ed34d91c5abad');
+  await expect(changes.locator('[data-diff-license]')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('F5 changes: sparknacl 3.0.0, the licence change comes first, boxed, before -> after; then the gnat constraint', async ({ page }) => {
+  await page.goto(SUB + 'crates/sparknacl/3.0.0.html');
+  const changes = page.getByRole('region', { name: 'Changes since 2.0.0' });
+  const lic = changes.locator('[data-diff-license]');
+  await expect(lic).toHaveAttribute('data-change', 'changed');
+  await expect(lic).toHaveText(/^\s*License changed\s*BSD-2-Clause\s*→, now\s*BSD-3-Clause\s*$/);
+  await expect(changes.locator('[data-dep-changed]')).toHaveText('Changed gnat >=2020 → becomes >=11.2.1');
+  const order = await changes.locator('[data-diff-license], [data-diff-group="dependencies"]').evaluateAll((els) => els.map((e) => e.hasAttribute('data-diff-license') ? 'license' : 'deps'));
+  expect(order).toEqual(['license', 'deps']);
+});
+
+test('F5 changes: tzif 2.0.0, the first release says so, no list', async ({ page }) => {
+  await page.goto(SUB + 'crates/tzif/2.0.0.html');
+  const changes = page.getByRole('region', { name: 'Changes', exact: true });
+  await expect(changes.locator('[data-diff="first"]')).toHaveText('Nothing to compare with: there is no earlier release of tzif in the index.');
+  await expect(changes.getByRole('listitem')).toHaveCount(0);
+});
+
 test('release page aria snapshot: release facts and navigation', async ({ page }) => {
   await page.goto(PAGE);
   await expect(page.getByRole('navigation', { name: 'Release navigation' })).toMatchAriaSnapshot({ name: 'release-nav.aria.yml' });

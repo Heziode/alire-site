@@ -72,7 +72,7 @@ test('crates page: nothing typed before the mount: ?q= fills the box as before',
   await page.goto(SUB + 'crates.html?q=%23spark', { waitUntil: 'domcontentloaded' });
   release();
   await hydrated(page);
-  await expect(page.getByRole('searchbox', { name: 'Search crates' })).toHaveValue('#spark');
+  await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('#spark');
 });
 
 test('crates page: typed then erased before the mount: the last edit (empty) wins over ?q=: whole list, q dropped from the URL', async ({ page }) => {

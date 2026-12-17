@@ -11,7 +11,8 @@ import { providersOf } from './providers';
 import { demoPaths } from './demo';
 import { theme } from './theme';
 
-export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds';
+/** `code` (lot F2) exists only for a crate whose latest release is readable from its forge (CrateData.code). */
+export type Tab = 'readme' | 'versions' | 'dependencies' | 'dependents' | 'builds' | 'code';
 export const SUB_TABS = ['versions', 'dependencies', 'dependents', 'builds'] as const;
 /** The tabs the theme may show in full on the README page (manifest `inlineOnReadme`, CDC C23-C25). */
 export type InlineTab = 'versions' | 'dependencies' | 'dependents';

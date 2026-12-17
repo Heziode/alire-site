@@ -38,6 +38,15 @@
   --space-panel-head-y: 0.6rem;
   --space-panel-head-x: 0.9rem;
 
+  /* CodeBrowser (lot F2, the Code page): the tree's width beside the file, its height when stacked / beside, the indent of a folder level,
+     the minimum heights kept while the tree and the files load. Derived from --space-unit, but the viewport share. */
+  --code-tree-width: calc(var(--space-unit) * 64);          /* 16rem */
+  --code-tree-max-height: calc(var(--space-unit) * 80);     /* 20rem, stacked (narrow) */
+  --code-tree-max-height-wide: 80vh;                        /* beside the file */
+  --code-indent: calc(var(--space-unit) * 3.5);             /* one folder level */
+  --code-body-min-height: calc(var(--space-unit) * 96);     /* 24rem, side by side */
+  --code-panel-min-height: calc(var(--space-unit) * 48);    /* 12rem */
+
   /* Type scale (Tailwind's text-xs ... text-4xl read these; the line heights stay Tailwind's). */
   --font-size-meta: 0.75rem;     /* text-xs: counts, dates, chips */
   --font-size-small: 0.875rem;   /* text-sm: secondary text, controls */
@@ -105,9 +114,27 @@
   --status-warn: #8A4B00;      /* missing dependencies, unavailable on the platform, alr or CI error */
   --status-untested: #5F6461;  /* never tested */
   --status-unknown: #4E5480;   /* no recent data (older than the staleness threshold), or running */
+
+  /* Release changes (F5, kit ReleaseDiff): the colour of the "Added", "Removed", "Changed" marks, always WITH an icon and the word. They
+     follow the result colours (same contrasts, light and dark); a theme may set them on their own. */
+  --diff-added: var(--status-ok);
+  --diff-removed: var(--status-fail);
+  --diff-changed: var(--status-warn);
+  /* Its layout roles (review r1 F2): the width of the mark column of a row, the weight of the marks and group headings, the icon size. */
+  --diff-mark-width: 5.5rem;
+  --diff-label-weight: 600;
+  --diff-icon-size: 1em;
+  /* Lot F1-4: colours of the terms of a query in the search box (CrateSearch.svelte, global.css `.query-mirror`): #tag, -#tag, @login,
+     a filter qualifier (depends: target: os: is: state:), an order term (sort: view:), and an invalid term (also underlined, wavy, and
+     explained in words under the box). Text colours, measured by tests/unit/query-tokens-contrast.test.mts on --background, --card and
+     --code-bg of 00-base, light and dark: every pair at least 4.5:1 (docs/themes.md, "Query tokens"). A theme that changes its surfaces
+     checks them again. */
+  --query-token-tag: #1F5BA8; --query-token-not-tag: #A3261C; --query-token-login: #7A3C9C;
+  --query-token-filter: #1A6B3A; --query-token-order: #8A4B00; --query-token-invalid: #B42318;
 }
 /* Dark defaults of the state roles (the 00-base dark look of before: the solid button on the accent, the outline controls on a border tint). */
 [data-theme="dark"] {
+  --query-token-tag: #8CB8FF; --query-token-not-tag: #FF9A8F; --query-token-login: #D7A8F5; --query-token-filter: #7FD69A; --query-token-order: #F2B45A; --query-token-invalid: #FF8A80;
   --status-ok: #6FD58D; --status-fail: #FF8A80; --status-warn: #F2B45A; --status-untested: #A3A59D; --status-unknown: #A9B0E8;
   --danger: #FF8A80;
   --solid: var(--primary); --solid-foreground: var(--primary-foreground);
@@ -115,6 +142,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    --query-token-tag: #8CB8FF; --query-token-not-tag: #FF9A8F; --query-token-login: #D7A8F5; --query-token-filter: #7FD69A; --query-token-order: #F2B45A; --query-token-invalid: #FF8A80;
     --status-ok: #6FD58D; --status-fail: #FF8A80; --status-warn: #F2B45A; --status-untested: #A3A59D; --status-unknown: #A9B0E8;
     --danger: #FF8A80;
     --solid: var(--primary); --solid-foreground: var(--primary-foreground);

@@ -8,6 +8,9 @@ test('keyboard-only search walk: / -> type -> results narrow (no popup) -> Tab r
   await page.keyboard.press('/');
   await expect(box).toBeFocused();
   await page.keyboard.type('#spark #embedded');
+  // lot F1: the caret is in a #tag term, so the tag suggestions are open (never crate suggestions here); Escape closes them
+  await expect(page.getByRole('listbox', { name: 'Crate suggestions' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(page).toHaveURL(/crates\.html\?q=%23spark\+%23embedded$/);
   const link = page.locator('[data-testid="results"] > li a.crate-name').first();

@@ -15,9 +15,10 @@ test('/search/?q=#spark -> crates.html with the query intact (script path)', asy
 
 test('/search/index.html?s=hal&sort=name-desc keeps every parameter (legacy ?s= alias and sort)', async ({ page }) => {
   await page.goto(SUB + 'search/index.html?s=hal&sort=name-desc');
-  await page.waitForURL(/crates\.html\?s=hal&sort=name-desc$/);
+  // lot F1: the island reads ?s= and ?sort= and rewrites the URL in place: the sort is a term of the query
+  await page.waitForURL(/crates\.html\?q=hal\+sort%3Aname-desc$/);
   const box = await hydrated(page);
-  await expect(box).toHaveValue('hal');
+  await expect(box).toHaveValue('hal sort:name-desc');
   await expect(page.getByLabel('Sort')).toHaveValue('name-desc');
 });
 

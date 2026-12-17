@@ -20,16 +20,25 @@ import { test, expect, type Page } from './base';
 import { SUB } from './helpers';
 import { THEME } from './theme';
 import { lintTheme, formatLint } from '../../tools/lint-theme-values.mjs';
+import { originOf, stubGithub, type Repo } from './code-forge';
+import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
 const tzif = crates.find((c) => c.name === 'tzif')!;
+// The Code page of hal reads its forge: simulated (tests/e2e/code-forge.ts, as code-browser.spec.ts), a small tree and one file.
+const HAL = codeSourceOf(originOf('hal'))!;
+const HAL_REPO: Repo = { 'README.md': '# HAL\n', 'hal.gpr': 'project HAL is\nend HAL;\n', 'src/hal.ads': 'package HAL is\n   pragma Pure;\nend HAL;\n', 'src/hal-gpio.ads': 'package HAL.GPIO is\nend HAL.GPIO;\n' };
 
-/** The pages every check a-e looks at: the home page, a crate README page, a crate sub-page (socle tabs and facts) and the list. */
+/** The pages every check a-e and h looks at: the home page, a crate README page, a crate sub-page (socle tabs and facts), the list, a
+ *  release page and a Code page. */
 const PAGES = [
   { name: 'home', path: '' },
   { name: 'crate tzif', path: 'crates/tzif.html' },
   { name: 'crate tzif versions', path: 'crates/tzif/versions.html' },
   { name: 'crates list', path: 'crates.html' },
+  // lot SB (r2): a release page (the F5 changes, the F2 "Browse code") and a Code page (F2 CodeBrowser; the forge is simulated)
+  { name: 'release tzif', path: `crates/tzif/${tzif.versions[0].version}.html` },
+  { name: 'code hal', path: 'crates/hal/code.html#path=src/hal.ads', setup: () => stubGithub(HAL.projectPath, HAL.ref, HAL_REPO) },
 ];
 const SCHEMES = ['light', 'dark'] as const;
 const WIDTHS = [1440, 390];
@@ -530,6 +539,7 @@ for (const scheme of SCHEMES) {
           test.slow();
           const failures: string[] = [];
           for (const p of PAGES) {
+            (p as { setup?: () => void }).setup?.();
             await open(page, p.path, scheme);
             await install(page);
             for (const f of await c.run(page)) failures.push(`[${p.name}] ${f}`);

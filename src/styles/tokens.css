@@ -57,6 +57,14 @@
   --font-size-h1: 1.875rem;      /* text-3xl: page titles */
   --font-size-display: 2.25rem;  /* text-4xl: the home title */
 
+  /* Lot F4 kit: the figure of a StatTile (size, weight), the bar of a DistributionBar (length, thickness), and the narrowest
+     description of a CrateList row before it goes under the name. */
+  --font-size-figure: var(--font-size-h2);
+  --figure-weight: var(--heading-weight);
+  --distribution-length: calc(var(--space-unit) * 24);
+  --distribution-thickness: calc(var(--space-unit) * 2);
+  --crate-list-desc-min: calc(var(--space-unit) * 48);
+
   /* Focus ring (lot SB): ONE ring for every focusable element, always whole: an outline of --focus-ring-width in --focus-ring-color. Where
      it sits: around a free element (links, the base :focus-visible) at --focus-ring-offset; on the border box of a control (`focus-ring`,
      `focus-within-ring` for a field and its button); INSIDE a cell or a segment that a container clips (`focus-ring-inset`: tabs, the

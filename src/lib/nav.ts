@@ -12,6 +12,8 @@ export function mainNav(r: string, pathname: string): NavLink[] {
     { href: docsHome(r), label: 'Docs', current: (p === '/docs' || p.startsWith('/docs/')) && p !== '/docs/publishing' },
     { href: `${r}install.html`, label: 'Install', current: p === '/install' },
     { href: `${r}crates.html`, label: 'Crates', current: p === '/crates' },
+    // lot F4 (CDC C41): the Explore pages, through their landing page /explore.html (no JS, no submenu)
+    { href: `${r}explore.html`, label: 'Explore', current: p === '/explore' || p.startsWith('/explore/') },
     { href: `${r}tags.html`, label: 'Tags', current: p === '/tags' },
     { href: `${r}docs/publishing.html`, label: 'Publish', current: p === '/docs/publishing' || p.startsWith('/publish/') },
   ];

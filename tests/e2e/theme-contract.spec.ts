@@ -14,6 +14,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from './base';
+import type { Locator } from '@playwright/test';
 import { SUB } from './helpers';
 import { THEME } from './theme';
 import { stubGithub } from './code-forge';
@@ -97,9 +98,10 @@ async function transferred(page: Page, url: string): Promise<number> {
 
 /** The crates the list SHOWS, in their order (review r3, F6: no hook of the socle): a result is identified by its main link, a rendered
  * `link` whose URL is the crate page `crates/<name>.html` and whose accessible name starts with that name. Whatever the theme does with
- * the other results (removed, `hidden`, `display: none`), they have no rendered link. Each crate counts once. */
-const shownNames = (page: Page) =>
-  page.getByRole('link').evaluateAll((els) => {
+ * the other results (removed, `hidden`, `display: none`), they have no rendered link. Each crate counts once. Lot F4: `scope` may be a
+ * region of a page (a block of an Explore page). */
+const shownNames = (scope: Page | Locator) =>
+  scope.getByRole('link').evaluateAll((els) => {
     const out: string[] = [];
     for (const a of els as HTMLAnchorElement[]) {
       if (a.getClientRects().length === 0) continue;
@@ -156,6 +158,10 @@ const PAGES = {
   gnat: { path: 'crates/gnat_native.html', name: 'crate gnat_native (toolchain)' },
   licenses: { path: 'crates/termicap/licenses.html', name: 'crate termicap, Licenses tab (F3)' },
   notFound: { path: '404.html', name: '404' },
+  // lot F4: the Explore pages (C40, C41) take every global check too (hooks, axe light and dark, overflow, links, weight measured only)
+  exploreIndex: { path: 'explore.html', name: 'explore (landing)' },
+  exploreSpark: { path: 'explore/spark.html', name: 'explore spark' },
+  exploreEmbedded: { path: 'explore/embedded.html', name: 'explore embedded' },
 } as const;
 
 // ---- 1. global (every page, CDC §1) -----------------------------------------------------------------------------------------------------
@@ -172,6 +178,14 @@ for (const p of Object.values(PAGES)) {
       const nav = page.getByRole('navigation', { name: 'Main' });
       for (const label of ['Docs', 'Install', 'Crates', 'Tags', 'Publish']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Site status' })).toHaveAttribute('href', /status\.html$/);
+    });
+
+    // Lot F4 (CDC C41): the menu has an entry "Explore" that opens the landing page of the Explore pages (/explore.html).
+    test('C41 the menu has an Explore entry, to explore.html', async ({ page }) => {
+      await page.goto(SUB + p.path);
+      const entry = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore', exact: true });
+      await expect(entry, 'C41: the menu has an Explore entry').toBeVisible();
+      expect(new URL((await entry.getAttribute('href'))!, page.url()).href, 'C41: Explore opens explore.html').toBe(SUB + 'explore.html');
     });
 
     // G6, decision 23 (ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206): the Light / Dark / System switch stays HIDDEN without JS (it cannot
@@ -1028,6 +1042,88 @@ test.describe('404', () => {
     await expect(page.getByRole('link', { name: 'crate list' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'home page' })).toBeVisible();
   });
+});
+
+// ---- 5b. Explore pages (lot F4, CDC C40, C41) ---------------------------------------------------------------------------------------------
+// The reference is src/generated/explore.json (scripts/lib/explore.mts, checked against an oracle by tests/unit/explore.test.mts). A theme
+// keeps each block as a region named by its heading (a <section> labelled by its h2, a Panel), and every crate as a link to its page; the
+// rest of the markup is free. Each check reads the CONTENT: the crates of each block in their order, the queries of the searches, the counts.
+
+const explore: { topics: any[] } = JSON.parse(readFileSync(new URL('../../src/generated/explore.json', import.meta.url), 'utf8'));
+const en = (n: number) => n.toLocaleString('en-US');
+/** The crates.html links of a scope, in order: their decoded `q` and their visible text. */
+const searchLinks = (scope: Locator) =>
+  scope.getByRole('link').evaluateAll((els) => (els as HTMLAnchorElement[])
+    .filter((a) => a.getClientRects().length > 0 && new URL(a.href, location.href).pathname.endsWith('/crates.html'))
+    .map((a) => ({ q: new URL(a.href, location.href).searchParams.get('q') ?? '', text: (a.textContent ?? '').replace(/\s+/g, ' ').trim() })));
+
+test.describe('Explore (lot F4, C40, C41)', () => {
+  test('C41 the landing page explore.html has its h1 and a link to each Explore page', async ({ page }) => {
+    await page.goto(SUB + 'explore.html');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    const hrefs = await page.getByRole('main').getByRole('link').evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+    for (const t of explore.topics) expect(hrefs.some((h) => h.endsWith(`/explore/${t.id}.html`)), `C41: explore.html links explore/${t.id}.html`).toBe(true);
+  });
+
+  for (const t of explore.topics) {
+    const path = `explore/${t.id}.html`;
+    test(`C40 a: ${path}: one h1, the figures, and each block lists the computed crates in their order`, async ({ page }) => {
+      await page.goto(SUB + path);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      // review r1 (F1): soft assertions, so a theme (or a negative fixture) sees every block that is wrong, not only the first one
+      // Figures: each number is followed by its label ("58 crates", "29 maintainers", "16 updated…", "52 libraries"), in the region's text
+      const figuresText = ((await page.getByRole('region', { name: 'Figures' }).innerText()) ?? '').replace(/\s+/g, ' ');
+      for (const [label, n] of [['crates', t.all.count], ['maintainers', t.maintainers], ['updated', t.updated90], ['libraries', t.libraries.count]] as const) {
+        expect.soft(figuresText, `C40: figure "${label}" = ${n}`).toMatch(new RegExp(`(^|\\D)${esc(en(n))}\\s+${label}\\b`));
+      }
+      const names = (block: string | RegExp) => shownNames(page.getByRole('region', { name: block }));
+      expect.soft(await names('Start here'), 'C40: "Start here" = the most used crates, one per maintainer, in order').toEqual(t.start.map((c: any) => c.name));
+      expect.soft(await names('Also widely used'), 'C40: "Also widely used" = the next ones by direct dependents, none of "Start here", in order').toEqual(t.widely.map((c: any) => c.name));
+      expect.soft(await names('Recently updated'), 'C40: "Recently updated" = latest release first, at most two per maintainer').toEqual(t.recent.map((c: any) => c.name));
+      const co = await searchLinks(page.getByRole('region', { name: /^Often tagged with/ }));
+      expect.soft(co.map((x) => x.q), 'C40: "Often tagged with" = the shared tags, most first, each a search of both tags').toEqual(t.cotags.map((c: any) => c.query));
+      co.forEach((x, i) => expect.soft(x.text, `C40: #${t.cotags[i]?.tag} shows its count`).toContain(en(t.cotags[i]?.count ?? -1)));
+      const byTarget = page.getByRole('region', { name: 'By target' });
+      if (t.targets) {
+        // a target row is a list item of the region holding exactly one search link: its query, its text, its crates in order
+        const rows = await byTarget.getByRole('listitem').evaluateAll((lis) => lis.map((li) => {
+          const links = [...li.querySelectorAll('a[href]')] as HTMLAnchorElement[];
+          const searches = links.filter((a) => new URL(a.href, location.href).pathname.endsWith('/crates.html'));
+          const crates: string[] = [];
+          for (const a of links) {
+            const m = /\/crates\/([^/]+)\.html$/.exec(new URL(a.href, location.href).pathname);
+            if (!m) continue;
+            const name = decodeURIComponent(m[1]!);
+            const text = (a.textContent ?? '').trim();
+            if (text.startsWith(name) && !/^[\w.-]/.test(text.slice(name.length)) && !crates.includes(name)) crates.push(name);
+          }
+          return searches.length === 1 ? { q: new URL(searches[0]!.href, location.href).searchParams.get('q') ?? '', text: ((li as HTMLElement).innerText ?? '').replace(/\s+/g, ' '), crates } : null;
+        }).filter((x) => x !== null));
+        expect.soft(rows.map((x) => x!.q), 'C40: "By target" = one row per target with its search, most crates first').toEqual(t.targets.map((r: any) => r.query));
+        t.targets.forEach((r: any, i: number) => {
+          const row = rows[i];
+          expect.soft(row?.text ?? '', `C40: "By target" row ${r.label}: its name`).toContain(r.label);
+          expect.soft(row?.text ?? '', `C40: "By target" row ${r.label}: its count ${r.count}`).toMatch(new RegExp(`(^|\\D)${esc(en(r.count))} crates?\\b`));
+          expect.soft(row?.crates ?? [], `C40: "By target" row ${r.label}: its crates, most direct dependents first`).toEqual(r.crates.map((c: any) => c.name));
+        });
+      } else {
+        await expect.soft(byTarget, 'C40: no "By target" block on a topic without targets').toHaveCount(0);
+      }
+    });
+
+    // F4-3: a ready-made search announces a count, and opening it shows exactly that many crates (the same for each "By target" row).
+    test(`C40 b (F4-3): ${path}: the ready-made searches link crates.html?q=<query>, announce their count, and open exactly that many crates (JS)`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.goto(SUB + path);
+      const presets = await searchLinks(page.getByRole('region', { name: 'Ready-made searches' }));
+      expect(presets.map((x) => x.q), 'C40: the ready-made searches, in order, each a link to crates.html?q=<its query>').toEqual(t.presets.map((p: any) => p.query));
+      t.presets.forEach((p: any, i: number) => { if (!p.sortOnly) expect(presets[i]!.text, `C40: "${p.label}" announces ${p.count}`).toMatch(new RegExp(`(^|\\D)${en(p.count)}(\\D|$)`)); });
+      for (const s of [...t.presets, ...(t.targets ?? [])]) {
+        await page.goto(SUB + 'crates.html?q=' + encodeURIComponent(s.query));
+        await expect.poll(async () => (await shownNames(page)).length, { message: `F4-3: "${s.query}" lists the ${s.count} crates announced`, timeout: 15_000 }).toBe(s.count);
+      }
+    });
+  }
 });
 
 // ---- 6. weight, axe, overflow, links (every page of the contract) ---------------------------------------------------------------------------

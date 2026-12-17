@@ -41,6 +41,8 @@ const PAGES = [
   { name: 'code hal', path: 'crates/hal/code.html#path=src/hal.ads', setup: () => stubGithub(HAL.projectPath, HAL.ref, HAL_REPO) },
   // lot F3: the Licenses tab (kit LicenseTree: links, statuses, the tab bar)
   { name: 'crate tzif licenses', path: 'crates/tzif/licenses.html' },
+  // lot F4: an Explore page (stat tiles, search tiles, cards, ruled crate rows, target rows, tag chips)
+  { name: 'explore spark', path: 'explore/spark.html' },
 ];
 const SCHEMES = ['light', 'dark'] as const;
 const WIDTHS = [1440, 390];

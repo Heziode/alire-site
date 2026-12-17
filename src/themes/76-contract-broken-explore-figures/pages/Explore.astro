@@ -1,0 +1,19 @@
+---
+// Negative fixture of the theme contract (lot F4, review r1 F1): the socle's Explore template, given three wrong values (THE DEFECTS):
+//  - the figure "libraries" shows the number of crates with executables:            C40: figure "libraries" = <n>
+//  - the first "By target" row lists its crates in reverse order (Embedded):        C40: "By target" row RP2040: its crates, most direct dependents first
+//  - the second "By target" row writes the count of the first row (Embedded):      C40: "By target" row ESP32: its count 19
+// The lists of the other blocks, the searches and the menu are the socle's: "C40 a" fails on these checks only, "C40 b" passes.
+// Never submitted, never built for the vote.
+import ExplorePage from '../../../components/pages/ExplorePage.astro';
+import type { ExploreData } from '../../../lib/theme-data';
+
+interface Props { data: ExploreData }
+const { data } = Astro.props;
+const broken: ExploreData = {
+  ...data,
+  libraries: { ...data.libraries, count: data.programs.count },
+  targets: data.targets?.map((t, i) => (i === 0 ? { ...t, crates: [...t.crates].reverse() } : i === 1 ? { ...t, count: data.targets![0]!.count } : t)) ?? null,
+};
+---
+<ExplorePage data={broken} />

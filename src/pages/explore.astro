@@ -1,0 +1,17 @@
+---
+// /explore.html (lot F4, CDC C41): the landing page of the menu entry "Explore": one entry per topic (SPARK, Embedded) with its count and a
+// line, each linking to /explore/<topic>.html. The page is the theme's pages/ExploreIndex.astro when the theme has one, else
+// components/pages/ExploreIndexPage.astro. Data: exploreIndexData (src/lib/theme-data.ts). Zero JS.
+import Base from '../layouts/Base.astro';
+import ExploreIndexPage from '../components/pages/ExploreIndexPage.astro';
+import { rootPrefix } from '../lib/paths';
+import { exploreIndexData } from '../lib/theme-data';
+import { themePage, shellComponent } from '../lib/theme-pages';
+
+const data = exploreIndexData(rootPrefix(Astro.url.pathname));
+const Envelope = shellComponent() ?? Base;
+const Page = themePage('ExploreIndex') ?? ExploreIndexPage;
+---
+<Envelope title="Explore — Alire" description="Explore the Alire index by topic: SPARK crates and embedded Ada, computed from the index." wide>
+  <Page data={data} />
+</Envelope>

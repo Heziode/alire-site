@@ -1,0 +1,154 @@
+---
+// Socle template of /explore/<topic>.html (lot F4, CDC C40), after the owner-validated mockup (ux-analysis/themes-r5/explore-mockup/):
+// intro, figures, ready-made searches, "Start here", "Also widely used", "Recently updated", "By target" (Embedded), "Often tagged with".
+// Every number and list is data (ExploreData, src/lib/theme-data.ts); each block says how it is built. Each search link opens
+// /crates.html?q=<query> and announces how many crates that query lists. Used when the theme has no pages/Explore.astro. Zero JS.
+// No frame inside a frame: the figures, the searches and the "Start here" cards are tiles on the page; the lists are ruled Panels.
+import Breadcrumb from '../Breadcrumb.astro';
+import Time from '../Time.astro';
+import DemoMark from '../theme/DemoMark.astro';
+import { Panel } from '../../lib/components/ui/panel/index.ts';
+import { Tag } from '../../lib/components/ui/tag/index.ts';
+import { StatTile } from '../../lib/components/ui/stat-tile/index.ts';
+import { CrateList } from '../../lib/components/ui/crate-list/index.ts';
+import { DistributionBar } from '../../lib/components/ui/distribution-bar/index.ts';
+import type { ExploreData } from '../../lib/theme-data';
+import { fmt } from '../../lib/home-figures';
+
+interface Props { data: ExploreData }
+const { data: d } = Astro.props;
+const crates = (n: number) => `${fmt(n)} ${n === 1 ? 'crate' : 'crates'}`;
+const wbr = (name: string) => name.split(/(?<=_)/);
+const [co1, co2] = d.cotags;
+const topTargets = (d.targets ?? []).slice(0, 3);
+// "Start here": as many columns as cards (4 -> 2 then 4, 3 -> 3, 2 -> 2): never an empty cell at the end of the grid
+const startCols = d.start.length === 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : d.start.length === 3 ? 'md:grid-cols-3' : d.start.length === 2 ? 'sm:grid-cols-2' : '';
+const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded-(--radius) border border-border bg-card p-3 state-cell';
+---
+<Breadcrumb items={d.crumbs} />
+<nav aria-label="Explore pages" class="mt-3">
+  <ul class="flex flex-wrap gap-2">
+    {d.topics.map((t) => (
+      <li>{t.current ? <Tag aria-current="page" class="bg-primary text-primary-foreground border-primary">{t.label}</Tag> : <Tag href={t.href}>{t.label}</Tag>}</li>
+    ))}
+  </ul>
+</nav>
+
+<section aria-labelledby="explore-title" class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+  <div>
+    <h1 id="explore-title" class="mb-3 text-3xl heading-weight heading-tracking">{d.title}</h1>
+    <p class="max-w-(--measure) text-lg" data-testid="explore-lead">
+      <strong>{fmt(d.all.count)}</strong> crates in the Alire index are tagged <code>#{d.tag}</code> ({d.sharePct.toFixed(1)}% of the index),
+      from {fmt(d.maintainers)} maintainers.{' '}
+      {d.mostUsed
+        ? <>The most used is <a class="link" href={d.mostUsed.href}>{d.mostUsed.name}{d.mostUsed.offDemo && <DemoMark />}</a>: {crates(d.mostUsed.dependents)} depend on it directly.</>
+        : <>None of them has direct dependents in this index.</>}
+      {' '}{fmt(d.updated90)} {d.updated90 === 1 ? 'was' : 'were'} updated in the last {d.recentDays} days{d.mostRecent && d.updated90 > 0 ? <>, most recently <a class="link" href={d.mostRecent.href}>{d.mostRecent.name}{d.mostRecent.offDemo && <DemoMark />}</a></> : ''}.
+      {topTargets.length > 0 && <> The largest target families are {topTargets.map((t, i) => <>{i > 0 && (i === topTargets.length - 1 ? ' and ' : ', ')}{t.label} ({fmt(t.count)})</>)}.</>}
+      {co1 && <> {fmt(co1.count)} are also tagged <code>#{co1.tag}</code>{co2 && <> and {fmt(co2.count)} <code>#{co2.tag}</code></>}.</>}
+    </p>
+    <p class="mt-4"><a class="link font-semibold" href={d.all.href}>All {crates(d.all.count)} tagged #{d.tag} <span aria-hidden="true">→</span></a></p>
+    <p class="mt-3 text-sm text-muted-foreground">
+      Generated from the index as of <Time iso={d.asOf} text={d.asOf} relative={false} /> (commit <code>{d.indexCommit}</code>). Counts, not ratings.
+    </p>
+  </div>
+  <section aria-label="Figures" data-testid="explore-figures">
+    <ul class="grid grid-cols-2 gap-3">
+      <li><StatTile value={fmt(d.all.count)} label="crates" href={d.all.href} /></li>
+      <li><StatTile value={fmt(d.maintainers)} label="maintainers" /></li>
+      <li><StatTile value={fmt(d.updated90)} label={`updated in the last ${d.recentDays} days`} /></li>
+      <li><StatTile value={fmt(d.libraries.count)} label="libraries" sub={`${crates(d.programs.count)} with executables`} href={d.libraries.href} /></li>
+    </ul>
+    <p data-slot="panel-note" class="mt-2">{d.rules.figures}</p>
+  </section>
+</section>
+
+<section aria-labelledby="explore-presets" class="mt-10">
+  <h2 id="explore-presets" class="mb-1 text-lg subheading-weight">Ready-made searches</h2>
+  <p data-slot="panel-note" class="mb-3">{d.rules.presets}</p>
+  <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="explore-presets">
+    {d.presets.map((p) => (
+      <li>
+        <a class={tile} href={p.href} data-tile data-count={p.count}>
+          <span class="font-semibold">{p.label}</span>
+          <code class="text-xs text-muted-foreground">{p.query}</code>
+          {p.sortOnly ? <span class="text-sm text-muted-foreground">every crate, in that order</span> : <span class="text-sm">{crates(p.count)}</span>}
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<section aria-labelledby="explore-start" class="mt-10">
+  <h2 id="explore-start" class="mb-1 text-lg subheading-weight">Start here</h2>
+  <p data-slot="panel-note" class="mb-3">{d.rules.start}</p>
+  {d.start.length === 0
+    ? <p data-testid="explore-start-empty">No crate tagged #{d.tag} has direct dependents in this index.</p>
+    : <ul class:list={['grid gap-3', startCols]}>
+        {d.start.map((c) => (
+          <li class="card-frame flex h-full flex-col gap-2 rounded-(--radius) border border-border bg-card p-(--space-panel)">
+            <h3 class="flex flex-wrap items-baseline justify-between gap-x-2 text-lg subheading-weight">
+              <a class="link font-mono" href={c.href}>{wbr(c.name).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}{c.offDemo && <DemoMark />}</a>
+              {c.version && <span class="font-mono text-xs text-muted-foreground">{c.version}</span>}
+            </h3>
+            {c.description && <p class="text-sm" data-user-content>{c.description}</p>}
+            {(c.tags.length > 0 || c.logins.length > 0) && (
+              <ul class="flex flex-wrap gap-1" aria-label={`Tags and maintainer of ${c.name}`}>
+                {c.tags.slice(0, 3).map((t) => <li><Tag>#{t}</Tag></li>)}
+                {c.logins.slice(0, 1).map((l) => <li><Tag>@{l}</Tag></li>)}
+              </ul>
+            )}
+            <dl class="mt-auto grid gap-1 text-sm">
+              <div class="flex flex-wrap justify-between gap-x-2"><dt class="text-muted-foreground">Direct dependents</dt><dd class="font-semibold">{fmt(c.dependents)}</dd></div>
+              <div class="flex flex-wrap justify-between gap-x-2"><dt class="text-muted-foreground">Add it</dt><dd><code>alr with {c.name}</code></dd></div>
+            </dl>
+          </li>
+        ))}
+      </ul>}
+</section>
+
+<div class="mt-10 grid items-start gap-6 lg:grid-cols-2">
+  <Panel title="Also widely used" ruled data-testid="explore-widely">
+    {d.widely.length > 0
+      ? <CrateList ordered valueSuffix="direct dependents" items={d.widely.map((c) => ({ name: c.name, href: c.href, description: c.description, value: fmt(c.dependents), offDemo: c.offDemo }))} />
+      : <p data-slot="panel-note">No other crate tagged #{d.tag} has direct dependents.</p>}
+    <p data-slot="panel-note">{d.rules.widely} <a class="link" href={d.byDependents.href}>All, by dependents <span aria-hidden="true">→</span></a></p>
+  </Panel>
+  <Panel title="Recently updated" ruled data-testid="explore-recent">
+    {d.recent.length > 0
+      ? <CrateList ordered items={d.recent.map((c) => ({ name: c.name, href: c.href, description: c.description, date: c.updated, offDemo: c.offDemo }))} />
+      : <p data-slot="panel-note">No crate tagged #{d.tag} has a release with a known date.</p>}
+    <p data-slot="panel-note">{d.rules.recent} <a class="link" href={d.byNewest.href}>All, newest first <span aria-hidden="true">→</span></a></p>
+  </Panel>
+</div>
+
+{d.targets && (
+  <Panel title="By target" ruled class="mt-10" data-testid="explore-targets">
+    {d.targets.length > 0
+      ? <ul>
+          {d.targets.map((t) => (
+            <li>
+              <span class="min-w-40"><span class="block font-semibold">{t.label}</span><span class="block text-sm text-muted-foreground">{t.detail}</span></span>
+              <span class="min-w-0 flex-[1_1_16rem] text-sm">
+                {t.crates.map((c, i) => <>{i > 0 && <span aria-hidden="true"> · </span>}<a class="link font-mono" href={c.href}>{wbr(c.name).map((p, j) => <>{j > 0 && <wbr />}{p}</>)}{c.offDemo && <DemoMark />}</a>{c.dependents > 0 && <span class="text-muted-foreground"> {fmt(c.dependents)}<span class="sr-only"> direct dependents</span></span>}</>)}
+              </span>
+              <span class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 lg:w-96">
+                <DistributionBar value={t.count} max={d.targets![0]!.count} text={crates(t.count)} />
+                <a class="link text-sm" href={t.href} data-count={t.count}><code>{t.query}</code></a>
+              </span>
+            </li>
+          ))}
+        </ul>
+      : <p data-slot="panel-note">No target tag has enough crates to be shown.</p>}
+    <p data-slot="panel-note">{d.rules.targets}{d.targetsHidden.length > 0 && <> Not shown: {d.targetsHidden.join(', ')}.</>}</p>
+  </Panel>
+)}
+
+<Panel title={`Often tagged with #${d.tag}`} class="mt-10" data-testid="explore-cotags">
+  {d.cotags.length > 0
+    ? <ul class="flex flex-wrap gap-2">
+        {d.cotags.map((c) => <li><Tag href={c.href} data-count={c.count}>#{c.tag} <span>{fmt(c.count)}</span><span class="sr-only"> crates</span></Tag></li>)}
+      </ul>
+    : <p>No other tag is carried by two crates tagged #{d.tag} or more.</p>}
+  <p data-slot="panel-note" class="mt-3">{d.rules.cotags}{d.cotagsTotal > d.cotags.length && <> {fmt(d.cotagsTotal - d.cotags.length)} more are not listed.</>}</p>
+</Panel>

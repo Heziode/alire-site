@@ -128,13 +128,16 @@ test.describe('crate list page', () => {
       await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0);
       const html = await (await request.get(SUB + 'crates.html')).body();
       // The official page-weight budget is the transferred byte (CDC §5, measured by theme-contract.spec.ts). Under 00-base the raw HTML
-      // is also guarded internally (an orchestrator choice at lot B3, not an owner decision): 500 000 B. The guard was 450 000 B; lot B5
-      // (review r2) raised it because R10 (CAHIER: each version of a row is a link to its release page) adds ~36 KB of version links
-      // (about 870 rows). The markup of the list is not reduced. R9 table semantics add ~41 KB raw on top. Any other theme is measured by
+      // is also guarded internally (an orchestrator choice at lot B3, not an owner decision): 550 000 B. The guard was 450 000 B; lot B5
+      // (review r2) raised it to 500 000 B because R10 (CAHIER: each version of a row is a link to its release page) adds ~36 KB of
+      // version links (about 870 rows). The markup of the list is not reduced. R9 table semantics add ~41 KB raw on top.
+      // 2026-12-17 (lot F4, orchestrator decision): raised to 550 000 B. Lot F1 renders the search facets at build time (16 values per
+      // group, unchanged) plus the syntax help, which brought the page to 499 374 B, leaving only 626 B under 500 000 B. This remains an
+      // internal guard, not an owner decision: the crate list page is exempt from the transferred-byte budget.
       // Decision of the owner (2026-12-16): the crate list is an exception to the 160 KiB ceiling. For every other theme its gzip weight
       // is measured and written to the test output, not asserted (theme-contract.spec.ts does the same).
       if (THEME === '00-base') {
-        expect(html.length, 'raw HTML of the crate list (00-base)').toBeLessThan(500_000);
+        expect(html.length, 'raw HTML of the crate list (00-base)').toBeLessThan(550_000);
       } else {
         const gz = gzipSync(html).length;
         console.log(`[weight] ${THEME} crates list (gzip): ${gz} B = ${(gz / 1024).toFixed(1)} KiB (measured only)`);

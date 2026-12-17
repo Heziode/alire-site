@@ -95,6 +95,10 @@
   --diff-added: var(--status-ok);
   --diff-removed: var(--status-fail);
   --diff-changed: var(--status-warn);
+  /* Its layout roles (review r1 F2): the width of the mark column of a row, the weight of the marks and group headings, the icon size. */
+  --diff-mark-width: 5.5rem;
+  --diff-label-weight: 600;
+  --diff-icon-size: 1em;
 }
 /* Dark defaults of the state roles (the 00-base dark look of before: the solid button on the accent, the outline controls on a border tint). */
 [data-theme="dark"] {

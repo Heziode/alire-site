@@ -428,21 +428,24 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="release-diff"] [data-change="added"] { --change: var(--diff-added); }
 [data-slot="release-diff"] [data-change="removed"] { --change: var(--diff-removed); }
 [data-slot="release-diff"] [data-change="changed"] { --change: var(--diff-changed); }
-.release-diff-mark { display: inline-flex; align-items: center; gap: .3rem; color: var(--change); font-family: var(--font-sans); font-size: var(--font-size-small); font-weight: 600; white-space: nowrap; }
-.release-diff-mark > svg { width: 1em; height: 1em; flex: none; }
-.release-diff-group-head { margin: 0 0 .35rem; font-size: var(--font-size-body); font-weight: 600; }
+/* Review r1 F2: tokens only. Spacing = multiples of --space-unit (the scale of every p-*, gap-*); the mark column, the label weight and
+   the icon size are --diff-* tokens (src/styles/tokens.css, docs/themes.md). */
+.release-diff-mark { display: inline-flex; align-items: center; gap: var(--space-unit); color: var(--change); font-family: var(--font-sans); font-size: var(--font-size-small); font-weight: var(--diff-label-weight); white-space: nowrap; }
+.release-diff-mark > svg { width: var(--diff-icon-size); height: var(--diff-icon-size); flex: none; }
+.release-diff-group-head { margin: 0 0 calc(var(--space-unit) * 1.5); font-size: var(--font-size-body); font-weight: var(--diff-label-weight); }
 .release-diff-list { border-top: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
-.release-diff-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .25rem .75rem; align-items: baseline; padding: .55rem 0; border-bottom: var(--border-w) solid var(--border); overflow-wrap: anywhere; }
-.release-diff-when { font-family: var(--font-sans); color: var(--muted-foreground); }
-.release-diff-items { display: grid; gap: .2rem; margin-top: .3rem; }
-.release-diff-items > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; }
-.release-diff-ba { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .75rem; margin-top: .3rem; }
+.release-diff-row { display: grid; grid-template-columns: var(--diff-mark-width) minmax(0, 1fr); gap: var(--space-unit) calc(var(--space-unit) * 3); align-items: baseline; padding: calc(var(--space-unit) * 2) 0; border-bottom: var(--border-w) solid var(--border); overflow-wrap: anywhere; }
+.release-diff-when, .release-diff-none { font-family: var(--font-sans); color: var(--muted-foreground); }
+.release-diff-items { display: grid; gap: var(--space-unit); margin-top: var(--space-unit); }
+.release-diff-items > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-unit) calc(var(--space-unit) * 2.5); }
+.release-diff-ba { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-unit) calc(var(--space-unit) * 3); margin-top: var(--space-unit); }
 .release-diff-ba > dt { color: var(--muted-foreground); }
 .release-diff-ba > dd, .release-diff-value { min-width: 0; font-family: var(--font-mono); font-size: var(--font-size-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
-.release-diff-value { margin-top: .3rem; }
+.release-diff-value, .release-diff-detail { margin-top: var(--space-unit); }
+.release-diff-detail { padding-top: var(--space-unit); }
 .release-diff-people > dd { font-family: var(--font-sans); font-size: var(--font-size-small); white-space: normal; }
-.release-diff-license { border: var(--border-w) solid var(--change); border-radius: var(--radius); background: var(--card); padding: .75rem 1rem; }
-.release-diff-license-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; margin-top: .3rem; font-size: var(--font-size-lead); overflow-wrap: anywhere; }
+.release-diff-license { border: var(--border-w) solid var(--change); border-radius: var(--radius); background: var(--card); padding: calc(var(--space-unit) * 3) calc(var(--space-unit) * 4); }
+.release-diff-license-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-unit) calc(var(--space-unit) * 2.5); margin-top: var(--space-unit); font-size: var(--font-size-lead); overflow-wrap: anywhere; }
 
 /* Versions sub-page (B7-4, VersionsList.astro): one ruled entry per release (version, marks, date on the right; then its dependencies and
    source), groups by major version under a small heading. */

@@ -1,16 +1,23 @@
 ---
-// Lot F3 (CDC C31) on the README page: ONE compact line about the declared-license tree of the latest release (the distinct licenses, the
-// number to verify) and a link to the Licenses tab. Never the tree itself: the README page has a 160 KB budget. Static, no JS, no icon
-// sprite (a word, not a colour, says "to verify"). Data: LicenseSummary (src/lib/theme-data.ts); nothing when the crate has no release.
+// Lot F3 (CDC C31) on the README page: ONE compact line about the declared-license tree of the latest release (the licenses of its
+// dependencies, the number to verify) and a link to the Licenses tab. Never the tree itself: the README page has a 160 KB budget. Static,
+// no JS, no icon sprite (a word, not a colour, says "to verify"). Data: LicenseSummary (src/lib/theme-data.ts); nothing when the crate has
+// no release.
+// Lot T2 (each fact once on the page): the crate's own license is in the header only. This line names the DEPENDENCIES' licenses (the
+// root release excluded); a dependency with the crate's very license (one term) reads "the same license as <crate>"; a release without
+// dependency gets a sentence without any license. The Licenses tab keeps the whole tree, root included.
 import type { LicenseSummary } from '../../lib/theme-data';
 interface Props { summary: LicenseSummary | null }
 const { summary: s } = Astro.props;
 const SHOWN = 3;
+const shown = s ? s.dependencies.slice(0, SHOWN) : [];
 ---
 {s && (
   <p class="mb-6 text-sm" data-license-summary-line>
-    <span class="font-semibold">Licenses in the dependency tree:</span>
-    {' '}<span class="font-mono">{s.licenses.slice(0, SHOWN).map((l) => l.license).join(', ')}</span>{s.licenses.length > SHOWN && <> and {s.licenses.length - SHOWN} more</>}
+    <span class="font-semibold">Dependencies' licenses:</span>
+    {' '}{!s.hasDependencies ? <span data-license-deps="none">none, {s.crate} has no dependency</span>
+      : s.dependencies.length === 0 ? <span data-license-deps="undeclared">none declared in their manifests (external or virtual dependencies)</span>
+      : <span data-license-deps={s.dependencies.length}>{shown.map((l, i) => <>{i > 0 && ', '}{l.license === s.sameAsOwn ? <span data-license-same>the same license as {s.crate}</span> : <span class="font-mono">{l.license}</span>}</>)}{s.dependencies.length > SHOWN && <> and {s.dependencies.length - SHOWN} more</>}</span>}
     {' '}<span data-license-to-verify={s.toVerify}>· {s.toVerify === 0 ? '0 nodes flagged for review' : `${s.toVerify} to verify`}</span>
     {' '}· <a class="link" href={s.tabHref}>License tree<span class="sr-only"> of the latest release</span> →</a>
   </p>

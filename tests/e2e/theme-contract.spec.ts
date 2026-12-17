@@ -888,7 +888,9 @@ test.describe('crate page, README tab (CDC §4)', () => {
   // dependents.json), places found by tests/e2e/fact-places.ts (author text left out; how each fact is recognised is described there).
   // 00-base before T2: version 3 times (header, fact, "License tree of <v>"), date twice (Latest release, Last updated), licence twice,
   // each count 4 times. Negative fixtures: 74-contract-broken-dup-count (summary heading "Used by (N)" back: fails on "T2: tzif direct
-  // dependents"), 73-contract-broken-dup-version (a second "Latest release <v>" line: fails on "T2: tzif version").
+  // dependents"), 73-contract-broken-dup-version (a second "Latest release <v>" line: fails on "T2: tzif version"),
+  // 72-contract-broken-dup-license (review r1 F1: "License: <expression>" as plain text: fails on "T2: tzif licence BSD-3-Clause also
+  // printed as plain text").
   test('T2 each fact once: version, date, licence, dependencies, direct dependents and via provides each printed once on the README page (tzif, hal, gnat_native)', async ({ page }) => {
     const dj = JSON.parse(readFileSync(new URL('../../src/generated/dependents.json', import.meta.url), 'utf8'));
     for (const name of ['tzif', 'hal', 'gnat_native']) {
@@ -904,6 +906,9 @@ test.describe('crate page, README tab (CDC §4)', () => {
       for (const { id, n } of q.licenses) {
         expect.soft(at.licenses[id], `T2: ${name} licence ${id} linked ${n} time(s) (as in ${byName(name).licenses}), found: ${where(at.licenses[id])}`).toHaveLength(n);
       }
+      // review r1 F1: nor written again as plain text (outside its links and the navigation): the README's licence line names the
+      // dependencies' licenses, never the crate's own expression
+      expect.soft(at.licenseText, `T2: ${name} licence ${byName(name).licenses} also printed as plain text in: ${where(at.licenseText)}`).toEqual([]);
       expect.soft(at.deps, `T2: ${name} dependencies count ${q.deps} printed once, found in: ${where(at.deps)}`).toHaveLength(1);
       expect.soft(at.direct, `T2: ${name} direct dependents count ${q.direct} printed once, found in: ${where(at.direct)}`).toHaveLength(1);
       expect.soft(at.via.length, `T2: ${name} "+ ${q.via} via provides" printed at most once, found in: ${where(at.via)}`).toBeLessThanOrEqual(1);

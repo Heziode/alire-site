@@ -15,35 +15,49 @@ export interface FactQuery {
   date: string;
   /** SPDX identifiers of the crate's expression with their number of occurrences in it (gnat_native: GPL-3.0-or-later twice). */
   licenses: { id: string; n: number }[];
+  /** licensePattern(the crate's expression); '' when the crate declares none. */
+  licenseText: string;
   deps: number;
   direct: number;
   via: number;
 }
 
+/** Review r1 F1: the crate's licence EXPRESSION written as plain text, as a RegExp source. The expression is normalised (spaces collapsed,
+ * any run of white space allowed between its tokens) and matched whole: not inside a longer identifier or word ("MIT" is not found in
+ * "MIT-0", "SMIT", "MIT+", "Apache-2.0" not in "Apache-2.0.1"); a sentence's final dot after it is allowed ("under MIT."). */
+export function licensePattern(expression: string): string {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+  const tokens = expression.trim().split(/\s+/).filter(Boolean).map(esc);
+  return `(?<![\\w.+-])${tokens.join('\\s+')}(?![\\w+-]|\\.\\w)`;
+}
+
 /** The expected facts of a crate, from the generated data (crates.json record, dependents.json), never from the page. */
 export function factQuery(crate: any, dependents: any): FactQuery {
   const latest = crate.versions[0];
-  const ids = String(crate.licenses ?? '').split(/\s+(?:OR|AND|WITH)\s+|[()]/).map((s: string) => s.trim()).filter(Boolean);
+  const expression = String(crate.licenses ?? '').trim();
+  const ids = expression.split(/\s+(?:OR|AND|WITH)\s+|[()]/).map((s: string) => s.trim()).filter(Boolean);
   const licenses = [...new Set(ids)].map((id) => ({ id, n: ids.filter((x) => x === id).length }));
   return {
     name: crate.name, version: latest.version, date: String(latest.added_on).slice(0, 10), licenses,
+    licenseText: expression ? licensePattern(expression) : '',
     deps: crate.dependencies.length, direct: dependents.crates[crate.name].direct.length, via: dependents.via_provides?.[crate.name]?.total ?? 0,
   };
 }
 
-export interface FactPlaces { version: string[]; date: string[]; licenses: Record<string, string[]>; deps: string[]; direct: string[]; via: string[] }
+export interface FactPlaces { version: string[]; date: string[]; licenses: Record<string, string[]>; licenseText: string[]; deps: string[]; direct: string[]; via: string[] }
 
 export function factPlaces(q: FactQuery): FactPlaces {
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
   const skip = (e: Element | null) => !e || !!e.closest('[data-user-content], [data-author-content], script, style, template, noscript');
   const shown = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const clip = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 80);
-  const textHits = (re: RegExp): string[] => {
+  const LICENSE_LINK = 'a[href*="choosealicense.com/licenses/"], a[href*="spdx.org/licenses/"]';
+  const textHits = (re: RegExp, also?: string): string[] => {
     const out: string[] = [];
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const p = n.parentElement;
-      if (skip(p) || !shown(p!)) continue;
+      if (skip(p) || !shown(p!) || (also && p!.closest(also))) continue;
       const m = (n.textContent ?? '').match(new RegExp(re.source, 'g'));
       for (let i = 0; m && i < m.length; i++) out.push(clip((p!.closest('a, li, p, dd, h1, h2, h3, span') as HTMLElement | null)?.innerText ?? n.textContent ?? ''));
     }
@@ -72,6 +86,8 @@ export function factPlaces(q: FactQuery): FactPlaces {
     version: textHits(new RegExp(`(?<![\\w.+-])${esc(q.version)}(?![\\w.+-])`)),
     date: textHits(new RegExp(`(?<!\\d)${esc(q.date)}(?!\\d)`)),
     licenses,
+    // the expression as plain text, outside the licence links (counted above) and the navigation (tabs, breadcrumb, menus)
+    licenseText: q.licenseText ? textHits(new RegExp(q.licenseText), `${LICENSE_LINK}, nav`) : [],
     deps: places((e, t) => new RegExp(whole(q.deps)).test(t) && (toTab(e, 'dependencies') || near('dependencies|depends on', q.deps).test(t))),
     direct: places((e, t) => !/via provides/i.test(t) && new RegExp(whole(q.direct)).test(t) && (toTab(e, 'dependents') || near('used by|dependents?\\b', q.direct).test(t))),
     via: q.via > 0 ? places((_e, t) => near('via provides', q.via).test(t)) : [],

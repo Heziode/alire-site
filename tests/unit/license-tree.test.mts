@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseManifest, type Manifest } from '../../scripts/lib/manifest.mts';
-import { analyseLicense, buildLicenseGraph, licenseTree, parseConstraint, satisfies, NO_LICENSE, type LicenseNode } from '../../scripts/lib/license-tree.mts';
+import { analyseLicense, buildLicenseGraph, dependencyLicenses, licenseTree, ownLicenseTerms, parseConstraint, satisfies, NO_LICENSE, type LicenseNode } from '../../scripts/lib/license-tree.mts';
 import { real } from './helpers.mts';
 
 const sat = (c: string, v: string) => satisfies(parseConstraint(c)!, v);
@@ -229,6 +229,21 @@ test('no compatibility verdict: the tree has no assessment', () => {
 
 let graph: ReturnType<typeof buildLicenseGraph> | undefined;
 const frozen = () => (graph ??= buildLicenseGraph(real().manifests));
+
+// Lot T2: the README line names the dependencies' licenses only (the root release's own contribution taken out of the tally).
+test('dependencyLicenses: the tally without the root release (study 1: MIT x2 left; study 2: ISC gone; study 3: no dependency, nothing)', () => {
+  const g = frozen();
+  const t1 = licenseTree(g, 'mathpaqs', '20260205.0.0');
+  assert.deepEqual(ownLicenseTerms(t1.root), ['MIT']);
+  assert.deepEqual(dependencyLicenses(t1), [{ license: 'MIT', count: 2, status: 'declared' }]);
+  const t2 = licenseTree(g, 'ashell', '3.0.0');
+  assert.deepEqual(ownLicenseTerms(t2.root), ['ISC']);
+  assert.equal(dependencyLicenses(t2).some((l) => l.license === 'ISC'), false);
+  assert.deepEqual(dependencyLicenses(t2), t2.licenses.filter((l) => l.license !== 'ISC'));
+  const t3 = licenseTree(g, 'hangman', '1.0.0');
+  assert.deepEqual(ownLicenseTerms(t3.root), [NO_LICENSE]);
+  assert.deepEqual([t3.licenses.length, dependencyLicenses(t3)], [1, []]);
+});
 
 test('study 1: mathpaqs 20260205.0.0 -> apdf 9.0.0 -> gid 14.0.0, three MIT declarations', () => {
   const t = licenseTree(frozen(), 'mathpaqs', '20260205.0.0');

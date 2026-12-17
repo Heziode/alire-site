@@ -449,3 +449,17 @@ export function licenseTree(graph: LicenseGraph, crate: string, version: string,
   const licenses = [...tally.values()].sort((a, b) => b.count - a.count || (a.license < b.license ? -1 : a.license > b.license ? 1 : 0));
   return { root, licenses, toVerify, nodes: counted.size, depth, conditional };
 }
+
+/** The license terms a release node adds to the tree's tally (same rule as licenseTree): its SPDX terms, its free text, or NO_LICENSE. */
+export function ownLicenseTerms(n: LicenseNode): string[] {
+  if (n.licenses.length === 0) return [NO_LICENSE];
+  return [...new Set(n.licenses.flatMap((l) => (l.spdx === null ? [l.text] : l.terms)))];
+}
+
+/** Lot T2 (each fact once on the README page): the licenses of the DEPENDENCIES only = the tree's tally without the root release's own
+ * contribution (the root release is one distinct release of the tally: one less for each of its terms; an entry left at 0 is dropped).
+ * Order and statuses are the tally's. The Licenses tab keeps the whole tally. */
+export function dependencyLicenses(t: LicenseTree): LicenseSummaryEntry[] {
+  const own = new Set(ownLicenseTerms(t.root));
+  return t.licenses.map((l) => (own.has(l.license) ? { ...l, count: l.count - 1 } : l)).filter((l) => l.count > 0);
+}

@@ -16,10 +16,13 @@ test('a crate without release (curl, system package): the Licenses tab says so, 
   await expect(page.getByRole('list', { name: /license tree of/i })).toHaveCount(0);
 });
 
-test('README summary (tzif): the first distinct licenses, the count to verify, a link to the Licenses tab; no tree, no icon sprite', async ({ page }) => {
+// Lot T2 review r1 F1: the README line names the DEPENDENCIES' licenses; the crate's own license (BSD-3-Clause, in the header) is not
+// repeated: functional, a dependency of tzif with that very license, reads "the same license as tzif". hal (no dependency): no license.
+test('README summary (tzif): the dependencies\' licenses (not tzif\'s own), the count to verify, a link to the Licenses tab; no tree, no icon sprite', async ({ page }) => {
   await page.goto(SUB + 'crates/tzif.html');
   const line = page.locator('[data-license-summary-line]');
-  await expect(line).toContainText('Licenses in the dependency tree:');
+  await expect(line).toContainText('Dependencies\' licenses: GPL-3.0-or-later WITH GCC-exception-3.1, GPL-3.0-or-later, the same license as tzif ·');
+  await expect(line).not.toContainText('BSD-3-Clause');
   await expect(line).toContainText('· 1 to verify ·'); // tzif: gnat_external (external) is the one node flagged
   const link = line.getByRole('link', { name: /License tree/ });
   expect(new URL((await link.getAttribute('href'))!, page.url()).pathname).toMatch(/\/crates\/tzif\/licenses\.html$/);
@@ -29,7 +32,8 @@ test('README summary (tzif): the first distinct licenses, the count to verify, a
 
 test('review r1 F1: a tree with no flagged node never claims there is nothing to verify (hal: README line and Licenses tab)', async ({ page }) => {
   await page.goto(SUB + 'crates/hal.html');
-  await expect(page.locator('[data-license-summary-line]')).toContainText('· 0 nodes flagged for review ·');
+  await expect(page.locator('[data-license-summary-line]')).toContainText('Dependencies\' licenses: none, hal has no dependency · 0 nodes flagged for review ·');
+  await expect(page.locator('[data-license-summary-line]')).not.toContainText('BSD-3-Clause');
   await page.goto(SUB + 'crates/hal/licenses.html');
   await expect(page.locator('[data-license-to-verify="0"]')).toHaveText('0 nodes flagged for review by the automatic classification of the declarations');
   await expect(page.getByText(/nothing to verify/i)).toHaveCount(0);

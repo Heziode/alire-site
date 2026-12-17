@@ -5,7 +5,7 @@
 import graphJson from '../generated/license-graph.json';
 import home from '../generated/home.json';
 import crates from '../generated/crates.json';
-import { licenseTree, type LicenseGraph, type LicenseNode, type LicenseTree, type LicenseSummaryEntry } from '../../scripts/lib/license-tree.mts';
+import { dependencyLicenses, licenseTree, ownLicenseTerms, type LicenseGraph, type LicenseNode, type LicenseTree, type LicenseSummaryEntry } from '../../scripts/lib/license-tree.mts';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 import { crateHref, offDemo, releaseHref } from './demo';
 
@@ -40,10 +40,19 @@ export interface LicensesPart {
 /** The compact summary of the README page: counts and the link to the Licenses tab (never the tree: budget of the README page). */
 export interface LicenseSummary {
   version: string;
+  /** The whole tree's distinct licenses, root included (as on the Licenses tab). */
   licenses: LicenseSummaryEntry[];
   toVerify: number;
   nodes: number;
   tabHref: string;
+  /** Lot T2: what the README line shows, the dependencies' licenses (root release excluded: the crate's own license is printed once, in
+   * the header); `hasDependencies` false = the release has no dependency (the line then names no license). */
+  crate: string;
+  hasDependencies: boolean;
+  dependencies: LicenseSummaryEntry[];
+  /** The crate's own license when it is ONE term (`BSD-3-Clause`): a dependency with that very license is said "the same license as
+   * <crate>" instead of repeating the term; null for a compound expression or none. */
+  sameAsOwn: string | null;
 }
 
 export const LICENSE_NOTICE =
@@ -109,5 +118,10 @@ export function licensesPart(crate: string, version: string, r: string): License
 export function licenseSummary(crate: string, version: string, r: string): LicenseSummary | null {
   const t = treeOf(crate, version);
   if (t === null) return null;
-  return { version, licenses: maskSummary(t.licenses), toVerify: t.toVerify, nodes: t.nodes, tabHref: tabHrefOf(r, crate) };
+  const own = ownLicenseTerms(t.root);
+  return {
+    version, licenses: maskSummary(t.licenses), toVerify: t.toVerify, nodes: t.nodes, tabHref: tabHrefOf(r, crate),
+    crate, hasDependencies: t.root.children.length > 0, dependencies: maskSummary(dependencyLicenses(t)),
+    sameAsOwn: own.length === 1 ? own[0]! : null,
+  };
 }

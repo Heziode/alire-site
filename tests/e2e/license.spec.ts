@@ -8,7 +8,8 @@ import { licenseCrateName } from '../fixtures/external/routes.mts';
 const REL = 'nofollow ugc noopener noreferrer';
 const CAL = (id: string) => `https://choosealicense.com/licenses/${id}`;
 const SPDX = (id: string) => `https://spdx.org/licenses/${id}.html`;
-const places = ['[data-spdx]', 'aside dd.font-mono'];
+// Lot T2 (each fact once on the page): the crate page prints the license in its header only; the release page in its facts aside.
+const places = ['[data-spdx]'];
 
 /** Visible text of an element: without the visually hidden "(opens in a new tab)" of its external links (owner feedback #2). */
 const seen = (l: import('@playwright/test').Locator) => l.evaluate((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll('[data-new-tab-hint]').forEach((h) => h.remove()); return c.textContent!.replace(/\s+/g, ' ').trim(); });

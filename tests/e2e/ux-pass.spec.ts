@@ -256,9 +256,10 @@ test.describe('visible exact dates (owner decision 1, G3)', () => {
     expect(day).toBe(` (${new Date(Date.parse(dt.length === 10 ? `${dt}T00:00:00Z` : dt)).toISOString().slice(0, 10)})`);
   });
 
-  test('the crate facts card shows the exact days as visible text, not only in a tooltip', async ({ page }) => {
+  // Lot T2: the date of the latest release moved from the facts card to the header (each fact once on the page).
+  test('the crate header shows the exact day of the latest release as visible text, not only in a tooltip', async ({ page }) => {
     await page.goto(SUB + 'crates/hal.html');
-    await expect(page.locator('[data-facts] [data-latest]')).toContainText(/\(\d{4}-\d{2}-\d{2}\)/);
+    await expect(page.locator('[data-crate-header] [data-meta-date]')).toContainText(/\(\d{4}-\d{2}-\d{2}\)/);
   });
 });
 

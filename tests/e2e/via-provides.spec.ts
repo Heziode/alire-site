@@ -1,6 +1,6 @@
 // Lot F6 (socle, 00-base): dependents via provides. The Dependents page of a provider (gnat_native: 115 crates via gnat, so the list is
-// folded beyond 40; gnat_external: no gnat version declared, constraints not checked; ppag: gnoga_ppag that nobody uses), the README fact
-// "Used by" that keeps the direct count and adds "+ N via provides", and a crate that provides nothing (tzif). Values are read from
+// folded beyond 40; gnat_external: no gnat version declared, constraints not checked; ppag: gnoga_ppag that nobody uses), the README
+// summary line "+ N via provides" (lot T2; the direct count stays on the Dependents tab), and a crate that provides nothing (tzif). Values are read from
 // api/v1/dependents.json (via_provides), never from the page. Full build (gnat_external and ppag are not in the demo set).
 import { test, expect } from './base';
 import AxeBuilder from '@axe-core/playwright';
@@ -13,13 +13,14 @@ const viaOf = async (request: any, name: string) => {
   return { via: j.via_provides[name] as { groups: Group[]; total: number } | undefined, direct: j.crates[name].direct as string[], method: j.via_provides_method as string };
 };
 
-test('README fact: gnat_native keeps "Used by 1 crate" and adds "+ 115 via provides" linking to the section; tzif has no mention', async ({ page, request }) => {
+// Lot T2 (each fact once on the page): the direct count is the Dependents tab's; "+ N via provides →" is under the dependents of the README
+// summary (RelationsSummary.astro), its only place.
+test('README: gnat_native keeps the direct count on the Dependents tab and says "+ 115 via provides" under the summary\'s dependents, linking to the section; tzif has no mention', async ({ page, request }) => {
   const { via, direct } = await viaOf(request, 'gnat_native');
   await page.goto(SUB + 'crates/gnat_native.html');
-  const fact = page.locator('[data-used-by-count]');
-  await expect(fact.locator('dd > a').first()).toHaveText(`${direct.length} ${direct.length === 1 ? 'crate' : 'crates'}`);
-  const more = fact.locator('[data-via-provides-count] a');
-  await expect(more).toHaveText(`+ ${via!.total} via provides`);
+  await expect(page.locator('[data-tab-link="dependents"] [data-tab-count]')).toHaveText(String(direct.length));
+  const more = page.locator('[data-relations-rdeps] [data-via-provides-count] a');
+  await expect(more).toHaveText(`+ ${via!.total} via provides →`);
   await expect(more).toHaveAttribute('href', /crates\/gnat_native\/dependents\.html#via-provides$/);
   // one number per page (lot F6 decision B): the Toolchain section names no count, it links to the Dependents page
   const tc = page.locator('[data-variant-section="toolchain"] p').first();

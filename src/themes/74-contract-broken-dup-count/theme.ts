@@ -1,6 +1,6 @@
 // Negative fixture of the theme contract (lot T2, owner rule "no data twice on a page"): a theme whose README page (pages/Crate.astro) is
 // the socle's, plus the old summary heading "Used by (N)" above the summary: the number of direct dependents is printed twice (that heading
-// and the Used by fact). The contract spec must FAIL on it, on the test "T2 one direct-dependents count…" of
+// and the Dependents tab). The contract spec must FAIL on it, on "T2: tzif direct dependents count 1 printed once" of the test "T2 each fact once…" of
 // tests/e2e/theme-contract.spec.ts, run against `ALIRE_THEME=74-contract-broken-dup-count ALIRE_DEMO=1`. Never submitted, never built
 // for the vote.
 import type { ThemeManifest } from '../../lib/theme-schema.ts';

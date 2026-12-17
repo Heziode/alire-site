@@ -246,7 +246,7 @@ test('live build invariants: ci.json is coherent; every sampled crate shows eith
     expect(res.status()).toBe(200);
     const j = await res.json();
     expect(j.snapshot_at).toBe(meta.snapshot_at);
-    const latest = (await page.locator('[data-latest] .font-mono').first().innerText()).trim(); // the facts card names the latest release
+    const latest = (await page.locator('[data-meta-version]').first().innerText()).trim(); // the header names the latest release (lot T2)
     const rel = (j.releases as { version: string; results: { stale: boolean; status: string }[] }[]).find((r) => r.version === latest);
     const fresh = rel ? rel.results.filter((r) => !r.stale && r.status !== 'untested').length : 0;
     expect(await section.locator('[data-ci-empty]').count() === 0, `${name}: summary vs data`).toBe(fresh > 0);

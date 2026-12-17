@@ -7,7 +7,7 @@ import { SUB, watch } from './helpers';
 
 const gen = (f: string) => JSON.parse(readFileSync(new URL(`../../src/generated/${f}`, import.meta.url), 'utf8'));
 
-// Lot T2 (owner rule: no number twice on a page): the summary prints no count (the Used by and Depends on facts do); its headings are
+// Lot T2 (owner rule: each fact once on the page): the summary prints no count (the tabs do); its headings are
 // "Depends on" and "Used by" alone and its links "All dependencies →" / "All dependents →". The expected lists come from the data.
 test('C29: the README page lists the first five dependencies and dependents, with an "All …" link to each complete list, no count', async ({ page }) => {
   const w = watch(page, SUB);
@@ -29,9 +29,11 @@ test('C29: the README page lists the first five dependencies and dependents, wit
       await expect(rdeps.locator('ul li')).toHaveText(direct.slice(0, 5).map((d) => new RegExp(`^${d}\\b`)));
       await expect(rdeps.getByRole('link', { name: 'All dependents →', exact: true })).toHaveAttribute('href', new RegExp(`/crates/${name}/dependents\\.html$`));
     } else await expect(rdeps).toContainText(`No crate in the index depends directly on ${name}.`);
-    // the tab "Dependents" carries no count (the Used by fact does); Versions and Dependencies keep theirs (C16)
-    await expect(page.locator('[data-tab-link="dependents"] [data-tab-count]')).toHaveCount(0);
+    // the counts are the tabs' (C16), the only place of the README page that prints them (lot T2, option A)
+    await expect(page.locator('[data-tab-link="dependents"] [data-tab-count]')).toHaveText(String(direct.length));
     await expect(page.locator('[data-tab-link="dependencies"] [data-tab-count]')).toHaveText(String(depNames.length));
+    const terms = await page.locator('[data-facts] dt').allInnerTexts();
+    expect(terms.filter((t) => /^(used by|depends on|latest release|last updated|license)$/i.test(t.trim())), `${name}: facts terms ${terms.join(', ')}`).toEqual([]);
   }
   w.assertClean();
 });

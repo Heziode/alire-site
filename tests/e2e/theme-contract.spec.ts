@@ -18,6 +18,7 @@ import type { Locator } from '@playwright/test';
 import { SUB } from './helpers';
 import { THEME } from './theme';
 import { stubGithub } from './code-forge';
+import { factPlaces, factQuery } from './fact-places';
 import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
@@ -710,13 +711,13 @@ test.describe('crate page, README tab (CDC §4)', () => {
     await expect(page.getByText(/toolchain/i).first()).toBeVisible();
   });
 
-  test('C6 the key facts are an aside with the version, the licence and the dependents', async ({ page }) => {
+  // C6 amended 2026-12-17 (owner principle 2026-12-16, decision 05): each fact once on the page, placement free. The facts element is
+  // still there; WHERE the version, the date, the licence and the counts are is the theme's choice, and "T2 each fact once" (below)
+  // checks that each is printed exactly once on the README page.
+  test('C6 the key facts: a facts element on the crate page (each fact once: test "T2 each fact once")', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     // the facts are the element with the hook data-req="C6" (any layout, any theme); its name is not part of the contract
-    const facts = page.locator('[data-req="C6"]').first();
-    await expect(facts).toBeVisible();
-    await expect(facts).toContainText(latest('tzif').version);
-    await expect(facts).toContainText(/Used by|dependent/i);
+    await expect(page.locator('[data-req="C6"]').first()).toBeVisible();
   });
 
   test('C7 each licence identifier is a link to choosealicense.com or spdx.org', async ({ page }) => {
@@ -880,38 +881,32 @@ test.describe('crate page, README tab (CDC §4)', () => {
     }
   });
 
-  // Lot T2 (owner rule: no data twice on a page; lot-F-common "données dupliquées"): the number of DIRECT dependents (dependents.json
-  // `crates.<name>.direct`, read here) is printed ONCE on the README page: the "Used by" fact (C6), a link to the Dependents page (C29).
-  // A place that prints it = the smallest visible element that holds the number as a whole number and either is a link to
-  // crates/<name>/dependents.html (not its #via-provides section, nor a "via provides" text: lot F6's own count) or has it within 24
-  // non-digit characters of "used by" / "dependent(s)" ("Used by (30)", "Dependents 30", "30 dependents"); the README and other author
-  // text ([data-user-content], [data-author-content]) are left out. 00-base before lot T2 printed it four times (tab "Dependents N", fact,
-  // summary heading "Used by (N)", link "All N →"); fixture 74-contract-broken-dup-count brings the summary heading back and must fail
-  // here. hal: 30 direct; tzif: 1; gnat_native: 1 (and 115 via provides).
-  test('T2 one direct-dependents count: the README page prints the number of direct dependents once (tzif, hal, gnat_native)', async ({ page }) => {
+  // Lot T2 (CDC C6 amended 2026-12-17; owner principle 2026-12-16 "ne pas dupliquer les données"): on the README page of a crate each
+  // fact is printed ONCE, wherever the theme puts it (tab, header, facts grid, column): the latest version, the day of the latest release,
+  // the licence (each SPDX identifier as many times as the expression holds it), the number of dependencies, the number of direct
+  // dependents, and "+ N via provides" (at most once: optional on the README page). Expected values from the data (crates.json,
+  // dependents.json), places found by tests/e2e/fact-places.ts (author text left out; how each fact is recognised is described there).
+  // 00-base before T2: version 3 times (header, fact, "License tree of <v>"), date twice (Latest release, Last updated), licence twice,
+  // each count 4 times. Negative fixtures: 74-contract-broken-dup-count (summary heading "Used by (N)" back: fails on "T2: tzif direct
+  // dependents"), 73-contract-broken-dup-version (a second "Latest release <v>" line: fails on "T2: tzif version").
+  test('T2 each fact once: version, date, licence, dependencies, direct dependents and via provides each printed once on the README page (tzif, hal, gnat_native)', async ({ page }) => {
     const dj = JSON.parse(readFileSync(new URL('../../src/generated/dependents.json', import.meta.url), 'utf8'));
     for (const name of ['tzif', 'hal', 'gnat_native']) {
-      const n = (dj.crates[name].direct as string[]).length;
+      const q = factQuery(byName(name), dj);
+      // the reference crates have a dated latest release and an "Indexed since" day apart from it (two facts, two days)
+      expect(q.date, `T2 reference data: ${name} has a dated latest release`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(String(byName(name).indexed_since ?? '').slice(0, 10), `T2 reference data: ${name} indexed_since differs from its latest release day`).not.toBe(q.date);
       await page.goto(SUB + `crates/${name}.html`);
-      const places = await page.evaluate(({ n, name }) => {
-        const num = new RegExp(`(^|[^\\d.])${n}($|[^\\d.])`);
-        const near = new RegExp(`(used by|dependents?)[^\\d]{0,24}(^|[^\\d.])${n}($|[^\\d.])|(^|[^\\d.])${n}[^\\d]{0,24}(used by|dependents?\\b)`, 'i');
-        const shown = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-        const toDependents = (e: Element) => {
-          if (!(e instanceof HTMLAnchorElement) || !e.href) return false;
-          const u = new URL(e.href, location.href);
-          return u.pathname.endsWith(`/crates/${encodeURIComponent(name)}/dependents.html`) && u.hash !== '#via-provides';
-        };
-        const all = [...document.body.querySelectorAll('*')].filter((e) => {
-          if (e.closest('[data-user-content], [data-author-content], script, style, template') || !shown(e)) return false;
-          const t = (e as HTMLElement).innerText ?? '';
-          if (/via provides/i.test(t)) return false;
-          return (toDependents(e) && num.test(t)) || near.test(t);
-        });
-        // the smallest: an element that holds another place is not a place (the fact's row holds its link)
-        return all.filter((e) => !all.some((o) => o !== e && e.contains(o))).map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim());
-      }, { n, name });
-      expect(places, `T2: ${name} has ${n} direct dependents; that number is printed once on its README page (the Used by fact), found in: ${places.join(' | ')}`).toHaveLength(1);
+      const at = await page.evaluate(factPlaces, q);
+      const where = (xs: string[]) => xs.join(' | ') || 'nowhere';
+      expect.soft(at.version, `T2: ${name} version ${q.version} printed once, found in: ${where(at.version)}`).toHaveLength(1);
+      expect.soft(at.date, `T2: ${name} date ${q.date} of the latest release printed once, found in: ${where(at.date)}`).toHaveLength(1);
+      for (const { id, n } of q.licenses) {
+        expect.soft(at.licenses[id], `T2: ${name} licence ${id} linked ${n} time(s) (as in ${byName(name).licenses}), found: ${where(at.licenses[id])}`).toHaveLength(n);
+      }
+      expect.soft(at.deps, `T2: ${name} dependencies count ${q.deps} printed once, found in: ${where(at.deps)}`).toHaveLength(1);
+      expect.soft(at.direct, `T2: ${name} direct dependents count ${q.direct} printed once, found in: ${where(at.direct)}`).toHaveLength(1);
+      expect.soft(at.via.length, `T2: ${name} "+ ${q.via} via provides" printed at most once, found in: ${where(at.via)}`).toBeLessThanOrEqual(1);
     }
   });
 });

@@ -355,8 +355,8 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `name`, `description`, `version`, `versions`, `dependencies`, `licenses`, `executables`, `system_packages`, `toolchain`, …), `variant`
   (`source` · `system` · `toolchain`), `typeLabel` (library, executable, system package, toolchain), `latest` (the latest release record),
   `executables`, `licenses` (parsed SPDX, each identifier with its link), `versionHref`, `usedBy` (`direct`, `transitive`, `method`; lot F6: `viaProvides` = `{groups: [{name, versions, dependents, unchecked, unmet}], total}`, `viaProvidesMethod`, `viaProvidesHref`, see "Dépendants via provides (lot F6)"),
-  `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed; `count` on Versions and Dependencies only:
-  lot T2 removed the Dependents tab's count, the direct count being the Used by fact), `inline` (`versions`, `dependencies`,
+  `tabs` (`id`, `label`, `count`, `href`, `anchor`, `current`; inline tabs are not listed; `count` on Versions, Dependencies and Dependents (direct):
+  in 00-base the tabs are the only place of the README page with those counts, lot T2), `inline` (`versions`, `dependencies`,
   `dependents`: the lists shown on the README page), `layout` (`facts`, `install`), `tagPages` (tags that have a page), `title`,
   `description`, `crumbs`, `readme` (README tab only: `view` (`readme` · `long` · `none`), `entry`, `longHtml`, `rawHref`, `readmeHref`,
   `readmeLinkable`, `sections` (for the table of contents), `repoHref`, `repoText`), `code` (F2, every tab; null when the latest release is
@@ -470,7 +470,9 @@ review r1 F1 adds `ALIRE_THEME=75-contract-broken-provides-unmet` (its own Via p
 requires gnat =2019", no link: C42 fails on "C42: the unmet crate asis is a link next to its constraint gnat =2019"), a demo build too.
 
 Lot T2 adds `ALIRE_THEME=74-contract-broken-dup-count` (its `pages/Crate.astro` is the socle's README page with the summary heading "Used by
-(N)" put back: the test "T2 one direct-dependents count…" fails, on tzif first), a demo build.
+(N)" put back: the test "T2 each fact once…" fails on "T2: tzif direct dependents count 1 printed once") and
+`ALIRE_THEME=73-contract-broken-dup-version` (a line "Latest release <version>" above the summary: fails on "T2: tzif version 3.0.3 printed
+once"), demo builds.
 
 Lot F4 adds two (demo builds, never submitted): `ALIRE_THEME=79-contract-broken-explore-menu` (the socle's envelope copied, its menu
 without "Explore": "C41" fails on every page, "C41: the menu has an Explore entry") and `ALIRE_THEME=80-contract-broken-explore` (the
@@ -592,7 +594,7 @@ which runs for every theme too.
 | C39 Copy over http (lot SB) | crate tzif | without `navigator.clipboard` the Copy button of "alr with tzif" is shown (still 300 ms after `load`) and shows "Copied"; negative fixture `82-contract-broken-copy` (only this test fails) | automatisé |
 | C38 hover / focus states (lot SB) | home, crate tzif, its versions page, list | check (h) of `theme-visual.spec.ts` (table "Visual checks" above); negative fixture `83-visual-broken-states` | automatisé |
 | C5 executables, toolchain note | crate septum, toolchain | executable names listed; toolchain note | automatisé |
-| C6 key facts | crate | aside "Crate facts" with version and dependents | partiel: l'ordre (facts avant README) est un rendu de mise en page, manuel |
+| C6 key facts (amended 2026-12-17: each fact once, placement free) | crate | a facts element (`data-req="C6"`); where the version, date, licence and counts are: test T2 below | partiel: l'ordre (facts avant README) est un rendu de mise en page, manuel |
 | C7 SPDX links | crate | each identifier links to choosealicense.com or spdx.org | automatisé |
 | C8 version links | crate | the version links to its release page | automatisé |
 | C9 pinned source | release | "Source (pinned)" with a commit, an archive or an origin | automatisé |
@@ -610,7 +612,7 @@ which runs for every theme too.
 | C42 Dependents via provides (F6) | crate gnat_native, tzif | gnat_native's Dependents page: a region named "Via provides…"; in it a heading "Via provides: gnat" with the count of `dependents.json` `via_provides.gnat_native`; its crate links (compared by URL `crates/<name>.html`) are exactly that list in name order, apart from the unmet ones; no direct dependent (coap_spark) among them; each unmet crate is a link to its page in the list item that shows its constraint (`gnat =2019`), under "Constraint not met by provided versions", and the region's links are the via list then the unmet ones, each in name order (review r1 F1). tzif: no such region | automatisé (négatifs : `77-contract-broken-provides`, its via list also holds the direct dependents: fails on "C42: the direct dependent coap_spark is not listed under Via provides"; `75-contract-broken-provides-unmet`, the unmet crate without its link: fails on "C42: the unmet crate asis is a link next to its constraint gnat =2019") ; partiel : the "+ N via provides" fact of the README page and the folded list are checked for the socle only (`via-provides.spec.ts`) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés (socle : `crate-b1a.spec.ts`, hal et septum, listes et liens « All dependencies → » / « All dependents → », sans nombre) |
-| T2 one direct-dependents count (owner rule: no data twice on a page) | crate tzif, hal, gnat_native (README page) | the number of direct dependents (`dependents.json` `crates.<name>.direct`) is printed in exactly ONE place: the smallest visible element holding it as a whole number that is a link to `crates/<name>/dependents.html` (not `#via-provides`, not a "via provides" text) or has it within 24 non-digit characters of "used by" / "dependent(s)"; author text (`[data-user-content]`, `[data-author-content]`) left out. That place is the Used by fact (C6), a link (C29) | automatisé (négatif : `74-contract-broken-dup-count`, the summary heading "Used by (N)" put back: fails on "T2: tzif has 1 direct dependents…") ; partiel : the other numbers (dependencies, versions) and the other pages are not checked, see "Lot T2" |
+| T2 each fact once (C6 amended; owner principle 2026-12-16) | crate tzif, hal, gnat_native (README page) | expected values from the data; places found by `tests/e2e/fact-places.ts`, author text (`[data-user-content]`, `[data-author-content]`) left out, sr-only text counted: the latest version (a whole token in a text node) once; the day `YYYY-MM-DD` of the latest release once; each SPDX identifier linked (choosealicense.com / spdx.org) as many times as the expression holds it; the number of dependencies once and the number of direct dependents once (smallest visible element holding the number that is a link to the crate's `dependencies.html` / `dependents.html`, or has it within 24 non-digit characters of "dependencies"/"depends on", "used by"/"dependent(s)"; a direct place never says "via provides"); "+ N via provides" at most once | automatisé (négatifs : `74-contract-broken-dup-count`, fails on "T2: tzif direct dependents count 1 printed once"; `73-contract-broken-dup-version`, fails on "T2: tzif version 3.0.3 printed once") ; partiel : a licence written twice as plain text (not a link) is not seen (C7 asks a link); the other pages (sub-tabs, release) are not checked |
 | C31 declared licenses (F3) | crate tzif, termicap (Licenses tab and release page) | a "Licenses" link in "Crate pages" to `crates/<name>/licenses.html`; on the tabs of termicap and tzif, the notice's four statements (declared in the manifests, not verified, not legal advice, indicative resolution) each BEFORE the list named "License tree of <crate> <v>"; every node of the whole tree walked from the data (descendants included, a repeated release once) in it; the case() condition ("os = windows") on its own item; "to verify" on a release declaring no license, "external" / "unresolved" on those nodes; no "compatible"/"incompatible" word; the release pages of termicap and tzif get the same assertions (the list may be folded in a `<details>`: it is opened first; review r2 F4); the README page has no tree; the tab is in the weight/axe/overflow/links checks | automatisé (négatifs : `90-contract-broken-licenses`, `81-contract-broken-license-depth`) |
 | C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
 | C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed", the old constraint read before the new one after the name (review r1 F3) (data: `releases.json` `diff`) | automatisé (fixtures négatives `91-contract-broken-release` : sa page release montre chaque release comme une première ; `88-contract-broken-release-order` : contraintes inversées ; chacune doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
@@ -1159,8 +1161,9 @@ tzif, hal, gnat_native and the home list).
 - **Socle rendering** (`src/components/crate/ViaProvides.astro`, zero JS): `<section aria-labelledby="via-provides">`, heading "Via provides
   (N crates, not counted in Used by)", the rule, then per name a heading "Via provides: <name> (count)", the provided versions, the links
   (40, the rest in the kit's `Disclosure`), the unmet list. Hooks: `data-via-provides`, `data-via-group`, `data-count`, `data-via-unmet`,
-  `data-empty`, `data-unchecked`. The README fact "Used by" keeps its direct count and adds, when N > 0, a second line "+ N via provides"
-  (`data-via-provides-count`) linking to the section: inside the same fact, so no new grid cell. Utility classes and tokens only, no new CSS.
+  `data-empty`, `data-unchecked`. On the README page, "+ N via provides →" (`data-via-provides-count`, a link to the section) is under the
+  dependents of the summary (`RelationsSummary.astro`, lot T2; before T2 it was a second line of the Used by fact). Utility classes and
+  tokens only, no new CSS.
 - **One number per page** (orchestrator decision B): the Toolchain section of a toolchain's README page no longer prints "provided to N
   crates"; it says which crates are meant and links to the Dependents page (`data-provided-to-link`). `Toolchain.astro` now takes `r` (the
   root prefix, `data.base`) and no `providedTo`: a theme page still passing the old props stops the build with an explicit error.
@@ -1172,23 +1175,37 @@ tzif, hal, gnat_native and the home list).
 
 - Dependents page of the 17 crates that provide a name: the section "Via provides" (gnat_* toolchains, ppag, florist_blady, the a0b_* platform
   crates). Every other Dependents page is unchanged.
-- README page of a provider with at least one crate via provides: "+ N via provides" under the Used by count (gnat_native: + 115).
+- README page of a provider with at least one crate via provides: "+ N via provides" (gnat_native: + 115), under the summary's dependents
+  since lot T2.
 - `api/v1/dependents.json`: keys `via_provides_method`, `via_provides`; crate records: field `provided`. Every other key is unchanged.
 
-## Lot T2 : un nombre une fois, accueil à 320 px
+## Lot T2 : chaque donnée une fois, accueil à 320 px
 
-- **One direct-dependents count per README page** (owner rule: no data twice on a page). Before T2 the README page of 00-base printed the
-  number of direct dependents four times: tab "Dependents N", fact "Used by N crates", summary heading "Used by (N)", link "All N →". Now
-  only the Used by fact (`components/crate/FactsCard.astro`, a link to the Dependents page, with lot F6's "+ N via provides" line) prints
-  it. The summary (`components/crate/RelationsSummary.astro`) has the headings "Depends on" / "Used by" and the links "All dependencies →" /
-  "All dependents →" (unique names, C29), no count; the Dependents tab has no count (`CrateData.tabs`, `src/lib/theme-data.ts`). Contract:
-  "T2 one direct-dependents count" (table above), negative fixture 74.
-- **Checked by hand on the README pages of tzif, hal, gnat_native** (demo, 2026-12-17), each number or datum and its places after T2:
-  direct dependents: once (fact). Dependencies: twice, tab "Dependencies N" (C16, asserted by the contract) and fact "Depends on N crates"
-  (C6): left as is, open question to the orchestrator. Versions count: once (tab). Maintainers count: once. "+ N via provides": once. Latest
-  version: header (C2/C8 link) and fact "Latest release" (C6), plus "License tree of <version> →"; license: header and fact; date of the
-  latest release: fact "Latest release … (date)" and fact "Last updated (date)" when the two dates coincide (`last_modified` = the latest
-  release's date on these three crates). These are mandated by the CAHIER in both places: open question, not changed here.
+- **Rule for every theme** (CDC C6 amended 2026-12-17, owner principle 2026-12-16 "ne pas dupliquer les données", decision 05): on the
+  README page of a crate each fact is printed ONCE: latest version, date of the latest release, licence, number of dependencies, number of
+  direct dependents, and "+ N via provides" (at most once, optional there). The theme chooses where (tab, header, facts grid, column).
+  Contract: "T2 each fact once" (table above), negative fixtures 74 and 73.
+- **Placement in 00-base (recommended)**, measured on tzif, hal, gnat_native (each fact found once):
+
+  | Fact | Place in 00-base | Component |
+  |---|---|---|
+  | latest version (link to its release page, C8) | header meta line | `CrateLayout.astro` `[data-meta-version]` |
+  | date of the latest release | header meta line, after the version ("11 months ago (2025-12-19)") | `CrateLayout.astro` `[data-meta-date]` |
+  | licence (each identifier a link, C7) | header meta line | `CrateLayout.astro` `[data-spdx]` |
+  | number of dependencies | tab "Dependencies N" | `CrateData.tabs` (C16) |
+  | number of direct dependents | tab "Dependents N" | `CrateData.tabs` (C16) |
+  | + N via provides (F6) | under the summary's dependents, "+ 115 via provides →", a link to the section of the Dependents page | `RelationsSummary.astro` `[data-via-provides-count]` |
+
+  The facts card (`FactsCard.astro`, `data-req="C6"`) keeps what is said nowhere else (indexed since, repository or source, website,
+  documentation, maintainers, contact, authors, tags, project files, CI, data); it no longer has License, Latest release, Used by,
+  Depends on, Last updated. The summary (`RelationsSummary.astro`) keeps its lists without counts: headings "Depends on" / "Used by",
+  links "All dependencies →" / "All dependents →" (unique names, C29). The licence summary's link is "License tree →" (screen readers:
+  "of the latest release"; it named the version again before).
+- **Before T2** (themes/base e0be00a, same three pages): version 3 times (header, fact, "License tree of <v>"), date twice (Latest
+  release, Last updated), licence twice (header, fact), dependencies and direct dependents 4 times each (tab, fact, summary heading, "All
+  N →"). Not covered: the Dependents page still prints the direct count in its heading and its tab (another page).
+- **Licenses tab**: the notice `[data-license-notice]` is a band (`bg-code`, no border) instead of a second full frame inside the tab
+  panel (no stacked frames).
 - **Crate names break only after `_`**: the summary's links (they had `overflow-wrap: anywhere`, a break anywhere) and the home's
   Collections block (no break at all) get a `<wbr>` after each `_`; in the summary the pieces sit in one `<span>` so that the link's
   accessible name stays the crate name (the link is `inline-flex`).
@@ -1201,6 +1218,8 @@ tzif, hal, gnat_native and the home list).
 
 ### Expected differences of 00-base after lot T2
 
-- README page of every crate: no count in the "Dependents" tab, in the summary headings or in its "All …" links.
-- Every crate tab: no count in the "Dependents" tab (the Dependents page keeps its heading "Used by (N direct, M in total)").
+- Every crate tab: the header shows the date of the latest release after the version; the facts card has no License, Latest release,
+  Used by, Depends on, Last updated.
+- README page: no count in the summary headings or in its "All …" links; "+ N via provides →" under the summary's dependents.
+- Licenses tab and release pages: the licence notice is a band without border.
 - Home under 768 px: the list blocks keep the screen's width; Collections names break after `_`.

@@ -55,8 +55,9 @@ may differ from the file name only when semantically equal (`20240224` vs `20240
     the compiler's version is detected on the user's system).
   - For a crate P and a name N it provides (N != P): the crates X != P whose LATEST release declares N (the release rule of direct dependents), in any
     case() branch, and that are not direct dependents of P (a crate is listed once, under Direct). X's constraint is met when a version in `versions`
-    satisfies it (`scripts/lib/semver.mts` `satisfies`: `* any = /= > >= < <= ^ ~`, a bare version = exactly it, `&` and `|` with parentheses; `^0.y` = same
-    minor). With several declarations of N in X (case() branches), one met declaration is enough. Met -> `dependents`; unparsable constraint, or no
+    satisfies it (`scripts/lib/semver.mts` `satisfies`: `* any = /= > >= < <= ^ ~`, a bare version = exactly it, `&` and `|` with parentheses; `^` = not lower, same
+    major, `~` = not lower, same major.minor, with no special case for 0.x: the catalog-format-spec says "`^0.2` will still mean any release
+    below `1.0`"). With several declarations of N in X (case() branches), one met declaration is enough. Met -> `dependents`; unparsable constraint, or no
     declared version -> `dependents` AND `unchecked`; no declared version meets any declaration -> `unmet` (`{name, constraint}`, listed apart, NOT
     counted). `total` = distinct names over the groups' `dependents`. A name nobody depends on keeps a group with empty lists.
   - Index a690a2d: gnat_native 115 via gnat (18 versions; `asis` gnat =2019 unmet), gnat_external 116 (all unchecked), gnat_arm_elf 115, ppag 0

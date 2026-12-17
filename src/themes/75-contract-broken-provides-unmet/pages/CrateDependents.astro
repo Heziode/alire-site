@@ -1,0 +1,37 @@
+---
+// Negative fixture (lot F6, review r1 F1, C42): the socle's Dependents page with its own "Via provides" region: same region name, group
+// headings and counts, the via list as links in name order, and the "Constraint not met by provided versions" list INSIDE the region, but an
+// unmet crate is plain text ("asis requires gnat =2019"), without its link. C42 fails here on "C42: the unmet crate asis is a link next to
+// its constraint gnat =2019" only.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import UsedBy from '../../../components/crate/UsedBy.astro';
+import { crateHref } from '../../../lib/demo';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const u = data.usedBy;
+const v = u.viaProvides;
+const href = (n: string) => crateHref(data.base, n); // demo mode: a crate outside the demo set links to the current site, like the socle
+---
+<CrateLayout data={data}>
+  <UsedBy name={data.crate.name} direct={u.direct} transitive={u.transitive} method={u.method} rel={data.base} />
+  {v.groups.length > 0 && (
+    <section aria-labelledby="via-provides">
+      <h2 id="via-provides">Via provides ({v.total} crates, not counted in Used by)</h2>
+      <p>{u.viaProvidesMethod}</p>
+      {v.groups.map((g) => (
+        <div>
+          <h3>Via provides: <code>{g.name}</code> ({g.dependents.length})</h3>
+          <ul>{g.dependents.map((n) => <li><a class="link" href={href(n)}>{n}</a></li>)}</ul>
+          {g.unmet.length > 0 && (
+            <>
+              <h4>Constraint not met by provided versions</h4>
+              <ul>{g.unmet.map((x) => <li>{x.name} requires <code>{g.name} {x.constraint}</code></li>)}</ul>
+            </>
+          )}
+        </div>
+      ))}
+    </section>
+  )}
+</CrateLayout>

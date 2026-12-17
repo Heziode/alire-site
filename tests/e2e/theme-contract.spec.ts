@@ -875,7 +875,7 @@ test.describe('crate sub-pages (CDC §4)', () => {
   // C42 (lot F6): dependents via provides. Reference gnat_native: it provides gnat; coap_spark depends on gnat_native by name (Direct);
   // 115 crates depend on gnat with a constraint a provided version meets, asis (gnat =2019) with one none meets (data: dependents.json
   // `via_provides`, read here, never from the page). A region named "Via provides…" holds a group "Via provides: gnat" with its count, the
-  // links of exactly those crates in name order, asis apart under "Constraint not met by provided versions"; no direct dependent is in it
+  // links of exactly those crates in name order, asis apart (a link, next to its constraint) under "Constraint not met by provided versions"; no direct dependent is in it
   // (fixture 77-contract-broken-provides lists coap_spark there and must fail on that assertion); a crate that provides nothing (tzif) has
   // no such region. Links are compared by their URL (crates/<name>.html), so a demo build's "→ current site" links count too.
   test('C42 Dependents via provides: gnat_native lists the crates depending on gnat apart from its direct dependents (F6)', async ({ page }) => {
@@ -895,10 +895,15 @@ test.describe('crate sub-pages (CDC §4)', () => {
     await expect(region.getByRole('heading', { name: new RegExp(`^Via provides: gnat\\b.*\\b${g.dependents.length}\\b`) }), `C42: the group heading "Via provides: gnat" with its count ${g.dependents.length}`).toBeVisible();
     const unmet = new Set(g.unmet.map((u) => u.name));
     expect(names.filter((n) => !unmet.has(n)), 'C42: the crates via gnat, exactly, in name order').toEqual(g.dependents);
+    // review r1 F1: each unmet crate is a LINK in the list item that shows its constraint (fixture 75-contract-broken-provides-unmet shows
+    // "asis requires gnat =2019" without the link and must fail on this assertion), and the unmet links follow the via list, in name order
     for (const u of g.unmet) {
-      await expect(region.getByText(/constraint not met by provided versions/i).first(), 'C42: the unmet constraints are said apart').toBeAttached();
-      await expect(region.getByText(new RegExp(`gnat\\s*${esc(u.constraint)}`)).first(), `C42: ${u.name}'s constraint gnat ${u.constraint} is shown`).toBeAttached();
+      const item = region.getByRole('listitem').filter({ hasText: new RegExp(`gnat\\s*${esc(u.constraint)}`) });
+      await expect(item.getByRole('link').filter({ hasText: u.name }), `C42: the unmet crate ${u.name} is a link next to its constraint gnat ${u.constraint}`)
+        .toHaveAttribute('href', new RegExp(`/crates/${esc(u.name)}\\.html$`));
     }
+    if (g.unmet.length > 0) await expect(region.getByText(/constraint not met by provided versions/i).first(), 'C42: the unmet constraints are said apart').toBeAttached();
+    expect(names, 'C42: the crates via gnat, then the crates with an unmet constraint, each in name order').toEqual([...g.dependents, ...g.unmet.map((u) => u.name)]);
     await page.goto(SUB + 'crates/tzif/dependents.html');
     await expect(page.getByRole('region', { name: /^Via provides\b/ }), 'C42: tzif provides nothing: no Via provides region').toHaveCount(0);
   });

@@ -449,7 +449,9 @@ fails "F1 a" (the facet click never reaches the island, so the box does not get 
 `92-contract-broken-header` fails "F1 c" (its header form has no suggestions).
 
 Lot F6 adds `ALIRE_THEME=77-contract-broken-provides` (its `pages/CrateDependents.astro` is the socle's page with the direct dependents also
-listed in every "Via provides" group: C42 fails on "C42: the direct dependent coap_spark is not listed under Via provides"), a demo build.
+listed in every "Via provides" group: C42 fails on "C42: the direct dependent coap_spark is not listed under Via provides"), a demo build;
+review r1 F1 adds `ALIRE_THEME=75-contract-broken-provides-unmet` (its own Via provides region shows the unmet crate as plain text "asis
+requires gnat =2019", no link: C42 fails on "C42: the unmet crate asis is a link next to its constraint gnat =2019"), a demo build too.
 
 ### Which e2e specs run for a theme (`tests/e2e/theme-scope.ts`)
 
@@ -572,7 +574,7 @@ which runs for every theme too.
 | C23 Versions sub-page | crate | each version is a link | partiel: marqueurs pre-release et withdrawn non vérifiés |
 | C24 Dependencies sub-page | crate septum | each dependency is named | automatisé |
 | C25 Dependents sub-page | crate hal | heading, direct and indirect | partiel: le `<details>` au-delà de 40 n'est pas exercé (aucune crate de référence) |
-| C42 Dependents via provides (F6) | crate gnat_native, tzif | gnat_native's Dependents page: a region named "Via provides…"; in it a heading "Via provides: gnat" with the count of `dependents.json` `via_provides.gnat_native`; its crate links (compared by URL `crates/<name>.html`) are exactly that list in name order, apart from the unmet ones; no direct dependent (coap_spark) among them; each unmet crate's constraint (`gnat =2019`) shown under "Constraint not met by provided versions". tzif: no such region | automatisé (négatif : `77-contract-broken-provides`, its via list also holds the direct dependents: fails on "C42: the direct dependent coap_spark is not listed under Via provides") ; partiel : the "+ N via provides" fact of the README page and the folded list are checked for the socle only (`via-provides.spec.ts`) |
+| C42 Dependents via provides (F6) | crate gnat_native, tzif | gnat_native's Dependents page: a region named "Via provides…"; in it a heading "Via provides: gnat" with the count of `dependents.json` `via_provides.gnat_native`; its crate links (compared by URL `crates/<name>.html`) are exactly that list in name order, apart from the unmet ones; no direct dependent (coap_spark) among them; each unmet crate is a link to its page in the list item that shows its constraint (`gnat =2019`), under "Constraint not met by provided versions", and the region's links are the via list then the unmet ones, each in name order (review r1 F1). tzif: no such region | automatisé (négatifs : `77-contract-broken-provides`, its via list also holds the direct dependents: fails on "C42: the direct dependent coap_spark is not listed under Via provides"; `75-contract-broken-provides-unmet`, the unmet crate without its link: fails on "C42: the unmet crate asis is a link next to its constraint gnat =2019") ; partiel : the "+ N via provides" fact of the README page and the folded list are checked for the socle only (`via-provides.spec.ts`) |
 | C26 Builds sub-page | crate | the CI heading | automatisé |
 | C29 mixed summary | crate septum | "Depends on" and at most five dependencies | partiel: les cinq dépendants ne sont pas vérifiés |
 | C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |

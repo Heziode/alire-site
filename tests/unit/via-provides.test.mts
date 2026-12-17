@@ -25,8 +25,14 @@ test('satisfies: the operators of the index, & | and parentheses, semantic compa
   assert.equal(t('15.3.1', '/=15.2.1 & /=15.1.2'), true);
   assert.equal(t('13.2.1', '^13.0'), true);
   assert.equal(t('14.1.3', '^13.0'), false);
-  assert.equal(t('0.1.5', '^0.1.0'), true, '^0.y: same minor');
-  assert.equal(t('0.2.0', '^0.1.0'), false, '^0.y: next minor excluded');
+  // catalog-format-spec (depends-on): "caret and tilde do not have any special behavior for pre-1 versions. This means, for example,
+  // that `^0.2` will still mean any release below `1.0`"; "for pre-1 versions you most likely want to use `~0.x` constraints"
+  assert.equal(t('0.9.9', '^0.2'), true, '^0.2: any release below 1.0');
+  assert.equal(t('0.2.0', '^0.2'), true);
+  assert.equal(t('0.1.9', '^0.2'), false, 'not lower');
+  assert.equal(t('1.0.0', '^0.2'), false, '1.0 excluded');
+  assert.equal(t('0.2.7', '~0.2'), true, '~0.2: within the minor');
+  assert.equal(t('0.3.0', '~0.2'), false);
   assert.equal(t('1.2.9', '~1.2.3'), true);
   assert.equal(t('1.3.0', '~1.2.3'), false);
   assert.equal(t('0.1.0', '0.1.0'), true, 'bare version = exactly it');

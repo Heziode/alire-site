@@ -76,8 +76,9 @@ function compareCore(a: string, b: string): number {
 /**
  * Does `version` satisfy the Alire version constraint `constraint`? Lot F6 (dependents via provides). Grammar of the index's
  * `depends-on` values: terms joined by `&` (and) and `|` (or), `&` binding tighter, parentheses allowed; a term is `*` / `any`
- * (every version), a bare version (exactly it), or an operator + version: `=`, `/=`, `>`, `>=`, `<`, `<=`, `^` (same major;
- * for 0.x, same minor, as alr 2 does), `~` (same major.minor). Comparison is semantic (compareCore: "12" == "12.0.0").
+ * (every version), a bare version (exactly it), or an operator + version: `=`, `/=`, `>`, `>=`, `<`, `<=`, `^` (not lower, same major),
+ * `~` (not lower, same major.minor). No special case for pre-1 versions: the Alire catalog-format-spec (depends-on) says "caret and tilde
+ * do not have any special behavior for pre-1 versions. This means, for example, that `^0.2` will still mean any release below `1.0`". Comparison is semantic (compareCore: "12" == "12.0.0").
  * Returns null when the constraint does not parse (never a guess).
  */
 export function satisfies(version: string, constraint: string): boolean | null {
@@ -102,7 +103,7 @@ export function satisfies(version: string, constraint: string): boolean | null {
       case '>=': return c >= 0;
       case '<': return c < 0;
       case '<=': return c <= 0;
-      case '^': return c >= 0 && lt(version, ma === 0 ? `0.${mi + 1}.0-0` : `${ma + 1}.0.0-0`);
+      case '^': return c >= 0 && lt(version, `${ma + 1}.0.0-0`); // no special case for 0.x (catalog-format-spec)
       default: return c >= 0 && lt(version, `${ma}.${mi + 1}.0-0`); // '~'
     }
   };

@@ -665,7 +665,7 @@ They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on
 Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of
 `src/themes/95-visual-broken/pages/Home.astro` only (an incomplete checked grid, a panel with a padding, a ring on the field box only, a
 12 px corner with `--radius: 0`, a padded `<li>` around a filled link); since review r1 also pill tags kept with `--radius: 0` (d) and a
-row of three links whose first link alone is filled on hover (e); (f) and (g) pass (one exemption counted). Second fixture (review r1):
+row of three links whose first link alone is filled on hover (e); (f), (g) and (h) pass (one exemption counted). Second fixture (review r1):
 `ALIRE_THEME=94-visual-broken-radius` (00-base tokens, an isolated square button): only (d) fails. Third fixture (lot SB):
 `ALIRE_THEME=83-visual-broken-states ALIRE_DEMO=1` (00-base tokens, four defects above the home page, `pages/Home.astro`: a button whose
 hover fill covers its label only, a link whose focus is a bottom border, a ring cut by an `overflow-hidden` container, a 1 px ring): only (h)
@@ -799,3 +799,5 @@ At rest nothing changes: the computed styles of every element of the home, `crat
   filter chips get a fill; README text links thicken their underline; in dark every wash is a 10 % tint of the text (the `--code-bg` fill
   equalled the card colour, invisible on a card). The current-tab and pressed-segment bars stay 2 px (`--active-indicator-width`).
 - Copy buttons are shown on an http origin (they were hidden).
+- The fixtures that copy the 00-base tokens (93, 94, 95) take its dark wash too, and `99-smoke` sets its own dark wash (`#1B3350`, its
+  panel head colour): its `--code-bg` is its card colour in dark, so check (h) found its hover invisible there.

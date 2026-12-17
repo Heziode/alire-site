@@ -204,6 +204,42 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
 html:not(.js) .group\/crates { grid-template-columns: minmax(0, 1fr) !important; }
 html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important; }
 
+/* Lot F1 (search island, src/components/search/CrateSearch.svelte). A facet value of the Filters: the kit's tag chip, one class because the
+   first HTML of /crates.html carries every chip of the build-time Filters (F1-7). Pressed = aria-pressed (the query holds the term). */
+@layer components {
+  .facet-chip { @apply focus-ring rounded-tag border-border text-muted-foreground min-h-6 border px-2.5 py-0.5 text-xs; }
+  .facet-chip:hover { @apply text-foreground; }
+  .facet-chip[aria-pressed="true"] { @apply border-primary bg-code text-foreground font-semibold; }
+  /* The count, then words for assistive tech only: generated here (one rule instead of a span in each of the chips of the first HTML);
+     generated content is part of the button's accessible name ("#spark 58 crates", "#x … (counting)"), visually hidden like sr-only. */
+  .facet-chip { position: relative; }
+  .facet-chip > span { @apply font-mono; }
+  .facet-chip > span::after { content: " crates"; position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .facet-chip > span[data-counting]::after { content: " (counting)"; }
+  /* F1-4: the coloured query. The input keeps its caret, selection, IME and clipboard; its text is transparent and the mirror ABOVE it
+     (pointer-events: none) draws the same text, term by term, in the --query-token-* colours. Same font, size and horizontal padding
+     (the island gives both the same classes), no weight change, so every glyph sits where the input's own would. */
+  .query-mirror { @apply pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre; color: var(--foreground); }
+  .query-mirror [data-term="tag"], [role="option"] [data-term="tag"] { color: var(--query-token-tag); }
+  .query-mirror [data-term="not-tag"], [role="option"] [data-term="not-tag"] { color: var(--query-token-not-tag); }
+  .query-mirror [data-term="login"], [role="option"] [data-term="login"] { color: var(--query-token-login); }
+  .query-mirror [data-term="filter"] { color: var(--query-token-filter); }
+  .query-mirror [data-term="order"] { color: var(--query-token-order); }
+  .query-mirror [data-term="partial"] { color: var(--muted-foreground); }
+  .query-mirror [data-term="invalid"] { color: var(--query-token-invalid); text-decoration: underline wavy var(--query-token-invalid); text-decoration-skip-ink: none; text-underline-offset: 0.2em; }
+  .query-problem { color: var(--query-token-invalid); }
+  /* Forced colours (Windows contrast themes): no colour to convey, the input shows its own text; the note under the box stays. */
+  @media (forced-colors: active) {
+    .query-mirror { display: none; }
+  }
+}
+
+/* F1-4: the input under the mirror. Unlayered, so it wins over the input's utilities (its colour transition among them): no colour
+   transition, a fading input text would show twice (under the mirror) for its duration. Forced colours: the input's own text. */
+.query-field > input { transition: none; } /* also when the mirror steps aside (IME, selection): the text is back at once */
+.query-field[data-highlight] > input { color: transparent; caret-color: var(--foreground); }
+@media (forced-colors: active) { .query-field[data-highlight] > input { color: CanvasText; } }
+
 /* The crate list of /crates.html (src/components/crates/StaticList.astro, adopted in place by the search island): 870 rows, so the rows
    carry no utility classes (they tripled the page weight) and are styled here. A row: name + version, description, tag/maintainer chips. */
 @layer components {
@@ -421,6 +457,31 @@ dl[data-facts-grid] > [data-fact-wide] { grid-column: 1 / -1; }
 [data-slot="status"] { display: inline-flex; align-items: center; gap: .375rem; color: var(--tone); font-weight: 600; }
 [data-slot="status"] > svg { width: 1em; height: 1em; flex: none; }
 [data-ci-cell][data-status] { color: var(--tone); }
+
+/* ReleaseDiff (F5, kit release-diff): "Changes since <previous>" as ruled rows (no frame per row, no frame around the groups); each row
+   starts with its mark (icon + word, in --diff-added / --diff-removed / --diff-changed), the content in a second column. The licence change
+   is the one boxed element (border in the mark's colour). Values keep their line breaks (pre-wrap) and wrap anywhere (long URLs, JSON). */
+[data-slot="release-diff"] [data-change="added"] { --change: var(--diff-added); }
+[data-slot="release-diff"] [data-change="removed"] { --change: var(--diff-removed); }
+[data-slot="release-diff"] [data-change="changed"] { --change: var(--diff-changed); }
+/* Review r1 F2: tokens only. Spacing = multiples of --space-unit (the scale of every p-*, gap-*); the mark column, the label weight and
+   the icon size are --diff-* tokens (src/styles/tokens.css, docs/themes.md). */
+.release-diff-mark { display: inline-flex; align-items: center; gap: var(--space-unit); color: var(--change); font-family: var(--font-sans); font-size: var(--font-size-small); font-weight: var(--diff-label-weight); white-space: nowrap; }
+.release-diff-mark > svg { width: var(--diff-icon-size); height: var(--diff-icon-size); flex: none; }
+.release-diff-group-head { margin: 0 0 calc(var(--space-unit) * 1.5); font-size: var(--font-size-body); font-weight: var(--diff-label-weight); }
+.release-diff-list { border-top: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
+.release-diff-row { display: grid; grid-template-columns: var(--diff-mark-width) minmax(0, 1fr); gap: var(--space-unit) calc(var(--space-unit) * 3); align-items: baseline; padding: calc(var(--space-unit) * 2) 0; border-bottom: var(--border-w) solid var(--border); overflow-wrap: anywhere; }
+.release-diff-when, .release-diff-none { font-family: var(--font-sans); color: var(--muted-foreground); }
+.release-diff-items { display: grid; gap: var(--space-unit); margin-top: var(--space-unit); }
+.release-diff-items > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-unit) calc(var(--space-unit) * 2.5); }
+.release-diff-ba { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-unit) calc(var(--space-unit) * 3); margin-top: var(--space-unit); }
+.release-diff-ba > dt { color: var(--muted-foreground); }
+.release-diff-ba > dd, .release-diff-value { min-width: 0; font-family: var(--font-mono); font-size: var(--font-size-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.release-diff-value, .release-diff-detail { margin-top: var(--space-unit); }
+.release-diff-detail { padding-top: var(--space-unit); }
+.release-diff-people > dd { font-family: var(--font-sans); font-size: var(--font-size-small); white-space: normal; }
+.release-diff-license { border: var(--border-w) solid var(--change); border-radius: var(--radius); background: var(--card); padding: calc(var(--space-unit) * 3) calc(var(--space-unit) * 4); }
+.release-diff-license-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-unit) calc(var(--space-unit) * 2.5); margin-top: var(--space-unit); font-size: var(--font-size-lead); overflow-wrap: anywhere; }
 
 /* Versions sub-page (B7-4, VersionsList.astro): one ruled entry per release (version, marks, date on the right; then its dependencies and
    source), groups by major version under a small heading. */

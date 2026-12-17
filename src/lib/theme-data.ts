@@ -18,11 +18,15 @@ import { theme } from './theme';
 import { groupByTag, listItems, tagPageSet } from './tags';
 import { DEMO, DEMO_NAMES, CURRENT_SITE, crateHref as demoCrateHref, releaseHref } from './demo';
 import { CI_STATUS, compareDotted, isStale, type CiCell, type CiGroup, type CiStatus } from './ci';
-import type { Part } from '../../scripts/lib/diff-view.mts';
+import { isEmptyView, isSourceOnlyView, type DiffView, type Part } from '../../scripts/lib/diff-view.mts';
 import { codeSourceOf, compactOrigin, type CodeSource, type CompactOrigin } from './code-browser/source';
 import { VERSION_GROUP_AT, majorOf } from './versions';
 import { splitReleases } from './home-updates';
 import { releaseDate } from './dates';
+import { deriveSearchDoc } from './search/derive';
+import { computeFacets, encodeFacets, loginFacets, FACET_FIRST_PAINT, LIST_FACET_GROUPS, type FirstFacets } from './search/facets';
+import { loginVocabulary } from './search/suggest';
+import { querySyntax, type SyntaxEntry } from './search/syntax';
 import type { HomeFacts } from '../../scripts/lib/home.mts';
 import type { Freshness } from './home-freshness';
 import crates from '../generated/crates.json';
@@ -233,6 +237,12 @@ export interface CratesIndexData {
   /** Direct dependents per crate, only when cardMeta asks for them (else empty). */
   dependents: Record<string, number>;
   demo: DemoLinks | undefined;
+  /** Lot F1-6: the help "Query syntax", one entry per term of the grammar with a clickable example (src/lib/search/syntax.ts). */
+  syntax: SyntaxEntry[];
+  /** Lot F1-7: the Filters for the empty query, computed at build (per group its first values, most used first, and its number of
+   * values), so the filters column is in the first HTML. `facetsProp` is the same, encoded for the search island's `initialFacets`. */
+  facets: FirstFacets;
+  facetsProp: string;
 }
 
 export interface ReleaseData {
@@ -249,9 +259,43 @@ export interface ReleaseData {
   codeHref: string | null;
   date: ReturnType<typeof releaseDate>;
   isLatest: boolean;
+  /** F5: "Changes since <previous release>" (kit `ReleaseDiff`). */
+  changes: ReleaseChanges;
   title: string;
   description: string;
   demo: DemoLinks | undefined;
+}
+
+/**
+ * F5: what changed in the manifest since the previous release (docs/themes.md, "Release changes"). `state`:
+ * `first` (no earlier release: `prev` and `diff` null), `none` (nothing but the version differs), `source` (only the pinned source
+ * moved), `changes` (anything else). `diff` (scripts/lib/diff-view.mts DiffView) holds every shown text as parts (addresses hidden).
+ */
+export interface ReleaseChanges {
+  crate: string;
+  version: string;
+  state: 'first' | 'none' | 'source' | 'changes';
+  /** The previous release in version order (pre-releases and withdrawn releases included) and its page. */
+  prev: { version: string; href: string; prerelease: boolean; withdrawn: boolean } | null;
+  diff: DiffView | null;
+  /** Page of each dependency named in the diff that is a crate of this build (demo mode: the current site for a crate outside the set). */
+  depHrefs: Record<string, string>;
+}
+
+/** The F5 changes block of a release record (`releases.json`). `known`: crate names of this build. */
+export function releaseChanges(rel: { crate: string; version: string; prev: string | null; diff: DiffView | null }, base: string, known: Set<string>): ReleaseChanges {
+  const d = rel.diff;
+  if (rel.prev === null || d === null) return { crate: rel.crate, version: rel.version, state: 'first', prev: null, diff: null, depHrefs: {} };
+  const names = [...d.dependencies.added, ...d.dependencies.removed, ...d.dependencies.changed]
+    .flatMap((x) => (x.name.length === 1 && typeof x.name[0] === 'string' ? [x.name[0]] : []));
+  return {
+    crate: rel.crate,
+    version: rel.version,
+    state: isEmptyView(d) ? 'none' : isSourceOnlyView(d) ? 'source' : 'changes',
+    prev: { version: rel.prev, href: releaseHref(base, rel.crate, rel.prev), prerelease: d.against.prerelease, withdrawn: d.against.withdrawn },
+    diff: d,
+    depHrefs: Object.fromEntries(names.filter((n) => known.has(n)).map((n) => [n, demoCrateHref(base, n)])),
+  };
 }
 
 export interface TagsData { base: string; items: ReturnType<typeof listItems> }
@@ -547,7 +591,14 @@ export function cratesIndexData(cardMeta: string[]): CratesIndexData {
   });
   // B2-6 (search.cardMeta): the direct dependents, only when the theme shows them (empty in 00-base: no attribute, no data).
   const dependents: Record<string, number> = cardMeta.includes('dependents') ? Object.fromEntries(list.map((c) => [c.name, c.usedBy])) : {};
-  return { base: './', crates: list, cardMeta, dependents, demo: demoLinks() };
+  // F1-7: the island's facets for the empty query, from the same functions as the island (deriveSearchDoc, computeFacets, loginFacets)
+  const docs = (crates as any[]).map((c) => deriveSearchDoc(c));
+  const logins = loginVocabulary(docs);
+  const counted = { ...computeFacets(docs), logins: loginFacets(docs, logins.map((l) => l.value)) };
+  const facets = Object.fromEntries(LIST_FACET_GROUPS.map((g) => [g, { values: counted[g].slice(0, FACET_FIRST_PAINT), total: counted[g].length }])) as FirstFacets;
+  const top = [...list].sort((a, b) => b.usedBy - a.usedBy || (a.name < b.name ? -1 : 1))[0];
+  const syntax = querySyntax({ tag: counted.tags[0]?.value ?? 'spark', login: logins[0]?.value ?? 'alire', crate: top?.name ?? 'hal' });
+  return { base: './', crates: list, cardMeta, dependents, demo: demoLinks(), syntax, facets, facetsProp: encodeFacets(facets) };
 }
 
 // ---- release ----
@@ -555,11 +606,13 @@ export function cratesIndexData(cardMeta: string[]): CratesIndexData {
 export function releaseData(opts: { release: any; base: string; tagPages?: Set<string> }): ReleaseData {
   const rel = opts.release;
   const ci = ciData as { snapshot_at: string | null; crates: Record<string, Record<string, any[]>> };
+  const known = new Set((crates as any[]).map((c) => c.name as string));
   return {
     base: opts.base,
     release: rel,
     tagPages: opts.tagPages ?? tagPageSet(crates as any[]),
-    known: new Set((crates as any[]).map((c) => c.name)),
+    known,
+    changes: releaseChanges(rel, opts.base, known),
     ci: { snapshotAt: ci.snapshot_at, cells: ci.crates[rel.crate]?.[rel.version], crateHasCi: Boolean(ci.crates[rel.crate]) },
     codeHref: releaseCodeHref(rel, opts.base),
     date: releaseDate(rel.date),

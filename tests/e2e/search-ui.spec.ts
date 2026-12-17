@@ -31,12 +31,14 @@ test.describe('sort select shows the effective order', () => {
     await expect(sort).toHaveValue('name-asc');
     await expect(relevance).toBeDisabled();
 
-    await page.getByRole('searchbox', { name: 'Search crates' }).fill('hal');
+    await page.getByRole('combobox', { name: 'Search crates' }).fill('hal');
     await expect(relevance).toBeEnabled();
     await expect(sort).toHaveValue('relevance');
 
+    // lot F1: the sort is a term of the query; it stays while the rest of the query is edited
     await sort.selectOption('name-desc');
-    await page.getByRole('searchbox', { name: 'Search crates' }).fill('#spark');
+    await expect(page.getByRole('combobox', { name: 'Search crates' })).toHaveValue('hal sort:name-desc');
+    await page.getByRole('combobox', { name: 'Search crates' }).fill('#spark sort:name-desc');
     await expect(sort).toHaveValue('name-desc');
   });
 });

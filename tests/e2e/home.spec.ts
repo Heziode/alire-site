@@ -282,7 +282,7 @@ test('search (synthetic index): facets combine (all must match) and removing one
   await groupBtn(page, 'Type', /^embedded /).click();
   await expect(page).toHaveURL(`${SUB}crates.html?q=is%3Aembedded`);
   await groupBtn(page, 'OS (declared)', /^linux /).click();
-  await expect(page).toHaveURL(`${SUB}crates.html?q=is%3Aembedded+os%3Alinux`);
+  await expect(page).toHaveURL(`${SUB}crates.html?q=os%3Alinux+is%3Aembedded`); // lot F1: a filter writes the canonical query (os: before is:)
   await expect(page.getByTestId('result-count')).toHaveText('1 crate');
   expect(await resultNames(page)).toEqual(['aa']);
   await groupBtn(page, 'Type', /^embedded /).click();

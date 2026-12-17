@@ -20,6 +20,8 @@ export interface ManifestDiff {
   removed: string[];
   /** Keys present in both with a different value (deep comparison). */
   changed: KeyChange[];
+  /** The values of the `added` keys (`to`) and of the `removed` keys (`from`), so that a page can show them. */
+  values: { from: Record<string, unknown>; to: Record<string, unknown> };
   dependencies: {
     added: Dependency[];
     removed: Dependency[];
@@ -72,10 +74,12 @@ export function diffManifests(prev: Record<string, unknown>, cur: Record<string,
   for (const k of [...ck].filter((x) => pk.has(x)).sort(cmp)) {
     if (canonicalJson(prev[k]) !== canonicalJson(cur[k])) changed.push({ key: k, from: prev[k], to: cur[k] });
   }
+  const added = [...ck].filter((k) => !pk.has(k)).sort(cmp), removed = [...pk].filter((k) => !ck.has(k)).sort(cmp);
   return {
-    added: [...ck].filter((k) => !pk.has(k)).sort(cmp),
-    removed: [...pk].filter((k) => !ck.has(k)).sort(cmp),
+    added,
+    removed,
     changed,
+    values: { from: Object.fromEntries(removed.map((k) => [k, prev[k]])), to: Object.fromEntries(added.map((k) => [k, cur[k]])) },
     dependencies: diffDependencies(prev['depends-on'], cur['depends-on']),
   };
 }

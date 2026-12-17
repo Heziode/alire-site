@@ -1,0 +1,13 @@
+---
+// Negative fixture of the theme contract (lot F5, review r1 F3): the socle's release page, given a ReleaseData whose changed dependencies
+// have their constraints swapped (the new one shown first). Names, link, words and every other change stay right: only the C30 direction
+// check must FAIL. Never submitted, never built for the vote.
+import ReleasePage from '../../../components/pages/ReleasePage.astro';
+import type { ReleaseData } from '../../../lib/theme-data';
+
+interface Props { data: ReleaseData }
+const { data } = Astro.props;
+const d = data.changes.diff;
+const diff = d && { ...d, dependencies: { ...d.dependencies, changed: d.dependencies.changed.map((x) => ({ ...x, from: x.to, to: x.from })) } };
+---
+<ReleasePage data={{ ...data, changes: { ...data.changes, diff } }} />

@@ -1,0 +1,21 @@
+---
+// Negative fixture (lot F1-8 d): the socle's list page as it is, and a script that, once the page has loaded and with no input, inserts a
+// tall block above the results: the list moves down (a layout shift a late banner or a late filters column would cause). The theme contract
+// must fail on "F1 d" (tests/e2e/theme-contract.spec.ts, `ALIRE_THEME=87-contract-broken-shift`). Do not "fix" this file.
+import CratesIndexPage from '../../../components/pages/CratesIndexPage.astro';
+import type { CratesIndexData } from '../../../lib/theme-data';
+
+interface Props { data: CratesIndexData }
+const { data } = Astro.props;
+---
+<CratesIndexPage data={data} />
+<script>
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      const late = document.createElement('p');
+      late.className = 'col-span-full h-40';
+      late.textContent = 'A late block (negative fixture 87).';
+      document.querySelector('[data-req="R8"]')?.before(late);
+    }, 200);
+  });
+</script>

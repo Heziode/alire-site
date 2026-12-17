@@ -69,6 +69,23 @@ test('F1-1 serializeQuery: canonical order, one spelling per sort, aliases expan
   assert.equal(c(''), '');
 });
 
+// Review r1, F1: a control (filter, sort, view) rewrites the query through serializeQuery; what the reader is typing must survive it,
+// bare sigils and incomplete qualifiers included (only case, aliases and repeated terms are normalised).
+test('F1-1 a control rewriting the query keeps every typed term: #, @, #sp, sort:, view:, -#', () => {
+  for (const q of ['#', '@', '#sp', 'sort:', 'hal #', 'json @ is:', '-#', 'view:', '# @', 'x #a @']) {
+    const p = parseQueryFull(q);
+    p.view = 'table';
+    const s = serializeQuery(p);
+    for (const t of q.split(' ').filter(Boolean)) assert.ok(s.split(' ').includes(t), `${JSON.stringify(t)} of ${JSON.stringify(q)} kept in ${JSON.stringify(s)}`);
+    assert.ok(s.split(' ').includes('view:table'), s);
+    assert.deepEqual(parseQueryFull(s), p, `round trip of ${JSON.stringify(s)}`);
+  }
+  assert.equal(serializeQuery(Object.assign(parseQueryFull('#'), { view: 'table' as const })), 'view:table #', 'the sigil comes last, where typing goes on');
+  assert.equal(parseQueryFull('# @').partial?.join(' '), '# @');
+  assert.equal(parseQueryFull('hal').partial, undefined, 'no partial key when there is none');
+  assert.deepEqual(names('#'), names(''), 'a bare sigil does not filter');
+});
+
 test('F1-1 view: parses cards and table only; another value is free text', () => {
   assert.deepEqual(VIEW_KEYS, ['cards', 'table']);
   assert.equal(parseQueryFull('view:table').view, 'table');

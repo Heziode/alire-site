@@ -68,6 +68,46 @@ test('F1-2 a pressed filter, the sort and the view all land in ONE query, in the
   expect(await box.evaluate((e: HTMLInputElement) => e.selectionStart), 'the caret stays after what was typed').toBe(7);
 });
 
+test('review r1 F1: a control keeps what is being typed: "#" then the Table view gives "view:table #", "@" then a sort keeps "@" (JS)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(SUB + 'crates.html');
+  const box = await hydrated(page);
+  await box.fill('#');
+  await page.getByRole('group', { name: 'View' }).getByRole('radio', { name: 'Table' }).check({ force: true });
+  await expect(box).toHaveValue('view:table #');
+  await box.fill('hal @');
+  await page.getByLabel('Sort').selectOption('name-desc');
+  await expect(box).toHaveValue('hal sort:name-desc @');
+  // an incomplete qualifier ("sort:") is free text and matches nothing, so no control is shown then: tests/unit/search-serialize.test.mts
+  // checks that a control keeps it
+});
+
+test('review r1 F2: during an IME composition and while a part of the text is selected, the input shows its own text (no mirror) (JS)', async ({ page }) => {
+  await page.goto(SUB + 'crates.html');
+  const box = await hydrated(page);
+  const mirror = page.getByTestId('query-mirror');
+  const inputColour = () => box.evaluate((e) => getComputedStyle(e).color);
+  await box.fill('#spark json');
+  await expect(mirror).toBeVisible();
+  expect(await inputColour()).toBe('rgba(0, 0, 0, 0)');
+  // a partial selection (Shift+Home from the end): the browser's selected glyphs, no mirror over them
+  await box.press('End');
+  await page.keyboard.press('Shift+Home');
+  await expect(mirror).toBeHidden();
+  expect(await inputColour()).toBe('rgb(26, 28, 27)'); // --foreground (00-base light)
+  await page.keyboard.press('End');
+  await expect(mirror).toBeVisible();
+  // an IME composition (CDP, as a real IME): the composed text and its underline are the input's own
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.imeSetComposition', { text: 'かな', selectionStart: 2, selectionEnd: 2 });
+  await expect(mirror).toBeHidden();
+  expect(await inputColour()).toBe('rgb(26, 28, 27)');
+  await cdp.send('Input.insertText', { text: 'かな' });
+  await expect(box).toHaveValue('#spark jsonかな');
+  await expect(mirror).toBeVisible();
+  expect(await mirror.textContent()).toBe('#spark jsonかな');
+});
+
 test('F1-1 the maintainers are a filter group: a click writes @login, its count is the number of crates shown (JS)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(SUB + 'crates.html');

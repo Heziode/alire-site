@@ -236,7 +236,8 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
 
 /* F1-4: the input under the mirror. Unlayered, so it wins over the input's utilities (its colour transition among them): no colour
    transition, a fading input text would show twice (under the mirror) for its duration. Forced colours: the input's own text. */
-.query-field[data-highlight] > input { color: transparent; caret-color: var(--foreground); transition: none; }
+.query-field > input { transition: none; } /* also when the mirror steps aside (IME, selection): the text is back at once */
+.query-field[data-highlight] > input { color: transparent; caret-color: var(--foreground); }
 @media (forced-colors: active) { .query-field[data-highlight] > input { color: CanvasText; } }
 
 /* The crate list of /crates.html (src/components/crates/StaticList.astro, adopted in place by the search island): 870 rows, so the rows

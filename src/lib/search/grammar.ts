@@ -62,7 +62,8 @@ export type Filters = {
   states?: string[];
 };
 export type ParsedQuery = { text: string; tags: string[]; logins: string[] };
-export type FullQuery = Required<Filters> & { text: string; sort?: SortKey; view?: ViewKey };
+/** `partial`: the bare sigils `#` and `@` of the query (a term being typed: no filter), present only when there are some. */
+export type FullQuery = Required<Filters> & { text: string; sort?: SortKey; view?: ViewKey; partial?: string[] };
 
 /** `sort:` values -> SortKey. `new` and `name` are the SM:94-108 spellings. */
 export const SORT_QUALIFIER: Readonly<Record<string, SortKey>> = {
@@ -101,12 +102,13 @@ export function parseQueryFull(q: string): FullQuery {
   const out: FullQuery = { text: '', tags: [], logins: [], notTags: [], depends: [], targets: [], os: [], is: [], states: [] };
   const rest: string[] = [];
   for (const term of q.split(' ')) {
-    if (term.startsWith('#')) {
-      const t = term.slice(1).toLowerCase();
-      if (t) add(out.tags, t);
+    if (term === '#' || term === '@') {
+      // a sigil being typed: no filter yet, but kept, so a control that rewrites the query does not erase it (review r1, F1)
+      (out.partial ??= []).push(term);
+    } else if (term.startsWith('#')) {
+      add(out.tags, term.slice(1).toLowerCase());
     } else if (term.startsWith('@')) {
-      const l = term.slice(1).toLowerCase();
-      if (l) add(out.logins, l);
+      add(out.logins, term.slice(1).toLowerCase());
     } else if (term.startsWith('-#') && term.length > 2) {
       add(out.notTags, term.slice(2).toLowerCase());
     } else if (!applyQualifier(out, term)) {
@@ -166,7 +168,8 @@ function applyQualifier(out: FullQuery, term: string): boolean {
 
 /**
  * The query of a state, canonical: the free text first (as typed, unknown qualifiers included), then the terms in a fixed order
- * (#tag, -#tag, @login, depends:, target:, os:, is:, state:, sort:, view:), each value once, in the order of its list. For every state
+ * (#tag, -#tag, @login, depends:, target:, os:, is:, state:, sort:, view:), each value once, in the order of its list, then the bare
+ * sigils `#` / `@` being typed (nothing the reader typed is lost: an incomplete qualifier such as `sort:` is free text). For every state
  * produced by parseQueryFull, `parseQueryFull(serializeQuery(p))` deep-equals `p` (tests/unit/search-serialize.test.mts). The list page
  * writes its controls (filters, sort, view) back into the query with it: the query is the one source of truth (lot F1).
  */
@@ -184,6 +187,7 @@ export function serializeQuery(p: FullQuery): string {
   for (const s of p.states) parts.push(`state:${s}`);
   if (p.sort) parts.push(`sort:${SORT_TOKEN[p.sort]}`);
   if (p.view) parts.push(`view:${p.view}`);
+  for (const s of p.partial ?? []) parts.push(s); // last: where the reader goes on typing
   return parts.join(' ');
 }
 

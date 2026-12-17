@@ -156,8 +156,14 @@
     if (mirrorEl && inputEl) mirrorEl.scrollLeft = inputEl.scrollLeft;
   }
   /** The caret (null with a selection or without focus), then the mirror's scroll. */
+  // Review r1, F2: while an IME composes (its underline is drawn in the text colour) or a part of the text is selected, the input shows
+  // its own text and the mirror is hidden: the composition and the selected glyphs are the browser's, never covered or transparent.
+  let composing = $state(false);
+  let selecting = $state(false);
+  const coloured = $derived(live && !composing && !selecting);
   function syncCaret() {
     const el = inputEl;
+    selecting = !!el && document.activeElement === el && el.selectionStart !== el.selectionEnd;
     const at = el && document.activeElement === el && el.selectionStart === el.selectionEnd ? el.selectionStart : null;
     if (at !== caret) {
       const before = term;
@@ -633,7 +639,7 @@
     <!-- F1-4: once live, the input's text is transparent and a mirror ABOVE it (pointer-events: none, aria-hidden) draws the same text
          coloured by term (--query-token-*); the caret, the selection, IME and copy-paste stay the input's own. Without JS: a plain input. -->
     <!-- self-stretch: the box keeps the whole height of the SearchField frame (the input's h-full resolves against it), as before F1 -->
-    <div class="query-field relative flex min-w-0 flex-1 self-stretch" data-highlight={live ? '' : undefined}>
+    <div class="query-field relative flex min-w-0 flex-1 self-stretch" data-highlight={coloured ? '' : undefined}>
     <Input
       grouped
       bind:ref={inputEl}
@@ -658,6 +664,11 @@
       onkeyup={syncCaret}
       onclick={syncCaret}
       onselect={syncCaret}
+      oncompositionstart={() => (composing = true)}
+      oncompositionend={() => {
+        composing = false;
+        syncCaret();
+      }}
       onscroll={syncScroll}
       onfocus={() => {
         open = true;
@@ -665,11 +676,12 @@
       }}
       onblur={() => {
         caret = null;
+        selecting = false;
         commit();
       }}
     />
     {#if live}
-      <div bind:this={mirrorEl} class="query-mirror {textClass}" aria-hidden="true" data-testid="query-mirror"><span>{#each segments as s, si (si)}{#if s.kind}<span data-term={s.kind}>{s.text}</span>{:else}{s.text}{/if}{/each}</span></div>
+      <div bind:this={mirrorEl} class="query-mirror {textClass}" aria-hidden="true" hidden={!coloured} data-testid="query-mirror"><span>{#each segments as s, si (si)}{#if s.kind}<span data-term={s.kind}>{s.text}</span>{:else}{s.text}{/if}{/each}</span></div>
     {/if}
     </div>
     <!-- Shown only while the box is empty (no clear button): the hint gives way to the x as soon as there is text. -->

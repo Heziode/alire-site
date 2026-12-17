@@ -419,7 +419,8 @@ stopped before the island sees them; every element a presence check looks at is 
 cards/table switch: the R9 test fails). All three are demo builds; none is submitted.
 
 Lot F1 adds `ALIRE_THEME=87-contract-broken-shift` (the socle's list page, plus a block inserted above the results after `load`, without
-input: the "F1 d" no-layout-shift test fails). The F1 tests also fail where they should on the existing fixtures: `96-contract-broken-search`
+input: "C35" fails on the place of the first result) and `ALIRE_THEME=86-contract-broken-cls` (the same block, removed 300 ms later: the
+first result ends in its place, "C35" fails on the CLS assertion only, review r1 F3). The F1 tests also fail where they should on the existing fixtures: `96-contract-broken-search`
 fails "F1 a" (the facet click never reaches the island, so the box does not get the term) and "F1 b" (the sort select is stopped), and
 `92-contract-broken-header` fails "F1 c" (its header form has no suggestions).
 
@@ -524,7 +525,7 @@ which runs for every theme too.
 | C32 query = filters (lot F1) | list | "F1 a": a click on the most frequent tag's facet writes `#tag` into the box, a second click takes it out; typing `#tag` presses the facet, erasing it releases it (JS) | automatisé (négatif : `96-contract-broken-search`) |
 | C33 sort by dependents (lot F1) | list | "F1 b": an option "dependents" / "most used" in the combobox "Sort"; it, and `?q=sort:dependents`, show first the three crates with the most direct dependents computed from `src/generated` (JS) | automatisé (négatif : `96-contract-broken-search`) |
 | C34 coloured terms and term suggestions (lot F1) | header (reading pages) | "F1 c": "#sp" in the header search opens a listbox, the combobox is expanded and controls it, the first option is the most used "sp…" tag with its count, ArrowDown sets `aria-activedescendant`, Enter completes the term (JS) | partiel: les couleurs, le message d'un jeton invalide et les suggestions de la page liste sont vérifiés par `f1-search.spec.ts` (socle) (négatif de l'en-tête : `92-contract-broken-header`) |
-| C35 no layout shift of the list, every theme (lot F1) | list | "F1 d": the first result has the same place and width in the server HTML (scripts blocked) and once hydrated; CLS < 0.01 at 1440 px | automatisé (négatif : `87-contract-broken-shift`) |
+| C35 no layout shift of the list, every theme (lot F1) | list | "F1 d": the first result has the same place and width in the server HTML (scripts blocked) and once hydrated; CLS < 0.01 at 1440 px | automatisé (négatifs : `87-contract-broken-shift` pour la place, `86-contract-broken-cls` pour le CLS) |
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
 | C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
 | C4 Copy + "Copied" | crate | a Copy button shows "Copied" (JS) | automatisé |
@@ -787,7 +788,9 @@ search" empties the query; the removable terms of the empty state and the `#tag`
 - `serializeQuery(state)` writes a state back, canonical: the free text first, then `#tag -#tag @login depends: target: os: is: state: sort:
   view:` in that order. For every state `p` produced by `parseQueryFull`, `parseQueryFull(serializeQuery(p))` deep-equals `p`
   (`tests/unit/search-serialize.test.mts`: quotes, `-#tag`, duplicates, case, aliases, invalid terms). The island calls it whenever a control
-  changes; typing never rewrites the box (no lost focus, no caret jump).
+  changes; typing never rewrites the box (no lost focus, no caret jump). Nothing typed is lost by a control (review r1 F1): a bare `#` or
+  `@` being typed is kept (`partial`, written last), an incomplete qualifier (`sort:`) is free text; only case, aliases (`is:spark`,
+  `state:active`, `sort:updated`) and repeated terms are normalised.
 - A control set to the default writes no term: the sort the query would get anyway (A–Z without text, relevance with text), the view the
   page shows first (the manifest's `searchDefault`).
 - Backward compatibility: `?q=…&sort=<key>` (bookmarks, `search.html` stubs, `?s=`) still opens that order: the island adds
@@ -801,7 +804,8 @@ search" empties the query; the removable terms of the empty state and the `#tag`
 
 - **Coloured terms** (C34): once the island is live, the input's text is transparent and a mirror ABOVE it (`.query-mirror`,
   `pointer-events: none`, `aria-hidden`) draws the same text, each term in its colour. The caret, the selection, IME composition and the
-  clipboard stay the input's own; same font, size and horizontal padding, no weight change, so the coloured glyphs sit on the input's;
+  clipboard stay the input's own; while an IME composes or a part of the text is selected, the mirror is hidden and the input shows its
+  own text (the composition underline and the selected glyphs are the browser's; review r1 F2); same font, size and horizontal padding, no weight change, so the coloured glyphs sit on the input's;
   the mirror follows the input's horizontal scroll. Without JS: a plain `<input>` of a GET form. `forced-colors: active`: no mirror, the
   input shows its own text. An invalid term is underlined (wavy) and explained under the box (`aria-describedby`, `aria-invalid`), e.g.
   "“is:nope”: is: takes binary, embedded, …; read as free text."

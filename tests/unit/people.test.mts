@@ -28,6 +28,22 @@ test('peopleOf: the same name with two different addresses is two people (no add
   ]);
 });
 
+test('peopleOf: Sam/X, Sam/Y, Sam/Y is two people: the second Sam/Y joins the Sam/Y entry, not a third one (review F2)', () => {
+  const p = peopleOf({ maintainers: [{ name: 'Sam', email_obf: 'X' }, { name: 'Sam', email_obf: 'Y' }, { name: 'Sam', email_obf: 'Y' }] });
+  assert.deepEqual(p, [
+    { name: 'Sam', roles: ['maintainer'], email_obf: 'X' },
+    { name: 'Sam', roles: ['maintainer'], email_obf: 'Y' },
+  ]);
+});
+
+test('peopleOf: a role is added to the matching address entry, not to the first entry of the name (review F2)', () => {
+  const p = peopleOf({ maintainers: [{ name: 'Sam', email_obf: 'X' }, { name: 'Sam', email_obf: 'Y' }], authors: [{ name: 'Sam', email_obf: 'Y' }] });
+  assert.deepEqual(p, [
+    { name: 'Sam', roles: ['maintainer'], email_obf: 'X' },
+    { name: 'Sam', roles: ['maintainer', 'author'], email_obf: 'Y' },
+  ]);
+});
+
 test('peopleOf: nameless entries are never merged; an author without name stays "Anonymous" (name null)', () => {
   const p = peopleOf({ maintainers: [{ name: null, email_obf: 'Z' }], authors: [{ name: null, email_obf: null }, { name: null, email_obf: null }] });
   assert.deepEqual(p, [

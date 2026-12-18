@@ -24,19 +24,20 @@ const keyOf = (name: string | null): string | null => (name === null ? null : na
 /** The people of a crate record: `maintainers` and `authors` (the records of crates.json), merged on the name. */
 export function peopleOf(c: { maintainers?: PersonRecord[] | null; authors?: PersonRecord[] | null }): PersonEntry[] {
   const out: PersonEntry[] = [];
-  const byKey = new Map<string, PersonEntry>();
+  // every entry of a name, in order: a record joins the first one whose address agrees with it (or one of them has none)
+  const byKey = new Map<string, PersonEntry[]>();
   const add = (p: PersonRecord, role: PersonRole) => {
     const k = keyOf(p.name);
-    const hit = k === null ? undefined : byKey.get(k);
-    // same name, and the addresses agree (one of them may be absent): one person with both roles
-    if (hit && (hit.email_obf === null || p.email_obf === null || hit.email_obf === p.email_obf)) {
+    const sameName = k === null ? [] : (byKey.get(k) ?? []);
+    const hit = sameName.find((e) => e.email_obf === null || p.email_obf === null || e.email_obf === p.email_obf);
+    if (hit) {
       if (!hit.roles.includes(role)) hit.roles.push(role);
       hit.email_obf ??= p.email_obf ?? null;
       return;
     }
     const entry: PersonEntry = { name: p.name, roles: [role], email_obf: p.email_obf ?? null };
     out.push(entry);
-    if (k !== null && !hit) byKey.set(k, entry);
+    if (k !== null) byKey.set(k, [...sameName, entry]);
   };
   for (const m of c.maintainers ?? []) add(m, 'maintainer');
   for (const a of c.authors ?? []) add(a, 'author');

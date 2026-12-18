@@ -40,8 +40,24 @@ const detail = (x: BuildResult) => `GNAT ${x.gnat} on ${x.osLabel} ${x.distro}: 
                       <td data-cell={cell.result.tone} title={[cell.result, ...cell.others].map(detail).join('\n')}>
                         <Status tone={cell.result.tone} label={cell.result.short}><span class="sr-only">{`: ${cell.result.label}, GNAT ${cell.result.gnat}${cell.result.day ? `, ${cell.result.day}` : ', never run'}`}</span></Status>
                         <span class="builds-cell-foot">
-                          <span class="builds-cell-meta font-mono" aria-hidden="true">{cell.result.gnat}{cell.others.length > 0 && <> +{cell.others.length}</>}</span>
+                          <span class="builds-cell-meta font-mono" aria-hidden="true">{cell.result.gnat}</span>
                           <BuildLinks result={cell.result} compact />
+                          {cell.others.length > 0 && (
+                            // review F1: every other result of the pair keeps its own links (folded, no JS): the wide matrix hides the list
+                            <details class="builds-cell-more">
+                              <summary>+{cell.others.length} <span class="sr-only">more results of this pair</span></summary>
+                              <ul>
+                                {cell.others.map((o) => (
+                                  <li data-other-result>
+                                    <Status tone={o.tone} label={o.short} />
+                                    <span class="font-mono">GNAT {o.gnat}</span>
+                                    {o.at ? <Time class="text-muted-foreground" iso={o.at} text={o.day!} relative={false} /> : <span class="text-muted-foreground">never run</span>}
+                                    <BuildLinks result={o} compact />
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
                         </span>
                         {cell.others.length > 0 && <span class="sr-only">{`; ${cell.others.length} other result${cell.others.length === 1 ? '' : 's'}: ${cell.others.map((o) => `${o.label}, GNAT ${o.gnat}${o.day ? `, ${o.day}` : ''}`).join('; ')}`}</span>}
                       </td>

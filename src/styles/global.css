@@ -633,6 +633,10 @@ a[data-slot="stat-tile"] { text-decoration: none; }
 /* H-B: the GNAT number and the two result links of a matrix cell share one line (the row height stays that of the cell without links) */
 .builds-cell-foot { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; row-gap: .1rem; }
 .builds-cell-foot .builds-cell-meta { display: inline; }
+/* review F1: the other results of a matrix cell, folded in a native <details> (no JS); its summary is the "+N" of the foot line */
+.builds-cell-more summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.builds-cell-more ul { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .25rem; }
+.builds-cell-more li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; }
 .builds-bystate ul { border-top: var(--border-w) solid var(--border); }
 .builds-bystate li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: .25rem .6rem; padding: .3rem 0; border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
 .builds-bystate li > :nth-child(2) { overflow-wrap: anywhere; }

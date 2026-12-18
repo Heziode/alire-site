@@ -854,6 +854,32 @@ test.describe('crate page, README tab (CDC §4)', () => {
     await expect(logs.first(), 'H-B: the link names the build log for screen readers').toHaveAccessibleName(/View build log on GitHub/);
   });
 
+  // review F1 (Codex terra): a matrix cell groups every result of one distribution and GNAT major; its OTHER results keep their own
+  // links (folded in the cell's <details>, no JS), since the wide matrix hides the list that holds them all. Reference crate:
+  // spark_unbound 0.2.1 (19 grouped cells in the data, scan of src/generated/ci.json).
+  test('H-B builds, review F1: every other result of a grouped cell links to its build log and its result file', async ({ page }) => {
+    await page.goto(SUB + 'crates/spark_unbound/builds.html');
+    const cells = page.locator('[data-builds-matrix] td:has(details.builds-cell-more)');
+    expect(await cells.count(), 'H-B reference data: spark_unbound has grouped cells').toBeGreaterThan(0);
+    const cell = cells.first();
+    const others = cell.locator('li[data-other-result]');
+    const n = await others.count();
+    expect(n, 'H-B: a grouped cell lists its other results').toBeGreaterThan(0);
+    // the summary states the same number ("+N")
+    await expect(cell.locator('details.builds-cell-more > summary')).toContainText(`+${n}`);
+    // every other result has its log AND its result file, on the results branch (or a run page)
+    for (let i = 0; i < n; i++) {
+      const li = others.nth(i);
+      await expect(li.locator('a[data-build-log]'), `H-B: other result ${i + 1} links its build log`).toHaveCount(1);
+      await expect(li.locator('a[data-result-file]'), `H-B: other result ${i + 1} links its result file`).toHaveCount(1);
+      const log = (await li.locator('a[data-build-log]').getAttribute('href')) ?? '';
+      expect(log, `H-B: other result ${i + 1} log is on alire-crates-ci`).toMatch(/^https:\/\/github\.com\/alire-project\/alire-crates-ci\//);
+    }
+    // the folded list is reachable: opening the details shows the first other result's log link
+    await cell.locator('details.builds-cell-more > summary').click();
+    await expect(others.first().locator('a[data-build-log]')).toBeVisible();
+  });
+
   test('C7 each licence identifier is a link to choosealicense.com or spdx.org', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     // licenses is the SPDX expression of the record ("BSD-3-Clause", or "A OR B"): each identifier of it is a link

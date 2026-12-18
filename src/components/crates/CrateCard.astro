@@ -1,0 +1,74 @@
+---
+// Lot H-A `CrateCard`: ONE row of a crate list, used by /crates.html (every crate, row = true: a role=row the search island adopts by
+// data-name) and by the Explore lists (row = false, same cells). The cells, in the order the table header names them: the crate name (a link,
+// it breaks after "_"), the version (a link to its release page) with the release date, the description and the chips, then the direct
+// dependents when the list shows them (`dependents`: undefined = no cell, null = an empty cell).
+// Chips: `#tag` is a filled pill that filters the list on the tag; `@login` is an outlined pill with a person icon (a maintainer, not a tag).
+// A login chip is told apart by its href (`%40` = "@"), and its icon is drawn by CSS (global.css, ".crate-rows .chips"): no markup per chip.
+// Astro, not an island: no hydration markers per row. The island builds the same row (CrateSearch.svelte makeRow); the test
+// crates-table-roles.spec.ts compares the two. Styles: src/styles/global.css, ".crate-rows".
+interface Props {
+  name: string;
+  /** The crate page (demo mode: the current site for a crate outside the set). */
+  href: string;
+  /** Root prefix of the page: the chips link to the list (`crates.html?q=`); on the list page itself, the bare query. */
+  rel: string;
+  offDemo?: boolean;
+  version?: string | null;
+  releaseHref?: string | null;
+  published?: { iso: string; text: string } | null;
+  description?: string | null;
+  tags?: string[];
+  logins?: string[];
+  /** Direct dependents: undefined = no dependents cell; null = an empty cell (the crate has no count). */
+  dependents?: number | null;
+  /** Explore: the count is written in the row (the cards view of the list labels it from CSS instead). */
+  dependentsLabel?: boolean;
+  /** The list's rows: role=row and data-name (the island adopts them); Explore: plain list items. */
+  row?: boolean;
+}
+const {
+  name,
+  href,
+  rel,
+  offDemo = false,
+  version = null,
+  releaseHref = null,
+  published = null,
+  description = null,
+  tags = [],
+  logins = [],
+  dependents = undefined,
+  dependentsLabel = false,
+  row = true,
+} = Astro.props;
+
+const parts = (n: string) => n.split(/(?<=_)/);
+const page = rel === './' ? '' : `${rel}crates.html`;
+const chip = (prefix: string, v: string) => `${page}?q=${encodeURIComponent(prefix + v)}`;
+const more = Math.max(tags.length - 5, 0) + Math.max(logins.length - 5, 0);
+const cell = row ? 'cell' : undefined;
+---
+<li role={row ? 'row' : undefined} data-name={row ? name : undefined}>
+  <div role={cell}><a class="crate-name" href={href}>{parts(name).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}{offDemo && <span class="demo-ext"> → current site</span>}</a></div>
+  <div role={cell}>{version && (releaseHref ? <a href={releaseHref}>{version}</a> : <span>{version}</span>)}{published && <time datetime={published.iso}>{published.text}</time>}</div>
+  <div role={cell}>
+    {description && <p data-user-content>{description}</p>}
+    {(tags.length > 0 || logins.length > 0) && (
+      <div class="chips">
+        {tags.slice(0, 5).map((t) => <a href={chip('#', t)}>#{t}</a>)}
+        {logins.slice(0, 5).map((l) => <a href={chip('@', l)}>@{l}</a>)}
+        {more > 0 && (
+          <details class="inline">
+            <summary class="link cursor-pointer">Show {more} more tags and maintainers</summary>
+            {tags.slice(5).map((t) => <a href={chip('#', t)}>#{t}</a>)}
+            {logins.slice(5).map((l) => <a href={chip('@', l)}>@{l}</a>)}
+          </details>
+        )}
+      </div>
+    )}
+  </div>
+  {dependents !== undefined && (
+    <div role={cell} data-meta="dependents" data-one={dependents === 1 ? '' : undefined}>{dependents !== null && dependents}{dependents !== null && dependentsLabel && <span> {dependents === 1 ? 'direct dependent' : 'direct dependents'}</span>}</div>
+  )}
+</li>

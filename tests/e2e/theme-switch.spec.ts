@@ -101,7 +101,12 @@ test.describe('theme switch: the menu button (lot HC)', () => {
   // still holds the focus made the browser restart from the top of the document.
   test('Tab and Shift+Tab from the open menu go where they go from the trigger (next / previous control)', async ({ page }) => {
     await page.goto(SUB + 'crates/hal.html');
-    const focused = () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160) ?? '');
+    // H-A: identity of the focused control, not its markup: the header search swaps its plain form for the island on the first focus
+    // (B7-1), and with JS its Search button is hidden (owner decision), so the control before the trigger is the field itself.
+    const focused = () => page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? `${el.tagName}|${el.getAttribute('name') ?? el.getAttribute('data-slot') ?? ''}|${el.textContent?.trim() ?? ''}` : '';
+    });
     const t = trigger(page);
     await t.focus();
     await page.keyboard.press('Tab');

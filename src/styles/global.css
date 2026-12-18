@@ -225,6 +225,10 @@
 
 /* `js` on <html> is set before the first paint by assets/theme-init.js: what only works with JS is hidden without it, and the reverse. */
 html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; }
+/* H-A: with JS the search box needs no submit button (Enter submits, the suggestions and the live list follow the box). The box marks itself
+   (data-js-hides-button on its SearchField): the button is hidden from the first paint, not removed after the island mounts (no flash).
+   Without JS the button stays: it is the form's own submit (GET crates.html?q=). */
+html.js [data-js-hides-button] [data-slot="search-field-button"] { display: none; }
 /* B7-2 a: the Filters column of /crates.html is server-rendered (no layout shift when the island mounts), inside the JS-only search form.
    Without JS it is hidden, and the page grid (`group/crates`, which opens its filters column when it holds [data-facets]) keeps one column. */
 html:not(.js) .group\/crates { grid-template-columns: minmax(0, 1fr) !important; }
@@ -298,12 +302,31 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
   /* Lot SB: a row is a cell. The hover wash covers the whole row; the focused name rings the whole row (the row is paint-contained by
      content-visibility, so a ring around the name alone was cut at the row's left edge). */
   .crate-rows > li:hover { background: var(--state-hover-wash); }
+  /* H-A: the hover lifts the row like the reference card (home.html "press"): the move and the shadow are tokens (tokens.css, --card-hover-*),
+     set with `translate` (no layout shift). Reduced motion: no move and no transition. */
+  .crate-rows > li { transition: translate var(--card-hover-duration) var(--card-hover-easing), box-shadow var(--card-hover-duration) var(--card-hover-easing); }
+  .crate-rows > li:hover { translate: calc(-1 * var(--card-hover-lift)) calc(-1 * var(--card-hover-lift)); box-shadow: var(--card-hover-shadow); }
+  @media (prefers-reduced-motion: reduce) {
+    .crate-rows > li, .crate-rows > li:hover { transition: none; translate: none; }
+  }
   .crate-rows > li:has(.crate-name:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
   .crate-rows .crate-name:focus-visible { outline: none; }
   .crate-rows .crate-name:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
   .crate-rows > li > div:nth-child(3) > p { @apply text-foreground text-sm; }
   .crate-rows .chips { @apply flex flex-wrap gap-2 pt-1; }
-  .crate-rows .chips > a { @apply pill pill-link bg-code text-foreground focus-ring; }
+  /* H-A: a tag is a filled pill (#tag); a maintainer is an OUTLINED pill with a person icon and an "@" (@login), so the two are told apart by
+     the icon and the prefix too, not only by the fill. Both share the pill hover (the wash and the shadow of a tag). */
+  .crate-rows .chips a { @apply pill pill-link text-foreground focus-ring; }
+  /* A maintainer's chip is the one whose href carries "%40" ("@", CrateCard.astro): outlined, with a person icon drawn by CSS (two gradients in
+     currentColor, decorative: no markup, no image). A tag's chip is filled. */
+  .crate-rows .chips a:not([href*="%40"]) { @apply bg-code; }
+  .crate-rows .chips a[href*="%40"] { @apply bg-transparent gap-1.5; }
+  .crate-rows .chips a[href*="%40"]::before {
+    content: ""; flex: none; width: 0.875rem; height: 0.875rem;
+    background:
+      radial-gradient(circle 0.26rem at 50% 30%, currentColor 98%, transparent 100%),
+      radial-gradient(ellipse 0.44rem 0.4rem at 50% 100%, currentColor 98%, transparent 100%);
+  }
   /* Cards / table switch (CDC R9, StaticList.astro): radios + :has() on the same rows, no JS. Cards = the rows above; table = one line per
      crate in columns under a visual header (name | version | description, then tags and maintainers). */
   /* B7-2 d: the switch is the kit's ViewSwitch (data-slot="view-switch", rules in the kit layer below). */

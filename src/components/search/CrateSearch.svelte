@@ -489,7 +489,9 @@
     // Same shape as StaticList.astro (B1b-1): a row of three cells in the header's order; an empty description keeps its cell.
     const li = el('li', null, { 'data-name': c.name, role: 'row' });
     const name = el('div', null, { role: 'cell' });
-    const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
+    const link = el('a', null, { class: 'crate-name', href: href(c.name) });
+    // H-A: the name breaks only after "_" (CrateCard.svelte): a <wbr> after each underscore, as the server row
+    c.name.split(/(?<=_)/).forEach((p, i) => { if (i > 0) link.append(el('wbr', null)); link.append(document.createTextNode(p)); });
     if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
     name.append(link);
     // R10: the version links to its release page, the same markup as the server row (demo mode: the same href rule as the crate link)
@@ -498,11 +500,12 @@
     // B7-2 c: the date of the latest release, as the server row (releaseDate, src/lib/dates.ts: the same day as `updated`, the key of the
     // sort "Recently released"; none before the index migration)
     const day = c.version && c.updated ? c.updated.slice(0, 10) : null;
-    if (day && day >= MIGRATION_CUTOFF) version.append(el('time', day));
+    if (day && day >= MIGRATION_CUTOFF) version.append(el('time', day, { datetime: c.updated! }));
     const info = el('div', null, { role: 'cell' });
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));
     if (c.tags.length || c.logins.length) {
       // R12: the same as StaticList.astro: five tags and five maintainers, the others in a native disclosure
+      // H-A: the same chips as CrateCard.astro: a maintainer's href carries "%40" (its icon is drawn by CSS, global.css)
       const tagChip = (t: string) => el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` });
       const loginChip = (l: string) => el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` });
       const chips = el('div', null, { class: 'chips' });
@@ -522,9 +525,8 @@
     const cells = [name, version, info];
     const n = dependents[c.name];
     if (cardMeta.includes('dependents')) {
-      cells.push(n === undefined
-        ? el('div', null, { role: 'cell' })
-        : el('div', `${n}`, { role: 'cell', 'data-meta': 'dependents', ...(n === 1 ? { 'data-one': '' } : {}) }));
+      // H-A review r1: the cell is marked even when the count is absent (empty), as CrateCard.astro renders it
+      cells.push(el('div', n === undefined ? null : `${n}`, { role: 'cell', 'data-meta': 'dependents', ...(n === 1 ? { 'data-one': '' } : {}) }));
     }
     li.append(...cells);
     rows!.set(c.name, li);
@@ -642,10 +644,13 @@
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <!-- B6-2/B6-3: the field and its submit button are ONE SearchField (kit): the focus ring surrounds both. The button is the home's
          (compact) or, on the list page, the no-JS one, hidden once the list follows the box as you type (live). -->
-    <!-- B7-1: the header box keeps its Search button at all times (same frame and size as the kit's HeaderSearch it replaces). -->
+    <!-- H-A: the header box and the list page have NO Search button with JS (owner decision): the button is hidden from the first paint by
+         data-js-hides-button (global.css), and the live box never renders it. Without JS (the SSR form) it is the GET submit. The home's
+         compact box keeps its button (not in this lot). -->
     <SearchField
       class={`${compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'} ${fieldClass}`}
-      button={compact || header || !live ? 'Search' : ''}
+      button={compact || !live ? 'Search' : ''}
+      data-js-hides-button={compact ? undefined : ''}
       buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
     <!-- F1-4: once live, the input's text is transparent and a mirror ABOVE it (pointer-events: none, aria-hidden) draws the same text

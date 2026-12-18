@@ -326,7 +326,7 @@ Any other file name in `pages/` stops the build (a typo would otherwise be ignor
 
 | Name | Page | Socle template (`src/components/pages/`) | Data type |
 | --- | --- | --- | --- |
-| `Shell` | envelope of every page of the build (head, header, footer, skip link; same props as `layouts/Base.astro`) | `layouts/Base.astro` | the props only |
+| `Shell` | envelope of every page of the build (head, header, footer, skip link; same props as `layouts/Base.astro`; a named slot `head` puts its children in the `<head>`, lot H-A: `/crates.html` preloads the search index with it. A theme's Shell that wants the preload renders `<slot name="head" />`) | `layouts/Base.astro` | the props only |
 | `Home` | `/` | `HomePage.astro` | `HomeData` |
 | `Crate` | `/crates/<name>.html` (README tab) | `CrateReadmePage.astro` | `CrateData`, tab `readme` |
 | `CrateVersions`, `CrateDependencies`, `CrateDependents`, `CrateBuilds`, `CrateLicenses` (F3) | the sub-tabs | the route with `CrateLayout` and the list component | `CrateData`, its tab |
@@ -716,6 +716,7 @@ from another one: a theme that declares only the palette of lot B1 gets every ot
 | `--shadow-control`, `--shadow-overlay` | shadow of a control / of an overlay | `shadow-xs` / `shadow-md` | Tailwind's values |
 | `--shadow-card`, `--shadow-card-interactive` | shadow of a card / of a card that is a link (lot B3) | `card-frame`, `card-link` | none |
 | `--shadow-pressable`, `--hover-lift` | shadow of a pressable control; its move up-left on hover (it comes back flat on press) | `pressable` | none, `0px` |
+| `--card-hover-lift`, `--card-hover-shadow`, `--card-hover-duration`, `--card-hover-easing` | (lot H-A) a row of a crate list (`.crate-rows`, `CrateCard`) moves up-left by the lift on hover, with its shadow, in the duration and easing; no transition with `prefers-reduced-motion` | `.crate-rows > li` (`global.css`) | `2px`, none, `90ms`, `ease-out` (the shadow is the theme's: a hard one in 05) |
 | `--rule-header`, `--rule-footer`, `--nav-item-border`, `--nav-item-pad-x` | rules and nav frame (lot B3) | | see "Lot B3 options" |
 | `--font-size-figure`, `--figure-weight` | the figure of a `StatTile` (lot F4) | (kit rule) | = `--font-size-h2`, = `--heading-weight` |
 | `--distribution-length`, `--distribution-thickness` | the bar of a `DistributionBar` (lot F4) | (kit rule) | `--space-unit` × 24, × 2 |
@@ -755,6 +756,7 @@ native `<details>`, not Bits UI.
 | `LicenseTree` (F3) | `license-tree` | `root` (a `LicensesPart.tree.root`), `label` (accessible name of the list: keep "License tree of <crate> <version>", the contract finds it so), `class`; needs the `StatusSprite` once on the page | `<StatusSprite /> <LicenseTree root={part.tree.root} label={`License tree of ${part.crate} ${part.version}`} />` |
 | `StatTile` (F4) | `stat-tile` | `value`, `label`, `sub`, `href` (the whole tile a link: a cell of lot SB, `state-cell`, the wash over the whole tile; an arrow after the label) | `<StatTile value="58" label="crates" href="../crates.html?q=%23spark" />` |
 | `CrateList` (F4) | `crate-list` | `items` [{ `name`, `href`, `description`, `value` or `date` {`iso`, `text`}, `offDemo` }], `ordered`, `valueSuffix` (read after a value: "direct dependents"); inside a ruled `Panel`; the name breaks only after `_`, the description on one line (author content: `data-user-content`) | `<Panel title="Most used" ruled><CrateList ordered valueSuffix="direct dependents" items={…} /></Panel>` |
+| `CrateCard` (H-A) | `crate-card` | one row of a crate list, the same card on `/crates.html` (rows the island adopts: `row`, the default) and in the Explore lists (`row={false}`): `name`, `href`, `rel` (root prefix of the page: the chips link to `<rel>crates.html?q=`), `version` + `releaseHref`, `published` {`iso`, `text`}, `description`, `tags`, `logins` (maintainers: an outlined chip with a person icon), `dependents` (no cell when undefined), `dependentsLabel`, `offDemo` | `<ul class="crate-rows"><CrateCard rel="./" name="hal" href="crate/hal.html" tags={["spark"]} logins={["ada-user"]} row={false} /></ul>` |
 | `DistributionBar` (F4) | `distribution-bar` | `value`, `max`, `text`: an SVG bar (aria-hidden, no style attribute) AND the value as text, never the bar alone | `<DistributionBar value={26} max={26} text="26 crates" />` |
 | `CodeBrowser` (F2) | `code-browser` | `crate`, `version` (latest), `code` (`CrateData.code`), `base`, `level` (2); static markup, the Code route's script fills it (section "Onglet Code (lot F2)") | `<CodeBrowser crate={c.name} version={c.version} code={data.code} base={data.base} />` |
 | `ReleaseDiff` (F5) | `release-diff` | `changes` (`ReleaseData.changes`), `id` ("changes", the heading id), `level` (2; group headings one below). A region "Changes since <previous>": the comparison note (previous release linked, "a pre-release", "withdrawn"), then the licence change in one box, the pinned source (with "Compare the two commits on <forge>" when the data has the link), Dependencies, Changed values, Manifest keys, as ruled rows; each change = icon + word (Added, Removed, Changed) in `--diff-*`; long values fold in a native `<details>`; no JS. States: "Nothing to compare with: there is no earlier release of <crate> in the index.", "No manifest changes besides the version.", "No other manifest changes besides the version and the pinned source." | `<ReleaseDiff changes={data.changes} />` |
@@ -850,8 +852,9 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
 Owner feedback on pilot 05b (2026-12-16, "Tous thèmes / socle"). Every theme gets these behaviours from the socle and the kit; the layout
 stays the theme's.
 
-- **Header search (B7-1, CDC G4).** The kit's `HeaderSearch` (`$lib/components/ui/header-search`) is the header search of `layouts/Base.astro`
-  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame, the button always visible. Without JS a GET form
+- **Header search (B7-1, CDC G4; lot H-A).** The kit's `HeaderSearch` (`$lib/components/ui/header-search`) is the header search of `layouts/Base.astro`
+  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame. The button is visible without JS only: with JS the
+  box marks itself `data-js-hides-button` and `global.css` hides the button from the first paint (no flash); Enter submits. Without JS a GET form
   to `crates.html?q=`; with JS the first focus, pointer press or key loads the suggestions (`public/assets/site.js` imports
   `src/lib/header-search.ts`, which mounts the `CrateSearch` island in its place: same frame and button, plus the listbox "Crate
   suggestions"). Enter or the button opens `crates.html?q=`. Nothing to copy by hand: a hand-written form loses the suggestions (fixture 92).

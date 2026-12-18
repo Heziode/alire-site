@@ -13,20 +13,19 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---- B7-1 header search ----------------------------------------------------------------------------------------------------------------
 
-test('B7-1 header search: field and Search button joined, the button visible before and after the suggestions load; the button opens the list page', async ({ page }) => {
+test('B7-1 header search with JS: no Search button (H-A, owner decision, hidden from the first paint); Enter opens the list page', async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + 'crates/tzif.html');
   const search = page.locator('header').getByRole('search');
-  await expect(search.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
-  // one frame (the kit's SearchField): the button is inside the joined group of the field
-  await expect(search.locator('[data-slot="search-field"]').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+  // H-A: with JS the box has no Search button, before the suggestions load and after (the hide is in the first paint, global.css)
+  await expect(search.getByRole('button', { name: 'Search', exact: true })).toBeHidden();
   await search.getByRole('searchbox', { name: 'Search crates' }).click();
   await page.keyboard.type('gnat', { delay: 30 });
   await expect(page.locator('header').getByRole('listbox', { name: 'Crate suggestions' })).toBeVisible();
   const live = page.locator('header').getByRole('search');
   await expect(live.getByRole('combobox')).toHaveValue('gnat');
-  await expect(live.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
-  await live.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(live.getByRole('button', { name: 'Search', exact: true })).toBeHidden();
+  await live.getByRole('combobox').press('Enter');
   await page.waitForURL(/crates\.html\?q=gnat$/);
   w.assertClean();
 });

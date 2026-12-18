@@ -50,6 +50,7 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
     <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />
     <script is:inline src={`${r}assets/site.js`} defer></script>{PREVIEW && <link rel="stylesheet" href={`${r}assets/palettes.css`} />}{PREVIEW && <script is:inline src={`${r}assets/palette-preview.js`}></script>}
+    <slot name="head" />
   </head>
   <body class="bg-background text-foreground antialiased">
     <a class="skip-link" href="#main" data-req="G1">Skip to content</a>{DEMO ? <DemoBanner /> : VOTE_PREVIEW && <PreviewBanner />}

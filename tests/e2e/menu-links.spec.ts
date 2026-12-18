@@ -71,7 +71,8 @@ for (const [cmd, port] of [['dev', 4411], ['preview', 4412]] as const) {
       const list = page.locator('header').getByRole('listbox', { name: 'Crate suggestions' });
       await expect(list, `astro ${cmd}: header suggestions`).toBeVisible({ timeout: 30_000 });
       await expect(list.getByRole('option').first()).toContainText(/gnat/i);
-      await expect(page.locator('header').getByRole('search').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+      // H-A: with JS the header box has no Search button (Enter submits); the no-JS form keeps it (b7-pages.spec.ts)
+      await expect(page.locator('header').getByRole('search').getByRole('button', { name: 'Search', exact: true })).toBeHidden();
     } finally {
       await stop(server);
     }

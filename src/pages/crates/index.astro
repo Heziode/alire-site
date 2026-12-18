@@ -8,11 +8,16 @@ import CratesIndexPage from '../../components/pages/CratesIndexPage.astro';
 import { cratesIndexData } from '../../lib/theme-data';
 import { theme } from '../../lib/theme';
 import { themePage, shellComponent } from '../../lib/theme-pages';
+import { rootPrefix } from '../../lib/paths';
 
 const data = cratesIndexData(theme.search.cardMeta);
 const Envelope = shellComponent() ?? Base;
 const Page = themePage('CratesIndex') ?? CratesIndexPage;
+// Perf (H-A): the search index is fetched by the island only after the HTML and its module chain have loaded. Preloading it from the
+// <head> starts the download with the page; the island's fetch(indexUrl) uses the same URL (CrateSearch.svelte, loadIndex).
+const indexHref = `${rootPrefix(Astro.url.pathname)}api/v1/search-minisearch.json`;
 ---
 <Envelope title="Crates" description="Browse and search all crates in the Alire index by name, tag, maintainer, dependency, target and type" wide showHeaderSearch={false}>
+  <link slot="head" rel="preload" as="fetch" href={indexHref} crossorigin="anonymous" />
   <Page data={data} />
 </Envelope>

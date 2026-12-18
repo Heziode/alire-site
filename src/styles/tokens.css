@@ -109,6 +109,12 @@
      press (back to rest, shadow gone). Independent roles: a theme may give a shadow without a move, or the reverse. 00-base: none. */
   --shadow-pressable: 0 0 #0000;
   --hover-lift: 0px;
+  /* H-A, the rows of a crate list (.crate-rows, the kit's CrateCard): lifted on hover by --card-hover-lift on both axes, with the shadow
+     --card-hover-shadow (none in the socle: a theme gives its own), in --card-hover-duration with --card-hover-easing. Off with reduced motion. */
+  --card-hover-lift: 2px;
+  --card-hover-shadow: 0 0 #0000;
+  --card-hover-duration: 90ms;
+  --card-hover-easing: ease-out;
 
   /* Header search (lot HC, F2): from `sm`, the box fills the free width of the header row up to this maximum (a theme may set its own).
      On a phone it is the full width of the row. */

@@ -525,9 +525,8 @@
     const cells = [name, version, info];
     const n = dependents[c.name];
     if (cardMeta.includes('dependents')) {
-      cells.push(n === undefined
-        ? el('div', null, { role: 'cell' })
-        : el('div', `${n}`, { role: 'cell', 'data-meta': 'dependents', ...(n === 1 ? { 'data-one': '' } : {}) }));
+      // H-A review r1: the cell is marked even when the count is absent (empty), as CrateCard.astro renders it
+      cells.push(el('div', n === undefined ? null : `${n}`, { role: 'cell', 'data-meta': 'dependents', ...(n === 1 ? { 'data-one': '' } : {}) }));
     }
     li.append(...cells);
     rows!.set(c.name, li);

@@ -190,20 +190,23 @@ for (const p of Object.values(PAGES)) {
     });
 
     // G6, decision 23 (ux-analysis/DECISIONS-CONSOLIDEES-2026-12-12.md:206): the Light / Dark / System switch stays HIDDEN without JS (it cannot
-    // work without it). With JS it is visible, named, and announces its state (aria-pressed). The CDC line 74 is superseded on that point.
-    test('G6 with JavaScript the switch is visible, named, with Light, Dark and System, System pressed by default', async ({ page }) => {
+    // work without it). With JS it is one compact button (lot HC) naming the state, which opens a menu of Light, Dark and System; System is checked.
+    // The CDC line 74 is superseded on that point.
+    test('G6 with JavaScript the switch is visible, named, and its menu offers Light, Dark and System, System checked by default', async ({ page }) => {
       await page.goto(SUB + p.path);
-      const group = page.getByRole('group', { name: /Theme/ });
-      await expect(group).toBeVisible();
-      for (const c of ['Light', 'Dark', 'System']) await expect(group.getByRole('button', { name: c })).toHaveCount(1);
-      await expect(group.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+      const trigger = page.getByRole('button', { name: /^Theme:/ });
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const menu = page.getByRole('menu', { name: 'Theme' });
+      await expect(menu.getByRole('menuitemradio')).toHaveText(['Light', 'Dark', 'System']);
+      await expect(menu.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
     });
 
     test('G6 without JavaScript the switch is hidden (decision 23: it cannot work without JS)', async ({ browser }) => {
       const ctx = await browser.newContext({ javaScriptEnabled: false });
       const page = await ctx.newPage();
       await page.goto(SUB + p.path);
-      await expect(page.getByRole('group', { name: /Theme/ })).toBeHidden();
+      await expect(page.locator('[data-theme-menu]')).toBeHidden();
       await ctx.close();
     });
 

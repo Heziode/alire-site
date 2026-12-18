@@ -162,7 +162,7 @@ test('header logo: the restored fold geometry — classes, transforms and the si
   await page.emulateMedia({ reducedMotion: 'reduce' }); // instant, so computed values are the end state
   await page.goto(SUB);
   await tall(page);
-  const logo = page.locator('header svg');
+  const logo = page.locator('header a[aria-label="Alire home"] svg');
   for (const part of ['.wm-L', '.wm-ltip', '.wm-R', '.wm-stem', '.wm-I', '.wm-E']) await expect(logo.locator(part)).toHaveCount(1);
   expect(await logo.evaluate((s) => s.querySelectorAll('[style]').length + (s.hasAttribute('style') ? 1 : 0))).toBe(0);
   const m = (sel: string) => logo.locator(sel).evaluate((e) => {
@@ -188,7 +188,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto(SUB);
     await page.evaluate((s) => { document.documentElement.dataset.theme = s; }, scheme);
     await tall(page);
-    const read = () => page.locator('header svg').evaluate((s) => {
+    const read = () => page.locator('header a[aria-label="Alire home"] svg').evaluate((s) => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--primary)';
       document.body.append(probe);

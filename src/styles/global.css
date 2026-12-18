@@ -122,7 +122,7 @@
 }
 @utility state-cell {
   /* a cell or a segment (a tile, a row, a theme choice): the wash over the whole cell; not on the pressed / current one */
-  &:hover:not([aria-pressed="true"], [aria-current="page"]) { background-color: var(--state-hover-wash); }
+  &:hover:not([aria-pressed="true"], [aria-checked="true"], [aria-current="page"]) { background-color: var(--state-hover-wash); }
 }
 /* A pressable control (Button, the SearchField button): its own shadow (--shadow-pressable), lifted by --hover-lift on both axes on hover
    and pushed back flat on press (the shadow goes). 00-base: no shadow, no lift, nothing moves. Independent of --radius, --border-w and
@@ -535,7 +535,7 @@ a[data-slot="stat-tile"] { text-decoration: none; }
 [data-slot="disclosure"][open] > summary::before { content: "−"; }
 [data-slot="disclosure"] > summary:hover { text-decoration-color: var(--link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
 
-/* Joined group (review r2, B6-R2-1): SearchField, ThemeToggle and any group declared `data-joined`. The frame takes --radius and CLIPS its
+/* Joined group (review r2, B6-R2-1): SearchField, ViewSwitch and any group declared `data-joined`. The frame takes --radius and CLIPS its
    children, so their fills follow its corners whatever the theme's CSS. A child's focus ring is drawn inside it (`focus-ring-inset`) or by
    the frame (`focus-within-ring`), never clipped. */
 [data-joined] { border-radius: var(--radius); overflow: hidden; }
@@ -760,10 +760,27 @@ a[data-slot="stat-tile"] { text-decoration: none; }
 }
 @media (forced-colors: active) {
   :is([data-slot="button"], [data-slot="copy-button"], [data-slot="search-field-button"], [data-slot="tag"]:is(a, button), .pill-link, .state-control, .state-tag, .state-cell,
-    [data-slot="tab"], [data-slot="nav-item"] > a, [data-slot="theme-toggle"] > button, [data-slot="view-switch-group"] > label, .crate-rows > li):hover:not(:focus-visible) {
+    [data-slot="tab"], [data-slot="nav-item"] > a, [data-slot="theme-menu-trigger"], [data-slot="theme-toggle"] [role="menuitemradio"], [data-slot="view-switch-group"] > label, .crate-rows > li):hover:not(:focus-visible) {
     outline: var(--border-w) solid Highlight; outline-offset: calc(-1 * var(--border-w));
   }
-  [data-slot="tab"][aria-current="page"], [data-slot="theme-toggle"] > button[aria-pressed="true"], [data-slot="view-switch-group"] > label:has(:checked) {
+  [data-slot="tab"][aria-current="page"], [data-slot="theme-toggle"] [role="menuitemradio"][aria-checked="true"], [data-slot="view-switch-group"] > label:has(:checked) {
     text-decoration: underline; text-decoration-thickness: var(--active-indicator-width); text-underline-offset: var(--space-unit);
   }
+}
+
+/* ThemeToggle (lot HC): the trigger shows the choice in force. The icon follows <html data-theme-pref> (set by assets/theme-init.js before
+   the first paint), so no script touches it. */
+[data-slot="theme-menu-trigger"] > [data-icon] { display: none; }
+:root[data-theme-pref="light"] [data-slot="theme-menu-trigger"] > [data-icon="light"],
+:root[data-theme-pref="dark"] [data-slot="theme-menu-trigger"] > [data-icon="dark"],
+:root[data-theme-pref="system"] [data-slot="theme-menu-trigger"] > [data-icon="system"] { display: block; }
+
+/* Theme switch (lot HC): a Light / Dark change cross-fades the whole page (View Transitions API, started by assets/site.js only when the
+   API exists and reduced motion is not requested). Durations and easing are tokens (tokens.css). */
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: var(--theme-transition-duration);
+  animation-timing-function: var(--theme-transition-easing);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }

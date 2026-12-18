@@ -1,8 +1,10 @@
 // Lot F2: the three forge adapters of the Code page, behind one interface (listTree, readFile). Called by src/lib/code-browser/mount.ts in
 // the browser; unit-tested on recorded responses (tests/unit/code-browser.test.mts). `fetch` is injected. Every failure is a ForgeError
 // with a kind the page turns into a message (rate limit with its reset time, not found, offline, other HTTP status): nothing is swallowed.
-// Endpoints (CORS `*`, probed 2026-12-17):
-//   GitHub   tree  https://api.github.com/repos/<o>/<r>/git/trees/<ref>?recursive=1  (60 requests/hour per IP without a token; one per tree)
+// Endpoints (CORS `*`, probed 2026-12-17; jsDelivr 2026-12-18):
+//   GitHub   tree  https://api.github.com/repos/<o>/<r>/git/trees/<ref>?recursive=1  FIRST (60 requests/hour per IP without a token; one per tree)
+//                  then, when it fails, the jsDelivr mirror (G2b: no quota; files only, no submodule; 403 above 50 MB), within
+//                  JSDELIVR_TIMEOUT_MS: https://data.jsdelivr.com/v1/packages/gh/<o>/<r>@<ref>?structure=tree
 //            file  https://raw.githubusercontent.com/<o>/<r>/<ref>/<path>            (outside the API quota)
 //   GitLab   tree  https://gitlab.com/api/v4/projects/<path>/repository/tree?ref=&recursive=true&per_page=100&page=N  (X-Next-Page)
 //            file  https://gitlab.com/api/v4/projects/<path>/repository/files/<file>/raw?ref=  (500 requests/minute per IP)
@@ -23,7 +25,8 @@ export interface TreeEntry {
   /** Bytes, when the forge gives it in the tree (GitHub, Codeberg); null on GitLab. */
   size: number | null;
 }
-export interface TreeResult { entries: TreeEntry[]; truncated: boolean }
+/** `via`: who sent the list (GitHub: the jsDelivr mirror or the GitHub API, G2b); absent = the forge itself. */
+export interface TreeResult { entries: TreeEntry[]; truncated: boolean; via?: 'jsdelivr' | 'github' }
 export type FileResult =
   | { kind: 'text'; text: string; size: number }
   | { kind: 'binary'; size: number }
@@ -75,13 +78,17 @@ function isRateLimited(res: Response): boolean {
   return res.headers.get('x-ratelimit-remaining') === '0' || res.headers.get('ratelimit-remaining') === '0' || res.headers.has('retry-after');
 }
 
-const LABEL: Record<CodeSource['forge'], string> = { github: 'GitHub', gitlab: 'GitLab', codeberg: 'Codeberg' };
+/** Who answers: a forge, or the jsDelivr mirror of GitHub (G2b: the GitHub file list only). */
+type Who = CodeSource['forge'] | 'jsdelivr';
+const LABEL: Record<Who, string> = { github: 'GitHub', gitlab: 'GitLab', codeberg: 'Codeberg', jsdelivr: 'jsDelivr' };
 
-async function get(fetchImpl: Fetch, url: string, forge: CodeSource['forge'], what: string, now: () => number): Promise<Response> {
+async function get(fetchImpl: Fetch, url: string, forge: Who, what: string, now: () => number, signal?: AbortSignal): Promise<Response> {
   let res: Response;
+  const init: RequestInit = { credentials: 'omit', referrerPolicy: 'no-referrer' };
   try {
-    res = await fetchImpl(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    res = await fetchImpl(url, signal ? { ...init, signal } : init);
   } catch (e) {
+    if (signal?.aborted) throw new ForgeError('network', `${LABEL[forge]} did not answer ${what} in time.`);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     throw offline
       ? new ForgeError('offline', `You are offline: ${what} could not be loaded from ${LABEL[forge]}.`)
@@ -95,13 +102,13 @@ async function get(fetchImpl: Fetch, url: string, forge: CodeSource['forge'], wh
   throw new ForgeError('http', `${LABEL[forge]} answered HTTP ${res.status} for ${what}.`, res.status);
 }
 
-async function json(res: Response, forge: CodeSource['forge'], what: string): Promise<any> {
+async function json(res: Response, forge: Who, what: string): Promise<any> {
   try { return await res.json(); } catch { throw new ForgeError('bad-response', `${LABEL[forge]} sent an unreadable answer for ${what}.`, res.status); }
 }
 
 const TYPE: Record<string, TreeEntry['type'] | undefined> = { blob: 'file', tree: 'dir', commit: 'submodule' };
 
-function entriesOf(list: unknown, forge: CodeSource['forge']): TreeEntry[] {
+function entriesOf(list: unknown, forge: Who): TreeEntry[] {
   if (!Array.isArray(list)) throw new ForgeError('bad-response', `${LABEL[forge]} sent a file list in an unknown format.`);
   return list.flatMap((e: any) => {
     const type = TYPE[e?.type];
@@ -128,7 +135,24 @@ async function fileBody(res: Response, forge: CodeSource['forge'], what: string)
 
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
-export function adapterFor(src: CodeSource, fetchImpl: Fetch, now: () => number = Date.now): ForgeAdapter {
+/** G2b: the jsDelivr tree of a GitHub repository at a ref (nested directories, `?structure=tree`) as the flat list of the forges: a
+ * directory gives a `dir` entry then its content. jsDelivr lists files only: no submodule entry (GitHub's own list has them). */
+export function jsdelivrEntries(files: unknown, prefix = ''): TreeEntry[] {
+  if (!Array.isArray(files)) throw new ForgeError('bad-response', 'jsDelivr sent a file list in an unknown format.');
+  return files.flatMap((f: any): TreeEntry[] => {
+    if (typeof f?.name !== 'string' || f.name === '' || f.name.includes('/')) return [];
+    const path = prefix ? `${prefix}/${f.name}` : f.name;
+    if (f.type === 'directory') return [{ path, type: 'dir', size: null }, ...jsdelivrEntries(f.files ?? [], path)];
+    if (f.type === 'file') return [{ path, type: 'file', size: typeof f.size === 'number' ? f.size : null }];
+    return [];
+  });
+}
+
+/** G2b: how long the page waits for the jsDelivr mirror when the GitHub API has failed (its first access of a ref measured 2026-12-18:
+ * 2.8 to 6.6 s; its next accesses 9 to 98 ms). */
+export const JSDELIVR_TIMEOUT_MS = 8000;
+
+export function adapterFor(src: CodeSource, fetchImpl: Fetch, now: () => number = Date.now, opts: { jsdelivrTimeoutMs?: number } = {}): ForgeAdapter {
   const ref = encodeURIComponent(src.ref);
   const read = async (url: string, path: string, size: number | null): Promise<FileResult> => {
     if (size !== null && size > MAX_FILE_BYTES) return { kind: 'too-large', size };
@@ -139,9 +163,32 @@ export function adapterFor(src: CodeSource, fetchImpl: Fetch, now: () => number 
       const rawUrl = (path: string) => `https://raw.githubusercontent.com/${src.projectPath}/${enc(src.ref)}/${enc(path)}`;
       return {
         async listTree() {
-          const res = await get(fetchImpl, `https://api.github.com/repos/${src.projectPath}/git/trees/${ref}?recursive=1`, 'github', 'the file list', now);
-          const body = await json(res, 'github', 'the file list');
-          return { entries: entriesOf(body?.tree, 'github'), truncated: body?.truncated === true };
+          // G2b, order decided on the measures of 2026-12-18 (5 repositories, 20 requests): the GitHub API first (first access 0.28 to
+          // 0.35 s; 60 requests an hour per IP without an account); the jsDelivr mirror when it fails (quota spent, network, unreadable
+          // answer). jsDelivr is exact (the same files on 5 of 5) but a first access of a ref took 2.8 to 6.6 s, so it is never first.
+          // Bounded in time. When both fail, the error is the GitHub one and it names the jsDelivr one.
+          let first: ForgeError;
+          try {
+            const res = await get(fetchImpl, `https://api.github.com/repos/${src.projectPath}/git/trees/${ref}?recursive=1`, 'github', 'the file list', now);
+            const body = await json(res, 'github', 'the file list');
+            return { entries: entriesOf(body?.tree, 'github'), truncated: body?.truncated === true, via: 'github' };
+          } catch (e) {
+            first = e instanceof ForgeError ? e : new ForgeError('bad-response', `GitHub: ${e instanceof Error ? e.message : String(e)}`);
+          }
+          // the mirror helps when GitHub is out of quota or cannot be reached; a missing repository or an offline browser is said as it is
+          if (first.kind !== 'rate-limit' && first.kind !== 'network') throw first;
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), opts.jsdelivrTimeoutMs ?? JSDELIVR_TIMEOUT_MS);
+          try {
+            const res = await get(fetchImpl, `https://data.jsdelivr.com/v1/packages/gh/${src.projectPath}@${ref}?structure=tree`, 'jsdelivr', 'the file list', now, ctl.signal);
+            const body = await json(res, 'jsdelivr', 'the file list');
+            return { entries: jsdelivrEntries(body?.files), truncated: false, via: 'jsdelivr' };
+          } catch (e) {
+            const second = e instanceof ForgeError ? e : new ForgeError('bad-response', `jsDelivr: ${e instanceof Error ? e.message : String(e)}`);
+            throw new ForgeError(first.kind, `${first.message} Then jsDelivr: ${second.message}`, first.status, first.retryAt);
+          } finally {
+            clearTimeout(timer);
+          }
         },
         readFile: (path, size) => read(rawUrl(path), path, size),
         rawUrl,

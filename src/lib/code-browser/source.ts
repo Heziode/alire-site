@@ -13,8 +13,9 @@
 export type Forge = 'github' | 'gitlab' | 'codeberg';
 export const FORGE_LABEL: Record<Forge, string> = { github: 'GitHub', gitlab: 'GitLab', codeberg: 'Codeberg' };
 
-/** The hosts the Code page's script fetches from: its CSP connect-src (scripts/write-headers.mjs), nothing else. */
-export const CODE_CONNECT_HOSTS: readonly string[] = ['https://api.github.com', 'https://raw.githubusercontent.com', 'https://gitlab.com', 'https://codeberg.org'];
+/** The hosts the Code page's script fetches from: its CSP connect-src (scripts/write-headers.mjs), nothing else. data.jsdelivr.com: the
+ * GitHub file list is asked there when the GitHub API has failed (G2b, forges.ts). */
+export const CODE_CONNECT_HOSTS: readonly string[] = ['https://api.github.com', 'https://raw.githubusercontent.com', 'https://gitlab.com', 'https://codeberg.org', 'https://data.jsdelivr.com'];
 
 /** A readable pinned source: where the browser reads the tree and the files of one release. */
 export interface CodeSource {

@@ -39,7 +39,7 @@ test('GitHub tree: one request to the trees API (recursive), blob/tree/commit ma
   ] })]);
   const t = await adapterFor(GH, f).listTree();
   assert.deepEqual(f.urls, [`https://api.github.com/repos/Fabien-Chouteau/hal/git/trees/${SHA}?recursive=1`]);
-  assert.deepEqual(t, { truncated: false, entries: [
+  assert.deepEqual(t, { truncated: false, via: 'github', entries: [
     { path: 'src', type: 'dir', size: null }, { path: 'src/hal.ads', type: 'file', size: 1203 }, { path: 'ext/lib', type: 'submodule', size: null },
   ] });
   const big = recorded([jsonRes({ truncated: true, tree: [] })]);

@@ -816,7 +816,8 @@ test.describe('crate page, README tab (CDC §4)', () => {
   test('H-B the facts: no "Project files", "API documentation", and each person once in the People block', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     const facts = page.locator('[data-req="C6"]').first();
-    await expect(facts.locator('dt', { hasText: /^Project files$/ }), 'H-B: no "Project files" fact').toHaveCount(0);
+    // every facts element of the page (a theme may place a second one): no "Project files" fact anywhere in them
+    await expect(page.locator('[data-req="C6"]').locator('dt', { hasText: /^Project files$/ }), 'H-B: no "Project files" fact').toHaveCount(0);
     await expect(facts.locator('dt', { hasText: /^API documentation$/ }), 'H-B: the documentation fact is named "API documentation"').toHaveCount(1);
     await expect(facts.locator('dt', { hasText: /^Documentation$/ })).toHaveCount(0);
     const expected = peopleOf(byName('tzif'));

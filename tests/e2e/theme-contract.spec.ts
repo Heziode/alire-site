@@ -710,16 +710,18 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
           await check('caret at the end of a text longer than the box (scrolled)', 'end');
           await box.press('Home');
           await check('caret at the start (scrolled back)', 'start');
-          // review r2 F1/F3: a resize after typing and scrolling. The viewport goes to another width and back (the caret is still at the
-          // start of a scrolled text); after each step the caret check runs again. The attribute check below runs after this.
+          // review r3: the caret goes to the END of the scrolled text (scrollLeft > 0) before the resize, so the mirror's scroll must follow
+          // the resize. The viewport goes 1440 -> 1024 -> 1440 (390 -> 1440 -> 390); after each step the caret check runs again and the
+          // input and the mirror must carry no style attribute (review r1 F1).
+          await box.press('End');
+          expect((await box.evaluate(measure))?.scroll, `${at}: scrolled before the resize`).toBeGreaterThan(0);
           const other = width === 1440 ? 1024 : 1440;
           for (const w of [other, width]) {
             await page.setViewportSize({ width: w, height: 900 });
             await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-            await check(`caret at the start after a resize to ${w} px`, 'start');
+            await check(`caret at the end of the scrolled text after a resize to ${w} px`, 'end');
+            expect(await box.evaluate((el: Element) => [el, el.parentElement?.querySelector('[data-testid="query-mirror"]')].some((e) => e?.hasAttribute('style'))), `${at}: no style attribute after a resize to ${w} px`).toBe(false);
           }
-          // review r1 F1: the island never writes a style attribute (CSS only), on the input or on the mirror, after typing, scrolling and resizing
-          expect(await box.evaluate((el: Element) => [el, el.parentElement?.querySelector('[data-testid="query-mirror"]')].some((e) => e?.hasAttribute('style'))), `${at}: no style attribute written on the input or the mirror`).toBe(false);
           await box.fill('');
           await box.press('Escape');
         }

@@ -1,0 +1,6 @@
+/* Negative fixture (lot G1): the base tokens, and ONE defect: the coloured mirror of the search box (.query-mirror, F1-4) is forced to a
+   letter-spacing the input does not have (!important beats the input's values the island copies), so its text drifts from the caret by
+   a little more at each character. Only the contract test "C34 (G1)" must FAIL on it: ALIRE_THEME=71-contract-broken-caret ALIRE_DEMO=1. */
+@import "../00-base/tokens.css";
+
+.query-mirror { letter-spacing: 0.06em !important; }

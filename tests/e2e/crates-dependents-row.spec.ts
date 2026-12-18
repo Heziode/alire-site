@@ -25,14 +25,21 @@ test('a dependents cell rebuilt by the island has the same role, attributes and 
     text: (el.textContent ?? '').trim(),
   }));
   const server = await describe(cellOf(pick));
-  // 2. drop that crate from the server HTML: the island builds its row
+  // 2. drop that crate from the server HTML: the island builds its row. The served body must really lack the server row, or the
+  //    island would reuse it and this test would compare the cell with itself (checked below).
+  const served = { rowRemoved: false, served: false };
   await page.route('**/crates.html*', async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replace(new RegExp(`<li role="row" data-name="${pick}">[\\s\\S]*?</li>`), '');
+    const original = await response.text();
+    const body = original.replace(new RegExp(`<li role="row" data-name="${pick}">[\\s\\S]*?</li>`), '');
+    served.rowRemoved = body !== original && !body.includes(`data-name="${pick}"`);
+    served.served = true;
     await route.fulfill({ status: response.status(), contentType: 'text/html; charset=utf-8', body });
   });
   await page.goto(`${SUB}crates.html`);
   await page.waitForSelector('[data-testid="result-count"]:not([aria-busy="true"])');
+  expect(served.served, 'the list page was served through the route').toBe(true);
+  expect(served.rowRemoved, `the server row of "${pick}" was removed from the served HTML`).toBe(true);
   await expect(page.locator(`${ROWS}[data-name="${pick}"]`)).toHaveCount(1);
   const built = await describe(cellOf(pick));
   expect(built.attrs, 'island-built dependents cell: same attributes as the server cell').toEqual(server.attrs);

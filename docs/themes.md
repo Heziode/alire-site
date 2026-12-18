@@ -1019,7 +1019,10 @@ search" empties the query; the removable terms of the empty state and the `#tag`
   text-transform, text-indent, line-height, horizontal padding and border widths) when it mounts, at each keystroke, caret move or scroll,
   and when the input is resized. A theme styles the INPUT (e.g. 05: `[data-slot="search-field"] input { font-weight: 500 }`) and the
   mirror follows; it must never style `.query-mirror`'s text (fixture 71 shows the drift). The mirror follows the input's horizontal
-  scroll. Contract "C34 (G1)"; negative fixture `ALIRE_THEME=71-contract-broken-caret ALIRE_DEMO=1 npm run build`, then
+  scroll. Contract "C34 (G1)" measures the caret as the input's box plus the width of its text in a hidden DOM span that takes the input's
+  computed text properties (a canvas cannot apply font-feature-settings: 2.7 px off on 05), at the end of a short query (`#spark`, the
+  owner's per-glyph gap), of the real query, of a longer scrolled text and at the start; on the theme 05 build before the fix it fails
+  at the short query (-11 px), after the fix it passes. Negative fixture `ALIRE_THEME=71-contract-broken-caret ALIRE_DEMO=1 npm run build`, then
   `theme-contract.spec.ts`: "C34 (G1)" fails (the end of the mirror's text 78.9 px from the caret on the home box, 1440 px). The two
   README weight checks (tzif, hal) fail on the same build too, for another reason: the socle's README weighs 191 KiB (00-base, where
   the 160 KiB budget does not apply), above the budget a candidate theme must meet; fixture 71 does not cause it (open point for the owner).

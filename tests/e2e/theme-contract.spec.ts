@@ -710,6 +710,8 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
           await check('caret at the end of a text longer than the box (scrolled)', 'end');
           await box.press('Home');
           await check('caret at the start (scrolled back)', 'start');
+          // review r1 F1: the island never writes a style attribute (CSS only), on the input or on the mirror, after typing, scrolling and resizing
+          expect(await box.evaluate((el: Element) => [el, el.parentElement?.querySelector('[data-testid="query-mirror"]')].some((e) => e?.hasAttribute('style'))), `${at}: no style attribute written on the input or the mirror`).toBe(false);
           await box.fill('');
           await box.press('Escape');
         }

@@ -244,8 +244,8 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
   .facet-chip > span[data-counting]::after { content: " (counting)"; }
   /* F1-4: the coloured query. The input keeps its caret, selection, IME and clipboard; its text is transparent and the mirror ABOVE it
      (pointer-events: none) draws the same text, term by term, in the --query-token-* colours, no weight change per term. Lot G1: its
-     font, spacing, horizontal padding and border widths are the input's computed values, copied by the island (CrateSearch.svelte,
-     MIRRORED), so every glyph sits where the input's own would in any theme; the border here is transparent, only its widths count. */
+     font, spacing and padding come from the frame through the shared rule below (`.query-field > input, .query-mirror`), so every glyph
+     sits where the input's own would in any theme. */
   .query-mirror { @apply pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre; color: var(--foreground); border: 0 solid transparent; }
   .query-mirror [data-term="tag"], [role="option"] [data-term="tag"] { color: var(--query-token-tag); }
   .query-mirror [data-term="not-tag"], [role="option"] [data-term="not-tag"] { color: var(--query-token-not-tag); }
@@ -265,6 +265,15 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
    transition, a fading input text would show twice (under the mirror) for its duration. Forced colours: the input's own text. */
 .query-field > input { transition: none; } /* also when the mirror steps aside (IME, selection): the text is back at once */
 .query-field[data-highlight] > input { color: transparent; caret-color: var(--foreground); }
+/* Lot G1: ONE typography source for the input and the mirror, in CSS only. The FRAME (`[data-slot="search-field"]`) sets the font and
+   --query-px / --query-py (CrateSearch.svelte, fieldClass); the input and the mirror inherit them, so the coloured glyphs sit where the
+   input's own do, in any theme. Unlayered: it wins over the kit's utilities on the input (px-3, text-base…). A theme styles the frame. */
+.query-field > input, .query-mirror {
+  font: inherit; letter-spacing: inherit; word-spacing: inherit; text-transform: inherit; text-indent: inherit; font-kerning: inherit;
+  font-feature-settings: inherit; font-variation-settings: inherit; font-variant: inherit; font-optical-sizing: inherit;
+  font-synthesis: inherit; text-rendering: inherit; tab-size: inherit;
+  padding-inline: var(--query-px, 0.75rem); padding-block: var(--query-py, 0.5rem);
+}
 @media (forced-colors: active) { .query-field[data-highlight] > input { color: CanvasText; } }
 
 /* The crate list of /crates.html (src/components/crates/StaticList.astro, adopted in place by the search island): 870 rows, so the rows

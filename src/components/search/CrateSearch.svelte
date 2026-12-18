@@ -149,31 +149,24 @@
   });
   const problems = $derived(terms.filter((t) => t.kind === 'invalid').map((t) => t.message ?? ''));
   const msgId = `query-msg-${uid}`;
-  // Lot G1: the coloured text must sit exactly under the caret, so the mirror has ONE source for its text formatting: the input's
-  // COMPUTED style, copied property by property. Whatever sets it (the kit's classes, a breakpoint, a theme rule on the input alone, as
-  // 05's `[data-slot="search-field"] input { font-weight: 500 }`), the mirror follows; two independent values drifted a little per glyph.
-  // Only through the CSSOM (no style attribute in the emitted HTML: the mirror exists once the island is live).
-  const MIRRORED = [
-    'font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-kerning', 'font-optical-sizing', 'font-size-adjust',
-    'font-synthesis', 'font-feature-settings', 'font-variation-settings', 'font-variant-ligatures', 'font-variant-caps',
-    'font-variant-numeric', 'font-variant-east-asian', 'font-variant-alternates', 'font-variant-position', 'letter-spacing',
-    'word-spacing', 'text-transform', 'text-indent', 'text-rendering', 'tab-size', 'line-height',
-    'padding-left', 'padding-right', 'border-left-width', 'border-right-width',
-  ] as const;
+  // Lot G1: the coloured text must sit exactly under the caret. ONE typography source, in CSS only (no style attribute is ever written):
+  // the frame (`[data-slot="search-field"]`, the SearchField below) sets the font and the horizontal/vertical padding (`--query-px`,
+  // `--query-py`); the input and the mirror inherit them (global.css, `.query-field > input, .query-mirror`). A theme styles the FRAME,
+  // never the input alone: a rule on the input (05 today) would split the two and C34 fails.
   let mirrorEl = $state<HTMLElement | null>(null);
+  // The mirror follows the input's horizontal scroll (the input scrolls with the caret; a scroll position is not a style).
   function syncScroll() {
     if (!mirrorEl || !inputEl) return;
-    const cs = getComputedStyle(inputEl);
-    for (const p of MIRRORED) mirrorEl.style.setProperty(p, cs.getPropertyValue(p));
     mirrorEl.scrollLeft = inputEl.scrollLeft;
   }
-  // a breakpoint or a resize of the box can change the input's size or padding: copy again
-  $effect(() => {
-    if (!mirrorEl || !inputEl) return;
-    const ro = new ResizeObserver(() => syncScroll());
-    ro.observe(inputEl);
-    return () => ro.disconnect();
-  });
+  // the frame's size and padding by variant (the input inherits them); literal class names, so Tailwind sees them
+  const fieldClass = $derived(
+    compact
+      ? 'text-base md:text-base [--query-px:1rem] [--query-py:0.625rem]'
+      : header
+        ? 'text-sm md:text-sm [--query-px:0.75rem] [--query-py:0.375rem]'
+        : 'text-base md:text-sm [--query-px:0.75rem] [--query-py:0.5rem]',
+  );
   /** The caret (null with a selection or without focus), then the mirror's scroll. */
   // Review r1, F2: while an IME composes (its underline is drawn in the text colour) or a part of the text is selected, the input shows
   // its own text and the mirror is hidden: the composition and the selected glyphs are the browser's, never covered or transparent.
@@ -651,7 +644,7 @@
          (compact) or, on the list page, the no-JS one, hidden once the list follows the box as you type (live). -->
     <!-- B7-1: the header box keeps its Search button at all times (same frame and size as the kit's HeaderSearch it replaces). -->
     <SearchField
-      class={compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'}
+      class={`${compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'} ${fieldClass}`}
       button={compact || header || !live ? 'Search' : ''}
       buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
@@ -677,7 +670,7 @@
       autocomplete="off"
       spellcheck="false"
       placeholder="Search crates, #tag, @maintainer"
-      class={compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : header ? 'px-3 py-1.5 text-sm md:text-sm' : ''}
+      class={compact ? 'h-auto' : ''}
       oninput={onInput}
       onkeydown={onKeydown}
       onkeyup={syncCaret}

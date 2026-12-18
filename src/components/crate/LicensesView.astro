@@ -12,6 +12,13 @@ interface Props { part: LicensesPart | null; crate: string; folded?: boolean; he
 const { part, crate, folded = false, headingId = 'licenses-h' } = Astro.props;
 const t = part?.tree;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+// Lot L: the alerts (level 1) and the OSADL synthesis (level 2) of the release; labels say what the data says, never a legal verdict.
+const o = part?.osadl ?? null;
+const rootLicense = part?.tree ? part.tree.root.licenses.map((l) => l.text).join(', ') : '';
+const family = (terms: string[]) => (terms.some((x) => /^AGPL-/.test(x)) ? 'AGPL' : 'GPL');
+const via = (path: { crate: string; version: string | null }[]) => path.map((h) => (h.version ? `${h.crate} ${h.version}` : h.crate)).join(' → ');
+const dists = o ? o.release.distributions.join(' or ') : '';
+const refusals = o ? o.release.level2.refusals.map((r) => `${r.crate}${r.version ? ` ${r.version}` : ''} (${r.terms.join(', ')}) under ${r.distribution}`).join('; ') : '';
 ---
 <section aria-labelledby={headingId} class="mb-8" data-req="C31" data-license-section>
   <StatusSprite />
@@ -26,6 +33,38 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
       <p><strong>Declared, not verified.</strong> {part.notice}</p>
       <p data-license-resolution>{part.resolution} Index commit <code class="font-mono">{part.indexCommit}</code>.</p>
     </div>
+    {o && (
+      <section class="mb-4 grid gap-2 rounded-md border border-border px-4 py-3 text-sm" aria-labelledby={`${headingId}-osadl`} data-osadl-section data-req="C43">
+        <h3 id={`${headingId}-osadl`} class="subheading-weight">Alerts and OSADL verdicts</h3>
+        {o.release.level1.status === 'alert' && (
+          <div data-osadl-level1="alert">
+            <p><Status tone="warn" label={`${o.release.level1.alerts.length} copyleft alert to check`} /> Level 1, no matrix: the root license {rootLicense} is permissive and an incorporated component carries a strong copyleft license. Check: the combined work may need to follow that license.</p>
+            <ul class="mt-2 grid gap-1">
+              {o.release.level1.alerts.map((a) => (
+                <li data-osadl-alert={a.crate}>{a.terms.join(', ')} component under {rootLicense}: <span class="font-mono">{a.crate} {a.version}</span> (path: {via(a.path)}). The combined work may need to follow the {family(a.terms)} license: check.</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {o.release.level1.status === 'conditions' && (
+          <p data-osadl-level1="conditions"><Status tone="unknown" label={`${o.release.level1.conditions.length} to check`} /> Level 1: no strong copyleft component; weak copyleft or exception components: {o.release.level1.conditions.map((c) => `${c.crate} ${c.version} (${c.terms.join(', ')})`).join('; ')}.</p>
+        )}
+        {o.release.level1.status === 'none' && <p data-osadl-level1="none">Level 1: no strong copyleft component under the permissive root {rootLicense}.</p>}
+        {(o.release.level1.status === 'not-applicable' || o.release.level1.status === 'unknown') && <p data-osadl-level1={o.release.level1.status}>Level 1: {o.release.level1.reason}</p>}
+        {o.release.level2.verdict === 'compatible' && (
+          <p data-osadl-level2="compatible">Compatible per OSADL for distribution under {dists}: the matrix gives yes for every incorporated component (a complete solution, OSADL export of {o.release.exportDate}).</p>
+        )}
+        {o.release.level2.verdict === 'incompatible' && (
+          <p data-osadl-level2="incompatible">Incompatible per OSADL for at least one component, whatever the distribution option ({dists}): {refusals} (OSADL export of {o.release.exportDate}).</p>
+        )}
+        {o.release.level2.verdict === 'check' && (
+          <p data-osadl-level2="check">To check: the OSADL matrix does not settle every component for {dists || 'this release'} ({o.release.level2.reason}).</p>
+        )}
+        <p class="text-muted-foreground">
+          Per the OSADL matrix (export of {o.release.exportDate}, <a class="link" href={o.source.page}>source</a>): data by <a class="link" href={o.source.page}>OSADL</a> and its contributors, licensed <a class="link" href={o.source.licenceUrl}>CC-BY-4.0</a>; the selection and display are adapted. OSADL describes this matrix as work in progress. Build tools (the GNAT compiler, gprbuild) are not counted: they are not incorporated into the program. The GCC Runtime Library Exception is not treated as an alert. Not legal advice.
+        </p>
+      </section>
+    )}
     <div class="mb-4 text-sm" data-license-summary>
       <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span>{plural(t.licenses.length, 'distinct license', 'distinct licenses')} in {plural(t.nodes, 'node', 'nodes')} (depth {t.depth})</span>

@@ -6,18 +6,33 @@ import graphJson from '../generated/license-graph.json';
 import home from '../generated/home.json';
 import crates from '../generated/crates.json';
 import { dependencyLicenses, licenseTree, ownLicenseTerms, type LicenseGraph, type LicenseNode, type LicenseTree, type LicenseSummaryEntry } from '../../scripts/lib/license-tree.mts';
+import { assessTree, indexOsadl, type NodeAssessment, type OsadlExport, type ReleaseAssessment, type TreeAssessment } from '../../scripts/lib/license-assess.mts';
+import osadlMatrix from '../../data/osadl/matrix.json';
+import osadlMeta from '../../data/osadl/meta.json';
 import { maskAttr } from '../../scripts/lib/diff-view.mts';
 import { crateHref, offDemo, releaseHref } from './demo';
 
 const graph = graphJson as unknown as LicenseGraph;
 const known = new Set((crates as { name: string }[]).map((c) => c.name));
 
+/** The OSADL snapshot (lot L1, data/osadl/, refreshed by tools/fetch-osadl.mjs): read once, offline. */
+const matrix = indexOsadl(osadlMatrix as unknown as OsadlExport);
+export const OSADL_SOURCE = osadlMeta as { source: string; page: string; exportTimestamp: string; licence: string; licenceUrl: string; attribution: string; fetchedAt: string; sha256: string };
+
 /** A node of the tree as a page shows it: `href` = its release page (a release), its crate page (an external crate with a page), else null. */
 export interface LicenseNodeView extends Omit<LicenseNode, 'children'> {
   href: string | null;
   /** Demo mode: `href` leaves for the current site (the crate is not rendered); the link then ends with "→ current site". */
   offDemo: boolean;
+  /** Lot L: the level 1 alert on this node and its OSADL verdict per distribution option (null: not in this tree). */
+  assessment: NodeAssessment | null;
   children: LicenseNodeView[];
+}
+
+/** Lot L: the alerts of a release (level 1, no OSADL) and its OSADL synthesis (level 2), with the snapshot they come from. */
+export interface OsadlPart {
+  release: ReleaseAssessment;
+  source: typeof OSADL_SOURCE;
 }
 
 /** The full tree of one release, with the texts every page must show above it (the notice and the resolution rule). */
@@ -35,6 +50,8 @@ export interface LicensesPart {
   resolution: string;
   /** The Licenses tab of the crate (its latest release's tree). */
   tabHref: string;
+  /** Lot L: the alerts and the OSADL synthesis of this release (null when the release is not in the graph). */
+  osadl: OsadlPart | null;
 }
 
 /** The compact summary of the README page: counts and the link to the Licenses tab (never the tree: budget of the README page). */
@@ -67,6 +84,16 @@ export const LICENSE_RESOLUTION =
   'dependencies (case) are all listed with their condition; a virtual crate (gnat) lists the crates that provide it.';
 
 const memo = new Map<string, LicenseTree>();
+const assessed = new Map<string, TreeAssessment>();
+/** Lot L: the level 1 / level 2 assessment of a release tree (memoised like treeOf); null when the release is not in the graph. */
+export function assessmentOf(crate: string, version: string): TreeAssessment | null {
+  const key = `${crate}@${version}`;
+  const t = treeOf(crate, version);
+  if (t === null) return null;
+  let a = assessed.get(key);
+  if (!a) { a = assessTree(t, matrix); assessed.set(key, a); }
+  return a;
+}
 /**
  * The expanded tree of a release (anchors `lic-1`, `lic-2`…), or null when the release is not in the generated graph. A build never meets
  * that case (the graph and the release pages come from the same manifests); a page rendered from synthetic data (unit tests) does, and its
@@ -82,7 +109,7 @@ export function treeOf(crate: string, version: string): LicenseTree | null {
 
 const m = (s: string | null): string | null => (s === null ? null : maskAttr(s));
 
-function view(n: LicenseNode, r: string): LicenseNodeView {
+function view(n: LicenseNode, r: string, nodes: Map<string, NodeAssessment>): LicenseNodeView {
   const href = n.version !== null ? releaseHref(r, n.crate, n.version) : n.status === 'external' && known.has(n.crate) ? crateHref(r, n.crate) : null;
   return {
     ...n,
@@ -92,7 +119,8 @@ function view(n: LicenseNode, r: string): LicenseNodeView {
     licenses: n.licenses.map((l) => (l.spdx === null ? { ...l, text: maskAttr(l.text) } : l)),
     href,
     offDemo: href !== null && offDemo(n.crate),
-    children: n.children.map((c) => view(c, r)),
+    assessment: nodes.get(n.id) ?? null,
+    children: n.children.map((c) => view(c, r, nodes)),
   };
 }
 
@@ -102,15 +130,17 @@ const maskSummary = (ls: LicenseSummaryEntry[]) => ls.map((l) => (l.status === '
 /** The full tree of a release for a page whose root prefix is `r`. */
 export function licensesPart(crate: string, version: string, r: string): LicensesPart {
   const t = treeOf(crate, version);
+  const a = assessmentOf(crate, version);
   return {
     crate,
     version,
-    tree: t && { ...t, root: view(t.root, r), licenses: maskSummary(t.licenses) },
+    tree: t && { ...t, root: view(t.root, r, a?.nodes ?? new Map()), licenses: maskSummary(t.licenses) },
     asOf: AS_OF,
     indexCommit: COMMIT,
     notice: LICENSE_NOTICE,
     resolution: LICENSE_RESOLUTION,
     tabHref: tabHrefOf(r, crate),
+    osadl: a && { release: a.release, source: OSADL_SOURCE },
   };
 }
 

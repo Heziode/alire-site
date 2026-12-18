@@ -30,6 +30,7 @@
     "gen:palette-css": "node scripts/gen-palette-css.mjs",
     "lint:dist": "node tools/lint-dist.mjs dist public src",
     "lint:theme": "node tools/lint-theme-values.mjs",
+    "osadl:fetch": "node tools/fetch-osadl.mjs",
     "test:gates": "npm run test:unit && npm run test:legacy && npm run lint:dist && npm run test:determinism && npm run test:incremental && npm run test:demo && npm run test:e2e"
   },
   "dependencies": {

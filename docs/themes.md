@@ -616,6 +616,7 @@ which runs for every theme too.
 | T2 each fact once (C6 amended; owner principle 2026-12-16) | crate tzif, hal, gnat_native (README page) | expected values from the data; places found by `tests/e2e/fact-places.ts`, author text (`[data-user-content]`, `[data-author-content]`) left out, sr-only text counted: the latest version (a whole token in a text node) once; the day `YYYY-MM-DD` of the latest release once; each SPDX identifier linked (choosealicense.com / spdx.org) as many times as the expression holds it, and the whole expression never as plain text outside those links and `nav` (review r1 F1; pattern `licensePattern`, unit-tested in `tests/unit/fact-places.test.mts`: whole tokens only, "MIT" is not found in "MIT-0"); the number of dependencies once and the number of direct dependents once (smallest visible element holding the number that is a link to the crate's `dependencies.html` / `dependents.html`, or has it within 24 non-digit characters of "dependencies"/"depends on", "used by"/"dependent(s)"; a direct place never says "via provides"); "+ N via provides" at most once | automatisé (négatifs : `74-contract-broken-dup-count`, fails on "T2: tzif direct dependents count 1 printed once"; `73-contract-broken-dup-version`, fails on "T2: tzif version 3.0.3 printed once"; `72-contract-broken-dup-license`, fails on "T2: tzif licence BSD-3-Clause also printed as plain text") ; partiel : an expression split over several elements as plain text is not seen; the other pages (sub-tabs, release) are not checked |
 | C31 declared licenses (F3) | crate tzif, termicap (Licenses tab and release page) | a "Licenses" link in "Crate pages" to `crates/<name>/licenses.html`; on the tabs of termicap and tzif, the notice's four statements (declared in the manifests, not verified, not legal advice, indicative resolution) each BEFORE the list named "License tree of <crate> <v>"; every node of the whole tree walked from the data (descendants included, a repeated release once) in it; the case() condition ("os = windows") on its own item; "to verify" on a release declaring no license, "external" / "unresolved" on those nodes; no "compatible"/"incompatible" word; the release pages of termicap and tzif get the same assertions (the list may be folded in a `<details>`: it is opened first; review r2 F4); the README page has no tree; the tab is in the weight/axe/overflow/links checks | automatisé (négatifs : `90-contract-broken-licenses`, `81-contract-broken-license-depth`) |
 | C36 Code tab (F2) | crate hal, gnat_native, aws | hal: link "Code" in "Crate pages" to `crates/hal/code.html`; that page has `[data-req="code-browser"]`; with JS and GitHub simulated (`stubForges`, no network), a file of the tree is listed and its text shown. gnat_native (platform-specific) and aws (release asset): no link "Code", `code.html` answers 404 | automatisé (négatif : `89-contract-broken-code`) |
+| C43 alerts and OSADL verdicts (L) | ashell (full build; latest release, ISC, florist_blady GPL-3.0-only): the Licenses tab has `[data-osadl-section]` above the tree: the level 1 alert naming florist_blady with its path "ashell …"; the level 2 synthesis "Incompatible per OSADL for at least one component" with the export date; links to the OSADL page and to CC-BY-4.0; "work in progress", "not legal advice"; the tree node of florist_blady has `data-node-verdict="no"` and the alert; the release page of ashell has the same section; the README page has none | automatisé (négatifs : `64-contract-broken-osadl` sans synthèse ; `63-contract-broken-osadl-credit` sans crédit) |
 | C30 release changes (F5) | release tzif (latest) | a region named "Changes since <previous>" with a link "tzif <previous>" to its page, and a list item naming the changed dependency, its constraint before and after, and the word "Changed", the old constraint read before the new one after the name (review r1 F3) (data: `releases.json` `diff`) | automatisé (fixtures négatives `91-contract-broken-release` : sa page release montre chaque release comme une première ; `88-contract-broken-release-order` : contraintes inversées ; chacune doit échouer ici) ; partiel : licence, source et autres catégories vérifiées pour le socle seulement (`release.spec.ts`, `tests/unit/release-diff.test.mts`) |
 
 **Décision du propriétaire, 2026-12-16 (poids de la liste).** La page `/crates.html` (liste et recherche) n'est plus plafonnée par le
@@ -889,6 +890,33 @@ stays the theme's.
 - Crate pages: the Copy buttons have an icon; the commands select whole in one click. Versions and Builds sub-pages: the new layouts above.
   Release pages: the recent CI cells take the colour of their state.
 - `/install.html` and `docs/publishing.html`: the download box first.
+
+## Alertes de licences et verdicts OSADL (lot L)
+
+Built on the lot F3 tree (below). Two levels, both pure functions of the tree and of a versioned snapshot; no legal verdict is written.
+
+- **Snapshot** (`data/osadl/matrix.json`, `data/osadl/meta.json`): the explained export of the OSADL matrix (https://www.osadl.org/?id=3115,
+  file `matrixseqexpl.json`), licence CC-BY-4.0 (OSADL and its contributors). Refreshed by hand with `npm run osadl:fetch`
+  (`tools/fetch-osadl.mjs`, outside the build, which reads the committed files offline). `meta.json` holds the source, the export timestamp,
+  the sha256, the licence and the fetch date. Refresh = run the script, read the diff, commit both files together.
+- **Level 1, no matrix** (`scripts/lib/license-assess.mts`, `assessTree`): a permissive root (MIT, ISC, Apache-2.0, BSD-*, Zlib…, the list in
+  `PERMISSIVE_LICENSES`) and an incorporated component whose license is strong copyleft (GPL-*, AGPL-*, no `WITH`) → an alert with the path
+  root → … → component. OR: an alert needs every branch to be strong copyleft. AND: one strong term is enough. Weak copyleft (LGPL, MPL, EPL,
+  CDDL, EUPL, OSL) and any `WITH` exception → "conditions", not an alert.
+- **Level 2, OSADL**: each alternative of the root's OR is a distribution license. Each incorporated node gets `yes` (Yes, Same), `no`, `conditional`
+  (Check dependency) or `unknown` (missing cell, LicenseRef, non-SPDX or absent license, external, unresolved). Release: `compatible` when one
+  distribution option makes every incorporated node yes; `incompatible` when every option has a node that is no; otherwise `check`.
+- **Excluded** (`isToolCrate`, closed list): the compiler's virtual crate `gnat`, the GNAT toolchains (`gnat_native`, `gnat_external`,
+  `gnat_<target>_elf`), `gnatprove`, `gnatcov`, `gprbuild`, `alr`. They are tools, not incorporated. A new tool crate goes in that list with a test.
+  The GCC Runtime Library Exception is not an alert (a sentence in the Licenses tab says so; no verdict).
+- **Shown** (`components/crate/LicensesView.astro`, `data-osadl-section`): above the tree, the level 1 alerts with their path, the level 2
+  synthesis (per OSADL, with the export date), the credit (OSADL, CC-BY-4.0 linked, "adapted", "work in progress", "not legal advice"). Each
+  node of the kit `LicenseTree` shows its alert and its verdict ("Yes / No / Check per OSADL", never the word "compatible": that word is the
+  release synthesis only). Status = icon + word + colour.
+- **Data** (`src/lib/licenses.ts`): `assessmentOf(crate, version)` (memoised), `LicensesPart.osadl` = `{ release, source }`, `LicenseNodeView.assessment`.
+- **Contract** (row C43 below): reference crate `ashell` (full build; not in the demo set, which is frozen on `themes/base`): latest release ISC,
+  florist_blady GPL-3.0-only. Negative fixtures `64-contract-broken-osadl` (no synthesis) and `63-contract-broken-osadl-credit` (no credit),
+  both built with `ALIRE_THEME=<id> npm run build` (full build).
 
 ## Licences déclarées (lot F3)
 

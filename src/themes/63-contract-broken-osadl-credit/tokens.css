@@ -1,0 +1,2 @@
+/* Negative fixture (lot F3): the base tokens, unchanged. The only difference of this theme is its Licenses tab (pages/CrateLicenses.astro). */
+@import "../00-base/tokens.css";

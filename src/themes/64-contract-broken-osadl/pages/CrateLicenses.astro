@@ -1,0 +1,20 @@
+---
+// Negative fixture (lot L, C43): the tree and its summary, WITHOUT the alerts and OSADL synthesis (no [data-osadl-section]): the contract
+// test "C43 the Licenses tab: …" must fail. (The notice is absent too: the C31 tests fail on this page as on fixture 90.)
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import { LicenseTree } from '../../../lib/components/ui/license-tree/index.ts';
+import { StatusSprite } from '../../../lib/components/ui/status/index.ts';
+import type { CrateData } from '../../../lib/theme-data';
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const part = data.licenseTree;
+---
+<CrateLayout data={data}>
+  <StatusSprite />
+  {part?.tree && (
+    <section aria-label="Licenses">
+      <p>{part.tree.toVerify} to verify</p>
+      <LicenseTree root={part.tree.root} label={`License tree of ${part.crate} ${part.version}`} />
+    </section>
+  )}
+</CrateLayout>

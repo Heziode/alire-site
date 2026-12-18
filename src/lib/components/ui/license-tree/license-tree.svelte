@@ -19,7 +19,25 @@
     external: { tone: 'unknown', label: 'External' },
     virtual: { tone: 'untested', label: 'Virtual' },
   };
+  // Lot L: the OSADL verdict of a node for one distribution option (labels say "per OSADL", never "compatible": the release synthesis does).
+  const VERDICT: Record<string, { tone: 'ok' | 'fail' | 'unknown'; label: string }> = {
+    yes: { tone: 'ok', label: 'Yes per OSADL' },
+    no: { tone: 'fail', label: 'No per OSADL' },
+    conditional: { tone: 'unknown', label: 'Check per OSADL' },
+    unknown: { tone: 'unknown', label: 'Check per OSADL' },
+  };
 </script>
+
+{#snippet assessed(n: LicenseNodeView)}
+  {#if n.assessment}
+    <span data-node-assessment>
+      {#if n.assessment.level1 === 'alert'}<span data-node-alert><Status tone="warn" label="Alert: check" /></span>{:else if n.assessment.level1 === 'conditions'}<span data-node-conditions><Status tone="unknown" label="Conditions to check" /></span>{/if}
+      {#each n.assessment.byDistribution as v}
+        <span data-node-verdict={v.verdict} data-distribution={v.distribution}><Status tone={VERDICT[v.verdict].tone} label={n.assessment.byDistribution.length > 1 ? `${VERDICT[v.verdict].label} (${v.distribution})` : VERDICT[v.verdict].label} /></span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
 
 {#snippet license(n: LicenseNodeView)}
   {#each n.licenses as l, i}
@@ -39,6 +57,7 @@
       {#if n.constraint}<span data-node-constraint>{n.constraint}</span>{/if}
       {#if n.condition}<span data-node-condition>when {n.condition}</span>{/if}
       {#if n.licenses.length > 0}<span data-node-licenses>{@render license(n)}</span>{/if}
+      {@render assessed(n)}
       {#if n.status !== 'declared'}
         <span data-node-status><Status tone={STATUS[n.status].tone} label={STATUS[n.status].label} />{#if n.reason}<span data-node-reason>{n.reason}</span>{/if}</span>
       {/if}

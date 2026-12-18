@@ -1110,6 +1110,50 @@ test.describe('declared licenses (CDC C31, lot F3)', () => {
   });
 });
 
+// ---- lot L: alerts and OSADL verdicts (CDC C43) ------------------------------------------------------------------------------------------
+// Reference crate: ashell (full build only; not in the demo set, frozen on themes/base): its latest release is ISC and depends on
+// florist_blady (GPL-3.0-only): a level 1 alert under a permissive root, and the OSADL matrix says No for ISC with GPL-3.0-only.
+// Expected values are read from the OSADL snapshot (data/osadl/meta.json), not written by hand.
+const OSADL_PAGE = 'https://www.osadl.org/?id=3115';
+const L_CRATE = 'ashell';
+test.describe('alerts and OSADL verdicts (CDC C43, lot L)', () => {
+  const osadlMeta: { exportTimestamp: string; licenceUrl: string } = JSON.parse(readFileSync(new URL('../../data/osadl/meta.json', import.meta.url), 'utf8'));
+  const exportDate = osadlMeta.exportTimestamp.slice(0, 10);
+
+  test('C43 the Licenses tab: the level 1 alert with its path, the OSADL synthesis above the tree, the verdict on the node', async ({ page }) => {
+    await page.goto(SUB + `crates/${L_CRATE}/licenses.html`);
+    const section = page.locator('[data-osadl-section]');
+    await expect(section, 'C43: the Licenses tab holds the alerts and OSADL section').toHaveCount(1);
+    await expect(section).toBeVisible();
+    await expect(section.locator('[data-osadl-alert="florist_blady"]'), 'C43: the level 1 alert names florist_blady and its path').toContainText(/GPL-3\.0-only.*florist_blady.*path: ashell/s);
+    await expect(section.locator('[data-osadl-level2="incompatible"]'), 'C43: the level 2 synthesis says incompatible per OSADL for at least one component').toContainText(/Incompatible per OSADL for at least one component/);
+    await expect(section, `C43: the export date ${exportDate} is printed`).toContainText(`export of ${exportDate}`);
+    await expect(section.locator(`a[href="${OSADL_PAGE}"]`).first(), 'C43: the OSADL source is linked').toBeVisible();
+    await expect(section.locator(`a[href="${osadlMeta.licenceUrl}"]`).first(), 'C43: the CC-BY-4.0 licence is linked').toBeVisible();
+    await expect(section, 'C43: the matrix is said to be work in progress').toContainText(/work in progress/i);
+    await expect(section, 'C43: not legal advice').toContainText(/not legal advice/i);
+    const tree = page.getByRole('list', { name: new RegExp(`license tree of ${L_CRATE} `, 'i') });
+    await expect(tree).toBeVisible();
+    const handle = await tree.elementHandle();
+    const before = await section.evaluate((n, t) => Boolean(n.compareDocumentPosition(t as Node) & Node.DOCUMENT_POSITION_FOLLOWING), handle);
+    expect(before, 'C43: the synthesis comes before the tree').toBe(true);
+    await expect(tree.locator('[data-node-verdict="no"]').first(), 'C43: the florist_blady node is marked No per OSADL').toBeVisible();
+    await expect(tree.locator('[data-node-alert]').first(), 'C43: the node carries the alert').toBeVisible();
+  });
+
+  test('C43 the release page of the latest ashell has the same synthesis', async ({ page }) => {
+    const v = latest(L_CRATE).version as string;
+    await page.goto(SUB + `crates/${L_CRATE}/${v}.html`);
+    await expect(page.locator('[data-osadl-section]')).toHaveCount(1);
+    await expect(page.locator('[data-osadl-section]').locator('[data-osadl-alert="florist_blady"]')).toHaveCount(1);
+  });
+
+  test('C43 the README page shows no OSADL synthesis (budget of the README page)', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    await expect(page.locator('[data-osadl-section]')).toHaveCount(0);
+  });
+});
+
 test.describe('crate sub-pages (CDC §4)', () => {
   test('C23 Versions: each version is a link to its page', async ({ page }) => {
     await page.goto(SUB + 'crates/tzif/versions.html');

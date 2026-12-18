@@ -1,0 +1,31 @@
+---
+// Negative fixture (lot L, C43): the OSADL synthesis and the alerts, WITHOUT their credit (no link to the OSADL page or to CC-BY-4.0, no
+// "work in progress", no "not legal advice"). The contract test "C43 the Licenses tab: … credit …" must fail; the alert and the tree pass.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import { LicenseTree } from '../../../lib/components/ui/license-tree/index.ts';
+import { StatusSprite } from '../../../lib/components/ui/status/index.ts';
+import type { CrateData } from '../../../lib/theme-data';
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const part = data.licenseTree;
+const o = part?.osadl ?? null;
+---
+<CrateLayout data={data}>
+  <StatusSprite />
+  {part?.tree && (
+    <section aria-label="Licenses">
+      {o && (
+        <section data-osadl-section>
+          <h3>Alerts and OSADL verdicts</h3>
+          <p>Per the OSADL matrix (export of {o.release.exportDate}).</p>
+          {o.release.level1.alerts.map((a) => (
+            <p data-osadl-alert={a.crate}>{a.terms.join(', ')} component: {a.crate} {a.version}, path: {a.path.map((h) => h.crate).join(' → ')}</p>
+          ))}
+          {o.release.level2.verdict === 'incompatible' && <p data-osadl-level2="incompatible">Incompatible per OSADL for at least one component.</p>}
+        </section>
+      )}
+      <p>{part.tree.toVerify} to verify</p>
+      <LicenseTree root={part.tree.root} label={`License tree of ${part.crate} ${part.version}`} />
+    </section>
+  )}
+</CrateLayout>

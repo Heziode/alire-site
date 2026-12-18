@@ -37,6 +37,15 @@ export function noShikiRuntime([dist]) {
   return out;
 }
 
+const PRELOAD = /<link\b[^>]*\bhref=["']([^"']+\.m?js)["']/gi;
+const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+/** The chunks a page starts from: its module scripts, its preloads, and the imports written in its inline scripts (review G2 r1, F1:
+ * an ordinary page that imports a chunk inline reaches it like a script src does). */
+function pageRoots(text) {
+  const inline = [...text.matchAll(INLINE_SCRIPT)].map((x) => x[1]).join('\n');
+  return [...text.matchAll(SCRIPT_SRC), ...text.matchAll(PRELOAD)].map((x) => x[1]).concat([...inline.matchAll(IMPORTED)].map((x) => x[1]));
+}
+
 /** The named chunks that a page other than a Code page loads (or that no page loads): one violation each. */
 function shikiChunkViolations(dist, named) {
   const deps = new Map();
@@ -53,7 +62,7 @@ function shikiChunkViolations(dist, named) {
   for (const p of walk(dist, /\.html$/)) {
     const kind = CODE_PAGE.test(rel(dist, p)) ? 'code' : 'other';
     const seen = new Set();
-    const stack = [...readText(p).matchAll(SCRIPT_SRC)].map((x) => resolveRef(p, x[1])).filter(existing);
+    const stack = pageRoots(readText(p)).map((r) => resolveRef(p, r)).filter(existing);
     while (stack.length) {
       const f = stack.pop();
       if (seen.has(f)) continue;

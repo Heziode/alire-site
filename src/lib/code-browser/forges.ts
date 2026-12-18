@@ -136,15 +136,27 @@ async function fileBody(res: Response, forge: CodeSource['forge'], what: string)
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
 /** G2b: the jsDelivr tree of a GitHub repository at a ref (nested directories, `?structure=tree`) as the flat list of the forges: a
- * directory gives a `dir` entry then its content. jsDelivr lists files only: no submodule entry (GitHub's own list has them). */
+ * directory gives a `dir` entry then its content. jsDelivr lists files only: no submodule entry (GitHub's own list has them).
+ * Strict (review G2 r1, F2): an entry that cannot be read (no usable name, unknown type, a folder without its content, a file without its
+ * size, a value that is not an object) is a `bad-response` for the whole list, never a silent gap: the page then says so, with the links. */
 export function jsdelivrEntries(files: unknown, prefix = ''): TreeEntry[] {
-  if (!Array.isArray(files)) throw new ForgeError('bad-response', 'jsDelivr sent a file list in an unknown format.');
-  return files.flatMap((f: any): TreeEntry[] => {
-    if (typeof f?.name !== 'string' || f.name === '' || f.name.includes('/')) return [];
-    const path = prefix ? `${prefix}/${f.name}` : f.name;
-    if (f.type === 'directory') return [{ path, type: 'dir', size: null }, ...jsdelivrEntries(f.files ?? [], path)];
-    if (f.type === 'file') return [{ path, type: 'file', size: typeof f.size === 'number' ? f.size : null }];
-    return [];
+  const bad = (what: string) => new ForgeError('bad-response', `jsDelivr sent ${what}.`);
+  const where = prefix || 'the root of the repository';
+  if (!Array.isArray(files)) throw bad('a file list in an unknown format');
+  return files.flatMap((f: unknown): TreeEntry[] => {
+    if (typeof f !== 'object' || f === null) throw bad(`an entry that is not an object under ${where}`);
+    const e = f as Record<string, unknown>;
+    if (typeof e.name !== 'string' || e.name === '' || e.name.includes('/')) throw bad(`an entry without a usable name under ${where}`);
+    const path = prefix ? `${prefix}/${e.name}` : e.name;
+    if (e.type === 'directory') {
+      if (!Array.isArray(e.files)) throw bad(`the folder ${path} without its content`);
+      return [{ path, type: 'dir', size: null }, ...jsdelivrEntries(e.files, path)];
+    }
+    if (e.type === 'file') {
+      if (typeof e.size !== 'number') throw bad(`the file ${path} without its size`);
+      return [{ path, type: 'file', size: e.size }];
+    }
+    throw bad(`an entry of unknown type ${String(e.type)} at ${path}`);
   });
 }
 

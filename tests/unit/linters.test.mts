@@ -334,6 +334,22 @@ test('lint-dist (lot G2a): shiki is allowed in the Code page script only: a chun
     assert.match(r2.stdout, /_astro\/syn\.js:1: no-shiki-runtime: script code mentions "createHighlighter": shiki must not ship to the browser \(no page loads it\)/);
   } finally { only.done(); shared.done(); orphan.done(); }
 });
+test('lint-dist (review G2 r1, F1): an ordinary page that reaches a Shiki chunk the Code page also loads fails, through an inline import or a modulepreload', () => {
+  const src = { 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' };
+  const code = 'let m=await import(`./syn.js`);';
+  const syn = 'var createHighlighterCore=1';
+  const codePage = page('<script type="module" src="/_astro/code.js"></script>');
+  const inlineImport = fixture({ 'dist/crates/hal/code.html': codePage, 'dist/index.html': page('<script type="module">import("./_astro/syn.js")</script>'), 'dist/_astro/code.js': code, 'dist/_astro/syn.js': syn, ...src });
+  const preload = fixture({ 'dist/crates/hal/code.html': codePage, 'dist/index.html': page('<link rel="modulepreload" href="/_astro/syn.js"><p>x</p>'), 'dist/_astro/code.js': code, 'dist/_astro/syn.js': syn, ...src });
+  const run = (f: { dir: string }) => cli('lint-dist.mjs', join(f.dir, 'dist'), join(f.dir, 'pub'), join(f.dir, 'src'));
+  try {
+    for (const f of [inlineImport, preload]) {
+      const r = run(f);
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /_astro\/syn\.js:1: no-shiki-runtime: script code mentions "createHighlighter": shiki must not ship to the browser \(a page other than the Code page loads it\)/);
+    }
+  } finally { inlineImport.done(); preload.done(); }
+});
 test('lint-dist runner: worst exit code wins (2 > 1 > 0) and every linter runs', () => {
   const ok = fixture({ 'dist/a.html': page('<p>x</p><script>var a=1</script>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
   const bad = fixture({ 'dist/a.html': page('<p>proven</p>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });

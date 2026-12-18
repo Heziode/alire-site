@@ -83,8 +83,8 @@ test('G2a: the caps: a file above 256 KiB or 5 000 lines is not coloured (the pa
 
 // ---- (b) the GitHub file list: GitHub first, jsDelivr as the fallback ----
 
-test('G2b: the jsDelivr list is flattened: directories give a dir entry then their content; names with a slash and unknown types are dropped', () => {
-  const e = jsdelivrEntries(JSD_FILES.files.concat([{ name: 'a/b', type: 'file', size: 1 } as never, { name: 'gone', type: 'link' } as never]));
+test('G2b: the jsDelivr list is flattened: directories give a dir entry then their content', () => {
+  const e = jsdelivrEntries(JSD_FILES.files);
   assert.deepEqual(e, [
     { path: 'hal.gpr', type: 'file', size: 310 },
     { path: 'src', type: 'dir', size: null },
@@ -92,7 +92,30 @@ test('G2b: the jsDelivr list is flattened: directories give a dir entry then the
     { path: 'src/sub', type: 'dir', size: null },
     { path: 'src/sub/x.adb', type: 'file', size: 9 },
   ]);
-  assert.throws(() => jsdelivrEntries({} as never), (x: unknown) => x instanceof ForgeError && x.kind === 'bad-response');
+});
+
+/** Each unreadable answer is a bad-response that names what is wrong (review G2 r1, F2): never a silent gap in the file list. */
+test('G2b (F2): an unreadable jsDelivr list is a bad-response, not a partial tree: no name, a name with a slash, an unknown type, a folder without files, a file without size, a value that is not an object, a non-list', () => {
+  const bad = (x: unknown) => {
+    try { jsdelivrEntries(x); } catch (e) { assert.ok(e instanceof ForgeError, String(e)); assert.equal(e.kind, 'bad-response'); return e.message; }
+    assert.fail(`no error for ${JSON.stringify(x)}`);
+  };
+  assert.match(bad([{ type: 'file', size: 1 }]), /without a usable name under the root of the repository/);
+  assert.match(bad([{ name: 'a/b', type: 'file', size: 1 }]), /without a usable name/);
+  assert.match(bad([{ name: 'gone', type: 'link' }]), /unknown type link at gone/);
+  assert.match(bad([{ name: 'src', type: 'directory' }]), /the folder src without its content/);
+  assert.match(bad([{ name: 'src', type: 'directory', files: [{ name: 'x.adb', type: 'file' }] }]), /the file src\/x\.adb without its size/);
+  assert.match(bad([42]), /an entry that is not an object under the root/);
+  assert.match(bad([null]), /an entry that is not an object/);
+  assert.match(bad({ files: [] }), /a file list in an unknown format/);
+  assert.match(bad(undefined), /a file list in an unknown format/);
+});
+
+test('G2b (F2): an unreadable jsDelivr list through the adapter: the error names it, after GitHub\'s quota is spent (no partial tree)', async () => {
+  const g = recorded([LIMITED(), jsonRes({ files: [{ type: 'file', size: 1 }] })]);
+  const e = await rejects(adapterFor(GH, g).listTree());
+  assert.equal(e.kind, 'rate-limit');
+  assert.match(e.message, /Then jsDelivr: jsDelivr sent an entry without a usable name/);
 });
 
 test('G2b: GitHub refused by its quota (403): the jsDelivr list is read in its place, in that order, and says where it came from', async () => {

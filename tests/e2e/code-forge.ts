@@ -16,12 +16,32 @@ export type Repo = Record<string, string | { size: number }>;
 
 const dirsOf = (paths: string[]) => [...new Set(paths.flatMap((p) => p.split('/').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('/'))))];
 
+/** The jsDelivr file list of `repo` (`?structure=tree`, nested directories): the same files as the GitHub tree (G2b). */
+export function jsdelivrTree(repo: Repo): ForgeAnswer {
+  type Entry = { name: string; type: 'file' | 'directory'; size?: number; files?: Entry[] };
+  const root: Entry[] = [];
+  for (const p of Object.keys(repo)) {
+    const parts = p.split('/');
+    let list = root;
+    for (const dir of parts.slice(0, -1)) {
+      let d = list.find((x) => x.type === 'directory' && x.name === dir);
+      if (!d) { d = { name: dir, type: 'directory', files: [] }; list.push(d); }
+      list = d.files!;
+    }
+    const f = repo[p];
+    list.push({ name: parts[parts.length - 1], type: 'file', size: typeof f === 'string' ? Buffer.byteLength(f) : f.size });
+  }
+  return { body: JSON.stringify({ type: 'gh', name: 'repo', version: 'simulated', files: root }) };
+}
+
 /** Answers of GitHub for one repository at one ref: the trees API and raw.githubusercontent.com. `override` answers first (errors). */
 export function stubGithub(projectPath: string, ref: string, repo: Repo, override?: (u: URL) => ForgeAnswer | null) {
   const paths = Object.keys(repo);
   stubForges((u) => {
     const o = override?.(u);
     if (o) return o;
+    // the jsDelivr mirror (G2b) is refused unless a test answers it (jsdelivrTree): the GitHub-only tests keep their GitHub errors
+    if (u.hostname === 'data.jsdelivr.com') return { status: 404, body: '{"message":"Not Found"}' };
     if (u.hostname === 'api.github.com' && u.pathname === `/repos/${projectPath}/git/trees/${encodeURIComponent(ref)}`) {
       const tree = [
         ...dirsOf(paths).map((p) => ({ path: p, mode: '040000', type: 'tree', sha: 'd' })),

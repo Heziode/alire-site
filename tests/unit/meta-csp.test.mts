@@ -22,9 +22,9 @@ test('the policy holds every directive a meta policy can enforce, in order, and 
   assert.ok(csp.includes("script-src 'self' 'sha256-abc='") && csp.includes("style-src 'self' 'sha256-def='"));
 });
 
-test('F2: the Code page policy adds exactly the four forge API hosts to connect-src; CODE_PAGE matches crates/<name>/code.html only', () => {
+test('F2 (+ G2b jsDelivr): the Code page policy adds exactly the five forge hosts to connect-src; CODE_PAGE matches crates/<name>/code.html only', () => {
   const code = buildCsp({ scriptHashes: ["'sha256-abc='"], styleHashes: ["'sha256-def='"], connectHosts: [...CODE_CONNECT_HOSTS] });
-  assert.equal(code, csp.replace("connect-src 'self'", "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org"));
+  assert.equal(code, csp.replace("connect-src 'self'", "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org https://data.jsdelivr.com"));
   assert.ok(!/unsafe-inline|unsafe-eval/.test(code));
   for (const p of ['dist/crates/hal/code.html', 'crates/hal/code.html', 'dist\\crates\\hal\\code.html']) assert.ok(CODE_PAGE.test(p), p);
   for (const p of ['dist/crates/code.html', 'dist/crates/hal.html', 'dist/crates/hal/versions.html', 'dist/crates/hal/code.html.bak', 'dist/docs/crates/x/y/code.html']) {

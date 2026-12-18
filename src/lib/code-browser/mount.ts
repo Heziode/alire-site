@@ -5,6 +5,7 @@
 // returns to the previous file. Every failure is shown in the page with the fallback links (view on the forge, download the archive).
 import { adapterFor, ForgeError, MAX_FILE_BYTES, retryText, type FileResult, type ForgeAdapter, type TreeResult } from './forges';
 import { FORGE_LABEL, describeSource, fileWebUrl, fromCompact, treeWebUrl, type CodeSource, type CompactOrigin } from './source';
+import { languageOf, MAX_HIGHLIGHT_BYTES, MAX_HIGHLIGHT_LINES } from './languages';
 import { buildTree, findNode, hashPath, makeCache, pathHash, type KV, type TreeNode } from './tree';
 
 type Attrs = Record<string, string | undefined>;
@@ -254,10 +255,31 @@ export function mount(root: HTMLElement): void {
     }
     const gutter = el('pre', { 'aria-hidden': 'true', class: 'code-gutter' });
     gutter.textContent = lines.map((_, i) => String(i + 1)).join('\n');
-    const code = el('pre', { tabindex: '0', 'aria-label': `${node.path}, ${lines.length} lines, scrollable`, class: 'code-text', 'data-code-text': '' });
-    code.append(el('code', {}, lines.join('\n')));
-    content.replaceChildren(head, el('div', { class: 'code-lines' }, gutter, code));
+    const codeEl = el('code', {}, lines.join('\n'));
+    const code = el('pre', { tabindex: '0', 'aria-label': `${node.path}, ${lines.length} lines, scrollable`, class: 'code-text', 'data-code-text': '' }, codeEl);
+    // G2a: a file of a known language is coloured (colour() below); a file too large to colour says so and stays plain text
+    const lang = languageOf(node.repoPath);
+    const tooBig = res.size > MAX_HIGHLIGHT_BYTES || lines.length > MAX_HIGHLIGHT_LINES;
+    const skipped = lang && tooBig ? el('p', { class: 'code-note', 'data-code-syntax': 'skipped' }, `${lang.label}: not coloured, the file is larger than ${sizeText(MAX_HIGHLIGHT_BYTES)} or ${MAX_HIGHLIGHT_LINES} lines. It is shown as plain text.`) : null;
+    content.replaceChildren(head, ...(skipped ? [skipped] : []), el('div', { class: 'code-lines' }, gutter, code));
     say(`Showing ${node.path}: ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}.`);
+    if (lang && !tooBig) void colour(codeEl, res.text, lang.key, lang.label, mine);
+  }
+
+  /** G2a: the file shown, coloured: the tokens of syntax.ts as spans of the kit's classes (textContent-free DOM nodes, no HTML parsing). The
+   * plain text stays until the colours are ready; a failure keeps it and says so; a late answer for a file no longer shown is dropped. */
+  async function colour(codeEl: HTMLElement, text: string, key: string, label: string, mine: number) {
+    try {
+      const { highlight } = await import('./syntax');
+      const runs = await highlight(text, key);
+      if (mine !== seq) return;
+      codeEl.replaceChildren(...runs.map((r) => (r.classes.length ? el('span', { class: r.classes.join(' ') }, r.text) : document.createTextNode(r.text))));
+      codeEl.setAttribute('data-code-coloured', label);
+    } catch (e) {
+      if (mine !== seq) return;
+      const why = e instanceof Error ? e.message : String(e);
+      content.querySelector('.code-lines')?.before(el('p', { class: 'code-note', 'data-code-syntax': 'failed' }, `${label}: the colours could not be applied (${why}). It is shown as plain text.`));
+    }
   }
 
   function route() {

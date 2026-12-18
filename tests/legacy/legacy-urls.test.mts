@@ -139,8 +139,8 @@ test('CSP: every HTML page carries the generated meta policy exactly once, first
   for (const d of ["object-src 'none'", "base-uri 'none'", "default-src 'self'"]) assert.ok(builtCsp.split('; ').includes(d), d);
   // frame-ancestors cannot be delivered by a meta policy (browsers ignore it there): not emitted, accepted on Pages (RUNBOOK 7c)
   assert.ok(!builtCsp.includes('frame-ancestors'));
-  // F2: the Code pages' policy differs ONLY by the four forge hosts in connect-src
-  assert.equal(builtCodeCsp, builtCsp.replace("connect-src 'self'", "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org"));
+  // F2 (+ G2b): the Code pages' policy differs ONLY by the forge hosts in connect-src (jsDelivr: the GitHub list's mirror)
+  assert.equal(builtCodeCsp, builtCsp.replace("connect-src 'self'", "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org https://data.jsdelivr.com"));
   assert.equal(existsSync(join(dist, '_headers')), false, 'dist/_headers is not written (GitHub Pages ignores it)');
   const bad: string[] = [];
   let pages = 0;

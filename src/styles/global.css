@@ -708,6 +708,18 @@ a[data-slot="stat-tile"] { text-decoration: none; }
 /* the numbers sit on the panel's own surface: --muted-foreground is AA on --card, not on --code-bg (axe, light) */
 .code-gutter { text-align: right; color: var(--muted-foreground); border-right: var(--border-w) solid var(--border); user-select: none; }
 .code-text { overflow-x: auto; white-space: pre; tab-size: 4; }
+/* G2a: the tokens of a coloured file (syntax.ts: one class per kind of token, the colours are the theme's --code-token-*); the rest of the
+   text keeps the text colour. Font style: the shiki bit flags (italic, bold, underline). */
+.ct-keyword { color: var(--code-token-keyword); }
+.ct-string, .ct-string-expression { color: var(--code-token-string); }
+.ct-comment { color: var(--code-token-comment); }
+.ct-constant { color: var(--code-token-constant); }
+.ct-function { color: var(--code-token-function); }
+.ct-parameter { color: var(--code-token-parameter); }
+.ct-link { color: var(--code-token-link); text-decoration: underline; }
+.ct-italic { font-style: italic; }
+.ct-bold { font-weight: 600; }
+.ct-underline { text-decoration: underline; }
 [data-code-error] { margin: var(--space-panel); padding: var(--space-unit) 0 var(--space-unit) var(--space-panel); border-left: calc(2 * var(--active-indicator-width)) solid var(--danger); }
 [data-code-error] > p { margin: 0 0 var(--space-unit); }
 .code-error-title { font-weight: 600; }

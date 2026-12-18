@@ -24,7 +24,8 @@ export const STALE_AFTER_DAYS = 90;
 const DAY = 86_400_000;
 
 /** [gnat, os (platform), distro, status, tested-at RFC 3339 UTC seconds | null] (null only for `untested`). The compact form of generated/ci.json. */
-export type CiCell = [gnat: string, os: string, distro: string, status: CiStatus, at: string | null];
+/** H-B: the 6th element is the run URL of the result (option b), present only when the data carries one (ci-links.ts validRunUrl). */
+export type CiCell = [gnat: string, os: string, distro: string, status: CiStatus, at: string | null, runUrl?: string];
 
 /** True when the cell holds a real result (not "untested") dated more than STALE_AFTER_DAYS before the snapshot. Total: an invalid date is stale. */
 export function isStale(at: string | null, snapshotAt: string): boolean {

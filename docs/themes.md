@@ -404,6 +404,19 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `groups` [{ `os`, `label`, `rows` [{ `distro`, `cells` [{ `result`, `others` } or null] }] }], recent results only), `byState` (recent
   results by tone, fails first), `staleOs` (the stale results, grouped as `os`); a result: `gnat`, `major`, `status`, `label`, `short`,
   `glyph`, `tone`, `day`, `at`, `stale` (older than 90 days before the snapshot: tone `unknown`, "No recent data"), `os`, `osLabel`, `distro`.
+- `CrateData.people` (H-B; every crate tab): `PersonEntry[]` = `{ name, roles, email_obf }`, one entry per person. `maintainers` and `authors`
+  of the record are merged on the name (trimmed, spaces collapsed, case-folded; `src/lib/people.ts`); `roles` = `maintainer` and/or `author`
+  (text, never colour alone); `email_obf` = the obfuscated address (revealed on demand, never in clear); `name` null = "Anonymous". Two
+  entries with one name and two different addresses stay two people. The forge logins (`maintainers_logins`) are NOT attached to a person:
+  the manifest does not pair them with names, so they are listed apart in the same block (`crate.maintainers_logins`). Decision of the
+  orchestrator (2026-12-18): this compromise is kept, no pairing is assumed; pairing would need the index to say which login belongs to which person.
+- Builds results (H-B, owner decision option a, 2026-12-18): each result of a Builds page (`BuildsRelease.astro`, `BuildsGrid.astro`, through
+  `BuildLinks.astro`) links to its result file and to its build log, both on the `results` branch of alire-project/alire-crates-ci. Path:
+  `status/<first two letters of the crate>/<crate>/<version>/<platform>/<distro>/gnat=<gnat>/<crate>-<version>.yaml`, log `….yaml.log` beside it
+  (`src/lib/ci-links.ts`). `BuildResult.recordHref`, `logHref`, `logIsRun`. Option (b): a result file carrying `run_url` (an Actions run or job
+  of alire-crates-ci, validated by `validRunUrl`) has that page as its build log, in priority; the data does not carry it today (asked to the
+  owner). The `.yaml.log` files are not in the local sparse copy (`status/**/*.yaml` only): their existence is from the observed format of
+  `docs/data-model.md`, to be checked on the branch.
 - `CrateData.licenseTree` (F3; Licenses tab, else null) and `ReleaseData.licenseTree` (every release page): a `LicensesPart`, see "Licences
   déclarées (lot F3)" below. `CrateData.licenseSummary` (F3; README tab, else null): `version`, `licenses`, `toVerify`, `nodes`, `tabHref`.
 - `TagsData`: `base`, `items` (the tag list with counts and A–Z groups). `TagData`: `base`, `group` (`slug`, `crates` with name and
@@ -596,6 +609,8 @@ which runs for every theme too.
 | C38 hover / focus states (lot SB) | home, crate tzif, its versions page, list | check (h) of `theme-visual.spec.ts` (table "Visual checks" above); negative fixture `83-visual-broken-states` | automatisé |
 | C5 executables, toolchain note | crate septum, toolchain | executable names listed; toolchain note | automatisé |
 | C6 key facts (amended 2026-12-17: each fact once, placement free) | crate | a facts element (`data-req="C6"`); where the version, date, licence and counts are: test T2 below | partiel: l'ordre (facts avant README) est un rendu de mise en page, manuel |
+| H-B facts and People (2026-12-18) | crate tzif | no "Project files" fact; "API documentation" names the documentation fact; `[data-people-count]` = the number of `peopleOf` entries, one `[data-person]` per entry, its roles printed as `[data-role]` words (`theme-contract.spec.ts`, test "H-B the facts"); unit tests `tests/unit/people.test.mts` | automatisé ; négative fixture `67-contract-broken-hb-facts` (fails on "H-B: no \"Project files\" fact") |
+| H-B builds links (2026-12-18) | crate with results (chosen from `ci.json`) | each `[data-build-log]` link goes to a results-branch `.yaml.log` or a run page, each has a `[data-result-file]` twin; name "View build log on GitHub" | automatisé (`theme-contract.spec.ts`, test "H-B builds") |
 | C7 SPDX links | crate | each identifier links to choosealicense.com or spdx.org | automatisé |
 | C8 version links | crate | the version links to its release page | automatisé |
 | C9 pinned source | release | "Source (pinned)" with a commit, an archive or an origin | automatisé |
@@ -1230,7 +1245,8 @@ tzif, hal, gnat_native and the home list).
   | + N via provides (F6) | under the summary's dependents, "+ 115 via provides →", a link to the section of the Dependents page | `RelationsSummary.astro` `[data-via-provides-count]` |
 
   The facts card (`FactsCard.astro`, `data-req="C6"`) keeps what is said nowhere else (indexed since, repository or source, website,
-  documentation, maintainers, contact, authors, tags, project files, CI, data); it no longer has License, Latest release, Used by,
+  "API documentation" (the link to the GNATdoc extraction), the people (one entry per person, see `CrateData.people` below), the forge
+  logins, tags, CI, data; it no longer has "Project files" (owner decision, lot H-B, 2026-12-18), License, Latest release, Used by,
   Depends on, Last updated. The summary (`RelationsSummary.astro`) keeps its lists without counts: headings "Depends on" / "Used by",
   links "All dependencies →" / "All dependents →" (unique names, C29). The licence summary's link is "License tree →" (screen readers:
   "of the latest release"; it named the version again before). Review r1 F1: that line names the dependencies' licenses, never the

@@ -20,6 +20,7 @@ import { THEME } from './theme';
 import { stubGithub } from './code-forge';
 import { factPlaces, factQuery } from './fact-places';
 import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
+import { peopleOf } from '../../src/lib/people.ts';
 
 const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
 const releases: any[] = JSON.parse(readFileSync(new URL('../../src/generated/releases.json', import.meta.url), 'utf8'));
@@ -807,6 +808,48 @@ test.describe('crate page, README tab (CDC §4)', () => {
     await expect(page.locator('[data-req="C6"]').first()).toBeVisible();
   });
 
+  // H-B (owner, 2026-12-18): no "Project files" fact; "API documentation" (not "Documentation"); ONE People block: each person once, with
+  // role words, the forge logins apart. The expected people are the data's (peopleOf), not a count copied from a run.
+  test('H-B the facts: no "Project files", "API documentation", and each person once in the People block', async ({ page }) => {
+    await page.goto(SUB + PAGES.tzif.path);
+    const facts = page.locator('[data-req="C6"]').first();
+    await expect(facts.locator('dt', { hasText: /^Project files$/ }), 'H-B: no "Project files" fact').toHaveCount(0);
+    await expect(facts.locator('dt', { hasText: /^API documentation$/ }), 'H-B: the documentation fact is named "API documentation"').toHaveCount(1);
+    await expect(facts.locator('dt', { hasText: /^Documentation$/ })).toHaveCount(0);
+    const expected = peopleOf(byName('tzif'));
+    expect(expected.length, 'H-B reference data: tzif has people').toBeGreaterThan(0);
+    await expect(page.locator('[data-people-count]')).toHaveText(String(expected.length));
+    await expect(page.locator('[data-person]'), 'H-B: one list item per person').toHaveCount(expected.length);
+    // the list follows peopleOf's order: item i is entry i, and each of its roles is printed as its word
+    for (const [i, p] of expected.entries()) {
+      const item = page.locator('[data-person]').nth(i);
+      for (const role of p.roles) {
+        await expect(item.locator(`[data-role="${role}"]`), `H-B: entry ${i} shows the role ${role} as a word`).toHaveText(role);
+      }
+    }
+  });
+
+  // H-B (owner decision, option a): each crate-CI result of a Builds page links to its result file AND its build log on the `results`
+  // branch of alire-crates-ci (a `run_url` in the data, when there is one, replaces the log link). The crate is taken from the data.
+  test('H-B builds: each result links to its result file and its build log', async ({ page }) => {
+    const ci = JSON.parse(readFileSync(new URL('../../src/generated/ci.json', import.meta.url), 'utf8')) as { crates: Record<string, Record<string, unknown[][]>> };
+    const name = Object.keys(ci.crates).find((n) => {
+      const v = byName(n)?.versions?.[0]?.version;
+      return v !== undefined && (ci.crates[n][v]?.length ?? 0) > 0;
+    });
+    expect(name, 'H-B reference data: a crate has results for its latest release').toBeTruthy();
+    await page.goto(SUB + `crates/${name}/builds.html`);
+    const logs = page.locator('[data-builds-latest] a[data-build-log]');
+    expect(await logs.count(), 'H-B: the Builds page links the build log of its results').toBeGreaterThan(0);
+    await expect(page.locator('[data-builds-latest] a[data-result-file]'), 'H-B: one result-file link per build-log link').toHaveCount(await logs.count());
+    const ok = /^https:\/\/github\.com\/alire-project\/alire-crates-ci\/(blob\/results\/status\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/gnat=[^/]+\/[^/]+\.yaml(\.log)?|actions\/runs\/\d+(\/job\/\d+)?)$/;
+    for (const a of await logs.all()) {
+      const href = (await a.getAttribute('href')) ?? '';
+      expect(href, `H-B: a build-log link is a results-branch log or a run page: ${href}`).toMatch(ok);
+    }
+    await expect(logs.first(), 'H-B: the link names the build log for screen readers').toHaveAccessibleName(/View build log on GitHub/);
+  });
+
   test('C7 each licence identifier is a link to choosealicense.com or spdx.org', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     // licenses is the SPDX expression of the record ("BSD-3-Clause", or "A OR B"): each identifier of it is a link
@@ -838,7 +881,8 @@ test.describe('crate page, README tab (CDC §4)', () => {
   test('C11 each maintainer with an address has a "Show email" button that reveals a mailto link (JS)', async ({ page }) => {
     // the address (email_obf) is in the release record, not in the crate record
     const rel = releases.find((r: any) => r.crate === 'gnat_native' && r.version === latest('gnat_native').version);
-    const withMail = (rel?.maintainers ?? []).filter((m: any) => m.email_obf).length;
+    // H-B: one "Show email" button per PERSON with an address (maintainers and authors merged, peopleOf), not per maintainer record
+    const withMail = peopleOf(rel ?? {}).filter((p) => p.email_obf).length;
     await page.goto(SUB + `crates/gnat_native/${latest('gnat_native').version}.html`);
     expect(await page.getByRole('button', { name: /Show email/, includeHidden: true }).count()).toBe(withMail);
     if (withMail > 0) {
@@ -850,7 +894,7 @@ test.describe('crate page, README tab (CDC §4)', () => {
   test('C11 without JS no maintainer address is in the page and no "Show email" button is shown', async ({ browser }) => {
     // review r2 (F2): the addresses of the data, decoded, must not be in the HTML (anti-harvesting), and the buttons are hidden
     const rel = releases.find((r: any) => r.crate === 'gnat_native' && r.version === latest('gnat_native').version);
-    const addrs = (rel?.maintainers ?? []).filter((m: any) => m.email_obf).map((m: any) => decodeEmail(m.email_obf));
+    const addrs = peopleOf(rel ?? {}).filter((p) => p.email_obf).map((p) => decodeEmail(p.email_obf!));
     expect(addrs.length, 'reference data: gnat_native has maintainers with an address').toBeGreaterThan(0);
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();

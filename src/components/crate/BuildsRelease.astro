@@ -9,6 +9,7 @@
 // Both views are in the page; CSS (a container query, global.css "Builds") shows one. Static HTML, no JS.
 import Time from '../Time.astro';
 import BuildsGrid from './BuildsGrid.astro';
+import BuildLinks from './BuildLinks.astro';
 import { Status } from '../../lib/components/ui/status/index.ts';
 import { STALE_AFTER_DAYS } from '../../lib/ci';
 import type { BuildRelease, BuildResult } from '../../lib/theme-data';
@@ -39,6 +40,7 @@ const detail = (x: BuildResult) => `GNAT ${x.gnat} on ${x.osLabel} ${x.distro}: 
                       <td data-cell={cell.result.tone} title={[cell.result, ...cell.others].map(detail).join('\n')}>
                         <Status tone={cell.result.tone} label={cell.result.short}><span class="sr-only">{`: ${cell.result.label}, GNAT ${cell.result.gnat}${cell.result.day ? `, ${cell.result.day}` : ', never run'}`}</span></Status>
                         <span class="builds-cell-meta font-mono" aria-hidden="true">{cell.result.gnat}{cell.others.length > 0 && <> +{cell.others.length}</>}</span>
+                        <BuildLinks result={cell.result} compact />
                         {cell.others.length > 0 && <span class="sr-only">{`; ${cell.others.length} other result${cell.others.length === 1 ? '' : 's'}: ${cell.others.map((o) => `${o.label}, GNAT ${o.gnat}${o.day ? `, ${o.day}` : ''}`).join('; ')}`}</span>}
                       </td>
                     ))}
@@ -59,6 +61,7 @@ const detail = (x: BuildResult) => `GNAT ${x.gnat} on ${x.osLabel} ${x.distro}: 
                   <span>{x.osLabel} <span class="font-mono">{x.distro}</span></span>
                   <span class="font-mono"><span class="sr-only">GNAT </span>{x.gnat}</span>
                   {x.at ? <Time class="text-muted-foreground" iso={x.at} text={x.day!} relative={false} /> : <span class="text-muted-foreground">never run</span>}
+                  <BuildLinks result={x} />
                 </li>
               ))}
             </ul>

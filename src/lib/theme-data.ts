@@ -38,6 +38,8 @@ import home from '../generated/home.json';
 import index from '../generated/index.json';
 import freshnessJson from '../generated/freshness.json';
 import ciMeta from '../generated/ci-meta.json';
+import { peopleOf, type PersonEntry } from './people';
+import { resultLinks } from './ci-links';
 import ciData from '../generated/ci.json';
 import tombstones from '../generated/tombstones.json';
 import exploreJson from '../generated/explore.json';
@@ -115,6 +117,11 @@ export interface BuildResult {
   major: string;
   /** A short word for a matrix cell ("Pass", "Fail", "Deps", "N/A", "Error", "Not run"); `label` is the full one. */
   short: string;
+  /** H-B: the result file on the alire-crates-ci `results` branch, and its build log (the `.yaml.log`, or the run page when the data
+   * carries a `run_url`: `logIsRun`). Links shown as "View build log on GitHub" and "View result file on GitHub". */
+  recordHref: string;
+  logHref: string;
+  logIsRun: boolean;
 }
 export type BuildsOs = { os: string; label: string; distros: { distro: string; results: BuildResult[] }[] }[];
 /** One cell of the matrix: the most recent result of a (distribution, toolchain major) pair, and how many others that pair has. */
@@ -207,6 +214,8 @@ export interface CrateData {
   licenseSummary: LicenseSummary | null;
   /** F2: the Code tab, null when the latest release is not readable (then the tab and its page do not exist). */
   code: CodePart | null;
+  /** H-B: the people of the crate, one entry per person (maintainers and authors merged on the name); the facts card shows them. */
+  people: PersonEntry[];
   demo: DemoLinks | undefined;
 }
 
@@ -444,6 +453,7 @@ export async function crateData(opts: {
     licenseTree: tab === 'licenses' && latest ? licensesPart(c.name, latest.version, r) : null,
     licenseSummary: tab === 'readme' && latest ? licenseSummary(c.name, latest.version, r) : null,
     code,
+    people: peopleOf(c),
     demo: demoLinks(),
   };
 }
@@ -519,14 +529,16 @@ function buildRelease(c: any, r: string, version: string, cells: CiCell[], snaps
   const summary = { ok: 0, fail: 0, warn: 0, untested: 0, unknown: 0, total: cells.length };
   const all: BuildResult[] = [];
   for (const cell of cells) {
-    const [gnat, os, distro, status, at] = cell;
+    const [gnat, os, distro, status, at, runUrl] = cell;
     const info = CI_STATUS[status];
     const stale = isStale(at, snapshotAt);
     const tone: BuildResult['tone'] = stale ? 'unknown' : TONE[info.group];
     summary[tone]++;
+    const links = resultLinks({ crate: c.name, version, os, distro, gnat, runUrl: runUrl ?? null });
     all.push({
       gnat, status, label: info.label, glyph: info.glyph, tone, at, day: at ? at.slice(0, 10) : null, stale,
       os, osLabel: OS_LABEL[os] ?? os, distro, major: gnat.split(/[.-]/)[0] || gnat, short: SHORT[status],
+      recordHref: links.record, logHref: links.log, logIsRun: links.logIsRun,
     });
   }
   const recent = all.filter((x) => !x.stale);

@@ -1,0 +1,13 @@
+---
+// H-B: the two GitHub links of one crate-CI result (lib/ci-links.ts): its build log (the run page when the data carries a run_url, else
+// the .yaml.log beside the result file) and the result file itself, both on the alire-crates-ci `results` branch. Plain text links
+// (the state colour of the link family, global.css), new tab with the kit's hint (ExternalLink), arrow marked aria-hidden.
+import ExternalLink from '../ExternalLink.astro';
+import type { BuildResult } from '../../lib/theme-data';
+interface Props { result: BuildResult; compact?: boolean }
+const { result: x, compact = false } = Astro.props;
+---
+<span class={compact ? 'builds-result-links inline-flex flex-wrap gap-x-2 text-xs' : 'builds-result-links mt-1 inline-flex flex-wrap gap-x-3 text-sm'} data-build-links>
+  <ExternalLink ugc class="link" data-user-link data-build-log={x.logIsRun ? 'run' : 'yaml-log'} href={x.logHref}>View build log on GitHub<span aria-hidden="true"> ↗</span></ExternalLink>
+  <ExternalLink ugc class="link" data-user-link data-result-file href={x.recordHref}>View result file on GitHub<span aria-hidden="true"> ↗</span></ExternalLink>
+</span>

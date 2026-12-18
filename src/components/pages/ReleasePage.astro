@@ -16,10 +16,13 @@ import { Button } from '../../lib/components/ui/button/index.ts';
 import { crateHref as demoCrateHref, offDemo } from '../../lib/demo';
 import DemoMark from '../theme/DemoMark.astro';
 import type { ReleaseData } from '../../lib/theme-data';
+import { peopleOf } from '../../lib/people';
 
 interface Props { data: ReleaseData }
 const { data } = Astro.props;
 const rel = data.release;
+// H-B: the people of the release, one entry per person (lib/people.ts), as on the crate page
+const people = peopleOf(rel);
 const r = data.base;
 
 const LINK = 'link';
@@ -119,31 +122,31 @@ const isLatest = data.isLatest;
     <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
       {rel.licenses_list.length > 0 && <div><dt class={DT}>License</dt><dd class="font-mono"><License entries={rel.licenses_list} /></dd></div>}
       {rel.executables.length > 0 && <div><dt class={DT}>Executables</dt><dd class="break-all font-mono"><Parts text={rel.executables.join(', ')} /></dd></div>}
-      {rel.project_files.length > 0 && <div><dt class={DT}>Project files</dt><dd class="break-all font-mono"><Parts text={rel.project_files.join(', ')} /></dd></div>}
       {rel.website && <div><dt class={DT}>Website</dt><dd>{linkable(rel.website_href) && !hasEmail(rel.website)
         ? <ExternalLink ugc class={`[overflow-wrap:anywhere] ${LINK}`} data-user-link href={rel.website_href}>{bare(rel.website)}</ExternalLink>
         : <span class="[overflow-wrap:anywhere]"><Parts text={rel.website} /></span>}</dd></div>}
-      {rel.maintainers_logins.length > 0 && (
-        <div><dt class={DT}>Maintainers</dt>
-          <dd><ul class="flex flex-wrap gap-2">{rel.maintainers_logins.map((l: string) => (
-            <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
-              : <a class="tag-chip pill pill-link bg-code" href={`${r}crates.html?q=${encodeURIComponent('@' + l)}`}>@{l}</a>}</li>
-          ))}</ul></dd></div>
-      )}
-      {rel.maintainers.length > 0 && (
-        <div><dt class={DT}>Contact</dt>
-          <dd><ul class="grid gap-1">{rel.maintainers.map((m: any) => (
-            <li>
-              {m.name && <span><Parts text={m.name} /> </span>}
-              {m.email_obf && <button type="button" hidden data-email-obf={m.email_obf}
-                class="focus-ring min-h-6 rounded-md border border-border px-2 py-1 text-xs state-control">Show email{m.name ? <span class="sr-only"> of {maskAttr(m.name)}</span> : null}</button>}
+      {/* H-B: the same People block as the crate page (FactsCard): one entry per person, roles as words, contact on demand, forge logins apart */}
+      <div data-people><dt class={DT}>People (<span data-people-count>{people.length}</span>)</dt>
+        {people.length > 0 ? (
+          <dd><ul class="grid gap-1">{people.map((p) => (
+            <li data-person>
+              {p.name != null ? <Parts text={p.name} /> : <span class="text-muted-foreground">Anonymous</span>}
+              {p.roles.map((role) => <span class="tag-chip pill ml-1 border border-border bg-code text-xs" data-role={role}>{role}</span>)}
+              {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf}
+                class="focus-ring ml-2 min-h-6 rounded-md border border-border px-2 py-1 text-xs state-control">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
             </li>
-          ))}</ul></dd></div>
-      )}
-      {rel.authors.length > 0 && (
-        <div><dt class={DT}>Authors</dt>
-          <dd><ul class="grid gap-1">{rel.authors.map((a: any) => <li>{a.name != null ? <Parts text={a.name} /> : 'Anonymous'}</li>)}</ul></dd></div>
-      )}
+          ))}</ul></dd>
+        ) : <dd class="text-muted-foreground">No author or maintainer listed</dd>}
+        <dd data-forge-logins>
+          <span class="text-xs text-muted-foreground">Forge logins: </span>
+          {rel.maintainers_logins.length > 0 ? (
+            <ul class="inline-flex flex-wrap gap-2 align-middle">{rel.maintainers_logins.map((l: string) => (
+              <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
+                : <a class="tag-chip pill pill-link bg-code" href={`${r}crates.html?q=${encodeURIComponent('@' + l)}`}>@{l}</a>}</li>
+            ))}</ul>
+          ) : <span class="text-muted-foreground">No GitHub login listed</span>}
+        </dd>
+      </div>
       {rel.tags.length > 0 && (
         <div><dt class={DT}>Tags</dt>
           <dd><ul class="flex flex-wrap gap-2">{rel.tags.map((t: string) => (

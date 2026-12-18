@@ -402,7 +402,7 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   assert.match(hal, /<a href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗<\/span><span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a>/);
   // Used-by and the dated release list are tabs of their own (D-UX1)
   assert.ok(readFileSync(join(dist, 'crates/hal/dependents.html'), 'utf8').includes('Direct dependents of the latest release'));
-  assert.match(hal, /data-maintainer-count>\d+</);
+  assert.match(hal, /data-people-count>\d+</);
   const halVersions = readFileSync(join(dist, 'crates/hal/versions.html'), 'utf8');
   assert.ok(halVersions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(halVersions));
   // a crate with executables: alr install + alr get, no alr with

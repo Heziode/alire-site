@@ -1,0 +1,30 @@
+---
+// Negative fixture (lot H-B, owner decision 2026-12-18: no "Project files" fact on the crate page). The socle's README page with, above
+// the summary, a second element carrying the hook data-req="C6" that prints a "Project files" fact. The contract test "H-B the facts"
+// (tests/e2e/theme-contract.spec.ts) reads the FIRST [data-req="C6"] and must FAIL on "H-B: no \"Project files\" fact".
+// Run: `ALIRE_THEME=67-contract-broken-hb-facts ALIRE_DEMO=1`. Never submitted, never built for the vote.
+import CrateLayout from '../../../components/crate/CrateLayout.astro';
+import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
+import RelationsSummary from '../../../components/crate/RelationsSummary.astro';
+import LicenseSummary from '../../../components/crate/LicenseSummary.astro';
+import Toolchain from '../../../components/crate/Toolchain.astro';
+import SystemPackages from '../../../components/crate/SystemPackages.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const readme = data.readme!;
+---
+<CrateLayout data={data}>
+  <section data-req="C6" aria-label="Crate facts (fixture 67)">
+    <dl><div><dt>Project files</dt><dd>{c.name}.gpr</dd></div></dl>
+  </section>
+  {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} hasReleases={c.versions.length > 0} r={r} />}
+  {data.variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
+  <RelationsSummary crate={c} r={r} direct={data.usedBy.direct} />
+  <LicenseSummary summary={data.licenseSummary} />
+  <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
+    readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
+</CrateLayout>

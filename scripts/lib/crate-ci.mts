@@ -6,9 +6,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { dirname, join } from 'node:path';
 import { isIsoSeconds } from '../../src/lib/dates.ts';
 import { CI_CAVEAT, CI_MENTION, isCiStatus, isStale, STALE_AFTER_DAYS, type CiCell, type CiStatus } from '../../src/lib/ci.ts';
+import { validRunUrl } from '../../src/lib/ci-links.ts';
 
 /** One test result: a (crate, version, GNAT, OS, distro) combination. `at` is null only for `untested`. */
-export interface CiRecord { crate: string; version: string; gnat: string; platform: string; distro: string; status: CiStatus; at: string | null }
+/** `runUrl` (H-B, option b): the `run_url` key of the result file when it is a run page of alire-crates-ci (validRunUrl), else absent. */
+export interface CiRecord { crate: string; version: string; gnat: string; platform: string; distro: string; status: CiStatus; at: string | null; runUrl?: string }
 export interface CiSnapshot { snapshot_at: string; records: CiRecord[] }
 export type CiSource = 'sync' | 'cache' | 'none';
 
@@ -77,11 +79,12 @@ export function parseEntry(rel: readonly string[], text: string, snapshotAt: str
   }
   const status = f.status;
   if (!isCiStatus(status)) return { skip: `${where}: unknown status ${JSON.stringify(status ?? null)}` };
-  if (status === 'untested') return { record: { crate, version, gnat, platform, distro, status, at: null } };
+  const runUrl = validRunUrl(f.run_url);
+  if (status === 'untested') return { record: { crate, version, gnat, platform, distro, status, at: null, ...(runUrl ? { runUrl } : {}) } };
   const at = parseAttemptDate(f.last_attempt);
   if (at === null) return { skip: `${where}: last_attempt ${JSON.stringify(f.last_attempt ?? null)} is missing or not a valid UTC date` };
   if (at > snapshotAt) return { skip: `${where}: last_attempt ${at} is after the snapshot ${snapshotAt}` };
-  return { record: { crate, version, gnat, platform, distro, status, at } };
+  return { record: { crate, version, gnat, platform, distro, status, at, ...(runUrl ? { runUrl } : {}) } };
 }
 
 function walk(dir: string, prefix: string[], out: string[][], warn: (m: string) => void) {
@@ -125,10 +128,13 @@ export function readResults(dir: string, snapshotAt: string, warn: (m: string) =
 }
 
 // ---- last-good cache (compact; under the shared external cache dir, outside every output dir) ----
-type CacheRow = [string, string, string, string, string, CiStatus, string | null];
+/** The optional 8th element is the run URL (H-B), present only when the record has one. */
+type CacheRow = [string, string, string, string, string, CiStatus, string | null] | [string, string, string, string, string, CiStatus, string | null, string];
 
 export function serializeCache(s: CiSnapshot): string {
-  const rows: CacheRow[] = s.records.map((r) => [r.crate, r.version, r.gnat, r.platform, r.distro, r.status, r.at]);
+  const rows: CacheRow[] = s.records.map((r) => (r.runUrl
+    ? [r.crate, r.version, r.gnat, r.platform, r.distro, r.status, r.at, r.runUrl]
+    : [r.crate, r.version, r.gnat, r.platform, r.distro, r.status, r.at]));
   return JSON.stringify({ snapshot_at: s.snapshot_at, rows }) + '\n';
 }
 
@@ -141,11 +147,12 @@ export function parseCache(raw: string): CiSnapshot | null {
     if (!isIsoSeconds(snapshot_at) || !Array.isArray(rows)) return null;
     const records: CiRecord[] = [];
     for (const row of rows) {
-      if (!Array.isArray(row) || row.length !== 7) return null;
-      const [crate, version, gnat, platform, distro, status, at] = row as unknown[];
+      if (!Array.isArray(row) || (row.length !== 7 && row.length !== 8)) return null;
+      const [crate, version, gnat, platform, distro, status, at, runUrl] = row as unknown[];
       if (![crate, version, gnat, platform, distro].every((x) => typeof x === 'string' && x !== '') || !isCiStatus(status)) return null;
       if (status === 'untested' ? at !== null : !isIsoSeconds(at) || at > snapshot_at) return null;
-      records.push({ crate, version, gnat, platform, distro, status, at } as CiRecord);
+      if (row.length === 8 && validRunUrl(runUrl) === null) return null;
+      records.push({ crate, version, gnat, platform, distro, status, at, ...(row.length === 8 ? { runUrl: runUrl as string } : {}) } as CiRecord);
     }
     return { snapshot_at, records };
   } catch { return null; }
@@ -240,7 +247,7 @@ export function indexRecords(records: readonly CiRecord[], live: ReadonlyMap<str
     if (!byVer) crates.set(r.crate, (byVer = new Map()));
     let cells = byVer.get(r.version);
     if (!cells) byVer.set(r.version, (cells = []));
-    cells.push([r.gnat, r.platform, r.distro, r.status, r.at]);
+    cells.push(r.runUrl ? [r.gnat, r.platform, r.distro, r.status, r.at, r.runUrl] : [r.gnat, r.platform, r.distro, r.status, r.at]);
   }
   const key = (c: CiCell) => `${c[1]}\u0000${c[2]}\u0000${c[0]}`;
   for (const byVer of crates.values()) for (const cells of byVer.values()) cells.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));

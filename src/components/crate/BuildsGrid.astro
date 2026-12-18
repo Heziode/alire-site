@@ -3,6 +3,7 @@
 // version, the result (kit Status: icon + word + state colour) and the day of the run. Used by BuildsRelease.astro for the results older
 // than the staleness threshold, folded under "Older results".
 import Time from '../Time.astro';
+import BuildLinks from './BuildLinks.astro';
 import { Status } from '../../lib/components/ui/status/index.ts';
 import type { BuildsOs } from '../../lib/theme-data';
 interface Props { version: string; os: BuildsOs; level: 4 | 5 }
@@ -26,6 +27,7 @@ const id = (o: string) => `old-${version}-${o}`.replace(/[^A-Za-z0-9_-]/g, '-');
                   ? <Status tone="unknown" label="No recent data"><span class="sr-only">, last result: {x.label}</span></Status>
                   : <Status tone={x.tone} label={x.label} />}
                 {x.at ? <Time class="text-muted-foreground" iso={x.at} text={x.day!} relative={false} /> : <span class="text-muted-foreground">never run</span>}
+                <BuildLinks result={x} compact />
               </li>
             ))}
           </ul>

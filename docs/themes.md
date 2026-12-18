@@ -1135,7 +1135,23 @@ CDC C36. A crate whose LATEST release is readable from its forge gets a tab "Cod
 - **JS only on the Code page.** The route `src/pages/crates/[name]/code.astro` has the module `<script>` (it mounts every
   `[data-code-browser]`, so a theme's `CrateCode` template only places the kit component). The README page loads nothing new.
 - **CSP per page.** `scripts/write-headers.mjs`: the Code pages (`CODE_PAGE`) get the site policy with `connect-src 'self'
-  https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org`; every other page keeps `connect-src 'self'`.
+  https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org https://data.jsdelivr.com`; every other page keeps
+  `connect-src 'self'`.
+- **Lot G2a — colouring (Shiki, Code page only).** `src/lib/code-browser/languages.ts` (the language of a file name: Ada `.ads/.adb/.ada`, GPR
+  shown with the Ada grammar, TOML, Markdown, C/C++, Python, shell, JSON, YAML, Makefile; any other name is plain text) and `syntax.ts`
+  (`shiki/core` + the JavaScript regex engine, one grammar chunk per language, loaded on demand). `mount.ts` loads `syntax.ts` only for a
+  file of a known language, so the README page ships nothing. Colours are the theme's tokens: the classes `ct-<kind>` of the file's tokens
+  are coloured by `--code-token-{keyword,string,comment,constant,function,parameter,link}` (`src/themes/00-base/tokens.css`, light and dark,
+  each ≥ 4.5:1 on `--code-bg`; measured 2026-12-18). A file above 256 KiB or 5 000 lines is shown as plain text with a note; a chunk that fails to
+  load keeps the plain text and says so. `tools/lint-dist.mjs` `no-shiki-runtime` now allows the Shiki markers only in a chunk that the Code
+  pages load and no other page does (an orphan chunk is refused). A theme that does not define `--code-token-*` shows its files in the text
+  colour (no colour, no error).
+- **Lot G2b — the GitHub file list via jsDelivr (fallback).** The GitHub API stays FIRST (its first access takes 0.28 to 0.35 s). The jsDelivr
+  mirror (`https://data.jsdelivr.com/v1/packages/gh/<o>/<r>@<sha>?structure=tree`, files only) is asked only when the API is refused by its quota
+  (403 / 429, "rate-limit") or unreachable ("network"); its own bound is 8 s. Measured on 5 GitHub repositories (2026-12-18, 20 requests): the
+  same files on 5 of 5; jsDelivr's first access of a ref took 2.8 to 6.6 s (4 of 5 were misses; the one already cached answered in 0.16 s), its
+  next accesses 9 to 98 ms. Decision: jsDelivr is exact and bypasses the 60 requests an hour, but it is too slow to come first; it is the
+  fallback. A missing commit (404) or an offline browser is not sent to jsDelivr: it would not answer differently.
 - **Tests.** Unit: `tests/unit/code-source.test.mts` (URL shapes), `tests/unit/code-browser.test.mts` (adapters on recorded answers, errors,
   pagination, subdir, cache), `tests/unit/meta-csp.test.mts`. E2E: `tests/e2e/code-browser.spec.ts` (socle) and the contract C36; the forges are
   SIMULATED by `stubForges()` of `tests/e2e/base.ts` (the no-real-network guard answers them locally; an unanswered forge request still fails).

@@ -1,7 +1,7 @@
 // Runs the four dist/ linters (criterion 15) and reports all of them; exit 2 if any had an operational error, else 1 if
 // any found violations, else 0.   usage: node tools/lint-dist.mjs [dist-dir] [public-dir] [src-dir]
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { isMain, readText, rel, runCli, walk } from './lib/common.mjs';
 import { lint as dates } from './check-dates.mjs';
 import { lint as claims } from './lint-claims.mjs';
@@ -15,12 +15,58 @@ export function noReadmeAssets([dist]) {
 
 /** Lot 4A: code is highlighted at build time; no shiki / TextMate / Oniguruma code or WASM may be served (zero shiki JS in the browser). */
 const SHIKI_RUNTIME = /vscode-textmate|oniguruma|@shikijs|createHighlighter|createJavaScriptRegexEngine|shiki-themes/;
+/** Lot G2a: the Code page (crates/<name>/code.html) is the ONLY page whose script may name shiki (the colouring of its files, syntax.ts,
+ * loaded on demand by the Code page's script). A chunk that names it must be reached from Code pages and from no other page; a chunk no
+ * page loads is refused (its page is unknown). Inline script of a page is checked where it is (a Code page may hold it, another may not). */
+const CODE_PAGE = /(?:^|\/)crates\/[^/]+\/code\.html$/;
+// static (`from"./x.js"`, `import"./x.js"`) and dynamic imports, quoted or in a template literal (Vite emits `import(`./x.js`)`)
+const IMPORTED = /\b(?:from|import)\s*\(?\s*["'`]([^"'`]+\.m?js)["'`]/g;
+const SCRIPT_SRC = /<script\b[^>]*\bsrc=["']([^"']+\.m?js)["']/gi;
 export function noShikiRuntime([dist]) {
   const out = walk(dist, /\.wasm$/).map((f) => ({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: 'no .wasm file may be published (Oniguruma / shiki run at build time only)' }));
+  const named = new Map(); // a chunk file → the marker it names
   for (const f of walk(dist, /\.(m?js|html)$/)) {
     const t = readText(f);
-    const m = SHIKI_RUNTIME.exec(f.endsWith('.html') ? [...t.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((x) => x[1]).join('\n') : t);
-    if (m) out.push({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: `script code mentions "${m[0]}": shiki must not ship to the browser` });
+    const isHtml = f.endsWith('.html');
+    const m = SHIKI_RUNTIME.exec(isHtml ? [...t.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((x) => x[1]).join('\n') : t);
+    if (!m) continue;
+    if (!isHtml) named.set(f, m[0]);
+    else if (!CODE_PAGE.test(rel(dist, f))) out.push({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: `script code mentions "${m[0]}": shiki must not ship to the browser` });
+  }
+  if (named.size) out.push(...shikiChunkViolations(dist, named));
+  return out;
+}
+
+/** The named chunks that a page other than a Code page loads (or that no page loads): one violation each. */
+function shikiChunkViolations(dist, named) {
+  const deps = new Map();
+  const existing = (f) => existsSync(f);
+  const depsOf = (f) => {
+    if (!deps.has(f)) {
+      const t = readText(f);
+      deps.set(f, [...t.matchAll(IMPORTED)].map((x) => resolveRef(f, x[1])).filter(existing));
+    }
+    return deps.get(f);
+  };
+  const resolveRef = (from, ref) => (ref.startsWith('/') ? join(dist, ref) : join(dirname(from), ref));
+  const reachedBy = new Map(); // chunk → Set of 'code' | 'other'
+  for (const p of walk(dist, /\.html$/)) {
+    const kind = CODE_PAGE.test(rel(dist, p)) ? 'code' : 'other';
+    const seen = new Set();
+    const stack = [...readText(p).matchAll(SCRIPT_SRC)].map((x) => resolveRef(p, x[1])).filter(existing);
+    while (stack.length) {
+      const f = stack.pop();
+      if (seen.has(f)) continue;
+      seen.add(f);
+      stack.push(...depsOf(f));
+    }
+    for (const f of seen) if (named.has(f)) (reachedBy.get(f) ?? reachedBy.set(f, new Set()).get(f)).add(kind);
+  }
+  const out = [];
+  for (const [f, marker] of named) {
+    const kinds = reachedBy.get(f) ?? new Set();
+    if (kinds.has('other')) out.push({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: `script code mentions "${marker}": shiki must not ship to the browser (a page other than the Code page loads it)` });
+    else if (kinds.size === 0) out.push({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: `script code mentions "${marker}": shiki must not ship to the browser (no page loads it)` });
   }
   return out;
 }

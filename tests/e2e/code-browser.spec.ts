@@ -7,7 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, forgeRequests } from './base';
 import { SUB } from './helpers';
-import { crateRecord, originOf, stubGithub, stubGitlab, type Repo } from './code-forge';
+import { crateRecord, jsdelivrTree, originOf, stubGithub, stubGitlab, type Repo } from './code-forge';
 import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 
 const HAL = codeSourceOf(originOf('hal'))!;
@@ -234,7 +234,7 @@ test('without JavaScript: the provenance, a clear note and the links to the forg
   await ctx.close();
 });
 
-test('CSP: only the Code page lets its script reach the four forge APIs (connect-src); the README page keeps connect-src self', async ({ page }) => {
+test('CSP: only the Code page lets its script reach the five forge hosts (connect-src, jsDelivr included); the README page keeps connect-src self', async ({ page }) => {
   await page.goto(`${SUB}crates/hal.html`);
   const readme = (await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content'))!;
   expect(readme).toContain("connect-src 'self';");
@@ -244,7 +244,7 @@ test('CSP: only the Code page lets its script reach the four forge APIs (connect
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text()); });
   await page.goto(code('hal'));
   const csp = (await page.locator('head > meta[http-equiv="Content-Security-Policy"]').getAttribute('content'))!;
-  expect(csp).toContain("connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org;");
+  expect(csp).toContain("connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gitlab.com https://codeberg.org https://data.jsdelivr.com;");
   expect(csp).not.toMatch(/unsafe-/);
   await expect(tree(page).getByRole('link', { name: 'README.md' })).toBeVisible();
   expect(violations).toEqual([]);
@@ -263,3 +263,49 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(bad, scheme).toEqual([]);
   });
 }
+
+// ---- G2b: the GitHub API refused (its quota), the jsDelivr mirror gives the file list ----
+test('G2b: GitHub refused (quota): the file list comes from the jsDelivr mirror, in that order; the tree and a file open', async ({ page }) => {
+  stubGithub(HAL.projectPath, HAL.ref, HAL_REPO, (u) => (u.hostname === 'api.github.com'
+    ? { status: 403, body: '{"message":"API rate limit exceeded"}', headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 3600) } }
+    : u.hostname === 'data.jsdelivr.com' ? jsdelivrTree(HAL_REPO) : null));
+  await page.goto(code('hal'));
+  await expect(top(page)).toHaveText(['bin', 'docs', 'src', 'hal.gpr', 'README.md']);
+  await tree(page).getByText('src', { exact: true }).click();
+  await tree(page).getByRole('link', { name: 'hal.ads', exact: true }).click();
+  await expect(text(page)).toHaveText('package HAL is\n   pragma Pure;\nend HAL;');
+  expect(forgeRequests).toEqual([
+    `https://api.github.com/repos/Fabien-Chouteau/hal/git/trees/${HAL.ref}?recursive=1`,
+    `https://data.jsdelivr.com/v1/packages/gh/Fabien-Chouteau/hal@${HAL.ref}?structure=tree`,
+    `https://raw.githubusercontent.com/Fabien-Chouteau/hal/${HAL.ref}/src/hal.ads`,
+  ]);
+});
+
+// ---- G2a: the colouring of a file (Shiki, on the Code page only) ----
+test('G2a: a file of a known language is coloured: its keywords carry the token classes, the text is unchanged; the GPR file too', async ({ page }) => {
+  stubGithub(HAL.projectPath, HAL.ref, HAL_REPO);
+  await page.goto(code('hal', '#path=src/hal.ads'));
+  await expect(page.locator('code[data-code-coloured="Ada"]')).toBeVisible();
+  expect(await page.locator('code[data-code-coloured="Ada"] .ct-keyword').count()).toBeGreaterThanOrEqual(3);
+  await expect(text(page)).toHaveText('package HAL is\n   pragma Pure;\nend HAL;');
+  await tree(page).getByRole('link', { name: 'hal.gpr', exact: true }).click();
+  await expect(page.locator('code[data-code-coloured="GPR (Ada grammar)"]')).toBeVisible();
+  await expect(text(page)).toHaveText('project HAL is\nend HAL;');
+});
+
+test('G2a: a file above 5 000 lines is shown as plain text, and the page says it is not coloured', async ({ page }) => {
+  stubGithub(HAL.projectPath, HAL.ref, { ...HAL_REPO, 'src/big.ads': 'null;\n'.repeat(5001) });
+  await page.goto(code('hal', '#path=src/big.ads'));
+  await expect(page.locator('[data-code-syntax="skipped"]')).toContainText('Ada: not coloured');
+  await expect(page.locator('code[data-code-coloured]')).toHaveCount(0);
+  await expect(page.locator('.ct-keyword')).toHaveCount(0);
+});
+
+test('G2a: the colour chunk cannot load: the file stays plain text and the page says so (no silent fallback)', async ({ page }) => {
+  stubGithub(HAL.projectPath, HAL.ref, HAL_REPO);
+  await page.route('**/_astro/syntax*.js', (r) => r.abort());
+  await page.goto(code('hal', '#path=src/hal.ads'));
+  await expect(page.locator('[data-code-syntax="failed"]')).toContainText('Ada: the colours could not be applied');
+  await expect(text(page)).toHaveText('package HAL is\n   pragma Pure;\nend HAL;');
+  await expect(page.locator('code[data-code-coloured]')).toHaveCount(0);
+});

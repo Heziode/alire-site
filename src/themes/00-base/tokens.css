@@ -39,6 +39,14 @@
   --primary-foreground: #FFFFFF;
   --ring: #9A5E00;
   --code-bg: #F3F1EA;
+  /* lot G2a: the colours of a coloured file's tokens (the Code page, syntax.ts); each ≥ 4.5:1 on --code-bg (measured 2026-12-18) */
+  --code-token-keyword: #CF222E;
+  --code-token-string: #0A3069;
+  --code-token-comment: #57606A;
+  --code-token-constant: #0550AE;
+  --code-token-function: #6639BA;
+  --code-token-parameter: #953800;
+  --code-token-link: #0550AE;
 }
 
 /* Terminal Dark (owner palette). */
@@ -53,6 +61,14 @@
   --primary-foreground: #0D0F0E;
   --ring: #FFB224;
   --code-bg: #161A18;
+  /* lot G2a: the token colours of the dark theme (≥ 4.5:1 on --code-bg, measured 2026-12-18) */
+  --code-token-keyword: #FF7B72;
+  --code-token-string: #A5D6FF;
+  --code-token-comment: #8B949E;
+  --code-token-constant: #79C0FF;
+  --code-token-function: #D2A8FF;
+  --code-token-parameter: #FFA657;
+  --code-token-link: #79C0FF;
   /* lot SB: the hover wash is a 10 % tint of the text (in dark --code-bg is the card's colour: a wash of it did not show on a card) */
   --state-hover-wash: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
@@ -70,6 +86,13 @@
     --primary-foreground: #0D0F0E;
     --ring: #FFB224;
     --code-bg: #161A18;
+    --code-token-keyword: #FF7B72;
+    --code-token-string: #A5D6FF;
+    --code-token-comment: #8B949E;
+    --code-token-constant: #79C0FF;
+    --code-token-function: #D2A8FF;
+    --code-token-parameter: #FFA657;
+    --code-token-link: #79C0FF;
     --state-hover-wash: color-mix(in srgb, var(--foreground) 10%, transparent);
   }
 }

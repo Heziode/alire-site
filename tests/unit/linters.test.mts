@@ -315,6 +315,25 @@ test('lint-dist (lot 4A): no shiki runtime in dist: a .wasm file or script code 
     }
   } finally { ok.done(); wasm.done(); js.done(); inline.done(); }
 });
+test('lint-dist (lot G2a): shiki is allowed in the Code page script only: a chunk that only Code pages load passes; another page loading it, or no page, fails', () => {
+  const src = { 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' };
+  const code = 'let m=await import(`./syn.js`);'; // the form Vite emits for a dynamic import of a chunk
+  const syn = 'var createHighlighterCore=1';
+  const codePage = page('<script type="module" src="/_astro/code.js"></script>');
+  const only = fixture({ 'dist/crates/hal/code.html': codePage, 'dist/_astro/code.js': code, 'dist/_astro/syn.js': syn, ...src });
+  const shared = fixture({ 'dist/crates/hal/code.html': codePage, 'dist/index.html': page('<script type="module" src="/_astro/code.js"></script>'), 'dist/_astro/code.js': code, 'dist/_astro/syn.js': syn, ...src });
+  const orphan = fixture({ 'dist/index.html': page('<p>x</p>'), 'dist/_astro/syn.js': syn, ...src });
+  const run = (f: { dir: string }) => cli('lint-dist.mjs', join(f.dir, 'dist'), join(f.dir, 'pub'), join(f.dir, 'src'));
+  try {
+    assert.equal(run(only).status, 0);
+    const r1 = run(shared);
+    assert.equal(r1.status, 1);
+    assert.match(r1.stdout, /_astro\/syn\.js:1: no-shiki-runtime: script code mentions "createHighlighter": shiki must not ship to the browser \(a page other than the Code page loads it\)/);
+    const r2 = run(orphan);
+    assert.equal(r2.status, 1);
+    assert.match(r2.stdout, /_astro\/syn\.js:1: no-shiki-runtime: script code mentions "createHighlighter": shiki must not ship to the browser \(no page loads it\)/);
+  } finally { only.done(); shared.done(); orphan.done(); }
+});
 test('lint-dist runner: worst exit code wins (2 > 1 > 0) and every linter runs', () => {
   const ok = fixture({ 'dist/a.html': page('<p>x</p><script>var a=1</script>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });
   const bad = fixture({ 'dist/a.html': page('<p>proven</p>'), 'pub/a.js': 'var a=1;', 'src/a.ts': 'export {};' });

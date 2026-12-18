@@ -25,7 +25,7 @@ const isNonLocal = (url: string): boolean => {
 };
 
 /** F2: the hosts the Code page reads (CODE_CONNECT_HOSTS of src/lib/code-browser/source.ts). */
-export const FORGE_API_HOSTS = new Set(['api.github.com', 'raw.githubusercontent.com', 'gitlab.com', 'codeberg.org']);
+export const FORGE_API_HOSTS = new Set(['api.github.com', 'raw.githubusercontent.com', 'gitlab.com', 'codeberg.org', 'data.jsdelivr.com']);
 /** `delayMs`: answer that long after the request (a slow forge), to test what the page does meanwhile. */
 export interface ForgeAnswer { status?: number; headers?: Record<string, string>; contentType?: string; body: string | Buffer; delayMs?: number }
 type ForgeStub = (url: URL) => ForgeAnswer | null;

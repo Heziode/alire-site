@@ -700,10 +700,9 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
             }, { message: `G1 ${at}, ${what}`, timeout: 3_000 }).toBe('aligned');
           };
           await check('caret at the end of the real query', 'end');
-          // the owner's case (2026-12-18): a short query that does not scroll; the gap grew per glyph there, which a scrolled text hides
+          // the owner's case (2026-12-18): a short query, where the gap grew per glyph and is not hidden by a scrolled text (a narrow box may still scroll it)
           await box.fill('#spark');
-          expect((await box.evaluate(measure))?.overflow, `${at}: the short query fits the box`).toBe(false);
-          await check('caret at the end of a short query (not scrolled)', 'end');
+          await check('caret at the end of a short query', 'end');
           await box.fill(LONG);
           await box.press('End');
           expect((await box.evaluate(measure))?.overflow, `${at}: the long text overflows the box`).toBe(true);

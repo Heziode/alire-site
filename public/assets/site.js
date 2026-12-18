@@ -25,20 +25,67 @@
     var dark = p === 'dark' || (p === 'system' && darkQuery && darkQuery.matches);
     root.setAttribute('data-theme-pref', p);
     root.setAttribute('data-theme', dark ? 'dark' : 'light');
-    document.querySelectorAll('[data-theme-group]').forEach(function (g) {
-      g.setAttribute('aria-label', 'Theme: ' + p.charAt(0).toUpperCase() + p.slice(1) + (p === 'system' ? ' (' + (dark ? 'dark' : 'light') + ' in use)' : ''));
-      g.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-theme-choice') === p ? 'true' : 'false'); });
+    document.querySelectorAll('[data-theme-menu]').forEach(function (m) {
+      var t = m.querySelector('[data-theme-trigger]');
+      if (t) t.setAttribute('aria-label', 'Theme: ' + p.charAt(0).toUpperCase() + p.slice(1) + (p === 'system' ? ' (' + (dark ? 'dark' : 'light') + ' in use)' : ''));
+      m.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-theme-choice') === p ? 'true' : 'false'); });
     });
   }
+  // A Light / Dark change cross-fades inside a View Transition (the look is in global.css, its timing in tokens.css) when the API exists and
+  // reduced motion is not requested; otherwise the change is instant. The stored choice is written first, so a failed transition loses nothing.
   function choose(p) {
     try { if (p === 'system') localStorage.removeItem('alire-theme'); else localStorage.setItem('alire-theme', p); } catch (e) { /* private mode: session-only */ }
-    apply(p);
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !still) document.startViewTransition(function () { apply(p); });
+    else apply(p);
   }
-  // Without JS the header says what the site does (follows the system); with JS the three-way control replaces that sentence.
+  // Without JS the header says what the site does (follows the system); with JS the icon button replaces that sentence.
   document.querySelectorAll('[data-theme-note]').forEach(function (n) { n.hidden = true; });
-  document.querySelectorAll('[data-theme-group]').forEach(function (g) {
-    g.hidden = false;
-    g.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-theme-choice')); }); });
+
+  // The control is an APG menu button: the trigger opens a menu of three menuitemradio items (Light, Dark, System). Arrows move (wrapping),
+  // Home and End jump, Enter / Space choose (a native click), Escape closes and returns the focus to the trigger, Tab closes, and a click
+  // outside closes. The items are not in the Tab order: the menu is entered with the trigger, as the pattern requires.
+  function menuItems(m) { return Array.prototype.slice.call(m.querySelectorAll('[role="menuitemradio"]')); }
+  function menuOpen(m) { return !m.querySelector('[data-theme-list]').hidden; }
+  function openMenu(m, from) {
+    var all = menuItems(m), checked = all.filter(function (b) { return b.getAttribute('aria-checked') === 'true'; })[0];
+    m.querySelector('[data-theme-list]').hidden = false;
+    m.querySelector('[data-theme-trigger]').setAttribute('aria-expanded', 'true');
+    (from === 'last' ? all[all.length - 1] : checked || all[0]).focus();
+  }
+  function closeMenu(m, returnFocus) {
+    m.querySelector('[data-theme-list]').hidden = true;
+    m.querySelector('[data-theme-trigger]').setAttribute('aria-expanded', 'false');
+    if (returnFocus) m.querySelector('[data-theme-trigger]').focus();
+  }
+  function stepMenu(m, key) {
+    var all = menuItems(m), i = all.indexOf(document.activeElement);
+    if (key === 'ArrowDown') i = (i + 1) % all.length;
+    else if (key === 'ArrowUp') i = i <= 0 ? all.length - 1 : i - 1;
+    else if (key === 'Home') i = 0;
+    else i = all.length - 1;
+    all[i].focus();
+  }
+  document.querySelectorAll('[data-theme-menu]').forEach(function (m) {
+    var trig = m.querySelector('[data-theme-trigger]'), list = m.querySelector('[data-theme-list]');
+    m.hidden = false;
+    trig.addEventListener('click', function () { if (menuOpen(m)) closeMenu(m, false); else openMenu(m, 'checked'); });
+    trig.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      openMenu(m, e.key === 'ArrowUp' ? 'last' : 'checked');
+    });
+    list.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); stepMenu(m, e.key); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeMenu(m, true); }
+      else if (e.key === 'Tab') closeMenu(m, false);
+    });
+    menuItems(m).forEach(function (b) {
+      b.addEventListener('click', function () { choose(b.getAttribute('data-theme-choice')); closeMenu(m, true); });
+    });
+  });
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('[data-theme-menu]').forEach(function (m) { if (menuOpen(m) && !m.contains(e.target)) closeMenu(m, false); });
   });
   // The site header wraps on narrow screens, so its height is read and given to CSS as --site-header-h: the README's sticky bar and anchors clear it.
   var siteHeader = document.querySelector('header');

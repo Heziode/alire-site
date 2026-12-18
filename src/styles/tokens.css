@@ -77,7 +77,7 @@
 
   /* Hover states (lot SB, owner rule P05e): one rule per family, each a token, so a theme sets its states in a few lines.
        boxed controls (Button, CopyButton, the bordered buttons of the socle) and tags: the wash fill + the hover shadow;
-       segments (ThemeToggle, ViewSwitch): the wash fill;
+       segments (ViewSwitch) and the ThemeToggle menu items: the wash fill;
        cells (nav items, tabs, table and panel rows, crate rows, tiles): the wash fill over the WHOLE cell;
        text links: the underline thickens (--state-link-underline-hover) and takes --link-hover.
      An accent-filled Button keeps --primary-hover, the solid button --solid-hover (their own fills), with the same hover shadow. */
@@ -109,6 +109,10 @@
      press (back to rest, shadow gone). Independent roles: a theme may give a shadow without a move, or the reverse. 00-base: none. */
   --shadow-pressable: 0 0 #0000;
   --hover-lift: 0px;
+
+  /* Theme switch (lot HC): the View Transition of a Light / Dark change (global.css, `::view-transition-*`). Off with reduced motion. */
+  --theme-transition-duration: 220ms;
+  --theme-transition-easing: ease-in-out;
 
   /* State colour: the "red" freshness banner (index older than its threshold). Light, then dark below. */
   --danger: #B42318;

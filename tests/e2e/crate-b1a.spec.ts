@@ -61,6 +61,6 @@ test.describe('theme control without JavaScript', () => {
   test('the header says the theme follows the system; the three-way control stays hidden', async ({ page }) => {
     await page.goto(SUB + 'crates/hal.html');
     await expect(page.locator('[data-theme-note]')).toBeVisible();
-    await expect(page.locator('[data-theme-group]')).toBeHidden();
+    await expect(page.locator('[data-theme-menu]')).toBeHidden();
   });
 });

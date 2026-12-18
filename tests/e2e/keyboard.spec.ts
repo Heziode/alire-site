@@ -34,7 +34,7 @@ test('crate page: Tab reaches theme toggle and "Show email"; Enter reveals mailt
     const id = await page.evaluate(() => {
       const e = document.activeElement as HTMLElement | null;
       if (!e) return '';
-      if (e.hasAttribute('data-theme-choice')) return 'theme-toggle';
+      if (e.hasAttribute('data-theme-trigger')) return 'theme-toggle';
       if (e.hasAttribute('data-email-obf')) return 'show-email';
       return e.tagName;
     });
@@ -61,13 +61,40 @@ test('skip link works', async ({ page }) => {
   await expect(page.locator('main')).toBeFocused();
 });
 
-test('theme control via keyboard (Dark) persists and flips data-theme', async ({ page }) => {
+test('theme control via keyboard: Enter opens the menu on the checked item, ArrowUp reaches Dark, Enter chooses it, focus returns to the trigger; persists', async ({ page }) => {
   await page.goto(SUB);
-  const dark = page.locator('[data-theme-choice="dark"]');
-  await dark.focus();
+  const trigger = page.locator('[data-theme-trigger]');
+  const menu = page.getByRole('menu', { name: 'Theme' });
+  await trigger.focus();
   await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-label', 'Theme: Dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(dark).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('theme menu: Escape closes it and returns the focus to the trigger; Home / End move within it', async ({ page }) => {
+  await page.goto(SUB);
+  const trigger = page.locator('[data-theme-trigger]');
+  await trigger.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('menuitemradio', { name: 'Light' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitemradio', { name: 'Light' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Theme' })).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-pref', 'system');
 });

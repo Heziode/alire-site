@@ -18,7 +18,4 @@
       - listitem:
         - link "Publish":
           - /url: ./docs/publishing.html
-  - 'group "Theme: System (light in use)"':
-    - button "Light"
-    - button "Dark"
-    - button "System" [pressed]
+  - button "Theme: System (light in use)"

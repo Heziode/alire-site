@@ -55,6 +55,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'theme-b2.spec.ts': ['Home', 'Crate', 'CratesIndex'],
   'theme-b3.spec.ts': ['Home', 'Crate', 'CratesIndex'],
   'theme-contract.spec.ts': [],
+  'theme-switch.spec.ts': [], // lot HC: the header's theme menu and its View Transition, every theme (the switch is in the Shell, G6)
   'tombstone.spec.ts': ['Crate', 'CratesIndex'],
   'used-by.spec.ts': ['CrateDependents'],
   'ux-pass.spec.ts': ['Home', 'Crate', 'Release', 'CratesIndex'],

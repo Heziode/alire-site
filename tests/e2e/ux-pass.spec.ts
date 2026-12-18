@@ -7,8 +7,16 @@ import { SUB, FIX, watch, hydrated } from './helpers';
 import { LAYOUT_CRATE } from '../fixtures/external/routes.mts';
 
 const html = (page: Page) => page.locator('html');
-const group = (page: Page) => page.getByRole('group', { name: /^Theme:/ });
-const choice = (page: Page, name: string) => group(page).getByRole('button', { name, exact: true });
+// lot HC: one icon button (the trigger, named "Theme: …") opens a menu of menuitemradio items. `openMenu` opens it when closed; `pick` chooses.
+const trigger = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
+const openMenu = async (page: Page) => {
+  if ((await trigger(page).getAttribute('aria-expanded')) !== 'true') await trigger(page).click();
+};
+const choice = (page: Page, name: string) => page.getByRole('menuitemradio', { name, exact: true });
+const pick = async (page: Page, name: string) => {
+  await openMenu(page);
+  await choice(page, name).click();
+};
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('alire-theme'));
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 // B2-7: the expected background is the ACTIVE theme's --background in the current colour scheme (a probe element resolves the token), so
@@ -24,13 +32,15 @@ const tokenBg = (page: Page) =>
   });
 
 test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () => {
-  test('default is System: three buttons, System pressed, the accessible name states the state, nothing stored', async ({ page }) => {
+  test('default is System: a compact trigger naming the state, the menu lists Light, Dark, System with System checked, nothing stored', async ({ page }) => {
     const w = watch(page, SUB);
     await page.goto(SUB);
-    await expect(group(page)).toHaveAttribute('aria-label', 'Theme: System (light in use)');
-    await expect(group(page).getByRole('button')).toHaveText(['Light', 'Dark', 'System']);
-    await expect(choice(page, 'System')).toHaveAttribute('aria-pressed', 'true');
-    await expect(choice(page, 'Light')).toHaveAttribute('aria-pressed', 'false');
+    await expect(trigger(page)).toHaveAttribute('aria-label', 'Theme: System (light in use)');
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
+    await openMenu(page);
+    await expect(page.getByRole('menu', { name: 'Theme' }).getByRole('menuitemradio')).toHaveText(['Light', 'Dark', 'System']);
+    await expect(choice(page, 'System')).toHaveAttribute('aria-checked', 'true');
+    await expect(choice(page, 'Light')).toHaveAttribute('aria-checked', 'false');
     await expect(html(page)).toHaveAttribute('data-theme-pref', 'system');
     await expect(html(page)).toHaveAttribute('data-theme', 'light');
     expect(await stored(page)).toBeNull();
@@ -42,14 +52,15 @@ test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () 
     test('System follows the OS at first paint; an explicit Light wins over it and persists', async ({ page }) => {
       await page.goto(SUB);
       await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-      await expect(group(page)).toHaveAttribute('aria-label', 'Theme: System (dark in use)');
-      await choice(page, 'Light').click();
+      await expect(trigger(page)).toHaveAttribute('aria-label', 'Theme: System (dark in use)');
+      await pick(page, 'Light');
       await expect(html(page)).toHaveAttribute('data-theme', 'light');
-      await expect(group(page)).toHaveAttribute('aria-label', 'Theme: Light');
+      await expect(trigger(page)).toHaveAttribute('aria-label', 'Theme: Light');
       expect(await stored(page)).toBe('light');
       await page.reload();
       await expect(html(page)).toHaveAttribute('data-theme', 'light');
-      await expect(choice(page, 'Light')).toHaveAttribute('aria-pressed', 'true');
+      await openMenu(page);
+      await expect(choice(page, 'Light')).toHaveAttribute('aria-checked', 'true');
     });
   });
 
@@ -58,27 +69,28 @@ test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () 
     await expect(html(page)).toHaveAttribute('data-theme', 'light');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-    await expect(group(page)).toHaveAttribute('aria-label', 'Theme: System (dark in use)');
+    await expect(trigger(page)).toHaveAttribute('aria-label', 'Theme: System (dark in use)');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(html(page)).toHaveAttribute('data-theme', 'light');
-    await choice(page, 'Light').click();
+    await pick(page, 'Light');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(html(page)).toHaveAttribute('data-theme', 'light');
   });
 
   test('Dark persists across a reload, and System clears the stored choice', async ({ page }) => {
     await page.goto(SUB + 'crates/hal.html');
-    await choice(page, 'Dark').click();
+    await pick(page, 'Dark');
     await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-    await expect(choice(page, 'Dark')).toHaveAttribute('aria-pressed', 'true');
+    await openMenu(page);
+    await expect(choice(page, 'Dark')).toHaveAttribute('aria-checked', 'true');
     expect(await stored(page)).toBe('dark');
     await page.reload();
     await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-    await expect(group(page)).toHaveAttribute('aria-label', 'Theme: Dark');
-    await choice(page, 'System').click();
+    await expect(trigger(page)).toHaveAttribute('aria-label', 'Theme: Dark');
+    await pick(page, 'System');
     expect(await stored(page)).toBeNull();
     await expect(html(page)).toHaveAttribute('data-theme', 'light');
-    await expect(group(page)).toHaveAttribute('aria-label', 'Theme: System (light in use)');
+    await expect(trigger(page)).toHaveAttribute('aria-label', 'Theme: System (light in use)');
   });
 
   test('a stored choice is applied by an EXTERNAL script in <head> before the body (no flash, no inline script, CSP-safe)', async ({ page, request }) => {
@@ -104,7 +116,7 @@ test.describe('theme control: Light / Dark / System (owner decision 5, G6)', () 
     test('the control is hidden, <html> has no theme attribute and the site is on System (light)', async ({ page }) => {
       await page.goto(SUB);
       await expect(html(page)).not.toHaveAttribute('data-theme', /.*/);
-      await expect(page.locator('[data-theme-group]')).toBeHidden();
+      await expect(page.locator('[data-theme-menu]')).toBeHidden();
       expect(await bodyBg(page)).toBe(await tokenBg(page));
     });
     test.describe('dark OS', () => {
@@ -212,7 +224,7 @@ test.describe('pointer and tooltip affordances (owner item 10, G1, G2)', () => {
     const cursors = await page.evaluate(() => {
       const c = (el: Element | null) => (el ? getComputedStyle(el).cursor : 'missing');
       return {
-        theme: c(document.querySelector('[data-theme-choice]')),
+        theme: c(document.querySelector('[data-theme-trigger]')),
         facet: c(document.querySelector('button[aria-pressed]:not([data-theme-choice])')),
         sort: c(document.querySelector('select')),
         summary: c(document.querySelector('summary')),

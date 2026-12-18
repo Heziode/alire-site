@@ -20,8 +20,8 @@ const SHIKI_RUNTIME = /vscode-textmate|oniguruma|@shikijs|createHighlighter|crea
  * page loads is refused (its page is unknown). Inline script of a page is checked where it is (a Code page may hold it, another may not). */
 const CODE_PAGE = /(?:^|\/)crates\/[^/]+\/code\.html$/;
 // static (`from"./x.js"`, `import"./x.js"`) and dynamic imports, quoted or in a template literal (Vite emits `import(`./x.js`)`)
-const IMPORTED = /\b(?:from|import)\s*\(?\s*["'`]([^"'`]+\.m?js)["'`]/g;
-const SCRIPT_SRC = /<script\b[^>]*\bsrc=["']([^"']+\.m?js)["']/gi;
+const IMPORTED = /\b(?:from|import)\s*\(?\s*["'`]([^"'`]+)["'`]/g;
+const SCRIPT_SRC = /<script\b[^>]*\bsrc=["']([^"']+)["']/gi;
 export function noShikiRuntime([dist]) {
   const out = walk(dist, /\.wasm$/).map((f) => ({ file: rel(dist, f), line: 1, rule: 'no-shiki-runtime', message: 'no .wasm file may be published (Oniguruma / shiki run at build time only)' }));
   const named = new Map(); // a chunk file → the marker it names
@@ -37,7 +37,7 @@ export function noShikiRuntime([dist]) {
   return out;
 }
 
-const PRELOAD = /<link\b[^>]*\bhref=["']([^"']+\.m?js)["']/gi;
+const PRELOAD = /<link\b[^>]*\bhref=["']([^"']+)["']/gi;
 const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 /** The chunks a page starts from: its module scripts, its preloads, and the imports written in its inline scripts (review G2 r1, F1:
  * an ordinary page that imports a chunk inline reaches it like a script src does). */
@@ -49,7 +49,7 @@ function pageRoots(text) {
 /** The named chunks that a page other than a Code page loads (or that no page loads): one violation each. */
 function shikiChunkViolations(dist, named) {
   const deps = new Map();
-  const existing = (f) => existsSync(f);
+  const existing = (f) => f !== null && existsSync(f);
   const depsOf = (f) => {
     if (!deps.has(f)) {
       const t = readText(f);
@@ -57,7 +57,12 @@ function shikiChunkViolations(dist, named) {
     }
     return deps.get(f);
   };
-  const resolveRef = (from, ref) => (ref.startsWith('/') ? join(dist, ref) : join(dirname(from), ref));
+  // a reference as a chunk file: its query and fragment go first (`/_astro/syn.js?v=1` is syn.js), then the extension is tested; null otherwise
+  const resolveRef = (from, ref) => {
+    const clean = ref.replace(/[?#].*$/, '');
+    if (!/\.m?js$/.test(clean)) return null;
+    return clean.startsWith('/') ? join(dist, clean) : join(dirname(from), clean);
+  };
   const reachedBy = new Map(); // chunk → Set of 'code' | 'other'
   for (const p of walk(dist, /\.html$/)) {
     const kind = CODE_PAGE.test(rel(dist, p)) ? 'code' : 'other';

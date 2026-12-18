@@ -110,6 +110,10 @@
   --shadow-pressable: 0 0 #0000;
   --hover-lift: 0px;
 
+  /* Header search (lot HC, F2): from `sm`, the box fills the free width of the header row up to this maximum (a theme may set its own).
+     On a phone it is the full width of the row. */
+  --header-search-max: calc(var(--space-unit) * 144);
+
   /* Theme switch (lot HC): the View Transition of a Light / Dark change (global.css, `::view-transition-*`). Off with reduced motion. */
   --theme-transition-duration: 220ms;
   --theme-transition-easing: ease-in-out;

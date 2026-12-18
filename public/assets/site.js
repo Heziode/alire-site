@@ -78,7 +78,9 @@
     list.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); stepMenu(m, e.key); }
       else if (e.key === 'Escape') { e.preventDefault(); closeMenu(m, true); }
-      else if (e.key === 'Tab') closeMenu(m, false);
+      // Tab / Shift+Tab: the focus goes back to the trigger FIRST (the list is hidden only after it has the focus), then the browser's own
+      // Tab order runs from the trigger: the next control, or the previous one with Shift. No preventDefault.
+      else if (e.key === 'Tab') closeMenu(m, true);
     });
     menuItems(m).forEach(function (b) {
       b.addEventListener('click', function () { choose(b.getAttribute('data-theme-choice')); closeMenu(m, true); });

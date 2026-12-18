@@ -97,6 +97,31 @@ test.describe('theme switch: the menu button (lot HC)', () => {
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
+  // F1 (review r1): Tab / Shift+Tab from an OPEN menu must continue from the trigger, exactly as from the trigger itself. A hidden list that
+  // still holds the focus made the browser restart from the top of the document.
+  test('Tab and Shift+Tab from the open menu go where they go from the trigger (next / previous control)', async ({ page }) => {
+    await page.goto(SUB + 'crates/hal.html');
+    const focused = () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160) ?? '');
+    const t = trigger(page);
+    await t.focus();
+    await page.keyboard.press('Tab');
+    const nextFromTrigger = await focused();
+    await t.focus();
+    await page.keyboard.press('Shift+Tab');
+    const prevFromTrigger = await focused();
+    expect(nextFromTrigger).not.toBe(prevFromTrigger);
+    await t.click();
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(menu(page)).toBeHidden();
+    expect(await focused(), 'Tab from the open menu: the control after the trigger').toBe(nextFromTrigger);
+    await t.click();
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu(page)).toBeHidden();
+    expect(await focused(), 'Shift+Tab from the open menu: the control before the trigger').toBe(prevFromTrigger);
+  });
+
   test('the menu items are not in the Tab order (the menu is entered with the trigger)', async ({ page }) => {
     await page.goto(SUB);
     await trigger(page).click();
@@ -126,6 +151,8 @@ test.describe('theme switch: header width (lot HC, before / after)', () => {
       const control = await page.locator('[data-slot="theme-toggle"]').boundingBox();
       console.log(`HC-MEASURE width=${width} header-search=${Math.round(box?.width ?? -1)} trigger=${Math.round(control?.width ?? -1)}`);
       expect(box).not.toBeNull();
+      // F2: the header search never gets narrower than before the lot (288 px); the freed room goes to it, up to --header-search-max
+      expect(box!.width).toBeGreaterThanOrEqual(288);
     });
   }
 });

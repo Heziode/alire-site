@@ -732,7 +732,7 @@ native `<details>`, not Bits UI.
 | `ThemeToggle` | `theme-toggle` | none (static markup driven by `public/assets/site.js`): one icon button opening a Light / Dark / System menu (lot HC) | `<ThemeToggle />` |
 | `NavItem` | `nav-item` | `href`, `current`; the link fills the `<li>`, so the hover fill covers the item | `<ul><NavItem href="…" current>Crates</NavItem></ul>` |
 | `Card`, `Badge`, `Table` | `card`, `badge`, `table` | the vendored shadcn components, tokenised (lot B6-2) | |
-| `HeaderSearch` (B7-1) | `header-search` | `base` (root prefix), `class`; server-rendered only (reads the demo set): never in an island | `<HeaderSearch base={r} />` in a Shell's header |
+| `HeaderSearch` (B7-1) | `header-search` | `base` (root prefix), `class`; from `sm` it fills the free width of the header row up to the token `--header-search-max` (lot HC, F2; full width on a phone); server-rendered only (reads the demo set): never in an island | `<HeaderSearch base={r} />` in a Shell's header |
 | `CopyButton` (B7-3) | `copy-button` | `text`, `label` ("Copy"), `name` (end of the accessible name; default `text`), `target` (id selected when the clipboard refuses), `status` (own live region, default true), `variant`, `size` | `<code id="c1" class="select-all">alr with hal</code><CopyButton text="alr with hal" target="c1" />` |
 | `ViewSwitch` (B7-2 d) | `view-switch` | `name`, `legend` ("View"), `options` [{ value, label }], `value`; radios without a drawn dot, a joined group | `<ViewSwitch name="crates-view" value="cards" options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />` |
 | `Status`, `StatusSprite` (B7-5) | `status` | `tone` ok · fail · warn · untested · unknown, `label`, children; the sprite once per page | `<StatusSprite /> … <Status tone="fail" label="Fail" />` |
@@ -887,7 +887,7 @@ stays the theme's.
 
 ### Expected differences of 00-base after lot B7
 
-- Header of the reading pages: the search has its "Search" button joined to the field (18 rem wide from `sm`).
+- Header of the reading pages: the search has its "Search" button joined to the field (from `sm`, it fills the free width of the header row up to `--header-search-max`, lot HC).
 - `/crates.html`: the Filters column and the status line are in the HTML (no shift when the island mounts); the filter groups have
   scrolling lists and filter fields (no "Show all N tags"); each row shows the date of its latest release; the version link
   has no class (styled from `global.css`; the raw size of the page stays under the guard of `crates-list.spec.ts`); the table view's

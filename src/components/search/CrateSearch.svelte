@@ -496,30 +496,18 @@
     name.append(link);
     // R10: the version links to its release page, the same markup as the server row (demo mode: the same href rule as the crate link)
     const version = el('div', null, { role: 'cell' });
-    if (c.version) version.append(el('a', c.version, { class: 'crate-version', href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
+    if (c.version) version.append(el('a', c.version, { href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
     // B7-2 c: the date of the latest release, as the server row (releaseDate, src/lib/dates.ts: the same day as `updated`, the key of the
     // sort "Recently released"; none before the index migration)
     const day = c.version && c.updated ? c.updated.slice(0, 10) : null;
-    if (day && day >= MIGRATION_CUTOFF) version.append(el('time', day));
+    if (day && day >= MIGRATION_CUTOFF) version.append(el('time', day, { datetime: c.updated! }));
     const info = el('div', null, { role: 'cell' });
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));
     if (c.tags.length || c.logins.length) {
       // R12: the same as StaticList.astro: five tags and five maintainers, the others in a native disclosure
-      const tagChip = (t: string) => el('a', `#${t}`, { 'data-slot': 'crate-tag', href: `?q=${encodeURIComponent('#' + t)}` });
-      // H-A: a maintainer is an outlined chip with a person icon (CrateCard.svelte), not a tag: the icon is an SVG, built with DOM APIs only
-      const loginChip = (l: string) => {
-        const a = el('a', null, { 'data-slot': 'crate-login', href: `?q=${encodeURIComponent('@' + l)}` });
-        const NS = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(NS, 'svg');
-        for (const [k, v] of Object.entries({ class: 'size-3.5 shrink-0', viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);
-        const head = document.createElementNS(NS, 'circle');
-        for (const [k, v] of Object.entries({ cx: '8', cy: '5.5', r: '2.75', fill: 'currentColor' })) head.setAttribute(k, v);
-        const body = document.createElementNS(NS, 'path');
-        for (const [k, v] of Object.entries({ d: 'M2.5 14.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5z', fill: 'currentColor' })) body.setAttribute(k, v);
-        svg.append(head, body);
-        a.append(svg, document.createTextNode(`@${l}`));
-        return a;
-      };
+      // H-A: the same chips as CrateCard.astro: a maintainer's href carries "%40" (its icon is drawn by CSS, global.css)
+      const tagChip = (t: string) => el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` });
+      const loginChip = (l: string) => el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` });
       const chips = el('div', null, { class: 'chips' });
       for (const t of c.tags.slice(0, 5)) chips.append(tagChip(t));
       for (const l of c.logins.slice(0, 5)) chips.append(loginChip(l));

@@ -317,8 +317,16 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
   /* H-A: a tag is a filled pill (#tag); a maintainer is an OUTLINED pill with a person icon and an "@" (@login), so the two are told apart by
      the icon and the prefix too, not only by the fill. Both share the pill hover (the wash and the shadow of a tag). */
   .crate-rows .chips a { @apply pill pill-link text-foreground focus-ring; }
-  .crate-rows .chips a[data-slot="crate-tag"] { @apply bg-code; }
-  .crate-rows .chips a[data-slot="crate-login"] { @apply bg-transparent; }
+  /* A maintainer's chip is the one whose href carries "%40" ("@", CrateCard.astro): outlined, with a person icon drawn by CSS (two gradients in
+     currentColor, decorative: no markup, no image). A tag's chip is filled. */
+  .crate-rows .chips a:not([href*="%40"]) { @apply bg-code; }
+  .crate-rows .chips a[href*="%40"] { @apply bg-transparent gap-1.5; }
+  .crate-rows .chips a[href*="%40"]::before {
+    content: ""; flex: none; width: 0.875rem; height: 0.875rem;
+    background:
+      radial-gradient(circle 0.26rem at 50% 30%, currentColor 98%, transparent 100%),
+      radial-gradient(ellipse 0.44rem 0.4rem at 50% 100%, currentColor 98%, transparent 100%);
+  }
   /* Cards / table switch (CDC R9, StaticList.astro): radios + :has() on the same rows, no JS. Cards = the rows above; table = one line per
      crate in columns under a visual header (name | version | description, then tags and maintainers). */
   /* B7-2 d: the switch is the kit's ViewSwitch (data-slot="view-switch", rules in the kit layer below). */

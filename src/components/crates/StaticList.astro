@@ -12,7 +12,7 @@ import { crateHref, offDemo, releaseHref } from '../../lib/demo';
 // the island's adopted nodes, and works without JS. The radios are outside the search form: they are never submitted.
 import { theme } from '../../lib/theme';
 import { ViewSwitch } from '../../lib/components/ui/view-switch/index.ts';
-import { CrateCard } from '../../lib/components/ui/crate-card/index.ts';
+import CrateCard from './CrateCard.astro';
 interface Props {
   /** B7-2 c: `published` (the latest release's date) is shown after the version, so the sort "Recently released" has a visible key. */
   crates: { name: string; version: string | null; description: string | null; tags: string[]; logins: string[]; published?: { iso: string; text: string } | null }[];

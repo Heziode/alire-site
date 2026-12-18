@@ -107,14 +107,42 @@ function exprVerdict(m: OsadlMatrix, d: string, n: SpdxNode): Verdict {
 }
 
 /** The verdict of a release node for distribution `d`: its manifest entries are all incorporated (AND). */
+// F1: the expression is judged branch by branch; only a LicenseRef or unknown-exception leaf (or free text) is unknown, so an OR with
+// one compatible branch is still a yes.
 function entryVerdict(m: OsadlMatrix, d: string, e: LicenseEntry): Verdict {
-  if (e.spdx === null || e.status === 'to-verify') return 'unknown';
+  if (e.spdx === null) return 'unknown';
   return exprVerdict(m, d, e.spdx);
 }
-export function nodeVerdict(m: OsadlMatrix, d: string, n: LicenseNode): Verdict {
-  if (n.status === 'virtual') return n.children.reduce<Verdict>((acc, c) => best(acc, nodeVerdict(m, d, c)), 'no');
+/** The verdict of a node's own licenses (its manifest entries, AND). */
+function ownVerdict(m: OsadlMatrix, d: string, n: LicenseNode): Verdict {
   if (n.version === null || n.licenses.length === 0) return 'unknown'; // external, unresolved, no license declared
   return n.licenses.reduce<Verdict>((acc, e) => worst(acc, entryVerdict(m, d, e)), 'yes');
+}
+
+/** Context of one assessment: the matrix and the tree's nodes by id (a `ref` is resolved to its first occurrence). */
+interface Ctx { m: OsadlMatrix; byId: Map<string, LicenseNode> }
+/**
+ * F2: the verdict of a node's INCORPORATED subtree for distribution `d`: its own licenses AND every transitive dependency (tools are
+ * excluded: neutral). A virtual node is the best of its alternatives, each judged with its own subtree. A ref is judged as its first
+ * occurrence; a cycle is neutral (it is already counted on its first path).
+ */
+function subtreeVerdict(c: Ctx, d: string, n: LicenseNode, path: Set<string>): Verdict {
+  if (isToolCrate(n.crate)) return 'yes';
+  if (n.ref !== null) {
+    const target = c.byId.get(n.ref);
+    if (!target || path.has(target.id)) return 'yes';
+    return subtreeVerdict(c, d, target, path);
+  }
+  if (path.has(n.id)) return 'yes';
+  const inner = new Set(path).add(n.id);
+  if (n.status === 'virtual') return n.children.reduce<Verdict>((acc, x) => best(acc, subtreeVerdict(c, d, x, inner)), 'no');
+  if (n.version === null) return 'unknown'; // external, unresolved
+  return n.children.reduce<Verdict>((acc, x) => worst(acc, subtreeVerdict(c, d, x, inner)), ownVerdict(c.m, d, n));
+}
+/** The verdict shown on a node: a virtual node is the best of its alternatives' subtrees; a release node is its own licenses. */
+export function nodeVerdict(c: Ctx, d: string, n: LicenseNode): Verdict {
+  if (n.status === 'virtual') return n.children.reduce<Verdict>((acc, x) => best(acc, subtreeVerdict(c, d, x, new Set([n.id]))), 'no');
+  return ownVerdict(c.m, d, n);
 }
 
 export interface NodeCell { term: string; compatibility: string; explanation: string | null }
@@ -173,6 +201,10 @@ export function assessTree(tree: LicenseTree, matrix: OsadlMatrix): TreeAssessme
   const root = tree.root;
   const tools = new Set<string>();
   const nodes = new Map<string, NodeAssessment>();
+  const byId = new Map<string, LicenseNode>();
+  const index = (n: LicenseNode): void => { byId.set(n.id, n); for (const c of n.children) index(c); };
+  index(root);
+  const ctx: Ctx = { m: matrix, byId };
 
   // Root: distribution options and permissive check.
   const rootEntries = root.licenses;
@@ -206,7 +238,7 @@ export function assessTree(tree: LicenseTree, matrix: OsadlMatrix): TreeAssessme
   const byDist = distributions.map((d) => ({ d, bad: [] as { node: LicenseNode; verdict: Verdict }[], ok: true }));
   for (const x of byDist) {
     for (const n of seen.values()) {
-      const v = nodeVerdict(matrix, x.d, n);
+      const v = nodeVerdict(ctx, x.d, n);
       if (v !== 'yes') x.ok = false;
       if (v === 'no') x.bad.push({ node: n, verdict: v });
     }
@@ -227,7 +259,7 @@ export function assessTree(tree: LicenseTree, matrix: OsadlMatrix): TreeAssessme
     nodes.set(n.id, {
       level1: n.version === null ? null : alertKeys.has(key) ? 'alert' : condKeys.has(key) ? 'conditions' : null,
       // the root is the distribution itself: its own verdict against itself is not shown (no byDistribution on the root)
-      byDistribution: n === root ? [] : distributions.map((d) => ({ distribution: d, verdict: nodeVerdict(matrix, d, n), cells: cellsOf(matrix, d, n) })),
+      byDistribution: n === root ? [] : distributions.map((d) => ({ distribution: d, verdict: nodeVerdict(ctx, d, n), cells: cellsOf(matrix, d, n) })),
     });
     for (const c of n.children) perNode(c);
   };

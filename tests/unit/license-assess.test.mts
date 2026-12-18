@@ -179,6 +179,36 @@ test('per-node results: the verdict cell and its explanation, and the alert on t
   assert.equal(r.nodes.get(t.root.id)!.level1, null);
 });
 
+test('F1: an OR with one compatible branch and a LicenseRef branch is compatible; the LicenseRef leaf alone is the unknown', () => {
+  const g = graphOf({ 'app@1.0.0': { licenses: ['MIT'], deps: [{ name: 'dual@1.0.0' }] }, 'dual@1.0.0': { licenses: ['MIT OR LicenseRef-Custom'] } });
+  assert.equal(assess(g, 'app@1.0.0').release.level2.verdict, 'compatible');
+  const h = graphOf({ 'app@1.0.0': { licenses: ['MIT'], deps: [{ name: 'both@1.0.0' }] }, 'both@1.0.0': { licenses: ['MIT AND LicenseRef-Custom'] } });
+  assert.equal(assess(h, 'app@1.0.0').release.level2.verdict, 'check');
+});
+
+// F2: a virtual crate's alternative is judged with its incorporated subtree (its transitive dependencies), then the best alternative wins.
+function virtualGraph(providers: string[]): LicenseGraph {
+  const rel = (k: string) => { const [crate, version] = k.split('@') as [string, string]; return { kind: 'release' as const, crate, version }; };
+  return {
+    releases: {
+      'app@1.0.0': { licenses: ['MIT'], deps: [{ name: 'vname', constraint: '*', condition: [], target: { kind: 'virtual', providers: providers.map(rel).sort((a, b) => (a.crate < b.crate ? -1 : 1)) } }] },
+      'alta@1.0.0': { licenses: ['MIT'], deps: [{ name: 'gpl', constraint: '*', condition: [], target: rel('gpl@1.0.0') }] },
+      'altb@1.0.0': { licenses: ['MIT'], deps: [] },
+      'gpl@1.0.0': { licenses: ['GPL-3.0-only'], deps: [] },
+    },
+    externals: [],
+  };
+}
+test('F2: a virtual alternative whose transitive dependency is incompatible is not compatible', () => {
+  const a = assessTree(licenseTree(virtualGraph(['alta@1.0.0']), 'app', '1.0.0'), M).release;
+  assert.equal(a.level2.verdict, 'incompatible');
+  assert.deepEqual(a.level2.refusals.map((r) => r.crate), ['vname']); // the virtual node is the refused component (its alternatives are judged inside)
+});
+test('F2: a virtual with a clean alternative is compatible (the best alternative wins)', () => {
+  const a = assessTree(licenseTree(virtualGraph(['alta@1.0.0', 'altb@1.0.0']), 'app', '1.0.0'), M).release;
+  assert.equal(a.level2.verdict, 'compatible');
+});
+
 test('an absent matrix row is unknown with no explanation, so the release is check', () => {
   const g = graphOf({ 'app@1.0.0': { licenses: ['Apache-1.0'], deps: [{ name: 'mit@1.0.0' }] }, 'mit@1.0.0': { licenses: ['MIT'] } });
   const a = assess(g, 'app@1.0.0').release;

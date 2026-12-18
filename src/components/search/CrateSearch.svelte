@@ -159,13 +159,6 @@
     if (!mirrorEl || !inputEl) return;
     mirrorEl.scrollLeft = inputEl.scrollLeft;
   }
-  // a resize of the box can move the input's scroll without an input event: follow it (review r2 F3)
-  $effect(() => {
-    if (!inputEl) return;
-    const ro = new ResizeObserver(() => syncScroll());
-    ro.observe(inputEl);
-    return () => ro.disconnect();
-  });
   // the frame's size and padding by variant (the input inherits them); literal class names, so Tailwind sees them
   const fieldClass = $derived(
     compact

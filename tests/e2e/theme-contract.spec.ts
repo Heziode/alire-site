@@ -643,9 +643,10 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
   });
 
   // Lot G1 (owner, 2026-12-18, theme 05: "a gap between the last character and the caret that grows as you type"): the coloured mirror
-  // (F1-4) draws the text exactly where the input would. The caret's x is computed from the INPUT alone (its box, padding, scroll, and its
-  // text measured by a canvas set to the input's computed font and spacing), never from the mirror; the mirror's text is measured by a
-  // DOM range. Every live box (home, list, the header of a crate page), 1440 and 390 px, light and dark, with the caret at the end of a
+  // (F1-4) draws the text exactly where the input would. The caret's x is computed from the INPUT alone (its box, padding, scroll), plus
+  // the width of the input's text, measured by a hidden DOM span that takes the input's computed text properties (the same shaping the
+  // input uses; a canvas cannot apply font-feature-settings and measured 2.7 px off the DOM on theme 05). The mirror's text is measured by
+  // a DOM range. Every live box (home, list, the header of a crate page), 1440 and 390 px, light and dark, with the caret at the end of a
   // real query, then of a text longer than the box (the input scrolls: the mirror follows), then at the start (Home). Fixture 71 fails here.
   test('C34 (G1): the coloured text of the live search boxes ends under the caret, also when the box scrolls (JS)', async ({ page }) => {
     test.setTimeout(240_000);
@@ -656,19 +657,19 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
       const m = el.parentElement?.querySelector<HTMLElement>('[data-testid="query-mirror"]');
       if (!m || m.hidden || !m.firstElementChild) return null;
       const cs = getComputedStyle(el);
-      const ctx = document.createElement('canvas').getContext('2d')!;
-      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      ctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
-      ctx.wordSpacing = cs.wordSpacing === 'normal' ? '0px' : cs.wordSpacing;
-      ctx.fontKerning = cs.fontKerning as CanvasFontKerning;
-      const tt = cs.textTransform;
-      const text = tt === 'uppercase' ? el.value.toUpperCase() : tt === 'lowercase' ? el.value.toLowerCase() : el.value;
+      const ref = document.createElement('span');
+      ref.textContent = el.value;
+      ref.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:0;top:0;';
+      for (const p of Array.from(cs)) if (/^(font|letter|word|text-transform)/.test(p)) ref.style.setProperty(p, cs.getPropertyValue(p));
+      document.body.appendChild(ref);
+      const textWidth = ref.getBoundingClientRect().width;
+      ref.remove();
       const r = el.getBoundingClientRect();
       const start = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) + parseFloat(cs.textIndent) - el.scrollLeft;
       const range = document.createRange();
       range.selectNodeContents(m.firstElementChild);
       const mr = range.getBoundingClientRect();
-      return { caret: start + ctx.measureText(text).width, start, mirrorEnd: mr.right, mirrorStart: mr.left, scroll: el.scrollLeft, overflow: el.scrollWidth > el.clientWidth };
+      return { caret: start + textWidth, start, mirrorEnd: mr.right, mirrorStart: mr.left, scroll: el.scrollLeft, overflow: el.scrollWidth > el.clientWidth };
     };
     const boxes = [
       { name: 'home', path: PAGES.home.path, scope: (p: Page) => p.locator('main') },
@@ -699,6 +700,10 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
             }, { message: `G1 ${at}, ${what}`, timeout: 3_000 }).toBe('aligned');
           };
           await check('caret at the end of the real query', 'end');
+          // the owner's case (2026-12-18): a short query that does not scroll; the gap grew per glyph there, which a scrolled text hides
+          await box.fill('#spark');
+          expect((await box.evaluate(measure))?.overflow, `${at}: the short query fits the box`).toBe(false);
+          await check('caret at the end of a short query (not scrolled)', 'end');
           await box.fill(LONG);
           await box.press('End');
           expect((await box.evaluate(measure))?.overflow, `${at}: the long text overflows the box`).toBe(true);

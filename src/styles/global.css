@@ -243,9 +243,10 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
   .facet-chip > span::after { content: " crates"; position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .facet-chip > span[data-counting]::after { content: " (counting)"; }
   /* F1-4: the coloured query. The input keeps its caret, selection, IME and clipboard; its text is transparent and the mirror ABOVE it
-     (pointer-events: none) draws the same text, term by term, in the --query-token-* colours. Same font, size and horizontal padding
-     (the island gives both the same classes), no weight change, so every glyph sits where the input's own would. */
-  .query-mirror { @apply pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre; color: var(--foreground); }
+     (pointer-events: none) draws the same text, term by term, in the --query-token-* colours, no weight change per term. Lot G1: its
+     font, spacing, horizontal padding and border widths are the input's computed values, copied by the island (CrateSearch.svelte,
+     MIRRORED), so every glyph sits where the input's own would in any theme; the border here is transparent, only its widths count. */
+  .query-mirror { @apply pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre; color: var(--foreground); border: 0 solid transparent; }
   .query-mirror [data-term="tag"], [role="option"] [data-term="tag"] { color: var(--query-token-tag); }
   .query-mirror [data-term="not-tag"], [role="option"] [data-term="not-tag"] { color: var(--query-token-not-tag); }
   .query-mirror [data-term="login"], [role="option"] [data-term="login"] { color: var(--query-token-login); }

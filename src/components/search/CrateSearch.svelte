@@ -149,12 +149,31 @@
   });
   const problems = $derived(terms.filter((t) => t.kind === 'invalid').map((t) => t.message ?? ''));
   const msgId = `query-msg-${uid}`;
-  // The text box and its mirror share these (horizontal padding and size): the coloured text must sit exactly under the caret.
-  const textClass = $derived(compact ? 'px-4 text-base md:text-base' : header ? 'px-3 text-sm md:text-sm' : 'px-3 text-base md:text-sm');
+  // Lot G1: the coloured text must sit exactly under the caret, so the mirror has ONE source for its text formatting: the input's
+  // COMPUTED style, copied property by property. Whatever sets it (the kit's classes, a breakpoint, a theme rule on the input alone, as
+  // 05's `[data-slot="search-field"] input { font-weight: 500 }`), the mirror follows; two independent values drifted a little per glyph.
+  // Only through the CSSOM (no style attribute in the emitted HTML: the mirror exists once the island is live).
+  const MIRRORED = [
+    'font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-kerning', 'font-optical-sizing', 'font-size-adjust',
+    'font-synthesis', 'font-feature-settings', 'font-variation-settings', 'font-variant-ligatures', 'font-variant-caps',
+    'font-variant-numeric', 'font-variant-east-asian', 'font-variant-alternates', 'font-variant-position', 'letter-spacing',
+    'word-spacing', 'text-transform', 'text-indent', 'text-rendering', 'tab-size', 'line-height',
+    'padding-left', 'padding-right', 'border-left-width', 'border-right-width',
+  ] as const;
   let mirrorEl = $state<HTMLElement | null>(null);
   function syncScroll() {
-    if (mirrorEl && inputEl) mirrorEl.scrollLeft = inputEl.scrollLeft;
+    if (!mirrorEl || !inputEl) return;
+    const cs = getComputedStyle(inputEl);
+    for (const p of MIRRORED) mirrorEl.style.setProperty(p, cs.getPropertyValue(p));
+    mirrorEl.scrollLeft = inputEl.scrollLeft;
   }
+  // a breakpoint or a resize of the box can change the input's size or padding: copy again
+  $effect(() => {
+    if (!mirrorEl || !inputEl) return;
+    const ro = new ResizeObserver(() => syncScroll());
+    ro.observe(inputEl);
+    return () => ro.disconnect();
+  });
   /** The caret (null with a selection or without focus), then the mirror's scroll. */
   // Review r1, F2: while an IME composes (its underline is drawn in the text colour) or a part of the text is selected, the input shows
   // its own text and the mirror is hidden: the composition and the selected glyphs are the browser's, never covered or transparent.
@@ -681,7 +700,7 @@
       }}
     />
     {#if live}
-      <div bind:this={mirrorEl} class="query-mirror {textClass}" aria-hidden="true" hidden={!coloured} data-testid="query-mirror"><span>{#each segments as s, si (si)}{#if s.kind}<span data-term={s.kind}>{s.text}</span>{:else}{s.text}{/if}{/each}</span></div>
+      <div bind:this={mirrorEl} class="query-mirror" aria-hidden="true" hidden={!coloured} data-testid="query-mirror"><span>{#each segments as s, si (si)}{#if s.kind}<span data-term={s.kind}>{s.text}</span>{:else}{s.text}{/if}{/each}</span></div>
     {/if}
     </div>
     <!-- Shown only while the box is empty (no clear button): the hint gives way to the x as soon as there is text. -->

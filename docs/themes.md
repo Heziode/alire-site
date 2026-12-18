@@ -587,7 +587,7 @@ which runs for every theme too.
 | R14 empty search | list | "no crates match", "Clear search", a link to the tags | automatisé |
 | C32 query = filters (lot F1) | list | "F1 a": a click on the most frequent tag's facet writes `#tag` into the box, a second click takes it out; typing `#tag` presses the facet, erasing it releases it (JS) | automatisé (négatif : `96-contract-broken-search`) |
 | C33 sort by dependents (lot F1) | list | "F1 b": an option "dependents" / "most used" in the combobox "Sort"; it, and `?q=sort:dependents`, show first the three crates with the most direct dependents computed from `src/generated` (JS) | automatisé (négatif : `96-contract-broken-search`) |
-| C34 coloured terms and term suggestions (lot F1) | header (reading pages) | "F1 c": "#sp" in the header search opens a listbox, the combobox is expanded and controls it, the first option is the most used "sp…" tag with its count, ArrowDown sets `aria-activedescendant`, Enter completes the term (JS) | partiel: les couleurs, le message d'un jeton invalide et les suggestions de la page liste sont vérifiés par `f1-search.spec.ts` (socle) (négatif de l'en-tête : `92-contract-broken-header`) |
+| C34 coloured terms and term suggestions (lot F1) | header (reading pages) | "F1 c": "#sp" in the header search opens a listbox, the combobox is expanded and controls it, the first option is the most used "sp…" tag with its count, ArrowDown sets `aria-activedescendant`, Enter completes the term (JS); "C34 (G1)": in every live search box (home, list, header of tzif), 1440 and 390 px, light and dark, the end of the mirror's coloured text is ≤ 1 px from the caret computed from the input alone (canvas measure with the input's computed font and spacing) for the query `#spark @fabien-chouteau sort:dependents -#embedded view:table` + 20 characters, then for a text longer than the box (scrolled), and its start ≤ 1 px from the input's text start after Home (JS) | automatisé pour G1 (fixture négative `71-contract-broken-caret` : miroir à `letter-spacing` forcé, seul ce test échoue) ; partiel: les couleurs, le message d'un jeton invalide et les suggestions de la page liste sont vérifiés par `f1-search.spec.ts` (socle) (négatif de l'en-tête : `92-contract-broken-header`) |
 | C35 no layout shift of the list, every theme (lot F1) | list | "F1 d": the first result has the same place and width in the server HTML (scripts blocked) and once hydrated; CLS < 0.01 at 1440 px | automatisé (négatifs : `87-contract-broken-shift` pour la place, `86-contract-broken-cls` pour le CLS) |
 | C2 h1 = name | crate | h1 is the name, no link | automatisé |
 | C3 install block | crate | `alr with`/`alr get` (library), `alr install` (executable), `alr toolchain --select` (toolchain), none (system) | automatisé |
@@ -1013,8 +1013,17 @@ search" empties the query; the removable terms of the empty state and the `#tag`
 - **Coloured terms** (C34): once the island is live, the input's text is transparent and a mirror ABOVE it (`.query-mirror`,
   `pointer-events: none`, `aria-hidden`) draws the same text, each term in its colour. The caret, the selection, IME composition and the
   clipboard stay the input's own; while an IME composes or a part of the text is selected, the mirror is hidden and the input shows its
-  own text (the composition underline and the selected glyphs are the browser's; review r1 F2); same font, size and horizontal padding, no weight change, so the coloured glyphs sit on the input's;
-  the mirror follows the input's horizontal scroll. Without JS: a plain `<input>` of a GET form. `forced-colors: active`: no mirror, the
+  own text (the composition underline and the selected glyphs are the browser's; review r1 F2); no weight change per term.
+  Lot G1: the mirror's text formatting has ONE source, the input's computed style, which the island copies onto the mirror (`MIRRORED`
+  in `CrateSearch.svelte`: font family, size, weight, style, stretch, kerning, features, variants, letter- and word-spacing,
+  text-transform, text-indent, line-height, horizontal padding and border widths) when it mounts, at each keystroke, caret move or scroll,
+  and when the input is resized. A theme styles the INPUT (e.g. 05: `[data-slot="search-field"] input { font-weight: 500 }`) and the
+  mirror follows; it must never style `.query-mirror`'s text (fixture 71 shows the drift). The mirror follows the input's horizontal
+  scroll. Contract "C34 (G1)"; negative fixture `ALIRE_THEME=71-contract-broken-caret ALIRE_DEMO=1 npm run build`, then
+  `theme-contract.spec.ts`: "C34 (G1)" fails (the end of the mirror's text 78.9 px from the caret on the home box, 1440 px). The two
+  README weight checks (tzif, hal) fail on the same build too, for another reason: the socle's README weighs 191 KiB (00-base, where
+  the 160 KiB budget does not apply), above the budget a candidate theme must meet; fixture 71 does not cause it (open point for the owner).
+  Without JS: a plain `<input>` of a GET form. `forced-colors: active`: no mirror, the
   input shows its own text. An invalid term is underlined (wavy) and explained under the box (`aria-describedby`, `aria-invalid`), e.g.
   "“is:nope”: is: takes binary, embedded, …; read as free text."
 - **Term suggestions** (C34): with the caret in a `#tag`, `-#tag` or `@login` term, a listbox "Tag suggestions" / "Maintainer suggestions"

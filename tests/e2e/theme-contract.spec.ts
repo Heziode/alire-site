@@ -642,6 +642,77 @@ test.describe('lot F1 search (CDC C32–C35)', () => {
     await expect.poll(async () => (await shownNames(page)).slice(0, 3), { message: 'F1 b: sort:dependents in the URL, same order' }).toEqual(MOST_USED.slice(0, 3));
   });
 
+  // Lot G1 (owner, 2026-12-18, theme 05: "a gap between the last character and the caret that grows as you type"): the coloured mirror
+  // (F1-4) draws the text exactly where the input would. The caret's x is computed from the INPUT alone (its box, padding, scroll, and its
+  // text measured by a canvas set to the input's computed font and spacing), never from the mirror; the mirror's text is measured by a
+  // DOM range. Every live box (home, list, the header of a crate page), 1440 and 390 px, light and dark, with the caret at the end of a
+  // real query, then of a text longer than the box (the input scrolls: the mirror follows), then at the start (Home). Fixture 71 fails here.
+  test('C34 (G1): the coloured text of the live search boxes ends under the caret, also when the box scrolls (JS)', async ({ page }) => {
+    test.setTimeout(240_000);
+    const QUERY = '#spark @fabien-chouteau sort:dependents -#embedded view:table lorem ipsum dolor si';
+    const LONG = `${QUERY} ${QUERY} ${QUERY}`;
+    const measure = (input: HTMLInputElement | HTMLElement) => {
+      const el = input as HTMLInputElement;
+      const m = el.parentElement?.querySelector<HTMLElement>('[data-testid="query-mirror"]');
+      if (!m || m.hidden || !m.firstElementChild) return null;
+      const cs = getComputedStyle(el);
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      ctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+      ctx.wordSpacing = cs.wordSpacing === 'normal' ? '0px' : cs.wordSpacing;
+      ctx.fontKerning = cs.fontKerning as CanvasFontKerning;
+      const tt = cs.textTransform;
+      const text = tt === 'uppercase' ? el.value.toUpperCase() : tt === 'lowercase' ? el.value.toLowerCase() : el.value;
+      const r = el.getBoundingClientRect();
+      const start = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) + parseFloat(cs.textIndent) - el.scrollLeft;
+      const range = document.createRange();
+      range.selectNodeContents(m.firstElementChild);
+      const mr = range.getBoundingClientRect();
+      return { caret: start + ctx.measureText(text).width, start, mirrorEnd: mr.right, mirrorStart: mr.left, scroll: el.scrollLeft, overflow: el.scrollWidth > el.clientWidth };
+    };
+    const boxes = [
+      { name: 'home', path: PAGES.home.path, scope: (p: Page) => p.locator('main') },
+      { name: 'list', path: PAGES.list.path, scope: (p: Page) => p.locator('main') },
+      { name: 'header of tzif', path: PAGES.tzif.path, scope: (p: Page) => p.locator('header') },
+    ];
+    for (const width of [1440, 390]) {
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const b of boxes) {
+          const at = `${b.name}, ${width} px, ${scheme}`;
+          await page.goto(SUB + b.path);
+          await page.evaluate(() => document.fonts.ready);
+          const scope = b.scope(page);
+          const any = scope.getByRole('combobox', { name: /search crates/i }).or(scope.getByRole('searchbox', { name: /search crates/i })).first();
+          if (b.name === 'header of tzif' && !(await any.isVisible())) continue; // a theme may fold its header search at 390 px (G4 checks it)
+          await any.click();
+          const box = scope.getByRole('combobox', { name: /search crates/i }).first();
+          await expect(box, `${at}: the live box (a combobox)`).toBeVisible({ timeout: 10_000 });
+          await box.pressSequentially(QUERY);
+          const check = async (what: string, edge: 'end' | 'start') => {
+            await expect.poll(async () => {
+              const v = await box.evaluate(measure);
+              if (!v) return 'no visible mirror';
+              const d = edge === 'end' ? v.mirrorEnd - v.caret : v.mirrorStart - v.start;
+              return Math.abs(d) <= 1 ? 'aligned' : `${edge} of the mirror's text ${d.toFixed(1)} px from the ${edge === 'end' ? 'caret' : 'input text start'}`;
+            }, { message: `G1 ${at}, ${what}`, timeout: 3_000 }).toBe('aligned');
+          };
+          await check('caret at the end of the real query', 'end');
+          await box.fill(LONG);
+          await box.press('End');
+          expect((await box.evaluate(measure))?.overflow, `${at}: the long text overflows the box`).toBe(true);
+          expect((await box.evaluate(measure))?.scroll, `${at}: the input scrolled to the caret`).toBeGreaterThan(0);
+          await check('caret at the end of a text longer than the box (scrolled)', 'end');
+          await box.press('Home');
+          await check('caret at the start (scrolled back)', 'start');
+          await box.fill('');
+          await box.press('Escape');
+        }
+      }
+    }
+  });
+
   // F1-8 d: "no layout shift" of the list page holds for EVERY theme, its own list template included: the first result keeps its place
   // and its width from the server HTML (scripts blocked) to the hydrated page, and the cumulative layout shift stays under 0.01.
   test('C35 (F1 d): the list page does not shift when it hydrates: the first result keeps its place and width, CLS < 0.01 (JS)', async ({ page, browser }) => {

@@ -27,7 +27,7 @@
   data-demo-names={DEMO_NAMES?.join(' ')}
   data-demo-site={DEMO ? CURRENT_SITE : undefined}
 >
-  <SearchField class="bg-background h-9 w-full items-center sm:w-72" button="Search" buttonClass="h-full px-3 text-sm">
+  <SearchField class="bg-background h-9 w-full items-center sm:w-72" button="Search" buttonClass="h-full px-3 text-sm" data-js-hides-button="">
     <label for="site-search" class="sr-only">Search crates</label>
     <Input grouped id="site-search" name="q" type="search" placeholder="Search crates ( / )" data-site-search autocomplete="off"
            class="px-3 py-1.5 text-sm md:text-sm" />

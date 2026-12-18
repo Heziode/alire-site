@@ -489,12 +489,14 @@
     // Same shape as StaticList.astro (B1b-1): a row of three cells in the header's order; an empty description keeps its cell.
     const li = el('li', null, { 'data-name': c.name, role: 'row' });
     const name = el('div', null, { role: 'cell' });
-    const link = el('a', c.name, { class: 'crate-name', href: href(c.name) });
+    const link = el('a', null, { class: 'crate-name', href: href(c.name) });
+    // H-A: the name breaks only after "_" (CrateCard.svelte): a <wbr> after each underscore, as the server row
+    c.name.split(/(?<=_)/).forEach((p, i) => { if (i > 0) link.append(el('wbr', null)); link.append(document.createTextNode(p)); });
     if (offDemo(c.name)) link.append(el('span', ' → current site', { class: 'demo-ext' })); // as components/theme/DemoMark.astro
     name.append(link);
     // R10: the version links to its release page, the same markup as the server row (demo mode: the same href rule as the crate link)
     const version = el('div', null, { role: 'cell' });
-    if (c.version) version.append(el('a', c.version, { href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
+    if (c.version) version.append(el('a', c.version, { class: 'crate-version', href: href(c.name).replace(/\.html$/, `/${c.version}.html`) }));
     // B7-2 c: the date of the latest release, as the server row (releaseDate, src/lib/dates.ts: the same day as `updated`, the key of the
     // sort "Recently released"; none before the index migration)
     const day = c.version && c.updated ? c.updated.slice(0, 10) : null;
@@ -503,8 +505,21 @@
     if (c.description) info.append(el('p', c.description, { 'data-user-content': '' }));
     if (c.tags.length || c.logins.length) {
       // R12: the same as StaticList.astro: five tags and five maintainers, the others in a native disclosure
-      const tagChip = (t: string) => el('a', `#${t}`, { href: `?q=${encodeURIComponent('#' + t)}` });
-      const loginChip = (l: string) => el('a', `@${l}`, { href: `?q=${encodeURIComponent('@' + l)}` });
+      const tagChip = (t: string) => el('a', `#${t}`, { 'data-slot': 'crate-tag', href: `?q=${encodeURIComponent('#' + t)}` });
+      // H-A: a maintainer is an outlined chip with a person icon (CrateCard.svelte), not a tag: the icon is an SVG, built with DOM APIs only
+      const loginChip = (l: string) => {
+        const a = el('a', null, { 'data-slot': 'crate-login', href: `?q=${encodeURIComponent('@' + l)}` });
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        for (const [k, v] of Object.entries({ class: 'size-3.5 shrink-0', viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);
+        const head = document.createElementNS(NS, 'circle');
+        for (const [k, v] of Object.entries({ cx: '8', cy: '5.5', r: '2.75', fill: 'currentColor' })) head.setAttribute(k, v);
+        const body = document.createElementNS(NS, 'path');
+        for (const [k, v] of Object.entries({ d: 'M2.5 14.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5z', fill: 'currentColor' })) body.setAttribute(k, v);
+        svg.append(head, body);
+        a.append(svg, document.createTextNode(`@${l}`));
+        return a;
+      };
       const chips = el('div', null, { class: 'chips' });
       for (const t of c.tags.slice(0, 5)) chips.append(tagChip(t));
       for (const l of c.logins.slice(0, 5)) chips.append(loginChip(l));
@@ -642,10 +657,13 @@
   <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
     <!-- B6-2/B6-3: the field and its submit button are ONE SearchField (kit): the focus ring surrounds both. The button is the home's
          (compact) or, on the list page, the no-JS one, hidden once the list follows the box as you type (live). -->
-    <!-- B7-1: the header box keeps its Search button at all times (same frame and size as the kit's HeaderSearch it replaces). -->
+    <!-- H-A: the header box and the list page have NO Search button with JS (owner decision): the button is hidden from the first paint by
+         data-js-hides-button (global.css), and the live box never renders it. Without JS (the SSR form) it is the GET submit. The home's
+         compact box keeps its button (not in this lot). -->
     <SearchField
       class={`${compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'} ${fieldClass}`}
-      button={compact || header || !live ? 'Search' : ''}
+      button={compact || !live ? 'Search' : ''}
+      data-js-hides-button={compact ? undefined : ''}
       buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
     >
     <!-- F1-4: once live, the input's text is transparent and a mirror ABOVE it (pointer-events: none, aria-hidden) draws the same text

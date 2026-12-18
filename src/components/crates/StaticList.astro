@@ -2,16 +2,17 @@
 // THE crate list of /crates.html: every crate, A–Z, as full rows (name, version, description, tags, maintainers). Without JS this is the page.
 // With JS the island (CrateSearch.svelte) ADOPTS these rows: it filters and sorts by detaching and moving these very nodes, never by rendering a
 // list of its own, so a focused link and the reader's scroll position survive the moment the search index loads (nothing is swapped).
+// Each row is the kit's CrateCard (src/lib/components/ui/crate-card, also used by the Explore lists): the same cells, the same chips.
 // The rows carry no utility classes: 870 rows of them tripled the page weight, so `.crate-rows` (src/styles/global.css) styles them, each row
 // content-visibility: auto so the browser skips layout and paint of the rows off screen.
 // Demo mode (src/lib/demo.ts): a crate outside the demo set links to the current site, marked (DemoMark); off, the same href as ever.
 import { crateHref, offDemo, releaseHref } from '../../lib/demo';
-import DemoMark from '../theme/DemoMark.astro';
 // Cards / table (CDC R9, socle: every theme has it, the manifest only picks the view shown first, `layout.searchDefault`): two radios
 // and CSS (`.crate-results:has(...)`, src/styles/global.css) on the SAME rows, so a switch keeps the query, the filters, the counts and
 // the island's adopted nodes, and works without JS. The radios are outside the search form: they are never submitted.
 import { theme } from '../../lib/theme';
 import { ViewSwitch } from '../../lib/components/ui/view-switch/index.ts';
+import { CrateCard } from '../../lib/components/ui/crate-card/index.ts';
 interface Props {
   /** B7-2 c: `published` (the latest release's date) is shown after the version, so the sort "Recently released" has a visible key. */
   crates: { name: string; version: string | null; description: string | null; tags: string[]; logins: string[]; published?: { iso: string; text: string } | null }[];
@@ -23,7 +24,6 @@ interface Props {
   dependents?: Record<string, number>;
 }
 const { crates, rel, id, cardMeta = [], dependents = {} } = Astro.props;
-const chip = (prefix: string, v: string) => `?q=${encodeURIComponent(prefix + v)}`;
 const showDependents = cardMeta.includes('dependents');
 const view = theme.layout.searchDefault;
 ---
@@ -39,35 +39,20 @@ const view = theme.layout.searchDefault;
       <div class="crate-table-head" role="row"><span role="columnheader">Crate</span><span role="columnheader">Version</span><span role="columnheader">Description, tags and maintainers</span>{showDependents && <span role="columnheader" data-meta-head>Direct dependents</span>}</div>
     </div>
   <ul class="crate-rows" role="rowgroup" data-testid="results">
-    {/* Exactly three cells per row, in the header's order (B1b-1): empty fields keep their cell. */}
     {crates.map((c) => (
-      <li role="row" data-name={c.name}>
-        <div role="cell"><a class="crate-name" href={crateHref(rel, c.name)}>{c.name}{offDemo(c.name) && <DemoMark />}</a></div>
-        {/* R10: the version links to its release page (demo mode: the current site for a crate outside the set). B7-2 c: then its date; no class
-           on either (global.css styles the cell: 870 rows, the raw-size guard of tests/e2e/crates-list.spec.ts). */}
-        <div role="cell">{c.version ? <a href={releaseHref(rel, c.name, c.version)}>{c.version}</a> : null}{c.version && c.published ? <time>{c.published.text}</time> : null}</div>
-        <div role="cell">
-          {c.description && <p data-user-content>{c.description}</p>}
-          {(c.tags.length > 0 || c.logins.length > 0) && (
-            <div class="chips">
-              {/* R12: the first five tags and maintainers, the others in a native disclosure (the card does not widen) */}
-              {c.tags.slice(0, 5).map((t) => <a href={chip('#', t)}>#{t}</a>)}
-              {c.logins.slice(0, 5).map((l) => <a href={chip('@', l)}>@{l}</a>)}
-              {(c.tags.length > 5 || c.logins.length > 5) && (
-                <details class="inline">
-                  <summary class="link cursor-pointer">Show {Math.max(c.tags.length - 5, 0) + Math.max(c.logins.length - 5, 0)} more tags and maintainers</summary>
-                  {c.tags.slice(5).map((t) => <a href={chip('#', t)}>#{t}</a>)}
-                  {c.logins.slice(5).map((l) => <a href={chip('@', l)}>@{l}</a>)}
-                </details>
-              )}
-            </div>
-          )}
-        </div>
-        {/* B3-2: the dependents are their own cell (never in the name cell or the link's name). Empty when the crate has none. */}
-        {showDependents && (dependents[c.name] !== undefined
-          ? <div role="cell" data-meta="dependents" data-one={dependents[c.name] === 1 ? '' : undefined}>{dependents[c.name]}</div>
-          : <div role="cell"></div>)}
-      </li>
+      <CrateCard
+        rel={rel}
+        name={c.name}
+        href={crateHref(rel, c.name)}
+        offDemo={offDemo(c.name)}
+        version={c.version}
+        releaseHref={c.version ? releaseHref(rel, c.name, c.version) : null}
+        published={c.published ?? null}
+        description={c.description}
+        tags={c.tags}
+        logins={c.logins}
+        dependents={showDependents ? (dependents[c.name] ?? null) : undefined}
+      />
     ))}
   </ul>
   </div>

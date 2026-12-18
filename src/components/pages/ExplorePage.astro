@@ -10,7 +10,8 @@ import DemoMark from '../theme/DemoMark.astro';
 import { Panel } from '../../lib/components/ui/panel/index.ts';
 import { Tag } from '../../lib/components/ui/tag/index.ts';
 import { StatTile } from '../../lib/components/ui/stat-tile/index.ts';
-import { CrateList } from '../../lib/components/ui/crate-list/index.ts';
+import { CrateCard } from '../../lib/components/ui/crate-card/index.ts';
+import { releaseHref } from '../../lib/demo';
 import { DistributionBar } from '../../lib/components/ui/distribution-bar/index.ts';
 import type { ExploreData } from '../../lib/theme-data';
 import { fmt } from '../../lib/home-figures';
@@ -108,15 +109,19 @@ const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded
 </section>
 
 <div class="mt-10 grid items-start gap-6 lg:grid-cols-2">
-  <Panel title="Also widely used" ruled data-testid="explore-widely">
+  <Panel title="Also widely used" data-testid="explore-widely">
     {d.widely.length > 0
-      ? <CrateList ordered valueSuffix="direct dependents" items={d.widely.map((c) => ({ name: c.name, href: c.href, description: c.description, value: fmt(c.dependents), offDemo: c.offDemo }))} />
+      ? <ol class="crate-rows">{d.widely.map((c) => (
+          <CrateCard row={false} rel={d.base} name={c.name} href={c.href} offDemo={c.offDemo} version={c.version} releaseHref={c.version ? releaseHref(d.base, c.name, c.version) : null} description={c.description} tags={c.tags} logins={c.logins} dependents={c.dependents} dependentsLabel />
+        ))}</ol>
       : <p data-slot="panel-note">No other crate tagged #{d.tag} has direct dependents.</p>}
     <p data-slot="panel-note">{d.rules.widely} <a class="link" href={d.byDependents.href}>All, by dependents <span aria-hidden="true">→</span></a></p>
   </Panel>
-  <Panel title="Recently updated" ruled data-testid="explore-recent">
+  <Panel title="Recently updated" data-testid="explore-recent">
     {d.recent.length > 0
-      ? <CrateList ordered items={d.recent.map((c) => ({ name: c.name, href: c.href, description: c.description, date: c.updated, offDemo: c.offDemo }))} />
+      ? <ul class="crate-rows">{d.recent.map((c) => (
+          <CrateCard row={false} rel={d.base} name={c.name} href={c.href} offDemo={c.offDemo} version={c.version} releaseHref={c.version ? releaseHref(d.base, c.name, c.version) : null} published={c.updated} description={c.description} tags={c.tags} logins={c.logins} />
+        ))}</ul>
       : <p data-slot="panel-note">No crate tagged #{d.tag} has a release with a known date.</p>}
     <p data-slot="panel-note">{d.rules.recent} <a class="link" href={d.byNewest.href}>All, newest first <span aria-hidden="true">→</span></a></p>
   </Panel>

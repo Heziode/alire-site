@@ -856,11 +856,11 @@ test.describe('crate page, README tab (CDC §4)', () => {
 
   // review F1 (Codex terra): a matrix cell groups every result of one distribution and GNAT major; its OTHER results keep their own
   // links (folded in the cell's <details>, no JS), since the wide matrix hides the list that holds them all. Reference crate:
-  // spark_unbound 0.2.1 (19 grouped cells in the data, scan of src/generated/ci.json).
+  // audio_base 1.0.0 (a recent cell with 2 results in the latest release, scan of src/generated/ci.json, stale results excluded).
   test('H-B builds, review F1: every other result of a grouped cell links to its build log and its result file', async ({ page }) => {
-    await page.goto(SUB + 'crates/spark_unbound/builds.html');
+    await page.goto(SUB + 'crates/audio_base/builds.html');
     const cells = page.locator('[data-builds-matrix] td:has(details.builds-cell-more)');
-    expect(await cells.count(), 'H-B reference data: spark_unbound has grouped cells').toBeGreaterThan(0);
+    expect(await cells.count(), 'H-B reference data: audio_base has a grouped recent cell').toBeGreaterThan(0);
     const cell = cells.first();
     const others = cell.locator('li[data-other-result]');
     const n = await others.count();

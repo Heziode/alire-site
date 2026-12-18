@@ -118,12 +118,16 @@ function preHookCache(cacheDir) {
   return { count: html.length, problems };
 }
 
-/** Text edit of a file of the scratch clone; the `from` text must occur exactly once (a stale scenario must fail loudly). */
+/** Text edit of a file of the scratch clone; the `from` text (a string, or a global RegExp) must occur exactly once (a stale
+ *  scenario must fail loudly). */
+export function editText(s, rel, from, to) {
+  const count = from instanceof RegExp ? (s.match(from) ?? []).length : s.split(from).length - 1;
+  if (count !== 1) fail(`scenario edit: ${rel} does not contain exactly one ${from instanceof RegExp ? String(from) : JSON.stringify(from)} (found ${count})`);
+  return s.replace(from, () => to);
+}
 function editClone(clone, rel, from, to) {
   const p = join(clone, rel);
-  const s = readFileSync(p, 'utf8');
-  if (s.split(from).length !== 2) fail(`scenario edit: ${rel} does not contain exactly one ${JSON.stringify(from)}`);
-  writeFileSync(p, s.replace(from, () => to));
+  writeFileSync(p, editText(readFileSync(p, 'utf8'), rel, from, to));
 }
 
 export const FIXTURE = 'tests/fixtures/external/routes.mts';
@@ -136,7 +140,9 @@ export const EDITS = {
   removeAdd: [FIXTURE, "'iota', 'kappa']", "'iota', 'lambda']"],
   depends: [FIXTURE, 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n`, SEARCH_PREFIX.slice(0, 2))', 'hashes = ["sha512:${\'ab\'.repeat(64)}"]\\n${name.endsWith(\'lambda\') ? \'[[depends-on]]\\nzzqa_alpha = "*"\\n\' : \'\'}`, SEARCH_PREFIX.slice(0, 2))'],
   // (e) a component of the crate page route only
-  template: ['src/components/crate/FactsCard.astro', 'data-facts>', 'data-facts data-fixture-edit>'], // on every crate tab
+  // The anchor is the bare `data-facts` attribute (not data-facts-grid), wherever it sits in the tag: the edit adds an attribute
+  // next to it, so it does not depend on the tag's other attributes (T2 put data-req after it, which broke a `data-facts>` anchor).
+  template: ['src/components/crate/FactsCard.astro', /\bdata-facts(?=[\s>])/g, 'data-facts data-fixture-edit'], // on every crate tab
   // (g) README text of fixture_readme_benign; README of fixture_readme_relative_images no longer served (rendered -> not found)
   readme: [FIXTURE, 'benign: (u) => ({ [u[0]!]: { body: BENIGN_MD } }),', 'benign: (u) => ({ [u[0]!]: { body: `${BENIGN_MD}\\n\\nRevised by the incremental gate.\\n` } }),'],
   readmeGone: [FIXTURE, 'relative_images: (u) => ({ [u[0]!]: { body: RELATIVE_IMAGES_MD } }),', 'relative_images: () => ({}),'],

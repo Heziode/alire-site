@@ -15,6 +15,7 @@
     "dev:stop": "astro dev stop",
     "dev:status": "astro dev status",
     "dev:logs": "astro dev logs",
+    "pretest:unit": "node scripts/ensure-data.mjs",
     "test:unit": "node --test \"tests/unit/**/*.test.mts\"",
     "check": "node --check scripts/build-data.mts",
     "test:legacy": "node --test \"tests/legacy/**/*.test.mts\"",

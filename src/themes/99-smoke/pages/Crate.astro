@@ -13,7 +13,10 @@ import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
 import Parts from '../../../components/crate/Parts.astro';
 import License from '../../../components/crate/License.astro';
 import Time from '../../../components/Time.astro';
+import DemoMark from '../../../components/theme/DemoMark.astro';
 import { releaseDate } from '../../../lib/dates';
+import { depStatus } from '../../../lib/crate-view';
+import { crateHref, offDemo } from '../../../lib/demo';
 import { Tabs } from '../../../lib/components/ui/tabs/index.ts';
 import type { CrateData } from '../../../lib/theme-data';
 
@@ -44,11 +47,15 @@ const tabs = data.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, cur
     </header>
     <div class="mt-4"><FactsCard crate={c} r={data.base} tagPages={data.tagPages} layout="top" /></div>
     <Tabs label="Crate pages" items={tabs} class="mt-6">
-      <!-- C29: the summary of the README page: the first dependencies (five at most), under a "Depends on" heading -->
+      <!-- C29: the summary of the README page: the first dependencies (five at most), under a "Depends on" heading. Like the socle's
+           RelationsSummary: only a crate of the index is a link (a virtual name such as gnat is text); in a demo build a crate outside
+           the demo set links to the current site, marked (src/lib/demo.ts, DemoMark). -->
       <section aria-labelledby="depends-h">
         <h2 id="depends-h" class="text-sm font-semibold tracking-wider uppercase">Depends on</h2>
         <ul class="mt-2 grid gap-1 text-sm">
-          {(c.dependencies ?? []).slice(0, 5).map((d: any) => <li><a class="link" href={`${data.base}crates/${encodeURIComponent(d.name)}.html`}>{d.name}</a></li>)}
+          {(c.dependencies ?? []).slice(0, 5).map((d: any) => <li>{depStatus(d.name).kind === 'crate'
+            ? <a class="link" href={crateHref(data.base, d.name)}>{d.name}{offDemo(d.name) && <DemoMark />}</a>
+            : <span class="font-mono"><Parts text={d.name} /></span>}</li>)}
         </ul>
       </section>
       <div class="mt-6">

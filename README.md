@@ -77,7 +77,7 @@ Environment variables:
 
 | Command | What it proves |
 | --- | --- |
-| `npm run test:unit` | Unit tests (`tests/unit`): parsers, renderers, sanitizer, ops scripts with mocked network. |
+| `npm run test:unit` | Unit tests (`tests/unit`): parsers, renderers, sanitizer, ops scripts with mocked network. Some read the data step's output: `pretest:unit` (`scripts/ensure-data.mjs`) runs `npm run data` when it is absent, and leaves an existing one alone (refresh it with `npm run data`). |
 | `npm run test:legacy` | The legacy URL contract: every URL in `tests/legacy-urls.txt` still resolves (needs a build). |
 | `npm run lint:dist` | Linters on `dist`, `public` and `src`: dates, wording claims, third-party requests, unsafe sinks. Run after a build. |
 | `npm run test:e2e` | Playwright end-to-end tests on the built site (first runs `scripts/build-fixture.mjs`). |

@@ -22,6 +22,12 @@ import { PER_CRATE_DIRS } from '../src/integrations/theme-demo.mjs';
 const log = (m) => console.log(`[demo] ${m}`);
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\?)/i;
 
+/** Two search queries hold the same terms (the island writes them in its canonical order, src/lib/search/grammar.ts). */
+export function sameTerms(a, b) {
+  const terms = (q) => q.trim().split(/\s+/).filter(Boolean).sort();
+  return JSON.stringify(terms(a)) === JSON.stringify(terms(b));
+}
+
 /** Every local link of the build that does not resolve to a file: ["<file>: <link>"]. */
 export function brokenLinks(dist) {
   const all = new Set(files(dist));
@@ -122,7 +128,9 @@ export async function browserProblems(dist, current) {
       expect(after.events > one.events, 'R18: a filter change that keeps the same rows sent no alire:results event');
       expect(after.filters?.length === 1 && JSON.stringify(after.names) === JSON.stringify(one.names), `R18: expected one active filter and the same rows, got ${JSON.stringify(after)}`);
     }
-    // cards/table switch: same query, same count, an event with the new view
+    // cards/table switch: same terms, same count, an event with the new view. Since lot F1 (CrateSearch.svelte, F1-1) the view is a
+    // term of the query: choosing cards (not 99-smoke's default) adds exactly `view:cards` and keeps every other term; choosing the
+    // default (table) again drops it, back to the terms of before.
     const before = await state();
     const count = await page.textContent('[data-testid="result-count"]');
     const e2 = await eventCount();
@@ -130,10 +138,17 @@ export async function browserProblems(dist, current) {
     await settle(e2);
     const cards = await state();
     expect(cards.view === 'cards' && cards.events > before.events, 'R18: switching to cards sent no event with view "cards"');
-    expect((await page.textContent('[data-testid="result-count"]')) === count && (await page.inputValue('input[name="q"]')) === before.query, 'switch: the view change lost the query or the count');
+    const cardsQuery = await page.inputValue('input[name="q"]');
+    expect((await page.textContent('[data-testid="result-count"]')) === count && sameTerms(cardsQuery, `${before.query} view:cards`),
+      `switch: the view change lost the query or the count (query ${JSON.stringify(before.query)} -> ${JSON.stringify(cardsQuery)}, expected the same terms and view:cards)`);
     // cards rows are flex (name, version, description wrap in one row: B1b-1), never the table's grid
     expect((await page.$eval('.crate-rows > li', (e) => getComputedStyle(e).display)) === 'flex', 'switch: the cards view does not lay rows out as cards');
+    const e2b = await eventCount();
     await page.check('input[name="crates-view"][value="table"]');
+    await settle(e2b);
+    const tableQuery = await page.inputValue('input[name="q"]');
+    expect((await page.textContent('[data-testid="result-count"]')) === count && sameTerms(tableQuery, before.query),
+      `switch: back to the default view, the query is not the one of before (${JSON.stringify(before.query)} -> ${JSON.stringify(tableQuery)}) or the count changed`);
     expect((await page.$eval('.crate-rows > li', (e) => getComputedStyle(e).display)) === 'grid', 'switch: the table view does not lay rows out in columns');
     // off-demo rows: crates of the full list that the demo does not render
     const e3 = await eventCount();

@@ -5,7 +5,7 @@
 import { type Page } from '@playwright/test';
 import { test, expect } from './base';
 import { FIX, FIX_PAGES, watch } from './helpers';
-import { LAYOUT_CRATE, LAYOUT_PROJECT_FILE } from '../fixtures/external/routes.mts';
+import { LAYOUT_CRATE, LAYOUT_PERSON } from '../fixtures/external/routes.mts';
 import { resolvedRule } from './theme';
 
 const CRATE = `crates/${LAYOUT_CRATE}.html`;
@@ -49,7 +49,7 @@ for (const viewport of VIEWPORTS) {
     test('crate page: every box in the facts card stays inside the card; the title and the install block fit the viewport', async ({ page }) => {
       await page.goto(FIX + CRATE, { waitUntil: 'networkidle' });
       const aside = page.getByRole('complementary', { name: 'Crate facts' });
-      await expect(aside.getByText(LAYOUT_PROJECT_FILE)).toBeVisible();
+      await expect(aside.getByText(LAYOUT_PERSON)).toBeVisible();
       await expect(aside.getByRole('link', { name: `docs.ada.dev/${LAYOUT_CRATE}` })).toBeVisible();
       const out = await aside.evaluate((el) => {
         const card = el.querySelector('dl')!;

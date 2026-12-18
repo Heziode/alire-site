@@ -7,7 +7,17 @@ import type { BuildResult } from '../../lib/theme-data';
 interface Props { result: BuildResult; compact?: boolean }
 const { result: x, compact = false } = Astro.props;
 ---
-<span class={compact ? 'builds-result-links inline-flex flex-wrap gap-x-2 text-xs' : 'builds-result-links mt-1 inline-flex flex-wrap gap-x-3 text-sm'} data-build-links>
-  <ExternalLink ugc class="link" data-user-link data-build-log={x.logIsRun ? 'run' : 'yaml-log'} href={x.logHref}>View build log on GitHub<span aria-hidden="true"> ↗</span></ExternalLink>
-  <ExternalLink ugc class="link" data-user-link data-result-file href={x.recordHref}>View result file on GitHub<span aria-hidden="true"> ↗</span></ExternalLink>
-</span>
+{compact ? (
+  // compact (matrix cells, card rows): short visible words, full accessible names (aria-label, new-tab hint included)
+  <span class="builds-result-links inline-flex flex-wrap gap-x-2 text-xs" data-build-links>
+    <a class="link" href={x.logHref} target="_blank" rel="ugc nofollow noopener noreferrer" data-build-log={x.logIsRun ? 'run' : 'yaml-log'}
+      aria-label="View build log on GitHub (opens in a new tab)">log<span aria-hidden="true"> ↗</span></a>
+    <a class="link" href={x.recordHref} target="_blank" rel="ugc nofollow noopener noreferrer" data-result-file
+      aria-label="View result file on GitHub (opens in a new tab)">file<span aria-hidden="true"> ↗</span></a>
+  </span>
+) : (
+  <span class="builds-result-links mt-1 inline-flex flex-wrap gap-x-3 text-sm" data-build-links>
+    <ExternalLink ugc class="link" data-user-link data-build-log={x.logIsRun ? 'run' : 'yaml-log'} href={x.logHref}>View build log on GitHub<span aria-hidden="true"> ↗</span></ExternalLink>
+    <ExternalLink ugc class="link" data-user-link data-result-file href={x.recordHref}>View result file on GitHub<span aria-hidden="true"> ↗</span></ExternalLink>
+  </span>
+)}

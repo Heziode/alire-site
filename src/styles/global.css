@@ -630,6 +630,9 @@ a[data-slot="stat-tile"] { text-decoration: none; }
 .builds-matrix td { padding-inline: .4rem; }
 .builds-matrix td [data-slot="status"] { font-size: var(--font-size-small); gap: .25rem; white-space: nowrap; }
 .builds-cell-meta { display: block; font-size: var(--font-size-meta); color: var(--muted-foreground); }
+/* H-B: the GNAT number and the two result links of a matrix cell share one line (the row height stays that of the cell without links) */
+.builds-cell-foot { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; row-gap: .1rem; }
+.builds-cell-foot .builds-cell-meta { display: inline; }
 .builds-bystate ul { border-top: var(--border-w) solid var(--border); }
 .builds-bystate li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: .25rem .6rem; padding: .3rem 0; border-bottom: var(--border-w) solid var(--border); font-size: var(--font-size-small); }
 .builds-bystate li > :nth-child(2) { overflow-wrap: anywhere; }

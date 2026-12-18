@@ -129,7 +129,7 @@ const isLatest = data.isLatest;
       <div data-people><dt class={DT}>People (<span data-people-count>{people.length}</span>)</dt>
         {people.length > 0 ? (
           <dd><ul class="grid gap-1">{people.map((p) => (
-            <li data-person>
+            <li data-person class="[overflow-wrap:anywhere]">
               {p.name != null ? <Parts text={p.name} /> : <span class="text-muted-foreground">Anonymous</span>}
               {p.roles.map((role) => <span class="tag-chip pill ml-1 border border-border bg-code text-xs" data-role={role}>{role}</span>)}
               {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf}

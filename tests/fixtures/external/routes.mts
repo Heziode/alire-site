@@ -192,8 +192,9 @@ export function licenseManifests() {
 // (no break opportunity) and a long project-file path, so the crate page, its facts card, its install block and its docs.ada.dev
 // link are exercised at a phone width without depending on the live index (D-J14).
 export const LAYOUT_CRATE = 'zzlayout_an_exceptionally_long_crate_name_for_overflow_checks_xy';
-export const LAYOUT_PROJECT_FILE = 'a_deeply/nested/directory_hierarchy/with_long_segment_names/zzlayout_project_file_with_a_long_name.gpr';
+// H-B (owner decision: no "Project files" fact): the long unbreakable text of the facts card is now a long author name (People block)
+export const LAYOUT_PERSON = 'Zzlayout_Person_With_An_Exceptionally_Long_Unbreakable_Name_For_Overflow_Checks_Xy';
 export function layoutManifests() {
   return [parseManifest(`${LAYOUT_CRATE}-1.0.0.toml`, LAYOUT_CRATE, '1.0.0',
-    `name = "${LAYOUT_CRATE}"\nversion = "1.0.0"\ndescription = "Synthetic layout fixture with a very long name"\nexecutables = ["${LAYOUT_CRATE}"]\nproject-files = ["${LAYOUT_PROJECT_FILE}"]\n[origin]\nurl = "https://fixture-owner.example/${LAYOUT_CRATE}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LAYOUT_CRATE.slice(0, 2))];
+    `name = "${LAYOUT_CRATE}"\nversion = "1.0.0"\ndescription = "Synthetic layout fixture with a very long name"\nexecutables = ["${LAYOUT_CRATE}"]\nauthors = ["${LAYOUT_PERSON}"]\n[origin]\nurl = "https://fixture-owner.example/${LAYOUT_CRATE}-1.0.0.zip"\nhashes = ["sha512:${'ab'.repeat(64)}"]\n`, LAYOUT_CRATE.slice(0, 2))];
 }

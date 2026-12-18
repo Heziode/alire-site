@@ -39,8 +39,10 @@ const detail = (x: BuildResult) => `GNAT ${x.gnat} on ${x.osLabel} ${x.distro}: 
                     : (
                       <td data-cell={cell.result.tone} title={[cell.result, ...cell.others].map(detail).join('\n')}>
                         <Status tone={cell.result.tone} label={cell.result.short}><span class="sr-only">{`: ${cell.result.label}, GNAT ${cell.result.gnat}${cell.result.day ? `, ${cell.result.day}` : ', never run'}`}</span></Status>
-                        <span class="builds-cell-meta font-mono" aria-hidden="true">{cell.result.gnat}{cell.others.length > 0 && <> +{cell.others.length}</>}</span>
-                        <BuildLinks result={cell.result} compact />
+                        <span class="builds-cell-foot">
+                          <span class="builds-cell-meta font-mono" aria-hidden="true">{cell.result.gnat}{cell.others.length > 0 && <> +{cell.others.length}</>}</span>
+                          <BuildLinks result={cell.result} compact />
+                        </span>
                         {cell.others.length > 0 && <span class="sr-only">{`; ${cell.others.length} other result${cell.others.length === 1 ? '' : 's'}: ${cell.others.map((o) => `${o.label}, GNAT ${o.gnat}${o.day ? `, ${o.day}` : ''}`).join('; ')}`}</span>}
                       </td>
                     ))}

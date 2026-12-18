@@ -4,19 +4,18 @@
   - definition:
     - link "BSD-3-Clause (opens in a new tab)":
       - /url: https://choosealicense.com/licenses/bsd-3-clause
-  - term: Project files
-  - definition: hal.gpr
-  - term: Maintainers
+  - term: People (1)
   - definition:
+    - list:
+      - listitem:
+        - text: Anonymous maintainer
+        - button "Show email"
+  - definition:
+    - text: "Forge logins:"
     - list:
       - listitem:
         - link "@Fabien-Chouteau":
           - /url: ../../crates.html?q=%40Fabien-Chouteau
-  - term: Contact
-  - definition:
-    - list:
-      - listitem:
-        - button "Show email"
   - term: Tags
   - definition:
     - list:

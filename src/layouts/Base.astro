@@ -67,9 +67,10 @@ const PALETTES = [['p0', 'P0 Terminal (as shipped)'], ['p1', 'P1 Ada Teal'], ['p
         <div class:list={['flex items-center gap-3', showHeaderSearch ? 'w-full sm:ml-auto sm:w-auto sm:flex-1 sm:justify-end' : 'ml-auto']}>
           {/* B7-1: the kit's HeaderSearch (field + Search button joined; suggestions loaded on first interaction), the same in a theme's Shell */}
           {showHeaderSearch && <HeaderSearch base={r} />}
-          <!-- Theme: Light / Dark / System (default), one icon button opening a menu (lot HC). Hidden until assets/site.js runs (without JS the
-               site follows the OS by CSS, and the note says so); the script sets the trigger's accessible name ("Theme: System (dark in use)")
-               and aria-checked on the items. -->
+          <!-- Theme: Light / Dark / System (default), one icon button opening a menu (lot HC). Lot M: the button's box is there from the first
+               paint (class `js` is set by assets/theme-init.js before it); without JS the note says the site follows the system, in the flow,
+               and takes no room once JS runs, so the header does not move. assets/site.js sets the trigger's accessible name ("Theme: System
+               (dark in use)") and aria-checked on the items. -->
           <ThemeToggle />
         </div>
       </div>

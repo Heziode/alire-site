@@ -95,8 +95,8 @@ const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded
             {c.description && <p class="text-sm" data-user-content>{c.description}</p>}
             {(c.tags.length > 0 || c.logins.length > 0) && (
               <ul class="flex flex-wrap gap-1" aria-label={`Tags and maintainer of ${c.name}`}>
-                {c.tags.slice(0, 3).map((t) => <li><Tag>#{t}</Tag></li>)}
-                {c.logins.slice(0, 1).map((l) => <li><Tag>@{l}</Tag></li>)}
+                {c.tags.slice(0, 3).map((t) => <li><Tag variant="tag">#{t}</Tag></li>)}
+                {c.logins.slice(0, 1).map((l) => <li><Tag variant="login">@{l}</Tag></li>)}
               </ul>
             )}
             <dl class="mt-auto grid gap-1 text-sm">
@@ -152,7 +152,7 @@ const tile = 'card-frame card-link focus-ring flex h-full flex-col gap-1 rounded
 <Panel title={`Often tagged with #${d.tag}`} class="mt-10" data-testid="explore-cotags">
   {d.cotags.length > 0
     ? <ul class="flex flex-wrap gap-2">
-        {d.cotags.map((c) => <li><Tag href={c.href} data-count={c.count}>#{c.tag} <span>{fmt(c.count)}</span><span class="sr-only"> crates</span></Tag></li>)}
+        {d.cotags.map((c) => <li><Tag variant="tag" href={c.href} data-count={c.count}>#{c.tag} <span>{fmt(c.count)}</span><span class="sr-only"> crates</span></Tag></li>)}
       </ul>
     : <p>No other tag is carried by two crates tagged #{d.tag} or more.</p>}
   <p data-slot="panel-note" class="mt-3">{d.rules.cotags}{d.cotagsTotal > d.cotags.length && <> {fmt(d.cotagsTotal - d.cotags.length)} more are not listed.</>}</p>

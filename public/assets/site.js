@@ -39,8 +39,6 @@
     if (document.startViewTransition && !still) document.startViewTransition(function () { apply(p); });
     else apply(p);
   }
-  // Without JS the header says what the site does (follows the system); with JS the icon button replaces that sentence.
-  document.querySelectorAll('[data-theme-note]').forEach(function (n) { n.hidden = true; });
 
   // The control is an APG menu button: the trigger opens a menu of three menuitemradio items (Light, Dark, System). Arrows move (wrapping),
   // Home and End jump, Enter / Space choose (a native click), Escape closes and returns the focus to the trigger, Tab closes, and a click
@@ -68,7 +66,6 @@
   }
   document.querySelectorAll('[data-theme-menu]').forEach(function (m) {
     var trig = m.querySelector('[data-theme-trigger]'), list = m.querySelector('[data-theme-list]');
-    m.hidden = false;
     trig.addEventListener('click', function () { if (menuOpen(m)) closeMenu(m, false); else openMenu(m, 'checked'); });
     trig.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

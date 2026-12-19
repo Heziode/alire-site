@@ -86,6 +86,12 @@
   --state-hover-shadow: 0 0 #0000;                                                         /* shadow of a hovered button or tag (none) */
   --state-link-underline-hover: 2px;                                                       /* underline of a hovered link */
 
+  /* Chips (lot M, owner 2026-12-19): a tag (#tag) is an OUTLINED pill; a login (@login, rare) is a FILLED pill. The fill of a login is the
+     solid pair (the solid button's, so it reads as ink in light and as the accent in dark), derived here; a theme may set its own. */
+  --chip-login-bg: var(--solid);                                                           /* fill and border of a login chip */
+  --chip-login-foreground: var(--solid-foreground);                                       /* its text, its "@" and its icon */
+  --chip-login-hover: var(--solid-hover);                                                  /* its hover fill */
+
   /* Shadows: a control (shadow-xs) and an overlay (shadow-md). --shadow-card / --shadow-card-interactive are the theme's. */
   --shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-overlay: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);

@@ -10,8 +10,8 @@
   const CHOICES = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']] as const;
 </script>
 
-<p class="text-muted-foreground text-xs" data-theme-note>Theme: follows your system</p>
-<div data-theme-menu data-req="G6" data-slot="theme-toggle" hidden class={cn('relative inline-flex shrink-0', className)}>
+<p class="text-muted-foreground text-xs" data-no-js data-theme-note>Theme: follows your system</p>
+<div data-needs-js data-theme-menu data-req="G6" data-slot="theme-toggle" class={cn('relative inline-flex shrink-0', className)}>
   <button type="button" data-theme-trigger data-slot="theme-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Theme: System"
     class="focus-ring state-control aria-expanded:bg-active text-foreground border-border bg-control inline-flex size-7 items-center justify-center rounded-md border">
     <svg data-icon="light" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>

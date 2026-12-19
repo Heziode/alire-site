@@ -23,6 +23,7 @@ export const SPEC_PAGES: Record<string, readonly string[]> = {
   'crates-list.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
   'crates-one-page.spec.ts': ['Crate', 'Release', 'CratesIndex', 'Tags'],
   'crates-page.spec.ts': ['Crate', 'CratesIndex', 'Tags'],
+  'lot-m-chips-note.spec.ts': [], // lot M: the chips (tag outlined, login filled) and the header's theme note, the same on every theme (impact: each theme carries the chip rules)
   'crates-table-roles.spec.ts': ['CratesIndex'],
   'crates-dependents-row.spec.ts': ['CratesIndex'],
   'docs.spec.ts': ['CratesIndex'],

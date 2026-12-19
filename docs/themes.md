@@ -847,6 +847,21 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
   search-term chips and the README section links (`rounded-sm` = 4 px as before) carry kit hooks; the CSS bundle has the token mapping.
   The colours, the type sizes, the spacing and the other corners compute to the values of before.
 
+## Pastilles et note du sélecteur de thème (lot M)
+
+- **Pastilles de crate** (`#tag`, `@login`): une étiquette `#tag` est CONTOURÉE (fond transparent, bordure `--border`, survol = `--state-hover-wash-strong`) ;
+  un `@login`, rare, est PLEIN (`--chip-login-bg` / `--chip-login-foreground`, par défaut la paire « solide » du bouton, survol `--chip-login-hover`).
+  Il garde son `@` et son icône de personne (dessinée en CSS, `currentColor`). Les règles de couleur sont hors couche (`src/styles/global.css`,
+  après le bloc `@layer components`), pour battre le survol de `pill-link`. Les lignes de liste n'ont pas de classe : le sélecteur est
+  `.crate-rows .chips a` (`[href*="%40"]` = login). Ailleurs (faits, page release, accueil, Explore), le kit `Tag` prend `variant="tag" | "login"`,
+  et les gabarits utilisent `.chip-tag` / `.chip-login`.
+- **Contraste mesuré** (`tests/e2e/lot-m-chips-note.spec.ts`, 00-base, couleurs résolues) : texte d'un tag au repos 16,4:1 (clair) / 15,0:1 (sombre),
+  au survol 12,4:1 / 10,7:1 ; login au repos 16,4:1 / 10,7:1, au survol 12,3:1 / 8,8:1. Un thème qui change ses surfaces ou `--solid` les mesure à nouveau.
+- **Note sans JS du sélecteur** : la note « Theme: follows your system » est `data-no-js` (visible seulement sans JS) ; le bloc du bouton est
+  `data-needs-js` (absent sans JS, présent dès le premier rendu avec JS, la classe `js` étant posée par `assets/theme-init.js` avant la peinture).
+  Plus de `hidden` retiré par script : l'en-tête ne bouge pas (CLS de l'en-tête 0,0005 à 1440 px, 0,0002 à 390 px, seuil 0,001).
+- **Tokens** (`src/styles/tokens.css`, dérivés) : `--chip-login-bg`, `--chip-login-foreground`, `--chip-login-hover`.
+
 ## Socle des pages (lot B7)
 
 Owner feedback on pilot 05b (2026-12-16, "Tous thèmes / socle"). Every theme gets these behaviours from the socle and the kit; the layout

@@ -141,8 +141,8 @@ const isLatest = data.isLatest;
           <span class="text-xs text-muted-foreground">Forge logins: </span>
           {rel.maintainers_logins.length > 0 ? (
             <ul class="inline-flex flex-wrap gap-2 align-middle">{rel.maintainers_logins.map((l: string) => (
-              <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
-                : <a class="tag-chip pill pill-link bg-code" href={`${r}crates.html?q=${encodeURIComponent('@' + l)}`}>@{l}</a>}</li>
+              <li>{hasEmail(l) ? <span class="tag-chip pill border chip-login"><Parts text={`@${l}`} /></span>
+                : <a class="tag-chip pill pill-link chip-login" href={`${r}crates.html?q=${encodeURIComponent('@' + l)}`}>@{l}</a>}</li>
             ))}</ul>
           ) : <span class="text-muted-foreground">No GitHub login listed</span>}
         </dd>
@@ -150,8 +150,8 @@ const isLatest = data.isLatest;
       {rel.tags.length > 0 && (
         <div><dt class={DT}>Tags</dt>
           <dd><ul class="flex flex-wrap gap-2">{rel.tags.map((t: string) => (
-            <li>{hasEmail(t) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`#${t}`} /></span>
-              : <a class="tag-chip pill pill-link bg-code" href={chipHref(r, t, pages)}>#{t}</a>}</li>
+            <li>{hasEmail(t) ? <span class="tag-chip pill border border-border chip-tag"><Parts text={`#${t}`} /></span>
+              : <a class="tag-chip pill pill-link chip-tag" href={chipHref(r, t, pages)}>#{t}</a>}</li>
           ))}</ul></dd></div>
       )}
       {rel.other_keys.length > 0 && <div><dt class={DT}>Other manifest keys</dt><dd class="font-mono"><Parts text={rel.other_keys.join(', ')} /></dd></div>}

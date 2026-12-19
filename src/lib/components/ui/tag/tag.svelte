@@ -6,14 +6,17 @@
   import type { HTMLAnchorAttributes } from 'svelte/elements';
   import { cn } from '../../../utils.ts';
 
-  let { href, class: className, children, ...restProps }: HTMLAnchorAttributes & { children?: Snippet } = $props();
+  // Lot M: `variant` picks the chip of a crate's tags: "tag" (#tag) is outlined, "login" (@login) is filled (global.css, .chip-tag / .chip-login).
+  // Without it the label keeps the socle's fill (a count, a status word).
+  let { href, variant, class: className, children, ...restProps }: HTMLAnchorAttributes & { variant?: 'tag' | 'login'; children?: Snippet } = $props();
+  const fill = variant === 'tag' ? 'chip-tag' : variant === 'login' ? 'chip-login' : 'bg-code';
 </script>
 
 <svelte:element
   this={href ? 'a' : 'span'}
   data-slot="tag"
   {href}
-  class={cn('pill bg-code text-foreground', href ? 'pill-link focus-ring' : 'border-border border', className)}
+  class={cn('pill text-foreground', fill, href ? 'pill-link focus-ring' : 'border-border border', className)}
   {...restProps}
 >
   {@render children?.()}

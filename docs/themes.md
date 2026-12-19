@@ -175,10 +175,10 @@ is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
 
 ## E2E : port et verrou (lot P0b)
 
-- Les quatre serveurs de test e2e forment un bloc de ports : sous-chemin `/alire/preview/v2/` sur **4321**, racine sur 4322, fixture sur 4323, fixture sous `/preview/` sur 4324 (par défaut). `E2E_PORT=<base>` décale tout le bloc : base de 1024 à 65532 (le bloc finit alors à base+3, sous 65536), toute autre valeur fait échouer le démarrage (pas de repli sur 4321). Chaque worktree prend donc un bloc de 4 ports pour lui seul. `playwright.config.ts` et `tests/e2e/helpers.ts` lisent la même valeur (`tests/support/e2e-port.ts`). `reuseExistingServer` reste `false` et chaque URL de contrôle porte le port de son serveur : un worktree ne réutilise jamais le serveur d'un autre.
+- Le bloc e2e compte **6 ports**. Les quatre serveurs de test forment le premier bloc : sous-chemin `/alire/preview/v2/` sur **4321**, racine sur 4322, fixture sur 4323, fixture sous `/preview/` sur 4324 (par défaut). Les deux serveurs que `menu-links` lance lui-même suivent : `astro dev` à base+4 (4411 par défaut) et `astro preview` à base+5 (4412 par défaut). Sans `E2E_PORT`, ces ports sont exactement les anciens. `E2E_PORT=<base>` décale tout le bloc : base de 1024 à 65530 (le bloc finit alors à base+5, sous 65536), toute autre valeur fait échouer le démarrage (pas de repli sur 4321 ni sur 4411). Chaque worktree prend donc un bloc de 6 ports pour lui seul (`tests/support/e2e-port.ts` : `e2eServers()` et `e2eSpecPorts()`). `playwright.config.ts` et `tests/e2e/helpers.ts` lisent la même valeur (`tests/support/e2e-port.ts`). `reuseExistingServer` reste `false` et chaque URL de contrôle porte le port de son serveur : un worktree ne réutilise jamais le serveur d'un autre.
 - **Hors verrou** : les builds de démo et les specs ciblées se lancent avec un port propre au worktree, par exemple `ALIRE_DEMO=1 ALIRE_THEME=<id> npm run build` puis `E2E_PORT=4591 ALIRE_THEME=<id> npx playwright test tests/e2e/<spec>.spec.ts`.
 - **Sous verrou machine** (un seul job lourd à la fois) : les builds complets, les suites e2e complètes de validation, les captures et le runner de clôture. Le verrou reste obligatoire pour eux, quel que soit le port.
-- Deux exécutions e2e ne se gênent pas tant que leurs `E2E_PORT` donnent des blocs disjoints (par exemple `4591` et `4601`, pas `4591` et `4593`).
+- Deux exécutions e2e ne se gênent pas tant que leurs `E2E_PORT` donnent des blocs de 6 ports disjoints (par exemple `4591` et `4601`, pas `4591` et `4593` : leurs blocs se chevaucheraient).
 
 ## Demo mode (dev loop and screenshots)
 
@@ -937,7 +937,7 @@ stays the theme's.
 - **Docs link (B7-7).** The menu (`mainNav`, `src/lib/nav.ts`) links the file `docs/index.html` (the build moves `docs.html` there): `astro
   preview` answers 404 to any folder URL with trailingSlash 'never'. In dev, `src/integrations/docs-index.mjs` serves `/docs/` (the legacy
   URL) and `/docs/index.html` with the `/docs` route. `tests/e2e/menu-links.spec.ts` loads every menu target on the build (root and subpath) and with `astro dev` and
-  `astro preview` (ports 4411 and 4412), for every theme.
+  `astro preview` (ports 4411 and 4412, or base+4 and base+5 with `E2E_PORT`), for every theme.
 - **Fixture 92.** `ALIRE_THEME=92-contract-broken-header ALIRE_DEMO=1 npm run build`, then `theme-contract.spec.ts`: only the G4
   suggestions test fails (its Shell's header search has a button but no suggestions).
 

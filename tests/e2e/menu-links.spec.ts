@@ -1,10 +1,12 @@
 // Lot B7-7: every link of the top menu ("Main") answers, and opens a page with its heading, on the static build (at the root and under a
 // subpath, as deployed) AND with `astro dev` and `astro preview` (trailingSlash 'never', build.format 'file': the folder URL of the docs,
 // `docs/`, is served by src/integrations/docs-index.mjs in dev). Runs for every theme (scope row []): the menu is the theme's Shell.
-// The dev and preview servers are started here on their own ports (4411, 4412; never the owner's 4400) and stopped at the end.
+// The dev and preview servers are started here on their own ports and stopped at the end: 4411 and 4412 unless E2E_PORT is set,
+// then base+4 and base+5 (tests/support/e2e-port.ts, lot P0d). Never the owner's 4400.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { test, expect, type Page } from './base';
 import { ROOT, SUB } from './helpers';
+import { e2eSpecPorts } from '../support/e2e-port';
 
 /** The menu links of the page at `url`, resolved to absolute URLs. */
 async function menuTargets(page: Page, url: string): Promise<{ label: string; href: string }[]> {
@@ -56,7 +58,8 @@ async function stop(child: ChildProcess) {
   clearTimeout(t);
 }
 
-for (const [cmd, port] of [['dev', 4411], ['preview', 4412]] as const) {
+const SPEC_PORTS = e2eSpecPorts();
+for (const [cmd, port] of [['dev', SPEC_PORTS.menuLinksDev], ['preview', SPEC_PORTS.menuLinksPreview]] as const) {
   test(`B7-7 every menu link answers with astro ${cmd}; B7-1 the header search suggests there too`, async ({ page }) => {
     test.setTimeout(240_000);
     const server = await startAstro(cmd, port);

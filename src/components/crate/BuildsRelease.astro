@@ -26,7 +26,7 @@ const detail = (x: BuildResult) => `GNAT ${x.gnat} on ${x.osLabel} ${x.distro}: 
         <table class="builds-matrix">
           <caption class="sr-only">Recent crate-CI results of {release.version}: rows are distributions by OS, columns are GNAT major versions; each cell is the most recent result of the pair</caption>
           <thead>
-            <tr><th scope="col">OS / distribution</th>{matrix.majors.map((m) => <th scope="col"><span class="font-sans font-normal text-muted-foreground">GNAT </span>{m}</th>)}</tr>
+            <tr><th scope="col">OS / distribution</th>{matrix.majors.map((m) => <th scope="col"><span class="font-sans font-normal">GNAT </span>{m}</th>)}</tr>
           </thead>
           {matrix.groups.map((g) => (
             <tbody>

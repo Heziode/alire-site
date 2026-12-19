@@ -371,6 +371,43 @@ test('B7-5 Builds of the crate with the most results in all: the latest release 
   await expect(older.first().locator('[data-builds-view]')).toBeVisible();
 });
 
+// P0c: at 390px the list by state put its log links (5th child of each row, no grid placement) in an auto column, which squeezed the distro
+// column to 0 px ("ubuntu-24.04" one character per line). Each cell keeps at least its longest word; the links take the whole row.
+test('B7-5 Builds of ada_sqlite3 at 390px: the list by state keeps each cell as wide as its longest word, and the log links take the whole row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(SUB + 'crates/ada_sqlite3/builds.html');
+  const rows = page.locator('[data-builds-bystate] li');
+  await expect(rows.first()).toBeVisible();
+  const report = await rows.evaluateAll((lis) => lis.map((li) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const cells = [...li.children].map((c) => {
+      let longest = 0;
+      let word = '';
+      const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement!;
+        if (el.closest('.sr-only')) continue; // screen-reader text is not displayed
+        const cs = getComputedStyle(el);
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        // the longest piece the browser may break at: a word, or a part between two hyphens ("mingw64_nt-" of "mingw64_nt-10.0-26100")
+        for (const w of (n.textContent ?? '').split(/\s+|(?<=-)/).filter(Boolean)) {
+          const m = ctx.measureText(w).width;
+          if (m > longest) { longest = m; word = w; }
+        }
+      }
+      return { text: c.textContent!.trim().slice(0, 40), width: c.getBoundingClientRect().width, longest, word };
+    });
+    const row = li.getBoundingClientRect();
+    const links = li.querySelector('.builds-result-links')!.getBoundingClientRect();
+    return { text: li.textContent!.trim().slice(0, 60), rowWidth: row.width, linksWidth: links.width, cells };
+  }));
+  expect(report.length, 'rows in the list by state').toBeGreaterThan(0);
+  for (const row of report) {
+    for (const c of row.cells) expect(c.width, `${row.text}: cell "${c.text}" is ${c.width.toFixed(1)} px, its longest word "${c.word}" needs ${c.longest.toFixed(1)} px`).toBeGreaterThanOrEqual(c.longest - 0.5);
+    expect(Math.abs(row.linksWidth - row.rowWidth), `${row.text}: the log links take the whole row`).toBeLessThanOrEqual(1);
+  }
+});
+
 // ---- B7-6 alr download -----------------------------------------------------------------------------------------------------------------
 
 const assetNames = install.releases[0]?.assets.map((a) => a.name) ?? [];

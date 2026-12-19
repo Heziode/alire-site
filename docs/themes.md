@@ -864,10 +864,13 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
 - **Portée** : `tests/e2e/lot-m-chips-note.spec.ts` a la ligne `[]` dans `tests/e2e/theme-scope.ts` : elle tourne sur TOUS les thèmes. Un thème
   doit donc porter la règle (tag en contour, login plein, note et bouton comme le socle) ; s'il ne la porte pas, sa suite échoue, comme le
   contrat. Pas de ligne dans la table du contrat (`theme-contract.spec.ts`) pour l'instant.
-- **Défilement** (mesuré sur 00-base, 1440 px, descente jusqu'au bas de la liste puis remontée à la molette) : CLS 0,0000 pendant la descente
-  et la remontée ; la hauteur de page varie de 112 300 à 92 700 px au fil du rendu des lignes (estimation de la hauteur des lignes non rendues),
-  dans les mêmes proportions avec ou sans `auto` dans `contain-intrinsic-size`. La position revient à 0.
-- **Axe, thème 99-smoke, mode sombre** : voir la question ouverte du rapport du lot M (non résolue : `auto` et `content-visibility` écartés).
+- **Lignes de la liste sans `content-visibility`** (escalade du lot M) : hors écran, une ligne était mise en page à la taille de
+  `contain-intrinsic-size` (2,5rem en tableau, 6,5rem en cartes) alors que son contenu est plus haut (626 lignes sur 870 en 99-smoke) ; ses
+  pastilles chevauchaient donc la ligne SUIVANTE dans la géométrie. axe laissait ~2 085 nœuds de la liste indécis (`bgOverlap`) dans tous les
+  thèmes et, avec une pastille login pleine, la prenait pour le fond des tags et de la description de la ligne suivante (99-smoke sombre :
+  `#dce7f2` sur `#6fb3ff`, 1,75:1 ; clair : `equalRatio`, encre sur encre, classé « incomplete » donc invisible). Sans `content-visibility`
+  la hauteur de page est fixe dès le chargement (plus de variation au défilement) ; coût mesuré au chargement (99-smoke, 1440 px) :
+  layout + style ≈ 22 ms → ≈ 76 ms. Garde : `tests/e2e/crates-one-page.spec.ts` (aucune ligne ne déborde de sa boîte).
 
 ## Socle des pages (lot B7)
 

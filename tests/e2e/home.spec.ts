@@ -246,7 +246,7 @@ async function synthetic(page: Page, q = '') {
 const groupBtn = (page: Page, group: string, name: RegExp) =>
   page.getByRole('region', { name: 'Filters' }).locator(`div:has(> h3:text-is("${group}"))`).getByRole('button', { name });
 const resultNames = async (page: Page) =>
-  (await page.getByTestId('results').locator(':scope > li > div:first-child > a').allTextContents()).map((t) => t.trim()).sort(); // textContent: rows are content-visibility:auto
+  (await page.getByTestId('results').locator(':scope > li > div:first-child > a').allTextContents()).map((t) => t.trim()).sort(); // textContent (rows were content-visibility:auto until the lot M escalation; kept: independent of layout)
 
 const SYNTH_FACETS = [
   { group: 'Tags', label: '#spark', term: '%23spark', count: 2, names: ['aa', 'bb'] },

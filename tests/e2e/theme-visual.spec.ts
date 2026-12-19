@@ -396,8 +396,8 @@ async function checkStates(page: Page): Promise<string[]> {
       return { bg: [e, ...e.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor), line: s.textDecorationLine, thick: s.textDecorationThickness };
     });
     const target = page.locator(`[data-v-state="${i}"][data-v-target], [data-v-state="${i}"] [data-v-target]`).first();
-    // Bring it under the pointer: centred in the window, again once the layout has settled (rows of content-visibility: auto get their
-    // real height when they come into view); an element at the bottom of a sticky column taller than the window is reached at the end of
+    // Bring it under the pointer: centred in the window, again once the layout has settled (a row of content-visibility: auto, if a theme uses it, gets its
+    // real height when it comes into view); an element at the bottom of a sticky column taller than the window is reached at the end of
     // the page, where the column stops sticking. An element the pointer cannot reach is a failure, never skipped.
     const reach = await target.evaluate(async (t) => {
       const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

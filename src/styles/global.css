@@ -285,7 +285,10 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
 @layer components {
   .crate-rows { @apply divide-border divide-y; }
   /* A row = three cells in the header's order (B1b-1): name, version, description + chips. Cards: name and version on one line, the third cell below. */
-  .crate-rows > li { @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 [contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]; }
+  /* No content-visibility on the rows (lot M escalation): an off-screen row was laid out at its contain-intrinsic-size placeholder (2.5rem table,
+     6.5rem cards) while its content is taller (626 of 870 rows), so its chips overlapped the NEXT row in the layout. A filled login chip then sat
+     under the next row's tags and description: axe took it as their background (99-smoke dark: 1.75:1, light: "equalRatio", undecided). */
+  .crate-rows > li { @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3; }
   .crate-rows > li > div:nth-child(2) { @apply text-muted-foreground font-mono text-sm; }
   /* the version link (R10) and the date of that release (B7-2 c): styled here, the rows carry no class */
   .crate-rows > li > div:nth-child(2) > a { @apply link; color: var(--link); }
@@ -299,8 +302,8 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
   .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"]::after { content: " direct dependents"; }
   .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"][data-one]::after { content: " direct dependent"; }
   .crate-rows .crate-name { @apply text-foreground dark:text-primary focus-ring min-w-0 rounded-sm text-lg font-semibold underline [overflow-wrap:anywhere]; }
-  /* Lot SB: a row is a cell. The hover wash covers the whole row; the focused name rings the whole row (the row is paint-contained by
-     content-visibility, so a ring around the name alone was cut at the row's left edge). */
+  /* Lot SB: a row is a cell. The hover wash covers the whole row; the focused name rings the whole row (decided when the row was
+     paint-contained by content-visibility, which cut a ring around the name alone at the row's left edge; kept: the row is the cell). */
   .crate-rows > li:hover { background: var(--state-hover-wash); }
   /* H-A: the hover lifts the row like the reference card (home.html "press"): the move and the shadow are tokens (tokens.css, --card-hover-*),
      set with `translate` (no layout shift). Reduced motion: no move and no transition. */
@@ -336,7 +339,7 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
       @apply not-sr-only border-border text-muted-foreground grid grid-cols-[minmax(8rem,16rem)_11rem_minmax(0,1fr)] gap-x-4 border-b pb-1 text-xs font-semibold tracking-wider uppercase;
     }
     .crate-results:has(input[value="table"]:checked) .crate-rows > li {
-      @apply grid grid-cols-[minmax(8rem,16rem)_11rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5 [contain-intrinsic-size:auto_2.5rem];
+      @apply grid grid-cols-[minmax(8rem,16rem)_11rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 py-1.5;
     }
     .crate-results:has(input[value="table"]:checked) .crate-rows > li > * { margin: 0; }
     .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { @apply text-base; }

@@ -268,7 +268,7 @@ for (const th of themes) {
     const tags = page.locator('[data-facet-group="tags"]');
     await expect(tags.getByRole('searchbox', { name: 'Filter tags' })).toBeVisible();
     expect(await tags.getByRole('button').count(), 'every tag value is listed').toBeGreaterThan(12);
-    // target-size (tags): the rows are content-visibility:auto, so a row outside the viewport is not rendered and its chips cannot be
+    // target-size (tags): a row outside the viewport (the rows were content-visibility:auto until the lot M escalation) has chips that cannot be
     // clicked by a user. Bring the controlled row into view before the scan; 'center' keeps the sticky header from covering it.
     await page.locator('li[data-name="pico_xbsp"]').evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await audit(page, 'tags expanded');

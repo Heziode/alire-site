@@ -119,20 +119,24 @@ test.describe('S1: an empty search is not a dead end', () => {
   });
 });
 
-test('performance: all crates in one list stay cheap (content-visibility on rows, ONE list: the server rows are adopted, not duplicated)', async ({ page }) => {
+// Lot M escalation: the rows no longer carry content-visibility. Off screen, a row was laid out at its contain-intrinsic-size placeholder while
+// its content was taller, so its chips overlapped the next row in the layout: axe left ~2 000 list nodes undecided (bgOverlap) and, with a
+// filled login chip, read it as the background of the next row's text. The check is now the geometry itself: no row overflows its own box.
+test('performance: all crates in one list stay cheap (ONE list: the server rows are adopted, not duplicated; every row holds its content)', async ({ page }) => {
   await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
   await hydrated(page);
   const stats = await page.evaluate(() => {
-    const li = document.querySelector('[data-testid="results"] > li') as HTMLElement;
+    const all = [...document.querySelectorAll('[data-testid="results"] > li')] as HTMLElement[];
+    const li = all[0];
     return {
-      rows: document.querySelectorAll('[data-testid="results"] > li').length,
+      rows: all.length,
       lists: document.querySelectorAll('[data-testid="results"]').length,
-      cv: getComputedStyle(li).contentVisibility,
+      overflowing: all.filter((r) => r.scrollHeight > r.clientHeight + 1).map((r) => r.dataset.name).slice(0, 5),
       adopted: !!li.closest('#crates-static'),
       dom: document.getElementsByTagName('*').length,
     };
   });
-  expect(stats.cv).toBe('auto');
+  expect(stats.overflowing, 'rows whose content overflows their box (it would overlap the next row)').toEqual([]);
   expect(stats.lists, 'one list on the page').toBe(1);
   expect(stats.adopted, 'the rows are the server-rendered ones').toBe(true);
   expect(stats.rows).toBeGreaterThan(100);

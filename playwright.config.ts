@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 import { specsIgnoredFor } from './tests/e2e/theme-scope.ts';
+import { e2ePort } from './tests/support/e2e-port.ts';
 
-export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
+// The subpath oracle's port: 4321 unless E2E_PORT is set (lot P0b). Read once; an invalid value throws here, at start-up.
+const E2E_PORT = e2ePort();
+export const SUB = `http://127.0.0.1:${E2E_PORT}/alire/preview/v2/`;
 export const ROOT = 'http://127.0.0.1:4322/';
 export const FIX = 'http://127.0.0.1:4323/'; // fixture site with synthetic tombstones (scripts/build-fixture.mjs)
 // The same fixture site mounted under the path of its SITE_URL (FIXTURE_SITE_URL, /preview/), like a GitHub Pages project site:
@@ -45,7 +48,7 @@ export default defineConfig({
     },
   ],
   webServer: [
-    { command: serve(4321, '/alire/preview/v2/'), url: SUB, reuseExistingServer: false },
+    { command: serve(E2E_PORT, '/alire/preview/v2/'), url: SUB, reuseExistingServer: false },
     { command: serve(4322, '/'), url: ROOT, reuseExistingServer: false },
     { command: serve(4323, '/'), url: FIX, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },
     { command: serve(4324, '/preview/'), url: FIX_PAGES, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },

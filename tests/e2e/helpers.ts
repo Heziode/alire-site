@@ -1,7 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 import { isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 
-export const SUB = 'http://127.0.0.1:4321/alire/preview/v2/';
+import { e2ePort } from '../support/e2e-port.ts';
+
+export const SUB = `http://127.0.0.1:${e2ePort()}/alire/preview/v2/`;
 export const ROOT = 'http://127.0.0.1:4322/';
 export const FIX = 'http://127.0.0.1:4323/';
 export const FIX_PAGES = 'http://127.0.0.1:4324/preview/'; // fixture site under its SITE_URL path (playwright.config.ts)

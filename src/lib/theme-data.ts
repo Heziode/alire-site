@@ -688,6 +688,10 @@ export interface ExploreCrateView extends ExploreCrate {
   href: string;
   /** Demo mode: the crate is not rendered by this build, the link goes to the current site (DemoMark). */
   offDemo: boolean;
+  /** The crate list's card fields (the list's CrateRow, reused by every theme on Explore): the licence expression, the latest release's date, the authors' names. */
+  license: string | null;
+  published: { iso: string; text: string } | null;
+  authors: string[];
 }
 
 /** One Explore page (/explore/<topic>.html). Every list and count is computed from the frozen index (scripts/lib/explore.mts); the
@@ -761,7 +765,27 @@ export function exploreData(id: ExploreTopicId, base: string): ExploreData {
   const f = exploreFacts(id);
   const r = base;
   const link = (q: { query: string; count: number }): ExploreLink => ({ query: q.query, count: q.count, href: `${r}crates.html?q=${encodeURIComponent(q.query)}` });
-  const view = (c: ExploreCrate): ExploreCrateView => ({ ...c, href: demoCrateHref(r, c.name), offDemo: offDemo(c.name) });
+  // An Explore card is the crate list's card (parts/CrateRow.astro), so it carries the same fields as the list's rows:
+  // the licence, the latest release's date and the authors (the records of the build, as the list's byline).
+  const full = new Map((crates as any[]).map((c) => [c.name, c]));
+  const indexed = new Map(index.crates.map((c) => [c.name, c]));
+  const view = (c: ExploreCrate): ExploreCrateView => {
+    const f = full.get(c.name);
+    const lic = f?.licenses;
+    const d = releaseDate(f?.versions?.[0]?.added_on ?? null);
+    // the tags and maintainers of the list's rows, the topic tag included (Explore's own ExploreCrate.tags leave it out)
+    const idx = indexed.get(c.name);
+    return {
+      ...c,
+      tags: idx?.tags ?? c.tags,
+      logins: idx?.logins ?? c.logins,
+      href: demoCrateHref(r, c.name),
+      offDemo: offDemo(c.name),
+      license: typeof lic === 'string' && lic !== '' ? lic : Array.isArray(lic) && lic.length > 0 ? lic.join(', ') : null,
+      published: d.kind === 'date' && d.iso ? { iso: d.iso, text: d.text } : null,
+      authors: ((f?.authors ?? []) as { name: string | null }[]).map((a) => a?.name).filter((n): n is string => !!n),
+    };
+  };
   const presets = f.presets.map((p) => ({ ...link(p), label: p.label, sortOnly: p.sortOnly }));
   const sortPreset = (key: string) => f.presets.find((p) => p.sortOnly && p.query.endsWith(` sort:${key}`));
   const dep = sortPreset('dependents');

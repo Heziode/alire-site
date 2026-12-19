@@ -286,3 +286,43 @@ test('ExploreIndexPage: the as-of day (spaced), one tile per topic with its coun
   assert.match(html, /href="\.\/explore\/spark\.html"/);
   assert.match(html, /href="\.\/explore\/embedded\.html"/);
 });
+
+// ---- (5) the card fields of the Explore data (src/lib/theme-data.ts, exploreData): licence, published, authors, tags ----
+// The cards of the real frozen index (src/generated/*, built by npm run data). Only the cases that the Explore lists contain are
+// asserted: every card of spark and embedded has a licence string and a release date, and none has a null author name. The absent
+// cases (licence array, licence null, published null, null author name) have no card in these lists, so they are not faked here.
+
+const exploreCards = async (id: string) => {
+  const td = (await server.ssrLoadModule(join(root, 'src/lib/theme-data.ts'))) as { exploreData: (id: string, base: string) => any };
+  const d = td.exploreData(id, '/');
+  return [...d.start, ...d.widely, ...d.recent, d.mostUsed, d.mostRecent].filter(Boolean) as {
+    name: string; license: string | null; published: { iso: string; text: string } | null; authors: string[]; tags: string[]; logins: string[];
+  }[];
+};
+const card = async (id: string, name: string) => {
+  const found = (await exploreCards(id)).filter((c) => c.name === name);
+  assert.equal(found.length > 0, true, `${name} is a card of ${id}`);
+  return found[0]!;
+};
+
+test('Explore card: licence is the licence string of the index (sparrow_core, adacl, embedded_rp2040)', async () => {
+  assert.equal((await card('spark', 'sparrow_core')).license, 'MIT');
+  assert.equal((await card('spark', 'adacl')).license, 'GPL-3.0-or-later');
+  assert.equal((await card('embedded', 'embedded_rp2040')).license, 'GPL-3.0-or-later WITH GCC-exception-3.1');
+});
+
+test('Explore card: published is versions[0].added_on, its day as text and the full timestamp as iso (sparrow_core)', async () => {
+  assert.deepEqual((await card('spark', 'sparrow_core')).published, { iso: '2026-11-23T21:00:37+01:00', text: '2026-11-23' });
+});
+
+test('Explore card: authors are the names of the index, in order (embedded_rp2040), and [] when there are none (hal)', async () => {
+  assert.deepEqual((await card('embedded', 'embedded_rp2040')).authors, ['AdaCore', 'Daniel King']);
+  assert.deepEqual((await card('embedded', 'hal')).authors, []);
+  for (const c of await exploreCards('spark')) assert.ok(c.authors.every((n) => typeof n === 'string' && n !== ''), c.name);
+});
+
+test('Explore card: tags are the index tags, the topic tag included (sparrow_core carries spark)', async () => {
+  const c = await card('spark', 'sparrow_core');
+  assert.deepEqual(c.tags, ['buffer', 'base64', 'utf8', 'spark']);
+  assert.deepEqual(c.logins, ['michael-hardeman']);
+});

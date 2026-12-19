@@ -425,8 +425,10 @@ template (a field nobody reads is a bug). Values are plain: text, links, lists, 
   `crumbs`, `topics` (the switch: `id`, `label`, `href`, `current`), `asOf`, `indexCommit` (7 hex digits), `recentDays` (90), `indexTotal`,
   `sharePct`, `all` / `libraries` / `programs` (an `ExploreLink`: `query`, `count`, `href` = `crates.html?q=<query>`), `maintainers`,
   `updated90`, `presets` (`ExploreLink` + `label`, `sortOnly`), `mostUsed`, `mostRecent` (a crate or null), `start`, `widely`, `recent`
-  (crates: `name`, `version`, `description`, `tags` without the topic tag, `logins`, `dependents`, `updated` {`iso`, `text`} or null, `href`,
-  `offDemo`), `targets` (null on SPARK; rows: `ExploreLink` + `tag`, `label`, `detail`, `crates` [{ `name`, `dependents`, `href`,
+  (crates: `name`, `version`, `description`, `tags` (the index tags, the topic tag included), `logins`, `dependents`, `updated` {`iso`, `text`}
+  or null, `href`, `offDemo`, and the crate list's card fields: `license` (the licence string; the licences joined by ", " when it is a list;
+  null when absent), `published` (`iso` = the first version's `added_on`, `text` = its day; null when the date is unknown or before the index
+  migration), `authors` (the names in index order, null names left out)), `targets` (null on SPARK; rows: `ExploreLink` + `tag`, `label`, `detail`, `crates` [{ `name`, `dependents`, `href`,
   `offDemo` }]), `targetsHidden` (labels of the rows under two crates), `cotags` (`ExploreLink` + `tag`), `cotagsTotal`, `byDependents`,
   `byNewest` (the "All, by dependents" / "All, newest first" links), `rules` (the "How this list is built" line of each block: `figures`,
   `presets`, `start`, `widely`, `recent`, `targets`, `cotags`), `demo`. `ExploreIndexData`: `base`, `asOf`, `topics` (`id`, `title`,

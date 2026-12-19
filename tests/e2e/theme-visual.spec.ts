@@ -74,11 +74,12 @@ async function install(page: Page) {
       const border = ['Top', 'Right', 'Bottom', 'Left'].some((k) => px((s as any)[`border${k}Width`]) > 0 && (s as any)[`border${k}Style`] !== 'none' && !transparent((s as any)[`border${k}Color`]));
       return !transparent(s.backgroundColor) || border || (s.boxShadow !== 'none' && !/^(rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(, )?)+$/.test(s.boxShadow));
     };
-    /** Resolves a length token (e.g. --radius) to px on this page. */
-    const tokenPx = (name: string) => {
+    /** Resolves a length token (e.g. --radius) to px, in the context of `host` (default: the body). A state token may be remapped by
+     *  zone: the caller passes the element it checks, so the token resolves where that element is (lot P0e). */
+    const tokenPx = (name: string, host: Element = document.body) => {
       const d = document.createElement('div');
       d.style.position = 'absolute'; d.style.visibility = 'hidden'; d.style.width = `var(${name})`;
-      document.body.appendChild(d);
+      host.appendChild(d);
       const w = d.getBoundingClientRect().width;
       d.remove();
       return w;
@@ -460,14 +461,18 @@ async function checkStates(page: Page): Promise<string[]> {
       const { px, desc, rgba, behind, contrast, tokenPx } = (window as any).__v;
       const settle = () => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
       const fam = e.getAttribute('data-v-family')!;
-      const W = tokenPx('--focus-ring-width');
-      const probe = document.createElement('i');
-      probe.style.color = 'var(--focus-ring-color)';
-      document.body.appendChild(probe);
-      const C = rgba(getComputedStyle(probe).color);
-      probe.remove();
       const t = (e.matches('label') ? e.querySelector('input') : e.matches('[data-v-target]') ? e : e.querySelector('[data-v-target]')) as HTMLElement | null;
       if (!t) return [];
+      // The ring is drawn by t, so its state tokens resolve in t's context (a zone may remap them: the header's purple, a yellow ring).
+      // The probe sits in t, or beside it when t cannot hold children (input); it is display:none and removed at once.
+      const host: Element = t.matches('input, img, select, textarea') ? t.parentElement! : t;
+      const W = tokenPx('--focus-ring-width', host);
+      const probe = document.createElement('i');
+      probe.style.display = 'none';
+      probe.style.color = 'var(--focus-ring-color)';
+      host.appendChild(probe);
+      const C = rgba(getComputedStyle(probe).color);
+      probe.remove();
       const chain: Element[] = [];
       for (let x: Element | null = t, k = 0; x && k < 6; x = x.parentElement, k++) chain.push(x);
       const snap = () => chain.map((x) => { const s = getComputedStyle(x); return [`${s.outlineStyle}|${s.outlineWidth}|${s.outlineOffset}|${s.outlineColor}|${s.boxShadow}`, `${s.borderTopWidth}|${s.borderRightWidth}|${s.borderBottomWidth}|${s.borderLeftWidth}|${s.borderBottomColor}`]; });

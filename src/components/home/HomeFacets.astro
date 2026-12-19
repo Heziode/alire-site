@@ -14,10 +14,10 @@ const OS_LABEL: Record<string, string> = { linux: 'Linux', macos: 'macOS', windo
 <section aria-labelledby="facets" class="my-8">
   <h2 id="facets" class="mb-3 text-lg subheading-weight">Search by facet</h2>
   <ul class="flex flex-wrap gap-2" data-testid="home-facets">
-    <li><a class="tag-chip pill pill-link chip-tag" href={search('#spark')}>#spark <span>{fmt(home.spark)}</span></a></li>
-    <li><a class="tag-chip pill pill-link chip-tag" href={search('is:embedded')}>Embedded <span>{fmt(home.embedded)}</span></a></li>
+    <li><a class="tag-chip pill pill-link bg-code" href={search('#spark')}>#spark <span>{fmt(home.spark)}</span></a></li>
+    <li><a class="tag-chip pill pill-link bg-code" href={search('is:embedded')}>Embedded <span>{fmt(home.embedded)}</span></a></li>
     {home.os.map((o) => (
-      <li><a class="tag-chip pill pill-link chip-tag" href={search(`os:${o.value}`)}>{OS_LABEL[o.value] ?? o.value} <span>{fmt(o.count)}</span></a></li>
+      <li><a class="tag-chip pill pill-link bg-code" href={search(`os:${o.value}`)}>{OS_LABEL[o.value] ?? o.value} <span>{fmt(o.count)}</span></a></li>
     ))}
   </ul>
   <p class="mt-3 text-sm text-muted-foreground">

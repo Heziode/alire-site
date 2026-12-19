@@ -119,10 +119,12 @@ test.describe('S1: an empty search is not a dead end', () => {
   });
 });
 
-// Lot M escalation: the rows no longer carry content-visibility. Off screen, a row was laid out at its contain-intrinsic-size placeholder while
-// its content was taller, so its chips overlapped the next row in the layout: axe left ~2 000 list nodes undecided (bgOverlap) and, with a
-// filled login chip, read it as the background of the next row's text. The check is now the geometry itself: no row overflows its own box.
-test('performance: all crates in one list stay cheap (ONE list: the server rows are adopted, not duplicated; every row holds its content)', async ({ page }) => {
+// The list's structure and geometry, NOT its speed (the list page has no ceiling: owner decision 2026-12-16, measured only). Lot M escalation:
+// content-visibility was dropped from the rows. Off screen, a row was laid out at its contain-intrinsic-size placeholder while its content was
+// taller, so its chips overlapped the next row: axe left ~2 085 list nodes unchecked (bgOverlap) and, with a filled login chip, read it as the
+// background of the next row's text. Checked here: one list, the server rows adopted (not duplicated), a bounded DOM per row, and no row
+// overflowing its own box (docs/themes.md, lot M).
+test('crates list geometry: ONE list of the adopted server rows, a bounded DOM, and no row overflows its box', async ({ page }) => {
   await page.goto(SUB + 'crates.html', { waitUntil: 'networkidle' });
   await hydrated(page);
   const stats = await page.evaluate(() => {

@@ -853,8 +853,9 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
   un `@login`, rare, est PLEIN (`--chip-login-bg` / `--chip-login-foreground`, par défaut la paire « solide » du bouton, survol `--chip-login-hover`).
   Il garde son `@` et son icône de personne (dessinée en CSS, `currentColor`). Les règles de couleur sont hors couche (`src/styles/global.css`,
   après le bloc `@layer components`), pour battre le survol de `pill-link`. Les lignes de liste n'ont pas de classe : le sélecteur est
-  `.crate-rows .chips a` (`[href*="%40"]` = login). Ailleurs (faits, page release, accueil, Explore), le kit `Tag` prend `variant="tag" | "login"`,
-  et les gabarits utilisent `.chip-tag` / `.chip-login`.
+  `.crate-rows .chips a` (`[href*="%40"]` = login). Ailleurs (faits, page release, « Most used tags » de l'accueil, Explore), le kit `Tag` prend
+  `variant="tag" | "login"`, et les gabarits utilisent `.chip-tag` / `.chip-login`. Les FACETTES de l'accueil (`HomeFacets.astro` : `#spark`,
+  Embedded, OS) ne sont pas des pastilles de crate : elles gardent leur style d'avant (`bg-code`), hors du périmètre du lot M.
 - **Contraste mesuré** (`tests/e2e/lot-m-chips-note.spec.ts`, 00-base, couleurs résolues) : texte d'un tag au repos 16,4:1 (clair) / 15,0:1 (sombre),
   au survol 12,4:1 / 10,7:1 ; login au repos 16,4:1 / 10,7:1, au survol 12,3:1 / 8,8:1. Un thème qui change ses surfaces ou `--solid` les mesure à nouveau.
 - **Note sans JS du sélecteur** : la note « Theme: follows your system » est `data-no-js` (visible seulement sans JS) ; le bloc du bouton est
@@ -864,13 +865,15 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
 - **Portée** : `tests/e2e/lot-m-chips-note.spec.ts` a la ligne `[]` dans `tests/e2e/theme-scope.ts` : elle tourne sur TOUS les thèmes. Un thème
   doit donc porter la règle (tag en contour, login plein, note et bouton comme le socle) ; s'il ne la porte pas, sa suite échoue, comme le
   contrat. Pas de ligne dans la table du contrat (`theme-contract.spec.ts`) pour l'instant.
-- **Lignes de la liste sans `content-visibility`** (escalade du lot M) : hors écran, une ligne était mise en page à la taille de
+- **Abandon de `content-visibility` sur la liste** (escalade du lot M, décision de l'orchestrateur : la justesse prime ; la page liste n'a pas
+  de plafond, décision du propriétaire du 2026-12-16, elle est mesurée seulement) : hors écran, une ligne était mise en page à la taille de
   `contain-intrinsic-size` (2,5rem en tableau, 6,5rem en cartes) alors que son contenu est plus haut (626 lignes sur 870 en 99-smoke) ; ses
   pastilles chevauchaient donc la ligne SUIVANTE dans la géométrie. axe laissait ~2 085 nœuds de la liste indécis (`bgOverlap`) dans tous les
   thèmes et, avec une pastille login pleine, la prenait pour le fond des tags et de la description de la ligne suivante (99-smoke sombre :
   `#dce7f2` sur `#6fb3ff`, 1,75:1 ; clair : `equalRatio`, encre sur encre, classé « incomplete » donc invisible). Sans `content-visibility`
   la hauteur de page est fixe dès le chargement (plus de variation au défilement) ; coût mesuré au chargement (99-smoke, 1440 px) :
-  layout + style ≈ 22 ms → ≈ 76 ms. Garde : `tests/e2e/crates-one-page.spec.ts` (aucune ligne ne déborde de sa boîte).
+  layout + style ≈ 22 ms → ≈ 76 ms (mesuré une fois, sans seuil de performance ajouté). Garde : `tests/e2e/crates-one-page.spec.ts`, test
+  « crates list geometry » (une seule liste, lignes adoptées, borne du DOM, et aucune ligne ne déborde de sa boîte).
 
 ## Socle des pages (lot B7)
 

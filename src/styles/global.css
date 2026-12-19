@@ -356,7 +356,7 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
 /* Lot M: the colours of the chips, unlayered (an unlayered rule beats a utility, and the hover of `pill-link` is one). A tag chip (#tag) is
    OUTLINED: no fill, its hover is the strong wash of a tag. A login chip (@login) is FILLED with the chip-login tokens (tokens.css), its hover
    --chip-login-hover. Used by the crate rows (selectors below: rows carry no class) and by the `.chip-tag` / `.chip-login` classes of the pages
-   (FactsCard, ReleasePage, the home facets, the kit's Tag). Text contrast: docs/themes.md, "Pastilles". */
+   (FactsCard, ReleasePage, the home's most used tags, the kit's Tag; NOT the home facets, which keep bg-code). Text contrast: docs/themes.md, "Pastilles". */
 .chip-tag, .crate-rows .chips a:not([href*="%40"]) { background-color: transparent; }
 .chip-tag:hover, .crate-rows .chips a:not([href*="%40"]):hover { background-color: var(--state-hover-wash-strong); }
 .chip-login, .crate-rows .chips a[href*="%40"] { background-color: var(--chip-login-bg); color: var(--chip-login-foreground); border-color: var(--chip-login-bg); }

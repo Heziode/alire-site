@@ -8,6 +8,7 @@ import { STATUS_PAGE, UNKNOWN_SYNC, normalizeVolatile } from '../support/volatil
 import { emailHits } from '../support/emails.mts';
 import { CODE_PAGE, computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
 import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
+import { peopleOf, type PersonRecord } from '../../src/lib/people.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -402,7 +403,14 @@ test('source page: install flavour, SPDX unsplit, README link, Used-by label, ma
   assert.match(hal, /<a href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗<\/span><span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a>/);
   // Used-by and the dated release list are tabs of their own (D-UX1)
   assert.ok(readFileSync(join(dist, 'crates/hal/dependents.html'), 'utf8').includes('Direct dependents of the latest release'));
-  assert.match(hal, /data-people-count>\d+</);
+  // the People count: the text of <span data-people-count>, or the value of data-people-count on the People block (a theme without a visible count);
+  // it must be the exact number of people of the crate's data
+  const halRecord = (JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as { name: string; maintainers?: PersonRecord[] | null; authors?: PersonRecord[] | null }[]).find((c) => c.name === 'hal');
+  assert.ok(halRecord, 'hal is in crates.json');
+  const halPeople = peopleOf(halRecord);
+  assert.ok(halPeople.length > 0, 'hal has people in the data');
+  const shownPeople = /<span data-people-count>(\d+)<\/span>/.exec(hal)?.[1] ?? /\bdata-people\b[^>]*\sdata-people-count="(\d+)"/.exec(hal)?.[1];
+  assert.equal(shownPeople, String(halPeople.length), 'hal: the People count is the number of people in the data');
   const halVersions = readFileSync(join(dist, 'crates/hal/versions.html'), 'utf8');
   assert.ok(halVersions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(halVersions));
   // a crate with executables: alr install + alr get, no alr with

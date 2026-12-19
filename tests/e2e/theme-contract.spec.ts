@@ -822,7 +822,12 @@ test.describe('crate page, README tab (CDC §4)', () => {
     await expect(facts.locator('dt', { hasText: /^Documentation$/ })).toHaveCount(0);
     const expected = peopleOf(byName('tzif'));
     expect(expected.length, 'H-B reference data: tzif has people').toBeGreaterThan(0);
-    await expect(page.locator('[data-people-count]')).toHaveText(String(expected.length));
+    // the count is either the text of the one [data-people-count] element, or the value of that attribute on the People block (a theme
+    // that shows no count); either way it must be the exact number of people
+    const countNode = page.locator('[data-people-count]');
+    await expect(countNode, 'H-B: one People count').toHaveCount(1);
+    const shown = await countNode.evaluate((el) => el.getAttribute('data-people-count') || (el.textContent ?? '').trim());
+    expect(shown, 'H-B: the People count is the number of people in the data').toBe(String(expected.length));
     await expect(page.locator('[data-person]'), 'H-B: one list item per person').toHaveCount(expected.length);
     // the list follows peopleOf's order: item i is entry i, and each of its roles is printed as its word
     for (const [i, p] of expected.entries()) {

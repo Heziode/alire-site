@@ -861,6 +861,13 @@ Captures before / after (full build, 1440 light): `ux-analysis/themes-r5/b6/befo
   `data-needs-js` (absent sans JS, présent dès le premier rendu avec JS, la classe `js` étant posée par `assets/theme-init.js` avant la peinture).
   Plus de `hidden` retiré par script : l'en-tête ne bouge pas (CLS de l'en-tête 0,0005 à 1440 px, 0,0002 à 390 px, seuil 0,001).
 - **Tokens** (`src/styles/tokens.css`, dérivés) : `--chip-login-bg`, `--chip-login-foreground`, `--chip-login-hover`.
+- **Portée** : `tests/e2e/lot-m-chips-note.spec.ts` a la ligne `[]` dans `tests/e2e/theme-scope.ts` : elle tourne sur TOUS les thèmes. Un thème
+  doit donc porter la règle (tag en contour, login plein, note et bouton comme le socle) ; s'il ne la porte pas, sa suite échoue, comme le
+  contrat. Pas de ligne dans la table du contrat (`theme-contract.spec.ts`) pour l'instant.
+- **Défilement** (mesuré sur 00-base, 1440 px, descente jusqu'au bas de la liste puis remontée à la molette) : CLS 0,0000 pendant la descente
+  et la remontée ; la hauteur de page varie de 112 300 à 92 700 px au fil du rendu des lignes (estimation de la hauteur des lignes non rendues),
+  dans les mêmes proportions avec ou sans `auto` dans `contain-intrinsic-size`. La position revient à 0.
+- **Axe, thème 99-smoke, mode sombre** : voir la question ouverte du rapport du lot M (non résolue : `auto` et `content-visibility` écartés).
 
 ## Socle des pages (lot B7)
 

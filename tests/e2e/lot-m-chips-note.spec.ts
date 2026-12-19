@@ -26,7 +26,11 @@ async function chipColours(page: Page, selector: string): Promise<Chip> {
     return { text: st.color, rawBg: st.backgroundColor, under: under || 'rgb(255, 255, 255)', icon: pseudo !== 'none' && pseudo !== '' };
   });
   await el.hover();
-  const hovered = await el.evaluate((a) => ({ bg: getComputedStyle(a).backgroundColor, text: getComputedStyle(a).color }));
+  // a theme may transition the fill (05: 0.09 s): read the settled hover colours, not the ones mid-way
+  const hovered = await el.evaluate((a) => {
+    for (const anim of a.getAnimations()) anim.finish();
+    return { bg: getComputedStyle(a).backgroundColor, text: getComputedStyle(a).color };
+  });
   return { text: rest.text, rawBg: rest.rawBg, under: rest.under, hoverBg: hovered.bg, hoverText: hovered.text, icon: rest.icon };
 }
 
@@ -55,8 +59,8 @@ for (const scheme of ['light', 'dark'] as const) {
     const login = await chipColours(page, '.crate-rows .chips a[href*="%40"]');
     console.log(`[lot M chips ${scheme}] tag ${JSON.stringify(tag)} login ${JSON.stringify(login)}`);
 
-    // Outlined tag: no fill of its own at rest (the surface shows through), a tag carries no person icon.
-    expect(TRANSPARENT.test(tag.rawBg), 'tag chip at rest has no fill').toBe(true);
+    // Outlined tag: no visible fill at rest, i.e. transparent, or the surface it sits on (a theme may ground it on its card: the same look).
+    expect(TRANSPARENT.test(tag.rawBg) || tag.rawBg === tag.under, 'tag chip at rest has no visible fill').toBe(true);
     expect(tag.icon, 'a tag carries no icon').toBe(false);
     // Filled login: a fill of its own, its person icon present.
     expect(TRANSPARENT.test(login.rawBg), 'login chip is filled').toBe(false);

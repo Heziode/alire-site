@@ -3,6 +3,8 @@ import { test, expect, isBadgeRequest } from './base';
 import { isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { SUB, hydrated, watch } from './helpers';
+import { readFileSync } from 'node:fs';
+import { peopleOf, type PersonRecord } from '../../src/lib/people.ts';
 
 test('/search/?q=#spark -> crates.html with the query intact (script path)', async ({ page }) => {
   const w = watch(page, SUB);
@@ -119,7 +121,16 @@ test('source page: README link is link-only (no request to the host), #spark tag
   await expect(link).toHaveAttribute('href', /^https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/[0-9a-f]{40}$/);
   await page.waitForLoadState('networkidle');
   expect(external).toEqual([]);
-  await expect(page.locator('[data-people-count]')).toHaveText(/^\d+$/);
+  // the People count: the text of the [data-people-count] element, or the value of that attribute on the People block (a theme that
+  // shows no count); either way it must be the exact number of people of the crate's data
+  const sparkRecord = (JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8')) as { name: string; maintainers?: PersonRecord[] | null; authors?: PersonRecord[] | null }[]).find((c) => c.name === 'sparknacl');
+  expect(sparkRecord, 'sparknacl is in crates.json').toBeTruthy();
+  const sparkPeople = peopleOf(sparkRecord!);
+  expect(sparkPeople.length, 'sparknacl has people in the data').toBeGreaterThan(0);
+  const countNode = page.locator('[data-people-count]');
+  await expect(countNode, 'one People count').toHaveCount(1);
+  const shownPeople = await countNode.evaluate((el) => el.getAttribute('data-people-count') || (el.textContent ?? '').trim());
+  expect(shownPeople, 'the People count is the number of people in the data').toBe(String(sparkPeople.length));
   await page.goto(SUB + 'crates/sparknacl/dependents.html'); // Used by is a tab of its own (D-UX1)
   await expect(page.locator('[data-method="dependents"]')).toContainText('Direct dependents of the latest release');
 });

@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 import { specsIgnoredFor } from './tests/e2e/theme-scope.ts';
-import { e2ePort } from './tests/support/e2e-port.ts';
+import { e2eServers } from './tests/support/e2e-port.ts';
 
-// The subpath oracle's port: 4321 unless E2E_PORT is set (lot P0b). Read once; an invalid value throws here, at start-up.
-const E2E_PORT = e2ePort();
-export const SUB = `http://127.0.0.1:${E2E_PORT}/alire/preview/v2/`;
-export const ROOT = 'http://127.0.0.1:4322/';
-export const FIX = 'http://127.0.0.1:4323/'; // fixture site with synthetic tombstones (scripts/build-fixture.mjs)
+// The four server ports: 4321–4324 unless E2E_PORT moves the block (lot P0b). Read once; an invalid value throws here, at start-up.
+const PORTS = e2eServers();
+export const SUB = `http://127.0.0.1:${PORTS.subpath}/alire/preview/v2/`;
+export const ROOT = `http://127.0.0.1:${PORTS.root}/`;
+export const FIX = `http://127.0.0.1:${PORTS.fixture}/`; // fixture site with synthetic tombstones (scripts/build-fixture.mjs)
 // The same fixture site mounted under the path of its SITE_URL (FIXTURE_SITE_URL, /preview/), like a GitHub Pages project site:
 // 404.html is built root-absolute under that path (src/integrations/relative-urls.mjs), so a nested miss is only right at that mount.
-export const FIX_PAGES = 'http://127.0.0.1:4324/preview/';
+export const FIX_PAGES = `http://127.0.0.1:${PORTS.fixturePages}/preview/`;
 
 // One marker per `playwright test` run, generated in the main process before workers/webServers spawn (they inherit env).
 // The oracle servers only count out-of-prefix requests that carry it, so stray external clients cannot fail the run.
@@ -48,9 +48,9 @@ export default defineConfig({
     },
   ],
   webServer: [
-    { command: serve(E2E_PORT, '/alire/preview/v2/'), url: SUB, reuseExistingServer: false },
-    { command: serve(4322, '/'), url: ROOT, reuseExistingServer: false },
-    { command: serve(4323, '/'), url: FIX, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },
-    { command: serve(4324, '/preview/'), url: FIX_PAGES, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },
+    { command: serve(PORTS.subpath, '/alire/preview/v2/'), url: SUB, reuseExistingServer: false },
+    { command: serve(PORTS.root, '/'), url: ROOT, reuseExistingServer: false },
+    { command: serve(PORTS.fixture, '/'), url: FIX, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },
+    { command: serve(PORTS.fixturePages, '/preview/'), url: FIX_PAGES, reuseExistingServer: false, env: { DIST_DIR: '.fixture-build/dist' } },
   ].map((s) => ({ ...s, env: { ...(process.env as Record<string, string>), ORACLE_RUN, ...((s as { env?: Record<string, string> }).env ?? {}) } })),
 });

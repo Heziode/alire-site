@@ -1,12 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 import { isImageHostAllowed } from '../../src/lib/readme-forges.ts';
 
-import { e2ePort } from '../support/e2e-port.ts';
+import { e2eServers } from '../support/e2e-port.ts';
 
-export const SUB = `http://127.0.0.1:${e2ePort()}/alire/preview/v2/`;
-export const ROOT = 'http://127.0.0.1:4322/';
-export const FIX = 'http://127.0.0.1:4323/';
-export const FIX_PAGES = 'http://127.0.0.1:4324/preview/'; // fixture site under its SITE_URL path (playwright.config.ts)
+const PORTS = e2eServers(); // 4321–4324 by default; E2E_PORT moves the block (lot P0b)
+export const SUB = `http://127.0.0.1:${PORTS.subpath}/alire/preview/v2/`;
+export const ROOT = `http://127.0.0.1:${PORTS.root}/`;
+export const FIX = `http://127.0.0.1:${PORTS.fixture}/`;
+export const FIX_PAGES = `http://127.0.0.1:${PORTS.fixturePages}/preview/`; // fixture site under its SITE_URL path (playwright.config.ts)
 
 /** A page.route matcher for the paths matching `path` on the origin of `base` only. A glob like '**\/x.js' matches any host, so a route
  *  that answers it (continue/fulfill/abort) could take a real-host request away from the no-real-network guard (tests/e2e/base.ts). */

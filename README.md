@@ -92,8 +92,8 @@ The e2e tests use synthetic fixture crates (`tests/fixtures`, `.fixture-build/`)
 `tests/e2e/base.ts` aborts and fails any non-local browser request, and `tests/e2e-guard` proves the guard cannot be bypassed.
 Specs must import `test` from `tests/e2e/base.ts`, not from `@playwright/test`.
 
-The e2e server listens on port 4321. `E2E_PORT=<port>` (1024–65535) moves it, so that worktrees can run targeted specs in parallel;
-an invalid value fails at start-up. The machine lock still applies to full builds, full e2e validation, screenshots and the closing
+The e2e servers listen on ports 4321 to 4324. `E2E_PORT=<base>` (1024–65532) moves the block of four, so that worktrees can run
+targeted specs in parallel (one block of four ports per worktree); an invalid value fails at start-up. The machine lock still applies to full builds, full e2e validation, screenshots and the closing
 runner (`docs/themes.md`, « E2E : port et verrou »).
 
 ## Deployment

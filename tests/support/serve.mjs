@@ -1,5 +1,6 @@
 // Tiny static server for the subpath oracle. node:http only.
 //   node tests/support/serve.mjs <port> <prefix>      e.g. 4321 /alire/preview/v2/   or   4322 /
+//   (the e2e block 4321–4324 moves with E2E_PORT, see tests/support/e2e-port.ts)
 // - maps <prefix><path> -> dist/<path>, tries <path>.html, 404 -> dist/404.html (status 404)
 // - ANY request outside the prefix gets a 404; only those carrying the per-run `x-oracle-run: $ORACLE_RUN`
 //   header (sent by the Playwright browser contexts) are recorded (GET /__escapes returns them as JSON)

@@ -168,17 +168,17 @@ is not rendered (`src/themes/99-smoke/zones/HomeFree.astro` is the example).
 
 - `npm run dev` lance `astro dev` (`scripts/dev.mjs`) et affiche une ligne : thème choisi et sa source.
 - Thème : 1) `ALIRE_THEME` si défini ; 2) sinon la branche git `themes/<id>` si `src/themes/<id>/` existe ; 3) sinon `00-base`.
-- Hôte : IP Tailscale de la machine (100.64.0.0/10) si présente, sinon `localhost`. Port : `PORT` ou 4400 (4321 reste aux e2e).
+- Hôte : IP Tailscale de la machine (100.64.0.0/10) si présente, sinon `localhost`. Port : `PORT` ou 4400 (4321–4324 restent aux e2e, déplaçables par `E2E_PORT`).
 - `npm run dev:demo` : même chose avec `ALIRE_DEMO=1` (25 crates, démarrage rapide).
 - Arguments passés à `astro dev` : `npm run dev -- --port 4500`.
 - `astro dev` tourne en arrière-plan (détaché) : arrêter `npm run dev:stop`, état `npm run dev:status`, logs `npm run dev:logs`.
 
 ## E2E : port et verrou (lot P0b)
 
-- Le serveur de test e2e (sous-chemin `/alire/preview/v2/`) écoute sur **4321** par défaut. `E2E_PORT=<port>` le déplace : entier de 1024 à 65535, toute autre valeur fait échouer le démarrage (pas de repli sur 4321). `playwright.config.ts` et `tests/e2e/helpers.ts` lisent la même valeur (`tests/support/e2e-port.ts`). `reuseExistingServer` reste `false` et l'URL de contrôle porte le port du serveur : un worktree ne réutilise jamais le serveur d'un autre.
+- Les quatre serveurs de test e2e forment un bloc de ports : sous-chemin `/alire/preview/v2/` sur **4321**, racine sur 4322, fixture sur 4323, fixture sous `/preview/` sur 4324 (par défaut). `E2E_PORT=<base>` décale tout le bloc : base de 1024 à 65532 (le bloc finit alors à base+3, sous 65536), toute autre valeur fait échouer le démarrage (pas de repli sur 4321). Chaque worktree prend donc un bloc de 4 ports pour lui seul. `playwright.config.ts` et `tests/e2e/helpers.ts` lisent la même valeur (`tests/support/e2e-port.ts`). `reuseExistingServer` reste `false` et chaque URL de contrôle porte le port de son serveur : un worktree ne réutilise jamais le serveur d'un autre.
 - **Hors verrou** : les builds de démo et les specs ciblées se lancent avec un port propre au worktree, par exemple `ALIRE_DEMO=1 ALIRE_THEME=<id> npm run build` puis `E2E_PORT=4591 ALIRE_THEME=<id> npx playwright test tests/e2e/<spec>.spec.ts`.
 - **Sous verrou machine** (un seul job lourd à la fois) : les builds complets, les suites e2e complètes de validation, les captures et le runner de clôture. Le verrou reste obligatoire pour eux, quel que soit le port.
-- Les serveurs 4322, 4323 et 4324 (racine, fixture, fixture sous `/preview/`) gardent leur port fixe. Deux exécutions e2e simultanées sur des `E2E_PORT` différents entrent donc encore en collision sur ceux-là.
+- Deux exécutions e2e ne se gênent pas tant que leurs `E2E_PORT` donnent des blocs disjoints (par exemple `4591` et `4601`, pas `4591` et `4593`).
 
 ## Demo mode (dev loop and screenshots)
 

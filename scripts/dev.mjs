@@ -1,6 +1,6 @@
 // `npm run dev` : lance `astro dev` avec le bon thème (docs/themes.md, section Développement).
 // Résolution du thème : 1) ALIRE_THEME si défini ; 2) la branche git `themes/<id>` si `src/themes/<id>/` existe ; 3) 00-base.
-// Hôte : IP Tailscale (100.64.0.0/10) si présente, sinon localhost. Port : PORT ou 4400 (4321 reste aux e2e).
+// Hôte : IP Tailscale (100.64.0.0/10) si présente, sinon localhost. Port : PORT ou 4400 (4321–4324 restent aux e2e, déplaçables par E2E_PORT).
 // Les arguments après `--` sont passés à `astro dev`. Aucune dépendance.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';

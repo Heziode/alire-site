@@ -1,0 +1,77 @@
+---
+// 09 · Cartographie, family slot Letters (parts/FamilySlot.astro, the "Crates by first letter" block): the reference's « Section A to Z »
+// (../site-theme-09 zones/HomeFree.astro): the profile of the whole index, every crate a point in name order, its height its DIRECT
+// dependents (src/generated/dependents.json, crates[name].direct). Dashed contour every 10, the six highest points labelled, the letters
+// along the baseline. No recency, no downloads, no health judgement: 0 is a leaf crate, not a defect. Static, no client script. The drawing
+// is decorative (aria-hidden): its meaning is in the caption; the highest points are the "Most used crates" block (real links).
+import dependents from '../../../../generated/dependents.json';
+import home from '../../../../generated/home.json';
+
+interface Props { letters?: { l: string; n: number }[]; total?: number; base?: string }
+
+const crates = (dependents as { crates: Record<string, { direct: string[] }> }).crates;
+const asOf = (home as { as_of: string }).as_of;
+const names = Object.keys(crates).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const count = (n: string): number => crates[n].direct.length;
+const zero = names.filter((n) => count(n) === 0).length;
+
+// one column per crate, native size 1136 px wide (the reference's); the frame scrolls sideways below that
+const W = 1136;
+const BASE = 180;
+const MAX_H = 150;
+const maxCount = Math.max(1, ...names.map(count));
+const h = (c: number) => Math.round((MAX_H * c) / maxCount);
+const x = (i: number) => Math.round((i * W) / names.length);
+const profile = [`M0 ${BASE}`, ...names.map((n, i) => `L${x(i)} ${BASE - h(count(n))}`), `L${W} ${BASE} Z`].join(' ');
+const contours: number[] = [];
+for (let k = 10; k <= maxCount; k += 10) contours.push(k);
+
+// first crate of each letter: the ticks along the baseline; two letters closer than 22 units share one label ("KL", "QR")
+const ticks: { letter: string; x: number }[] = [];
+const seen = new Set<string>();
+names.forEach((n, i) => {
+  const l = n.charAt(0).toUpperCase();
+  if (/^[A-Z]$/.test(l) && !seen.has(l)) {
+    seen.add(l);
+    const px = x(i);
+    const last = ticks[ticks.length - 1];
+    if (last && px - last.x < 22) last.letter += l; else ticks.push({ letter: l, x: px });
+  }
+});
+
+// the six highest points, labelled above their columns, staggered in two rows
+const peaks = names.filter((n) => count(n) > 0).sort((a, b) => count(b) - count(a) || (a < b ? -1 : a > b ? 1 : 0)).slice(0, 6);
+const labels = peaks.map((n, i) => {
+  const idx = names.indexOf(n);
+  return { text: `${n} ${count(n)}`, x: x(idx), y: BASE - h(count(n)) - 6 - (i % 2) * 13 };
+});
+---
+<section aria-labelledby="az09-h" class="dz-az09" data-testid="theme-survey" data-as-of={asOf}>
+  <div class="dz-az09-head">
+    <h2 id="az09-h">Section A to Z</h2>
+    <p>Every crate in name order. Height: the crates that depend on it directly. {names.length} crates, {zero} with no dependent. Dashed contour every 10. As of {asOf}.</p>
+  </div>
+  <div class="dz-az09-frame" role="region" aria-labelledby="az09-h" tabindex="0">
+    <svg width={W} height="220" viewBox={`0 0 ${W} 220`} aria-hidden="true" focusable="false">
+      {contours.map((k) => (
+        <g class="dz-az09-contour">
+          <line x1="0" x2={W} y1={BASE - h(k)} y2={BASE - h(k)} stroke="currentColor" stroke-dasharray="4 4" />
+          <text x="4" y={BASE - h(k) - 4} font-size="11" fill="currentColor">{k}</text>
+        </g>
+      ))}
+      <path fill="currentColor" d={profile} />
+      <line x1="0" x2={W} y1={BASE} y2={BASE} stroke="currentColor" stroke-width="2" />
+      {labels.map((l) => <text x={l.x + 2} y={l.y} font-size="11" fill="currentColor">{l.text}</text>)}
+      {ticks.map((t) => <text x={t.x + 2} y="200" font-size="12" fill="currentColor">{t.letter}</text>)}
+    </svg>
+  </div>
+</section>
+<style>
+  .dz-az09-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; row-gap: 0.25rem; }
+  .dz-az09-head h2 { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: var(--dz-heading-tracking); font-size: 1.5rem; line-height: 2rem; margin: 0; }
+  .dz-az09-head p { font-size: 0.875rem; line-height: 1.25rem; color: var(--muted-foreground); margin: 0; }
+  .dz-az09-frame { margin-top: 0.75rem; overflow-x: auto; border: 1px solid var(--dz-rule); background: var(--color-base-200); padding: 0.75rem; color: var(--color-base-content); }
+  .dz-az09-frame svg { display: block; font-family: var(--dz-font-mono); }
+  .dz-az09-contour { color: var(--muted-foreground); }
+  .dz-az09-frame:focus-visible { outline-offset: -3px; }
+</style>

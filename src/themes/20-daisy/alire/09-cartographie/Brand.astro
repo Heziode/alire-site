@@ -1,0 +1,17 @@
+---
+// 09 · Cartographie, family slot Brand (parts/FamilySlot.astro): the reference wordmark (../site-theme-09 zones/Wordmark.astro): the trig
+// point (a solid triangle with the accent dot of the sheet at its centre) and ALIRE in Source Serif 4 600 capitals, tracked. Inside the
+// header's home link (G2): decorative, the link has its own name.
+---
+<svg class="dz-wm09" viewBox="0 0 126 24" fill="currentColor" aria-hidden="true" focusable="false">
+  <path d="M1 22 L12 2 L23 22 Z" />
+  <circle class="dz-wm09-dot" cx="12" cy="16" r="2" />
+  <text x="32" y="18" font-size="17" font-weight="600" letter-spacing="3">ALIRE</text>
+</svg>
+<style>
+  .dz-wm09 { display: block; width: 7.875rem; height: 1.5rem; color: var(--color-base-content); }
+  .dz-wm09 text { font-family: var(--dz-font-heading); }
+  /* the dot is the sheet's accent (sienna light, amber dark), as the reference's .survey-accent */
+  .dz-wm09-dot { fill: var(--color-accent); }
+  @media (max-width: 40rem) { .dz-wm09 { width: 6rem; height: 1.375rem; } }
+</style>

@@ -1,0 +1,41 @@
+---
+// 09 · Cartographie, family slot CrateHead (parts/FamilySlot.astro, the crate title block): the reference's title and version box
+// (../site-theme-09 parts/CrateFrame.astro, .c9-title / .c9-vbox): breadcrumb, the name (h1 C2, wraps only after an underscore), the
+// description; on the right the version box under the sheet's neatline: "Latest release", the version (mono link), "published <date>",
+// the crate type. No licence here: it is the first fact of the Legend (Facts slot).
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import Parts from '../../../../components/crate/Parts.astro';
+import Time from '../../../../components/Time.astro';
+import { releaseDate } from '../../../../lib/dates';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const published = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
+---
+<div class="dz-title09">
+  <div class="min-w-0">
+    <Breadcrumb items={data.crumbs} />
+    <h1 data-req="C2">{c.name.split(/(?<=_)/).map((p: string, i: number) => <>{i > 0 && <wbr />}{p}</>)}</h1>
+    {c.description && <p class="dz-title09-desc" data-user-content><Parts text={c.description} /></p>}
+  </div>
+  <div class="dz-vbox09" data-meta>
+    <span class="dz-vbox09-key">Latest release</span>
+    {data.versionHref ? <a class="dz-vbox09-v" href={data.versionHref} data-meta-version>{c.version}</a> : <span class="dz-vbox09-v">{c.version}</span>}
+    {published && published.kind !== 'unknown' && (
+      <span class="dz-vbox09-key">published {published.iso ? <Time iso={published.iso} text={published.text} /> : published.text}</span>
+    )}
+    <span class="dz-vbox09-key" data-crate-type>{data.typeLabel}</span>
+  </div>
+</div>
+<style>
+  .dz-title09 { display: flex; flex: 1 1 100%; justify-content: space-between; align-items: flex-start; gap: 2rem; flex-wrap: wrap; padding-top: 1rem; min-width: 0; }
+  .dz-title09 h1 { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: var(--dz-heading-tracking); font-size: 3rem; line-height: 1.15; margin: 0; }
+  .dz-title09-desc { font-size: 1.1875rem; max-width: 60ch; margin: 0.5rem 0 0; }
+  .dz-vbox09 { display: grid; gap: 0.25rem; min-width: 12rem; padding: 0.625rem 1rem; background: var(--color-base-200); box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule); margin: 4px; }
+  .dz-vbox09-key { font-size: var(--font-size-meta); color: var(--muted-foreground); }
+  .dz-vbox09-v { font-family: var(--dz-font-mono); font-size: 1.0625rem; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; justify-self: start; }
+  .dz-vbox09-v:hover { text-decoration-thickness: 2px; }
+  @media (max-width: 40rem) { .dz-title09 h1 { font-size: 2.25rem; } }
+</style>

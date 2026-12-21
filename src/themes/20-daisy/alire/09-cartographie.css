@@ -1,105 +1,173 @@
-/* 09 · Cartographie: a survey sheet. Plain paper (no body grid, as the reference), double rules under the header and over the footer,
-   the index survey as a ruled box with mono figures, panel heads as ruled bands in serif capitals, neatlines round the boxes, grid-blue focus. */
+/* 09 · Cartographie: a survey sheet (reference: ../site-theme-09/src/themes/09-cartographie/, sheet.css + tokens.css). Plain grey-blue
+   paper, the header row and the footer under/over a 3 px double rule, the header content in a 75rem sheet, panels as 1 px ruled boxes with
+   a head band flush with the frame (serif capitals), ruled rows, the neatline (a 1 px rule 3 px outside) on the version box and the
+   install block, 2 px ink frames on the Index survey and the Legend, grid-blue links underlined 1 px (2 px on hover), sharp corners.
+   The family components (alire/09-cartographie/*.astro) carry their own CSS; this file styles the shared parts of the pages.
+   Every rule is scoped by html[data-skin="cartographie"]; no child combinator across a slot's edge (README, Family components). */
 
-/* header and footer: double rules (the sheet's neatlines) */
-html[data-skin="cartographie"][data-l-navbar] .dz-navbar { border-bottom: 3px double var(--dz-rule); }
-html[data-skin="cartographie"] .dz-navbar .menu a { font-weight: 600; font-size: var(--font-size-small); }
-html[data-skin="cartographie"] .dz-navbar .btn-ghost { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: 0.08em; text-transform: uppercase; }
-/* the wordmark of the sheet: serif small caps with a triangle (brand: text) */
-html[data-skin="cartographie"] .dz-brand-text { font-size: 1.125rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: var(--dz-heading-weight); }
-html[data-skin="cartographie"] .dz-brand-text::before { content: "▲"; display: inline-block; font-size: 0.8em; margin-inline-end: 0.45em; vertical-align: 0.05em; }
-html[data-skin="cartographie"] .dz-footer { border-top: 3px double var(--dz-rule); }
-
-/* neatline: a 1 px line 3 px outside each box of the sheet (cards, panels, the version box) */
-html[data-skin="cartographie"] .dz-card,
-html[data-skin="cartographie"] .card {
-  box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule);
+/* ---- the sheet: type scale, ink, muted ink, gutters ---- */
+html[data-skin="cartographie"] {
+  --muted-foreground: var(--color-info);          /* #3C4755 / #AEB9C5: the reference's muted ink */
+  --font-size-meta: 0.8125rem;                    /* 13 px: keys, dates, counts */
+  --font-size-small: 0.9375rem;                   /* 15 px */
+  --font-size-body: 1.0625rem;                    /* 17 px */
+  --font-size-lead: 1.1875rem;                    /* 19 px */
+  --hover-bg: var(--dz-hover);
+  --state-hover-wash: var(--dz-hover);
+  --dz-gap: 1.5rem;
+  --dz-gutter: 1rem;
 }
-
-/* phone: the crate title takes the full row, the version box goes under it (the title column was squeezed to a few pixels) */
-@media (max-width: 40rem) {
-  html[data-skin="cartographie"] .dz-crate-head > :first-child { flex: 1 1 100%; min-width: 0; }
-}
-
-/* the facts grid (crate.facts: grid): its band shows the sheet's title, as the reference's LEGEND band */
-html[data-skin="cartographie"] .dz-facts-grid [data-slot="card-header"] {
-  position: static; width: auto; height: auto; overflow: visible; clip-path: none;
-  background: var(--color-base-300);
-  border-bottom: 1px solid var(--dz-rule);
-  padding: 0.6rem 1rem;
-  font-family: var(--dz-font-heading);
-  font-size: var(--font-size-small);
-  font-weight: var(--dz-heading-weight);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* headings in the serif of the sheet */
+@media (min-width: 40rem) { html[data-skin="cartographie"] { --dz-gutter: 2rem; } }
+html[data-skin="cartographie"] body { font-size: 1.0625rem; line-height: 1.55; font-variant-numeric: tabular-nums; color: var(--color-base-content); }
 html[data-skin="cartographie"] h1,
 html[data-skin="cartographie"] h2,
-html[data-skin="cartographie"] h3 { font-family: var(--dz-font-heading); }
+html[data-skin="cartographie"] h3 { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: var(--dz-heading-tracking); line-height: 1.15; }
+html[data-skin="cartographie"] .dz-main a.link,
+html[data-skin="cartographie"] .dz-footer a.link { color: var(--color-primary); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+html[data-skin="cartographie"] .dz-main a.link:hover,
+html[data-skin="cartographie"] .dz-footer a.link:hover { text-decoration-thickness: 2px; }
 
-/* panel heads: a ruled band flush with the frame, serif capitals (the reference's "HIGHEST POINTS", "LEGEND", "INSTALL") */
-html[data-skin="cartographie"] .dz-card-head {
-  background: var(--color-base-300);
-  border-bottom: 1px solid var(--dz-rule);
-  margin: calc(var(--dz-gap) * -0.85) calc(var(--dz-gap) * -0.85) 0.75rem;
-  padding: 0.6rem calc(var(--dz-gap) * 0.85);
-}
-/* the facts band (crate page, top layout): the same ruled head as the panels */
-html[data-skin="cartographie"] .dz-crate [data-slot="card-header"] {
-  background: var(--color-base-300);
-  border-bottom: 1px solid var(--dz-rule);
-  font-family: var(--dz-font-heading);
-  font-size: var(--font-size-small);
-  font-weight: var(--dz-heading-weight);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-html[data-skin="cartographie"] .dz-card-head h2 {
-  font-family: var(--dz-font-heading);
-  font-size: var(--font-size-small);
-  font-weight: var(--dz-heading-weight);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+/* ---- header: one row in a 75rem sheet (wordmark, menu, search, theme switch), a 3 px double rule under it; not sticky ---- */
+html[data-skin="cartographie"] .dz-navbar { position: static; background: var(--color-base-100); border-bottom: 3px double var(--dz-rule); }
+html[data-skin="cartographie"] .dz-navbar > .dz-wrap { max-width: 75rem; min-height: 4.5rem; padding-block: 0.375rem; column-gap: 1.5rem; }
+html[data-skin="cartographie"] .dz-navbar .dz-brand { height: 2.75rem; min-height: 2.75rem; padding-inline: 0; background: transparent; border-color: transparent; box-shadow: none; color: var(--color-base-content); }
+html[data-skin="cartographie"] .dz-navbar .dz-brand:hover { background: transparent; }
+html[data-skin="cartographie"] .dz-navbar .menu { gap: 0.25rem; font-size: 1.0625rem; }
+html[data-skin="cartographie"] .dz-navbar .menu li > a { min-height: 2.75rem; display: flex; align-items: center; padding: 0.25rem 1rem; border-radius: 0; font-weight: 600; font-size: 1.0625rem; line-height: 1.55; color: var(--color-base-content); }
+/* hover: the sheet's wash; current: no fill, the ink (the reference marks it for screen readers only: aria-current) and a 2 px ink foot */
+html[data-skin="cartographie"] .dz-navbar .menu li > a:hover { background-color: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+/* the header search: 44 px high, as the header's other items */
+html[data-skin="cartographie"] .dz-navbar :is(input[type="search"], input[name="q"]) { height: 2.75rem; border-radius: 0; font-size: var(--font-size-small); }
+html[data-skin="cartographie"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { background-color: transparent; color: var(--color-base-content); box-shadow: none; }
+html[data-skin="cartographie"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background-color: var(--dz-hover); }
+@media (min-width: 48rem) {
+  html[data-skin="cartographie"] .dz-navbar .site-search, html[data-skin="cartographie"] .dz-navbar form { max-width: 24rem; }
 }
 
-/* the index survey (hero figures): one 2 px ink frame round a ruled head band and ruled rows, mono figures on the right */
-html[data-skin="cartographie"] .dz-hero-aside .dz-hero-stats {
-  background: var(--color-base-200);
-  border: 2px solid var(--color-base-content);
-  border-radius: 0;
-  box-shadow: none;
-  margin: 0;
-  padding: 0;
+/* ---- main and footer ---- */
+html[data-skin="cartographie"] .dz-main { padding-block: 2rem 3rem; }
+html[data-skin="cartographie"] .dz-footer { margin-top: 4rem; padding-block: 1.5rem 2.5rem; border-top: 3px double var(--dz-rule); color: var(--muted-foreground); font-size: var(--font-size-small); }
+html[data-skin="cartographie"] .dz-footer > .dz-wrap { max-width: 75rem; column-gap: 0.4rem; }
+html[data-skin="cartographie"] .dz-footer p.font-semibold { font-weight: 400; }
+
+/* ---- home: the hero (title, lead, search left; the Index survey right), the A–Z section, three ruled panels ---- */
+html[data-skin="cartographie"] .dz-home { gap: 3.5rem; }
+html[data-skin="cartographie"] .dz-hero { padding-top: 2rem; }
+html[data-skin="cartographie"] .dz-hero-inner { gap: 2rem; align-items: start; }
+@media (min-width: 52rem) {
+  html[data-skin="cartographie"][data-l-home-hero="split"] .dz-hero-inner { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 3rem; }
 }
-html[data-skin="cartographie"] .dz-hero-aside .dz-hero-stats .dz-card-head {
-  margin: 0;
-  padding: 0.6rem 1rem;
-  background: var(--color-base-300);
-  border-bottom: 1px solid var(--color-base-content);
+html[data-skin="cartographie"] .dz-hero-main { gap: 0; }
+/* the reference's 14ch and 44ch measure 510 px and 525 px in its pages (its `ch`, ~0.70em / 0.63em): the same widths in em here */
+html[data-skin="cartographie"] .dz-hero h1 { font-size: 3.25rem; line-height: 1.15; max-width: 9.82em; margin: 0; }
+@media (max-width: 40rem) { html[data-skin="cartographie"] .dz-hero h1 { font-size: 2.25rem; } }
+html[data-skin="cartographie"] .dz-hero-lead { font-size: 1.1875rem; line-height: 1.55; max-width: 27.62em; margin: 1rem 0 1.5rem; color: var(--color-base-content); }
+html[data-skin="cartographie"] .dz-hero-search { max-width: 40rem; }
+html[data-skin="cartographie"] .dz-hero-search form { margin: 0; max-width: none; }
+html[data-skin="cartographie"] .dz-hero-tags { margin: 0.625rem 0 0; font-size: var(--font-size-small); line-height: 1.55; color: var(--muted-foreground); }
+/* the search field and its button, joined, square; the button in grid blue (the reference's Search) */
+html[data-skin="cartographie"] .dz-main :is(input[type="search"], input[name="q"]) { border-radius: 0; }
+html[data-skin="cartographie"] .dz-hero-search button[type="submit"],
+html[data-skin="cartographie"] .dz-hero-search form button:not([type="button"]) {
+  background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); border-radius: 0; font-weight: 600; font-size: 1.0625rem; padding-inline: 1rem;
 }
-html[data-skin="cartographie"] .dz-hero-aside .dz-hero-stats .dz-note { margin: 0; padding: 0.6rem 1rem; }
-html[data-skin="cartographie"] .dz-hero-aside .stats {
-  display: flex;
-  flex-direction: column;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+html[data-skin="cartographie"] .dz-hero-search button[type="submit"]:hover,
+html[data-skin="cartographie"] .dz-hero-search form button:not([type="button"]):hover { background: var(--dz-primary-hover); border-color: var(--dz-primary-hover); }
+
+/* the blocks after the hero: 2.5rem between the columns, 3.5rem between the rows (the A–Z section is a full row); panels keep their height */
+html[data-skin="cartographie"] .dz-grid { column-gap: 2.5rem; row-gap: 3.5rem; align-items: start; }
+html[data-skin="cartographie"] .dz-grid .dz-card.h-full { height: auto; }
+/* panels: a 1 px ruled box on the lighter sheet (no neatline), the head band flush with the frame, the rows ruled by hairlines */
+html[data-skin="cartographie"] .dz-grid .dz-card,
+html[data-skin="cartographie"] .dz-crate-aside .dz-card { border: 1px solid var(--dz-rule); background: var(--color-base-200); box-shadow: none; border-radius: 0; padding: 0 0 0.75rem; }
+html[data-skin="cartographie"] .dz-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0;
+  background: var(--color-base-300); border-bottom: 1px solid var(--dz-rule); padding: 0.6rem 1rem; }
+html[data-skin="cartographie"] .dz-card-head h2 { font-family: var(--dz-font-heading); font-size: var(--font-size-small); font-weight: var(--dz-heading-weight); line-height: 1.15; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+html[data-skin="cartographie"] .dz-card-head .dz-num,
+html[data-skin="cartographie"] .dz-card-head a.link { font-family: var(--dz-font-sans); font-size: var(--font-size-meta); color: var(--muted-foreground); }
+html[data-skin="cartographie"] .dz-card-head a.link { color: var(--color-primary); }
+html[data-skin="cartographie"] .dz-rows > li { padding: 0.4rem 1rem; min-height: 2.75rem; gap: 0.75rem; border-top: 1px solid var(--dz-line); }
+html[data-skin="cartographie"] .dz-rows > li:first-child { border-top: 0; }
+html[data-skin="cartographie"] .dz-rows > li:hover { background: var(--dz-hover); }
+/* a crate name in the rows: the serif of the sheet, ink, no underline (grid blue and underlined on hover) */
+html[data-skin="cartographie"] .dz-grid .dz-rows a.link { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); color: var(--color-base-content); text-decoration: none; }
+html[data-skin="cartographie"] .dz-grid .dz-rows a.link:hover { color: var(--color-primary); text-decoration: underline; }
+html[data-skin="cartographie"] .dz-rows .dz-num { font-size: var(--font-size-meta); }
+html[data-skin="cartographie"] .dz-card .dz-note { margin: 0.5rem 1rem 0; }
+
+/* ---- crate page: head (CrateHead slot), install (Install slot), Legend (Facts slot), index tabs joined to the README panel ---- */
+html[data-skin="cartographie"] .dz-crate { gap: 2rem; }
+html[data-skin="cartographie"] .dz-crate-head { align-items: flex-start; }
+html[data-skin="cartographie"] .dz-install-top { max-width: none; }
+/* the facts grid wrapper has no frame of its own: the Legend is the frame */
+html[data-skin="cartographie"] .dz-facts-grid { border: 0; background: transparent; overflow: visible; border-radius: 0; }
+html[data-skin="cartographie"] .dz-crate-body { gap: 2rem; }
+html[data-skin="cartographie"] .dz-crate-main { gap: 0; }
+/* the panel under the tabs: one 1 px frame, no top rule (the tab row is it), the lighter sheet, 1rem inside */
+html[data-skin="cartographie"] .dz-readme { border: 1px solid var(--dz-rule); background: var(--color-base-200); padding: 1rem; }
+html[data-skin="cartographie"][data-l-crate-tabs-join="on"] .dz-crate-main > .dz-readme { margin-top: 0; }
+/* the README card in the panel: under the sheet's neatline, its head and foot bands ruled */
+html[data-skin="cartographie"] .dz-readme [data-slot="card"],
+html[data-skin="cartographie"] .dz-readme .card-frame { border: 0; border-radius: 0; background: var(--color-base-200); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 10%, transparent), 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule); margin: 4px; }
+
+/* README headings: ruled under, as the reference's prose (the socle's rule colour is --border, a width in this theme) */
+html[data-skin="cartographie"] .dz-readme .prose-md :is(h1, h2, h3) { border-bottom: 1px solid var(--dz-rule); }
+
+/* the rail: Depends on / Used by on the page (no frame), the Earlier versions as a ruled panel */
+html[data-skin="cartographie"] .dz-crate-aside { gap: 1.25rem; }
+html[data-skin="cartographie"] .dz-crate-aside > div.dz-card:not([data-v]) { border: 0; background: transparent; padding: 0; }
+html[data-skin="cartographie"] .dz-crate-aside .dz-rows a.link { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); color: var(--color-base-content); text-decoration: none; }
+html[data-skin="cartographie"] .dz-crate-aside .dz-rows a.link:hover { color: var(--color-primary); text-decoration: underline; }
+
+/* chips everywhere (facts, cards): the sheet's ruled box, mono, links in grid blue underlined */
+html[data-skin="cartographie"] :is(.chip-tag, .tag-chip, .crate-rows .chips a) {
+  font-family: var(--dz-font-mono); font-size: var(--font-size-meta); line-height: 1.25; padding: 0.125rem 0.5rem; border: 1px solid var(--dz-rule); border-radius: 0;
+  color: var(--color-primary); background: transparent; text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em;
 }
-html[data-skin="cartographie"] .dz-hero-aside .stat {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  border: 0;
-  border-top: 1px solid var(--color-base-300);
-  padding: 0.5rem 1rem;
+html[data-skin="cartographie"] :is(.chip-tag, .tag-chip, .crate-rows .chips a):hover { background: var(--dz-hover); text-decoration-thickness: 2px; }
+html[data-skin="cartographie"] :is(.chip-login, .crate-rows .chips a.chip-login) { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
+
+/* ---- crates list (/crates.html): the page head, the query syntax box, the view switch, the cards as ruled rows (the reference's
+   CrateRow: name and version on one line, the description, the chips, the direct dependents on the right), no frame per card ---- */
+html[data-skin="cartographie"] .dz-main h1[data-req="R1"] { font-size: 3rem; line-height: 1.15; margin: 0 0 0.5rem; }
+html[data-skin="cartographie"] .dz-main h1[data-req="R1"] + p { max-width: 45.35em; font-size: 1.0625rem; color: var(--muted-foreground); }
+html[data-skin="cartographie"] details[data-req="R3"] { border: 1px solid var(--dz-rule); background: var(--color-base-200); padding: 0.5rem 1rem; margin-bottom: 1rem; font-size: 1.0625rem; }
+html[data-skin="cartographie"] details[data-req="R3"] > summary { display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; list-style: none; font-weight: 600; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+html[data-skin="cartographie"] details[data-req="R3"] > summary::-webkit-details-marker { display: none; }
+html[data-skin="cartographie"] details[data-req="R3"] > summary::before { content: "+"; display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border: 1px solid currentColor; font-family: var(--dz-font-mono); line-height: 1; }
+html[data-skin="cartographie"] details[data-req="R3"][open] > summary::before { content: "−"; }
+html[data-skin="cartographie"] details[data-req="R3"] > ul { font-size: var(--font-size-small); }
+html[data-skin="cartographie"] [data-slot="view-switch"] legend { color: var(--muted-foreground); font-size: var(--font-size-small); margin-inline-end: 0.25rem; }
+html[data-skin="cartographie"] [data-slot="view-switch-group"] { display: inline-flex; border: 1px solid var(--dz-rule); background: var(--color-base-200); border-radius: 0; overflow: hidden; }
+html[data-skin="cartographie"] [data-slot="view-switch-group"] label { display: inline-flex; align-items: center; height: 1.75rem; padding: 0 0.75rem; font-size: var(--font-size-small); color: var(--muted-foreground); border-radius: 0; background: transparent; box-shadow: none; cursor: pointer; }
+html[data-skin="cartographie"] [data-slot="view-switch-group"] label + label { border-left: 1px solid var(--dz-rule); }
+html[data-skin="cartographie"] [data-slot="view-switch-group"] label:hover { background: var(--dz-hover); }
+html[data-skin="cartographie"] [data-slot="view-switch-group"] label:has(input:checked) { background: var(--dz-hover); color: var(--color-base-content); font-weight: 600; box-shadow: inset 0 -2px 0 var(--color-base-content); }
+html[data-skin="cartographie"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { gap: 0; }
+html[data-skin="cartographie"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; row-gap: 0.25rem; padding: 0.75rem 0;
+  border: 0; border-bottom: 1px solid var(--dz-rule); border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
 }
-html[data-skin="cartographie"] .dz-hero-aside .stat:first-child { border-top: 0; }
-html[data-skin="cartographie"] .dz-hero-aside .stat-title { font-size: var(--font-size-small); color: var(--color-base-content); }
-html[data-skin="cartographie"] .dz-hero-aside .stat-value { font-size: 1.25rem; font-weight: 400; }
+html[data-skin="cartographie"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [role="cell"] { flex: 1 1 100%; min-width: 0; }
+html[data-skin="cartographie"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [role="cell"]:is(:nth-child(1), :nth-child(2)) { flex: 0 1 auto; }
+html[data-skin="cartographie"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { margin: 0; padding: 0; border: 0; text-align: right; font-size: var(--font-size-small); color: var(--muted-foreground); }
+html[data-skin="cartographie"] .crate-rows .crate-name { font-family: var(--dz-font-sans); font-size: 1.1875rem; font-weight: 600; color: var(--color-primary); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+html[data-skin="cartographie"] .crate-rows .crate-name:hover { text-decoration-thickness: 2px; }
+html[data-skin="cartographie"] .crate-rows > li [role="cell"]:nth-child(2) a { font-family: var(--dz-font-mono); font-size: var(--font-size-small); color: var(--color-primary); text-decoration-line: underline; text-decoration-thickness: 1px; }
+html[data-skin="cartographie"] .crate-rows > li [role="cell"]:nth-child(2) time { font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); margin-inline-start: 0.5rem; }
+html[data-skin="cartographie"] .crate-rows > li p[data-user-content] { font-size: var(--font-size-small); }
+html[data-skin="cartographie"] .crate-rows .chips details summary { color: var(--color-primary); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+html[data-skin="cartographie"] .crate-rows .chips a[href*="%40"] { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
+html[data-skin="cartographie"] .crate-rows .chips a[href*="%40"]:hover { background: var(--dz-primary-hover); border-color: var(--dz-primary-hover); }
+
+/* code fields: square (README blocks keep the shared tinted ground for the token colours) */
+html[data-skin="cartographie"] .dz-main :is(.dz-readme pre, .mockup-code, .dz-install-cmd, .dz-code-field) { border-radius: 0; }
+/* README code blocks: white paper in light, the wash in dark (the reference's), over the shared tint (layout.css S2-9, 0,4,2) */
+html:root[data-skin="cartographie"] .dz-main .dz-readme :is(pre, pre.shiki) { background: var(--dz-code-ground); }
+/* dark: the GitHub-dark comment grey #8b949e is 4.3:1 on the wash; the sheet's muted ink (6.6:1), as the reference's --code-token-comment */
+html:root[data-skin="cartographie"][data-theme="dark"] .dz-readme .shiki .sd-6a737d { color: var(--muted-foreground); }
+/* panel head links: the muted key of the head (the reference's "Browse all tags") */
+html[data-skin="cartographie"] .dz-card-head a.link { color: var(--muted-foreground); }
 
 /* focus: one 3 px ring on the element, grid blue */
 html[data-skin="cartographie"] :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }

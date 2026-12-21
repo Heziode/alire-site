@@ -1,0 +1,52 @@
+---
+// 09 · Cartographie, family slot HeroAside (parts/FamilySlot.astro, the hero component): the reference's « Index survey »
+// (../site-theme-09 zones/HomeAside.astro): the legend box of the sheet, a 2 px ink frame, a ruled head (title, dated), seven ruled rows
+// with the figure in mono on the right, each row a link to the list (contract A4: at least five links to crates.html). Counts only, dated
+// with figures.as_of: src/generated/crates.json (tags, licenses SPDX string, external) and dependents.json (direct dependents). Static.
+import crates from '../../../../generated/crates.json';
+import dependents from '../../../../generated/dependents.json';
+import Time from '../../../../components/Time.astro';
+import { fmt } from '../../../../lib/home-figures';
+
+interface Props { figures: { crates: number; releases: number; as_of: string }; base?: string; data?: unknown; tiles?: unknown }
+const { figures: f, base = './' } = Astro.props;
+
+const list = crates as { name: string; tags?: string[]; licenses: string | null; external: boolean }[];
+const used = (dependents as { crates: Record<string, { direct: string[] }> }).crates;
+const direct = (name: string) => used[name]?.direct.length ?? 0;
+const tags = new Set(list.flatMap((c) => c.tags ?? []));
+const compound = list.filter((c) => /\s(AND|OR|WITH)\s/.test(c.licenses ?? '')).length;
+const rows: { label: string; n: number; href: string }[] = [
+  { label: 'Crates', n: f.crates, href: `${base}crates.html` },
+  { label: 'Releases', n: f.releases, href: `${base}crates.html?q=sort%3Anew` },
+  { label: 'Distinct tags', n: tags.size, href: `${base}crates.html` },
+  { label: 'Compound licence expressions', n: compound, href: `${base}crates.html` },
+  { label: 'Crates used by ten or more', n: list.filter((c) => direct(c.name) >= 10).length, href: `${base}crates.html` },
+  { label: 'External crates (system packages)', n: list.filter((c) => c.external).length, href: `${base}crates.html` },
+  { label: 'Crates no other crate uses yet', n: list.filter((c) => direct(c.name) === 0).length, href: `${base}crates.html` },
+];
+---
+<section class="dz-survey09" data-testid="survey-figures" data-as-of={f.as_of} aria-labelledby="survey09-h" data-req="A4">
+  <div class="dz-survey09-head">
+    <h2 id="survey09-h">Index survey</h2>
+    <Time class="dz-survey09-date" iso={f.as_of} text={f.as_of} />
+  </div>
+  <ul class="dz-survey09-rows">
+    {rows.map((r) => (
+      <li><a class="dz-survey09-row" href={r.href}><span class="dz-survey09-label">{r.label}</span><span class="dz-survey09-fig">{fmt(r.n)}</span></a></li>
+    ))}
+  </ul>
+</section>
+<style>
+  .dz-survey09 { border: 2px solid var(--color-base-content); background: var(--color-base-200); color: var(--color-base-content); }
+  .dz-survey09-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--color-base-content); padding: 0.625rem 1rem; }
+  .dz-survey09-head h2 { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: var(--font-size-meta); letter-spacing: 0.14em; text-transform: uppercase; margin: 0; line-height: 1.15; }
+  .dz-survey09-head :global(.dz-survey09-date) { font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); }
+  .dz-survey09-rows li { border-top: 1px solid var(--dz-line); }
+  .dz-survey09-rows li:first-child { border-top: 0; }
+  .dz-survey09-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.5rem 1rem; min-height: 2.75rem; color: var(--color-base-content); text-decoration: none; }
+  .dz-survey09-row:hover { background: var(--dz-hover); }
+  .dz-survey09-row:focus-visible { outline-offset: -3px; }
+  .dz-survey09-label { font-size: var(--font-size-small); }
+  .dz-survey09-fig { font-family: var(--dz-font-mono); font-size: 1.25rem; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>

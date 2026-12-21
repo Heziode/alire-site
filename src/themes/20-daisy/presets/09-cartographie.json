@@ -29,16 +29,22 @@
       "home.columns": "3",
       "home.lists": "rows",
       "crate.cols": "2",
-      "crate.mobile": "aside-first",
+      "crate.mobile": "main-first",
       "crate.facts": "grid",
       "crate.installAt": "top",
       "crate.header": "split",
       "crate.tabs": "border",
       "crate.install": "band",
-      "crate.aside": "normal",
+      "crate.aside": "narrow",
       "crate.sticky": "off",
       "crate.readme": "card",
-      "home.figureArrows": "off"
+      "crate.tabsJoin": "on",
+      "crate.headBleed": "off",
+      "home.heroBleed": "off",
+      "home.figureArrows": "off",
+      "navPhone": "wrap",
+      "list.cardCols": "1",
+      "list.azIndex": "off"
     },
     "sections": [
       {

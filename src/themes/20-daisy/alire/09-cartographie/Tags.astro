@@ -1,0 +1,17 @@
+---
+// 09 · Cartographie, family slot Tags (parts/FamilySlot.astro, the content of the "Most used tags" block): the reference's tag chips
+// (../site-theme-09 pages/Home.astro, .c9-tags / .c9-tag): `#tag count` in mono in a 1 px ruled box, the count muted, then the note.
+interface Props { tags: { href: string; name: string; meta: string }[]; index?: unknown; base?: string }
+const { tags } = Astro.props;
+---
+<ul class="dz-tags09">
+  {tags.map((t) => <li><a class="dz-tag09" href={t.href}>{t.name} <b>{t.meta}</b></a></li>)}
+</ul>
+<p class="dz-tags09-note">Number of crates carrying each tag, most first.</p>
+<style>
+  .dz-tags09 { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0.5rem 1rem 0; }
+  .dz-tag09 { display: inline-block; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); line-height: 1.55; border: 1px solid var(--dz-rule); padding: 0.125rem 0.375rem; color: var(--color-base-content); text-decoration: none; }
+  .dz-tag09:hover { background: var(--dz-hover); }
+  .dz-tag09 b { font-weight: 400; color: var(--muted-foreground); }
+  .dz-tags09-note { margin: 0.5rem 1rem 0; color: var(--muted-foreground); font-size: var(--font-size-meta); }
+</style>

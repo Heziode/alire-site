@@ -1,0 +1,15 @@
+---
+// Theme 20 · daisyUI lab, crate page, Builds tab (/crates/<name>/builds.html). Frame: parts/CrateFrame.astro; the content is the socle's
+// BuildsView (lot B7-5: the latest release first, its recent results as a matrix by OS and GNAT version, the older results folded, the
+// earlier releases folded), styled by the theme's tokens and brutal.css (ruled panels, the --status-* words and icons). Data: CrateData,
+// tab 'builds' (`builds`).
+import CrateFrame from '../parts/CrateFrame.astro';
+import BuildsView from '../../../components/crate/BuildsView.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+---
+<CrateFrame data={data}>
+  <div><BuildsView crate={data.crate.name} builds={data.builds!} /></div>
+</CrateFrame>

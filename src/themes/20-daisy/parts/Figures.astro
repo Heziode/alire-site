@@ -1,0 +1,66 @@
+---
+// Theme 20 · the five index figures (src/lib/home-figures.ts) as layout option `home.stats`: daisyUI `stats`, tiles (cards), one line, or
+// radial progress (shares of the index). `hero`: the compact vertical stats of the hero component, no variant.
+import type { FigureTile } from '../../../lib/home-figures';
+import { show, variant } from '../lab-env';
+
+interface Props { tiles: FigureTile[]; figures: { crates: number; spark: number; embedded: number; spark_embedded: number; as_of: string }; hero?: boolean }
+const { tiles, figures: f, hero = false } = Astro.props;
+const K = 'home.stats';
+const pct = (n: number) => Math.round((n / Math.max(1, f.crates)) * 100);
+const radial = [
+  { label: 'tagged #spark', n: f.spark, href: tiles[2].href },
+  { label: 'Embedded', n: f.embedded, href: tiles[3].href },
+  { label: 'SPARK + Embedded', n: f.spark_embedded, href: tiles[4].href },
+];
+---
+{hero ? (
+  <div class="stats stats-vertical w-full bg-base-100 text-base-content dz-card" data-testid="home-stats-hero">
+    {tiles.slice(0, 4).map((t) => (
+      <a class="stat hover:bg-base-200" href={t.href} title={t.title}>
+        <div class="stat-title">{t.label}</div>
+        <div class="stat-value font-mono">{t.figure}</div>
+      </a>
+    ))}
+  </div>
+) : (
+  <>
+    {show(K, 'stats') && (
+      <div class="stats stats-vertical w-full overflow-x-auto bg-base-200 md:stats-horizontal dz-card" {...variant(K, 'stats')}>
+        {tiles.map((t) => (
+          <a class="stat hover:bg-base-300" href={t.href} title={t.title} data-stat={t.stat}>
+            <div class="stat-title whitespace-normal">{t.label}</div>
+            <div class="stat-value font-mono">{t.figure}</div>
+          </a>
+        ))}
+      </div>
+    )}
+    {show(K, 'tiles') && (
+      <ul class="grid grid-cols-2 gap-[var(--dz-gap)] md:grid-cols-3 xl:grid-cols-5" {...variant(K, 'tiles')}>
+        {tiles.map((t) => (
+          <li><a class="dz-card dz-press flex h-full flex-col justify-between gap-2 p-4" href={t.href} title={t.title}>
+            <span class="text-sm text-[var(--muted-foreground)]">{t.label} <span aria-hidden="true">→</span></span>
+            <span class="font-mono text-4xl font-bold text-primary">{t.figure}</span>
+          </a></li>
+        ))}
+      </ul>
+    )}
+    {show(K, 'inline') && (
+      <p class="text-lg" {...variant(K, 'inline')}>
+        {tiles.map((t, i) => <>{i > 0 && <span class="mx-2 opacity-40">·</span>}<a class="link link-hover" href={t.href} title={t.title}><strong class="font-mono">{t.figure}</strong> {t.label}</a></>)}
+      </p>
+    )}
+    {show(K, 'radial') && (
+      <div class="dz-card dz-card-body flex flex-wrap items-center justify-around gap-6" {...variant(K, 'radial')}>
+        <a class="flex flex-col items-center" href={tiles[0].href}><span class="font-mono text-5xl font-bold">{tiles[0].figure}</span><span class="text-sm">crates</span><span class="text-xs opacity-70">{tiles[1].figure} releases</span></a>
+        {radial.map((x) => (
+          <a class="flex flex-col items-center gap-2" href={x.href}>
+            <span class="radial-progress text-primary [--size:6rem] [--thickness:0.6rem]" style={`--value:${pct(x.n)}`} role="progressbar" aria-valuenow={pct(x.n)} aria-label={`${pct(x.n)}% ${x.label}`}><span class="font-mono text-base-content">{pct(x.n)}%</span></span>
+            <span class="text-sm">{x.label} ({x.n})</span>
+          </a>
+        ))}
+      </div>
+    )}
+    <p class="dz-note" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time>. Counted from every crate manifest; SPARK is declared by the maintainers, the index does not check it.</p>
+  </>
+)}

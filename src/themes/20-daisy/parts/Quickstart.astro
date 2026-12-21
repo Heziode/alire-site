@@ -1,0 +1,22 @@
+---
+// Theme 20 · "Start a project": the first commands of the Alire workflow (the 05 hero panel), as daisyUI vertical steps.
+interface Props { base: string; idPrefix: string }
+const { base, idPrefix } = Astro.props;
+const steps = [
+  { cmd: 'alr init --bin my_project', what: 'creates a new executable crate' },
+  { cmd: 'cd my_project', what: 'enters it' },
+  { cmd: 'alr with hal', what: 'adds a crate of the index as a dependency' },
+  { cmd: 'alr run', what: 'builds it and runs it' },
+];
+---
+<section aria-labelledby={`${idPrefix}-qs`} class="dz-card dz-card-body">
+  <div class="dz-card-head"><h2 id={`${idPrefix}-qs`}>Start a project</h2></div>
+  <ul class="steps steps-vertical w-full">
+    {steps.map((s) => (
+      <li class="step step-primary items-start text-left" data-content="›">
+        <span class="flex min-w-0 flex-col items-start py-1"><code class="font-mono font-semibold">{s.cmd}</code><span class="text-sm text-[var(--muted-foreground)]">{s.what}</span></span>
+      </li>
+    ))}
+  </ul>
+  <div class="mt-4"><a class="btn btn-primary btn-sm" href={`${base}install.html`}>Install alr <span aria-hidden="true">→</span></a></div>
+</section>

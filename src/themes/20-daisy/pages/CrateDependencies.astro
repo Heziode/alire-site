@@ -1,0 +1,13 @@
+---
+// Theme 20 · daisyUI lab, crate page, Dependencies tab (/crates/<name>/dependencies.html). Frame: parts/CrateFrame.astro; the list is the
+// socle's DependencyList (CDC C24). Data: CrateData, tab 'dependencies'.
+import CrateFrame from '../parts/CrateFrame.astro';
+import DependencyList from '../../../components/crate/DependencyList.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+---
+<CrateFrame data={data}>
+  <DependencyList crate={data.crate} r={data.base} />
+</CrateFrame>

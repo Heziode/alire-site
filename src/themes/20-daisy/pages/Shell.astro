@@ -1,0 +1,92 @@
+---
+// Theme 20 · daisyUI lab, envelope of EVERY page of the build. Same props and contract hooks as the socle's layouts/Base.astro (G1 skip
+// link, G2 home link "Alire home", G3 main menu, G6 light/dark switch, G7 status link). daisyUI navbar and footer; the socle's search
+// (HeaderSearch) and theme switch (ThemeToggle) are kept as they are.
+// <html> carries the layout attributes of config.ts (layout.ts) and the skin of the theme. In the LAB (astro dev, or ALIRE_LAB=1) the head
+// also gets lab/boot.js (the lab's last state, before the first paint), the CSS that hides the variants not chosen, and the lab panel.
+import '../../../styles/global.css';
+import DemoBanner from '../../../components/theme/DemoBanner.astro';
+import PreviewBanner from '../../../components/theme/PreviewBanner.astro';
+import ExternalLink from '../../../components/ExternalLink.astro';
+import Wordmark from '../../../components/Wordmark.astro';
+import { ThemeToggle } from '../../../lib/components/ui/theme-toggle/index.ts';
+import { HeaderSearch } from '../../../lib/components/ui/header-search/index.ts';
+import { maskAttr } from '../../../../scripts/lib/diff-view.mts';
+import { DEMO } from '../../../lib/demo';
+import { votePreviewEnabled } from '../../../../scripts/lib/theme-env.mjs';
+import { rootPrefix } from '../../../lib/paths';
+import { docsHome, mainNav } from '../../../lib/nav';
+import { LAB, config } from '../lab-env';
+import { layoutAttrs, labVariantCss } from '../layout';
+import { themeByName } from '../themes';
+import bootJs from '../lab/boot.js?raw';
+import LabMount from '../lab/LabMount.astro';
+
+interface Props { root?: string; title: string; description?: string; wide?: boolean; showHeaderSearch?: boolean; noindex?: boolean }
+const { root, showHeaderSearch = true, noindex = false } = Astro.props;
+const VOTE_PREVIEW = votePreviewEnabled();
+const title = maskAttr(Astro.props.title);
+const description = maskAttr(Astro.props.description ?? '');
+const r = root ?? rootPrefix(Astro.url.pathname);
+const path = Astro.url.pathname;
+const nav = mainNav(r, path).map((n) => ({
+  ...n,
+  current: n.current || (n.label === 'Crates' && path.includes('/crates/')) || (n.label === 'Tags' && path.includes('/tags/')),
+}));
+const attrs = layoutAttrs(config.layout);
+const skinLight = themeByName(config.theme.light)?.skin ?? '';
+const skinDark = themeByName(config.theme.dark)?.skin ?? '';
+const htmlAttrs: Record<string, string> = { ...attrs, 'data-skin-light': skinLight, 'data-skin-dark': skinDark };
+if (skinLight) htmlAttrs['data-skin'] = skinLight;
+---
+<!doctype html>
+<html lang="en" {...htmlAttrs}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline src={`${r}assets/theme-init.js`}></script>
+    {LAB && <script is:inline set:html={bootJs}></script>}
+    {LAB && <style is:inline set:html={labVariantCss()}></style>}
+    <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
+    <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />
+    <script is:inline src={`${r}assets/site.js`} defer></script>
+    <slot name="head" />
+  </head>
+  <body class="dz-body">
+    <a class="skip-link" href="#main" data-req="G1">Skip to content</a>{DEMO ? <DemoBanner /> : VOTE_PREVIEW && <PreviewBanner />}
+    <header class="dz-navbar site-header">
+      <div class="dz-wrap navbar min-h-0 flex-wrap gap-x-4 gap-y-2 py-2">
+        <a href={r} class="btn btn-ghost px-2 text-current" aria-label="Alire home" data-req="G2"><Wordmark class="h-6 w-auto" /></a>
+        <nav aria-label="Main" data-req="G3" class="order-last w-full overflow-x-auto md:order-none md:w-auto">
+          <ul class="menu menu-horizontal flex-nowrap gap-1 p-0 text-sm font-medium">
+            {nav.map((n) => (
+              <li><a href={n.href} aria-current={n.current ? 'page' : undefined} class:list={['rounded-field', n.current && 'menu-active']}>{n.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <div class="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+          {showHeaderSearch && <HeaderSearch base={r} class="min-w-0 flex-1 md:max-w-md" />}
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1" class="dz-wrap dz-main">
+      <slot />
+    </main>
+    <footer class="dz-footer">
+      <div class="dz-wrap flex flex-wrap items-baseline gap-x-6 gap-y-2">
+        <p class="font-semibold">Alire crate registry</p>
+        <p>Data freshness and build information: <a class="link" href={`${r}status.html`} data-req="G7">Site status</a></p>
+        <p><a class="link" href={`${r}api/v1/index.json`}>JSON API</a></p>
+        <p><a class="link" href={docsHome(r)}>Docs</a></p>
+        <p><ExternalLink class="link" href="https://github.com/alire-project/alire">Alire on GitHub</ExternalLink></p>
+      </div>
+    </footer>
+    {LAB && <LabMount />}
+  </body>
+</html>

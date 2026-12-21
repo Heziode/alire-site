@@ -1,0 +1,16 @@
+---
+// Theme 20 · daisyUI lab, crate page, Versions tab (/crates/<name>/versions.html). Frame: parts/CrateFrame.astro; the list is the socle's
+// VersionsList (contract C23). Data: CrateData, tab 'versions'.
+import CrateFrame from '../parts/CrateFrame.astro';
+import VersionsList from '../../../components/crate/VersionsList.astro';
+import Zone from '../../../components/theme/Zone.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+---
+<CrateFrame data={data}>
+  <div><VersionsList crate={c} r={data.base} versions={data.versions} /></div>
+  <Zone name="crate.versions.free" class="mt-8" data={{ crate: c, base: data.base }} />
+</CrateFrame>

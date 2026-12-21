@@ -1,0 +1,110 @@
+/* Theme 20 · daisyUI lab: signature effects of the seven ported Alire families that daisyUI variables cannot express.
+   Each block is scoped by html[data-skin="<slug>"] (ThemeDef.skin in themes-ported.ts). Only theme variables are used
+   (var(--color-*), var(--dz-*), var(--border), var(--radius-*)); no hex value is written here. */
+
+/* 02 · Catalogue: the yellow cover band over the hero, thick link underlines, the tab marked by a rule. */
+html[data-skin="catalogue"] .dz-hero {
+  background: var(--color-accent);
+  color: var(--color-accent-content);
+  border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] .dz-crate-head {
+  background: var(--color-base-300);
+  border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] a.link:hover { text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .tabs .tab[aria-selected="true"] {
+  box-shadow: inset 0 calc(var(--border) * -3) 0 var(--color-secondary);
+}
+html[data-skin="catalogue"] .card:hover { background: var(--color-base-300); }
+
+/* 03 · Halftone daté: a dot screen on the hero (the only circles of the theme), sharp cards that lift 2 px on hover. */
+html[data-skin="halftone"] .dz-hero {
+  background-image: radial-gradient(color-mix(in srgb, var(--color-base-content) 22%, transparent) 1px, transparent 1.6px);
+  background-size: 6px 6px;
+  background-color: var(--color-base-100);
+}
+html[data-skin="halftone"] .dz-card { transition: transform 120ms ease-out; }
+html[data-skin="halftone"] .dz-card:hover { transform: translateY(-2px); }
+html[data-skin="halftone"] h1 { letter-spacing: -0.025em; }
+html[data-skin="halftone"] .badge { letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* 04 · Synthèse: a dot-matrix face on large crate titles, the amber rule under the navigation, ruled list rows. */
+html[data-skin="synthese"] .dz-crate-head h1 {
+  font-family: "Doto", var(--dz-font-mono);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+html[data-skin="synthese"] .dz-navbar {
+  border-bottom: calc(var(--border) * 3) solid var(--color-accent);
+}
+html[data-skin="synthese"] .dz-section > * + * {
+  border-top: 1px solid var(--dz-rule);
+  padding-top: 0.75rem;
+}
+html[data-skin="synthese"] a.link { text-decoration-thickness: 2px; }
+
+/* 06 · Arrondi: one radius scale (box 15 px, field 10 px, selector 5 px), borders as the only elevation, a 2 px lift on hover. */
+html[data-skin="arrondi"] .dz-card,
+html[data-skin="arrondi"] .card {
+  border: var(--border) solid var(--dz-rule);
+  transition: transform 120ms ease-out;
+}
+html[data-skin="arrondi"] .dz-card:hover,
+html[data-skin="arrondi"] a.card:hover { transform: translateY(-2px); }
+html[data-skin="arrondi"] .dz-hero {
+  border: var(--border) solid var(--dz-rule);
+  border-radius: var(--radius-box);
+  margin-block: 1rem;
+}
+html[data-skin="arrondi"] .btn { border-radius: var(--radius-field); }
+html[data-skin="arrondi"] .badge { border-radius: var(--radius-selector); }
+
+/* 07 · Rétro: a violet band with a yellow stripe under the navigation, uppercase section titles, flat ink. */
+html[data-skin="retro"] .dz-navbar {
+  background: var(--color-secondary);
+  color: var(--color-secondary-content);
+  border-bottom: calc(var(--border) * 4) solid var(--color-accent);
+}
+html[data-skin="retro"] .dz-home h2,
+html[data-skin="retro"] .dz-section h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+html[data-skin="retro"] .tabs .tab[aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-content);
+}
+html[data-skin="retro"] a.link:hover { text-decoration-thickness: 3px; }
+
+/* 09 · Cartographie: a grid of survey lines on the page, a neatline (double rule) round the cards, grid-blue focus. */
+html[data-skin="cartographie"] body {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-primary) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 7%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+html[data-skin="cartographie"] .dz-card,
+html[data-skin="cartographie"] .card {
+  box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule);
+}
+html[data-skin="cartographie"] .dz-footer {
+  border-top: var(--border) solid var(--dz-rule);
+  box-shadow: 0 -4px 0 0 var(--color-base-100), 0 -5px 0 0 var(--dz-rule);
+}
+html[data-skin="cartographie"] .dz-crate-head h1 { font-family: var(--dz-font-heading); }
+
+/* 10 · Manuel de référence: a single filet down the margin, numbered h2 counters on the home, no frames. */
+html[data-skin="manuel"] .dz-home { counter-reset: manuel-section; }
+html[data-skin="manuel"] .dz-home h2 { counter-increment: manuel-section; }
+html[data-skin="manuel"] .dz-home h2::before {
+  content: counter(manuel-section) ". ";
+  color: var(--color-primary);
+  font-family: var(--dz-font-heading);
+}
+html[data-skin="manuel"] .dz-section {
+  border-inline-start: var(--border) solid var(--dz-rule);
+  padding-inline-start: 1.5rem;
+}
+html[data-skin="manuel"] .card { box-shadow: none; border: 0; background: transparent; }
+html[data-skin="manuel"] a.link { text-decoration-thickness: 2px; }

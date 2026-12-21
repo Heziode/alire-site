@@ -1,0 +1,135 @@
+---
+// Theme 20 · daisyUI lab, frame of every crate tab (README, Versions, Dependencies, Dependents, Builds, Licenses, Code). Layout options
+// (layout.ts): crate.cols (one or two columns, aside side), crate.facts (aside / band above the tabs / after the content), crate.header,
+// crate.tabs (daisy tabs-border / tabs-lift / tabs-box, pills, or a vertical menu in its own column), crate.install, crate.aside,
+// crate.sticky, crate.readme. The grid itself is layout.css (data-l-* on <html>).
+// Contract hooks kept: C2 (h1 = the name), C3 (install), C6 (this article), C16 (nav "Crate pages", data-crate-tabs, data-tab-link,
+// data-tab-count), the README anchors on the tab links.
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import Parts from '../../../components/crate/Parts.astro';
+import License from '../../../components/crate/License.astro';
+import InstallCard from '../../../components/crate/InstallCard.astro';
+import FactsCard from '../../../components/crate/FactsCard.astro';
+import Time from '../../../components/Time.astro';
+import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
+import { releaseDate } from '../../../lib/dates';
+import type { CrateData } from '../../../lib/theme-data';
+import { LAB, cfgValue, show, variant } from '../lab-env';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const latestDate = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
+const commands: { label: string; cmd: string }[] =
+  data.variant === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${c.name}` }]
+  : data.variant === 'system' ? []
+  : data.executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${c.name}` }, { label: 'Get the sources', cmd: `alr get ${c.name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${c.name}` }, { label: 'Get a standalone copy', cmd: `alr get ${c.name}` }];
+// the README anchors (#versions, #deps…) go on ONE tab bar: the chosen one (lab: the border bar)
+const anchorsOn = LAB ? 'border' : cfgValue('crate.tabs');
+const TK = 'crate.tabs';
+const IK = 'crate.install';
+const FK = 'crate.facts';
+const bars = [
+  { style: 'border', cls: 'tabs tabs-border', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
+  { style: 'lift', cls: 'tabs tabs-lift', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
+  { style: 'box', cls: 'tabs tabs-box w-fit', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
+  { style: 'pills', cls: 'join flex-wrap', item: (cur: boolean) => `btn btn-sm join-item ${cur ? 'btn-primary' : ''}` },
+];
+const installId = (s: string) => (LAB ? `install-${s}` : 'install');
+---
+<article class="dz-crate" data-req="C6" data-variant={data.variant} data-tab={data.tab} data-theme-page="Crate" data-facts-layout={cfgValue(FK) === 'aside' ? 'right' : 'top'}>
+  <header class="dz-crate-head" data-crate-header>
+    <div class="min-w-0 flex-1">
+      <Breadcrumb items={data.crumbs} />
+      <h1 class="mt-1" data-req="C2">{c.name}</h1>
+      {c.description && <p class="mt-2 max-w-3xl text-lg" data-user-content><Parts text={c.description} /></p>}
+      {show('crate.header', 'plain', 'hero', 'primary') && (
+        <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-meta {...variant('crate.header', 'plain', 'hero', 'primary')}>
+          {data.versionHref && <a class="link font-mono font-semibold" href={data.versionHref} data-meta-version>{c.version}</a>}
+          {latestDate && latestDate.kind !== 'unknown' && <span class="opacity-75">{latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</span>}
+          <span class="badge badge-outline badge-sm" data-crate-type>{data.typeLabel}</span>
+          {data.licenses.length > 0 && <span class="font-mono opacity-75" data-spdx><License entries={data.licenses} /></span>}
+        </p>
+      )}
+    </div>
+    {show('crate.header', 'split') && (
+      <div class="stats dz-card shrink-0 bg-base-200" {...variant('crate.header', 'split')}>
+        <div class="stat px-5 py-3">
+          <div class="stat-title">Latest release</div>
+          <div class="stat-value font-mono text-3xl">{data.versionHref ? <a class="link link-hover" href={data.versionHref}>{c.version}</a> : c.version}</div>
+          <div class="stat-desc flex flex-wrap items-center gap-2">
+            {latestDate && latestDate.kind !== 'unknown' && <span>{latestDate.iso ? <Time iso={latestDate.iso} text={latestDate.text} relative={latestDate.kind === 'date'} /> : latestDate.text}</span>}
+            <span class="badge badge-sm badge-primary">{data.typeLabel}</span>
+            {data.licenses.length > 0 && <span class="font-mono"><License entries={data.licenses} /></span>}
+          </div>
+        </div>
+      </div>
+    )}
+  </header>
+
+  {show(FK, 'top') && (
+    <div class="dz-card dz-card-body" {...variant(FK, 'top')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
+  )}
+
+  <div class="dz-crate-body">
+    {show(TK, 'menu') && (
+      <div class="dz-crate-menu" {...variant(TK, 'menu')}>
+        <nav aria-label={LAB ? 'Crate pages (menu)' : 'Crate pages'} data-crate-tabs>
+          <ul class="menu menu-horizontal w-full rounded-box bg-base-200 lg:menu-vertical">
+            {data.tabs.map((t) => (
+              <li><a href={t.href} id={anchorsOn === 'menu' && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-tab-link={t.id} class:list={[t.current && 'menu-active']}>
+                {t.label}{t.count !== undefined && <span class="badge badge-sm" data-tab-count>{t.count}</span>}
+              </a></li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    )}
+
+    <div class="dz-crate-main">
+      {bars.map((b) => show(TK, b.style) && (
+        <nav aria-label={LAB && b.style !== 'border' ? `Crate pages (${b.style})` : 'Crate pages'} data-crate-tabs class:list={[b.cls, 'overflow-x-auto']} {...variant(TK, b.style)}>
+          {data.tabs.map((t) => (
+            <a href={t.href} id={anchorsOn === b.style && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-tab-link={t.id} class={b.item(t.current)}>
+              {t.label}{t.count !== undefined && <span class="badge badge-sm ml-1.5" data-tab-count>{t.count}</span>}
+            </a>
+          ))}
+        </nav>
+      ))}
+      <div class="dz-readme min-w-0"><slot /></div>
+      {show(FK, 'bottom') && (
+        <div class="dz-card dz-card-body" {...variant(FK, 'bottom')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
+      )}
+    </div>
+
+    <aside class="dz-crate-aside" aria-label="Crate facts">
+      {commands.length > 0 && show(IK, 'mockup') && (
+        <section aria-labelledby={installId('mockup')} data-install data-req="C3" {...variant(IK, 'mockup')}>
+          <h2 id={installId('mockup')} class="mb-2 text-sm font-semibold uppercase tracking-wider">Install</h2>
+          <div class="mockup-code bg-neutral text-sm text-neutral-content">
+            {commands.map((x, i) => (
+              <pre data-prefix="$" class="flex items-center pr-2" data-install-command><code id={`dz-cmd-${i}`} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={`dz-cmd-${i}`} status={false} class="shrink-0 !border-current/40 !bg-transparent !text-neutral-content" /></pre>
+            ))}
+          </div>
+          <ul class="mt-2 grid gap-0.5 text-xs text-[var(--muted-foreground)]">{commands.map((x) => <li><code class="font-mono">{x.cmd.split(' ').slice(0, 2).join(' ')}</code>: {x.label.toLowerCase()}</li>)}</ul>
+          <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+        </section>
+      )}
+      {show(IK, 'card') && <div {...variant(IK, 'card')}><InstallCard name={c.name} variant={data.variant} executables={data.executables} /></div>}
+      {commands.length > 0 && show(IK, 'alert') && (
+        <section aria-labelledby={installId('alert')} data-install data-req="C3" class="alert alert-info alert-soft flex-col items-stretch" {...variant(IK, 'alert')}>
+          <h2 id={installId('alert')} class="font-semibold">Install</h2>
+          {commands.map((x, i) => (
+            <div class="join w-full" data-install-command><code id={`dz-acmd-${i}`} class="join-item flex-1 select-all bg-base-100 px-3 py-2 font-mono text-sm text-base-content [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={`dz-acmd-${i}`} status={false} class="join-item" /></div>
+          ))}
+        </section>
+      )}
+      {show(FK, 'aside') && (
+        <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="right" /></div>
+      )}
+      <slot name="rail" />
+    </aside>
+  </div>
+</article>

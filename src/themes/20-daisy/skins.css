@@ -1,0 +1,16 @@
+/* Theme 20 · daisyUI lab: signature effects of 05 Brutalisme that daisy variables cannot express (the ported themes are in
+   skins-ported.css). Scoped by html[data-skin], which the Shell (production) or the lab sets from the theme in force. */
+html[data-skin="brutalisme"] {
+  --dz-shadow-soft: 6px 6px 0 var(--dz-rule);
+}
+html[data-skin="brutalisme"] .dz-card,
+html[data-skin="brutalisme"] .card,
+html[data-skin="brutalisme"] .mockup-code,
+html[data-skin="brutalisme"] .mockup-window { border-color: var(--dz-rule); }
+html[data-skin="brutalisme"] .btn { border: var(--border) solid var(--dz-rule); box-shadow: none; text-transform: uppercase; letter-spacing: .02em; font-weight: 800; }
+html[data-skin="brutalisme"] .btn:hover { box-shadow: 4px 4px 0 var(--dz-rule); translate: -2px -2px; }
+html[data-skin="brutalisme"] .dz-hero h1 { text-transform: uppercase; }
+html[data-skin="brutalisme"] .dz-card-head { margin: calc(var(--dz-gap) * -0.85) calc(var(--dz-gap) * -0.85) 0.75rem; padding: 0.75rem 1rem; background: var(--color-base-300); border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="brutalisme"] .dz-rows > li { border-top-width: 2px; border-top-color: var(--dz-rule); }
+html[data-skin="brutalisme"] .tabs-lift > .tab, html[data-skin="brutalisme"] .tabs-border > .tab { font-weight: 800; }
+html[data-skin="brutalisme"] .badge { border: 2px solid var(--dz-rule); font-family: var(--dz-font-mono); }

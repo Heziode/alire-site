@@ -1,0 +1,15 @@
+---
+// Theme 20 · daisyUI lab, crate page, Licenses tab (/crates/<name>/licenses.html, lot F3, CDC C31). Frame: parts/CrateFrame.astro (the
+// tabs joined to their panel); the content is the socle's LicensesView (heading, the notice and the resolution rule ABOVE the tree, the
+// distinct licenses, the number to verify, then the kit LicenseTree), drawn by brutal.css as the direction's ruled blocks (the notice a
+// ruled box). Data: CrateData, tab 'licenses' (`licenseTree`, the latest release). No verdict, no JS.
+import CrateFrame from '../parts/CrateFrame.astro';
+import LicensesView from '../../../components/crate/LicensesView.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+---
+<CrateFrame data={data}>
+  <div><LicensesView part={data.licenseTree} crate={data.crate.name} /></div>
+</CrateFrame>

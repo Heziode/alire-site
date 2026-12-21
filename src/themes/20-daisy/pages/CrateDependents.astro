@@ -1,0 +1,20 @@
+---
+// Theme 20 · daisyUI lab, crate page, Used by tab (/crates/<name>/dependents.html). Frame: parts/CrateFrame.astro; the lists are the
+// socle's UsedBy (direct and indirect dependents) and, lot F6 (CDC C42), ViaProvides (the crates that depend on a name this crate
+// provides, never added to Used by; no section for a crate that provides nothing). brutal.css draws both in the panel.
+// Data: CrateData, tab 'dependents' (usedBy.viaProvides, usedBy.viaProvidesMethod).
+import CrateFrame from '../parts/CrateFrame.astro';
+import UsedBy from '../../../components/crate/UsedBy.astro';
+import ViaProvides from '../../../components/crate/ViaProvides.astro';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+---
+<CrateFrame data={data}>
+  <div>
+    <UsedBy name={c.name} direct={data.usedBy.direct} transitive={data.usedBy.transitive} method={data.usedBy.method} rel={data.base} />
+    <ViaProvides name={c.name} via={data.usedBy.viaProvides} method={data.usedBy.viaProvidesMethod} rel={data.base} />
+  </div>
+</CrateFrame>

@@ -1,0 +1,16 @@
+---
+// Theme 20 · daisyUI lab, crate page, Code tab (/crates/<name>/code.html, lot F2, CDC C36), only for a crate whose latest release is
+// readable from its forge. Frame: parts/CrateFrame.astro (the tabs joined to their panel); the content is the kit's CodeBrowser (static
+// markup; the route's module script mounts it and reads the forge from the reader's browser). Its look is the tokens (square, 3 px
+// rules) plus a few brutal.css rules (the head band in the panel-head colour). Data: CrateData, tab 'code' (`code`).
+import CrateFrame from '../parts/CrateFrame.astro';
+import { CodeBrowser } from '../../../lib/components/ui/code-browser/index.ts';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+---
+<CrateFrame data={data}>
+  <div><CodeBrowser crate={c.name} version={c.version} code={data.code!} base={data.base} /></div>
+</CrateFrame>

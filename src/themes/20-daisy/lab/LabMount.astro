@@ -1,0 +1,15 @@
+---
+// Theme 20 · daisyUI lab: mounts the lab panel (Lab.svelte) from a client script. pages/Shell.astro renders this component in the LAB only,
+// and Astro emits a component's script only where the component is rendered: a production page gets neither the panel's JS nor its CSS
+// (a statically imported island would leave its styles in every page).
+---
+<script>
+  import { mount } from 'svelte';
+  import Lab from './Lab.svelte';
+  import labCss from './lab.css?inline';
+  const style = document.createElement('style');
+  style.id = 'dz-lab-panel-css';
+  style.textContent = labCss;
+  document.head.appendChild(style);
+  mount(Lab, { target: document.body });
+</script>

@@ -1,0 +1,47 @@
+---
+// Theme 20 · daisyUI lab, crate page, README tab (/crates/<name>.html). Frame: parts/CrateFrame.astro (layout options). The README is the
+// socle's ReadmeCard; the aside rail adds the relations summary and the earlier versions.
+import CrateFrame from '../parts/CrateFrame.astro';
+import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
+import RelationsSummary from '../../../components/crate/RelationsSummary.astro';
+import SystemPackages from '../../../components/crate/SystemPackages.astro';
+import Toolchain from '../../../components/crate/Toolchain.astro';
+import Zone from '../../../components/theme/Zone.astro';
+import Time from '../../../components/Time.astro';
+import { releaseDate } from '../../../lib/dates';
+import { releaseHref } from '../../../lib/demo';
+import { tabHref } from '../../../lib/crate-view';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const readme = data.readme!;
+const SHOWN = 6;
+const versions: { version: string; added_on: string | null }[] = c.versions ?? [];
+const earlier = versions.slice(1);
+---
+<CrateFrame data={data}>
+  {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} hasReleases={c.versions.length > 0} r={r} />}
+  {data.variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
+  <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
+    readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
+  {data.variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
+  <Zone name="crate.readme.after" class="mt-8" data={{ crate: c, base: r }} />
+  <Fragment slot="rail">
+    <div class="dz-card dz-card-body"><RelationsSummary crate={c} r={r} direct={data.usedBy.direct} /></div>
+    {earlier.length > 0 && (
+      <section aria-labelledby="rail-versions" class="dz-card dz-card-body">
+        <div class="dz-card-head"><h2 id="rail-versions">Earlier versions</h2></div>
+        <ul class="dz-rows">
+          {earlier.slice(0, SHOWN).map((v) => {
+            const d = releaseDate(v.added_on ?? null);
+            return <li><a class="link link-hover font-mono" href={releaseHref(r, c.name, v.version)}>{v.version}</a>{d.iso && d.kind === 'date' ? <Time class="dz-num" iso={d.iso} text={d.text} relative={false} /> : <span class="dz-num">{d.text}</span>}</li>;
+          })}
+        </ul>
+        {earlier.length > SHOWN && <p class="dz-note"><a class="link" href={tabHref(r, c.name, 'versions')}>All versions →</a></p>}
+      </section>
+    )}
+  </Fragment>
+</CrateFrame>

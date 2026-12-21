@@ -1,0 +1,69 @@
+/* Theme 20 · daisyUI lab. Imported by src/styles/global.css through $theme, after src/styles/tokens.css.
+   1. daisyUI 5 (components and utilities), with NO built-in theme compiled: the colours are ours (baked.css in production, the lab's
+      <style> in dev), keyed on the socle's light/dark switch.
+   2. The socle's semantic tokens are mapped onto daisyUI's variables, so every socle component (search, install card, facts, README,
+      versions, builds…) follows the daisy theme in force, built-in or Alire. */
+@import "./fonts.css";
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+  exclude: rootscrollgutter;
+}
+@import "./baked.css";
+@import "./layout.css";
+@import "./skins.css";
+@import "./skins-ported.css";
+
+:root {
+  /* colours: the daisy theme in force */
+  --background: var(--color-base-100);
+  --card: var(--color-base-200);
+  --foreground: var(--color-base-content);
+  --muted-foreground: color-mix(in oklab, var(--color-base-content) 72%, var(--color-base-100));
+  --border: var(--dz-rule, var(--color-base-300));
+  --primary: var(--color-primary);
+  --primary-foreground: var(--color-primary-content);
+  --ring: var(--color-primary);
+  --code-bg: var(--color-base-300);
+  --panel-head-bg: var(--color-base-300);
+  --popover: var(--color-base-100);
+  --link: var(--color-primary);
+  --link-hover: var(--color-primary);
+  --danger: var(--color-error);
+  --status-ok: var(--color-success);
+  --status-fail: var(--color-error);
+  --status-warn: var(--color-warning);
+  --solid: var(--color-neutral);
+  --solid-foreground: var(--color-neutral-content);
+  --primary-hover: color-mix(in oklab, var(--color-primary) 85%, var(--color-base-content));
+  --solid-hover: color-mix(in oklab, var(--color-neutral) 85%, var(--color-base-100));
+  --control-bg: var(--color-base-100);
+  --hover-bg: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  --state-hover-wash: var(--hover-bg);
+  --state-hover-wash-strong: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  --active-count-bg: color-mix(in oklab, var(--color-primary) 18%, transparent);
+
+  /* shape: daisy's radius, border and the lab's shadows */
+  --radius: var(--radius-field);
+  --radius-pill: var(--radius-selector);
+  --border-w: var(--border);
+  --shadow-card: var(--dz-shadow);
+  --shadow-card-interactive: var(--dz-shadow-press);
+  --shadow-pressable: var(--dz-shadow-press);
+  --card-hover-shadow: var(--dz-shadow-press);
+
+  /* type */
+  --font-sans: var(--dz-font-sans);
+  --font-display: var(--dz-font-heading);
+  --font-heading: var(--dz-font-heading);
+  --font-mono: var(--dz-font-mono);
+  --heading-weight: var(--dz-heading-weight);
+  --heading-tracking: var(--dz-heading-tracking);
+  --measure: var(--dz-measure);
+  --font-size-body: calc(1rem * var(--dz-font-scale));
+  --font-size-small: calc(0.875rem * var(--dz-font-scale));
+  --font-size-lead: calc(1.125rem * var(--dz-font-scale));
+}
+
+body { font-family: var(--dz-font-sans); }
+h1, h2, h3, .dz-heading { font-family: var(--dz-font-heading); text-transform: var(--dz-heading-case); }

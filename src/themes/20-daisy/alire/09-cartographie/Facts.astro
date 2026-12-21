@@ -3,7 +3,8 @@
 // (../site-theme-09 parts/Facts.astro on the kit's FactsGrid): ONE box, a 2 px ink frame, the title band flush with its top (serif capitals
 // on the panel-head wash, an ink rule under it), then the facts as a ruled grid (hairline cells, 4 columns on a wide page, 2 from 40rem,
 // 1 below; the last fact of a row fills it, the tags are a full last row, so no cell is ever empty). The licence is the first fact (the
-// head's version box has none). People stay here: the lab's crate rail has no People panel (the reference shows them in its rail).
+// head's version box has none). People: a cell here on every tab but the README one, where the shared rule hides it and the rail shows the
+// People slot (crate.people: rail, as the reference); the last cell's span then counts without it (--span*-np).
 // Every link built from manifest data: marker attr + rel; hrefs from safeUrl() only (crate.*_href); manifest strings go through <Parts>.
 import Time from '../../../../components/Time.astro';
 import Parts from '../../../../components/crate/Parts.astro';
@@ -36,7 +37,9 @@ const badges = badgeImages(process.env.SITE_URL, c.name);
 const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 // the last fact (Data, or Badges) fills its row: its span on 4 and on 2 columns, from the number of facts before the tags
 const nFacts = [licenses.length > 0, !!indexedSince && c.versions.length > 0, variant !== 'system' && !!origin, showWebsite, true, true, true, true, !!badges].filter(Boolean).length;
-const lastSpan = `--span4: ${4 - ((nFacts - 1) % 4)}; --span2: ${2 - ((nFacts - 1) % 2)}`;
+// (-np: without the People cell, which the shared rule hides on the README tab with crate.people: rail; layout.css S3-7)
+const span = (n: number, cols: number) => cols - ((n - 1) % cols);
+const lastSpan = `--span4: ${span(nFacts, 4)}; --span2: ${span(nFacts, 2)}; --span4-np: ${span(nFacts - 1, 4)}; --span2-np: ${span(nFacts - 1, 2)}`;
 ---
 <section aria-labelledby={hid} data-facts data-req="C6" class="dz-legend09">
   <h2 id={hid} class="dz-legend09-title">Legend</h2>
@@ -64,7 +67,7 @@ const lastSpan = `--span4: ${4 - ((nFacts - 1) % 4)}; --span2: ${2 - ((nFacts - 
       ? <ExternalLink ugc class="link [overflow-wrap:anywhere]" data-user-link href={c.website_href}>{bare(c.website)}</ExternalLink>
       : <span class="[overflow-wrap:anywhere]"><Parts text={c.website} /></span>}</dd></div>}
     <div><dt>API documentation</dt><dd><ExternalLink class="link [overflow-wrap:anywhere]" href={c.docs_url}>docs.ada.dev/{c.name}</ExternalLink></dd></div>
-    <div data-people><dt>People (<span data-people-count>{people.length}</span>)</dt>
+    <div data-people data-people-count={people.length}><dt>People</dt>
       {people.length > 0 ? (
         <dd><ul class="grid gap-1">{people.map((p) => (
           <li data-person class="[overflow-wrap:anywhere]">
@@ -119,6 +122,8 @@ const lastSpan = `--span4: ${4 - ((nFacts - 1) % 4)}; --span2: ${2 - ((nFacts - 
   /* the last fact fills its row (its span from the fact count: --span2, --span4); the tags are a full row */
   @media (min-width: 40rem) { .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span2, 1); } }
   @media (min-width: 64rem) { .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span4, 1); } }
+  @media (min-width: 40rem) { :global(html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"]) .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span2-np, 1); } }
+  @media (min-width: 64rem) { :global(html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"]) .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span4-np, 1); } }
   .dz-legend09-grid > .is-wide { grid-column: 1 / -1; }
   .dz-legend09-grid dt { font-size: 0.75rem; line-height: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground); margin-bottom: 0.25rem; }
   .dz-legend09-sub { display: block; font-family: var(--dz-font-mono); font-size: 0.75rem; color: var(--muted-foreground); }

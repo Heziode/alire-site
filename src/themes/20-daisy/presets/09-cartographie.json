@@ -39,6 +39,7 @@
       "crate.sticky": "off",
       "crate.readme": "card",
       "crate.tabsJoin": "on",
+      "crate.people": "rail",
       "crate.headBleed": "off",
       "home.heroBleed": "off",
       "home.figureArrows": "off",

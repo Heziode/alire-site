@@ -1,0 +1,7 @@
+{
+  "mostUsedCrates.title": "Highest points",
+  "mostUsedCrates.note": "Crates the most others depend on directly.",
+  "latestUpdates.note": "Releases of crates already in the index, most recent first.",
+  "mostUsedTags.more": "Browse all tags",
+  "mostUsedTags.note": "Number of crates carrying each tag, most first."
+}

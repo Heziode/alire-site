@@ -1,0 +1,25 @@
+---
+// 09 · Cartographie, family slot HeroMain (parts/FamilySlot.astro, the hero's main column): the reference's hero text
+// (../site-theme-09 pages/Home.astro, .c9-hero__main): the title (A1), the lead, the search (A2, the socle's CrateSearch island), the
+// "Common tags: …. All tags." line (A6) and the as-of line (A5: date, index commit, how the figures are counted).
+import CrateSearch from '../../../../components/search/CrateSearch.svelte';
+import { searchHref } from '../../../../lib/home-figures';
+
+interface Props {
+  data: any; base: string; titles: { registry: string };
+  figures: { as_of: string; index_commit: string; most_used_tags: { tag: string; count: number }[] };
+  lead: { figures: string }; tiles?: unknown; tagsSection?: boolean;
+}
+const { data, figures: f, base: r, titles, lead } = Astro.props;
+const demo = data.demo ? { demo: data.demo } : {};
+---
+<h1 id="hero-title" data-req="A1">{titles.registry}</h1>
+<p class="dz-hero-lead">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>: {lead.figures} from the Alire community index. Find a library, then add it with <code class="font-mono">alr with</code>.</p>
+<div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
+<p class="dz-hero-tags">Common tags: {f.most_used_tags.slice(0, 4).map((t, i) => <>{i > 0 && ', '}<a class="link" href={searchHref(r, `#${t.tag}`)}>{t.tag}</a></>)}. <a class="link" href={`${r}tags.html`} data-req="A6">All tags</a>.</p>
+<p class="dz-asof09" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time> (index commit <code>{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest. SPARK is declared by the maintainers; the index does not check it.</p>
+<style>
+  .dz-asof09 { margin: 0.625rem 0 0; color: var(--muted-foreground); font-size: var(--font-size-small); line-height: 1.55; }
+  .dz-asof09 code { font-family: var(--dz-font-mono); font-size: 0.9em; }
+  .dz-hero-tags :global(a) { white-space: nowrap; }
+</style>

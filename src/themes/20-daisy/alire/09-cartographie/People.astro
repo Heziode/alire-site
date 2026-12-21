@@ -1,0 +1,56 @@
+---
+// 09 · Cartographie, family slot People (parts/FamilySlot.astro, the README tab's rail, crate.people: rail): the reference's People
+// panel (../site-theme-09 parts/People.astro, variant rail): a ruled panel, head band "PEOPLE" with the key "author · maintainer", each
+// person once with their role chip on the right and "Show email" on demand (assets/site.js), the forge logins apart; then the links to
+// the Dependencies and Used by tabs with their counts (the reference's jump links, here at the panel's foot).
+import Parts from '../../../../components/crate/Parts.astro';
+import { peopleOf } from '../../../../lib/people';
+import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const people = peopleOf(c);
+const logins: string[] = c.maintainers_logins ?? [];
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+const deps = data.tabs.find((t) => t.id === 'dependencies');
+const used = data.tabs.find((t) => t.id === 'dependents');
+---
+<section class="dz-people09" aria-labelledby="rail-people09" data-people-count={people.length}>
+  <div class="dz-people09-head"><h2 id="rail-people09">People</h2><span>author · maintainer</span></div>
+  {people.length > 0 ? (
+    <ul>{people.map((p) => (
+      <li class="dz-people09-person">
+        <span class="[overflow-wrap:anywhere]">{p.name != null ? <Parts text={p.name} /> : <span class="dz-people09-muted">Anonymous</span>}</span>
+        {p.roles.map((role) => <span class="dz-people09-chip" data-role={role}>{role}</span>)}
+        {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="dz-people09-btn">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+      </li>
+    ))}</ul>
+  ) : <p class="dz-people09-person dz-people09-muted">No author or maintainer listed</p>}
+  <p class="dz-people09-logins"><span class="dz-people09-muted">Forge logins: </span>
+    {logins.length > 0 ? logins.map((l, i) => <>{i > 0 && ' '}{hasEmail(l) ? <span class="dz-people09-chip"><Parts text={`@${l}`} /></span> : <a class="dz-people09-chip" href={q('@' + l)}>@{l}</a>}</>) : <span class="dz-people09-muted">No GitHub login listed</span>}
+  </p>
+  {(deps || used) && (
+    <nav class="dz-people09-jump" aria-label="Relations">
+      {deps && <a class="link" href={deps.href}>Dependencies{deps.count !== undefined && ` (${deps.count})`}</a>}
+      {used && <a class="link" href={used.href}>Used by{used.count !== undefined && ` (${used.count})`}</a>}
+    </nav>
+  )}
+</section>
+<style>
+  .dz-people09 { border: 1px solid var(--dz-rule); background: var(--color-base-200); color: var(--color-base-content); padding-bottom: 0.75rem; }
+  .dz-people09-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; background: var(--color-base-300); border-bottom: 1px solid var(--dz-rule); padding: 0.6rem 1rem; }
+  .dz-people09-head h2 { margin: 0; font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: var(--font-size-small); line-height: 1.15; letter-spacing: 0.08em; text-transform: uppercase; }
+  .dz-people09-head span { font-size: var(--font-size-meta); color: var(--muted-foreground); }
+  .dz-people09-person { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 1rem; margin: 0; }
+  .dz-people09-muted { color: var(--muted-foreground); }
+  .dz-people09-chip { display: inline-flex; align-items: center; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); line-height: 1.25; padding: 0.125rem 0.5rem; border: 1px solid var(--dz-rule); background: var(--color-base-300); color: var(--color-base-content); }
+  a.dz-people09-chip { color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+  a.dz-people09-chip:hover { background: var(--dz-hover); text-decoration-thickness: 2px; }
+  .dz-people09-btn { margin-left: 0.5rem; padding: 0.25rem 0.5rem; border: 1px solid var(--dz-rule); background: transparent; color: var(--color-base-content); font-size: var(--font-size-meta); cursor: pointer; }
+  .dz-people09-btn:hover { background: var(--dz-hover); }
+  .dz-people09-logins { margin: 0; padding: 0 0 0 1rem; font-size: var(--font-size-meta); }
+  .dz-people09-jump { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.75rem 1rem 0; padding-top: 0.6rem; border-top: 1px solid var(--dz-line); font-size: var(--font-size-small); }
+</style>

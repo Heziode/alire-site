@@ -1,5 +1,7 @@
 ---
-// Theme 20 · "Start a project": the first commands of the Alire workflow (the 05 hero panel), as daisyUI vertical steps.
+// Theme 20 · "Start a project": the first commands of the Alire workflow (the 05 hero panel), as daisyUI vertical steps. Each command is a
+// code field with a Copy button (the kit's CopyButton, revealed and driven by assets/site.js; one status region for the block).
+import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
 interface Props { base: string; idPrefix: string }
 const { base, idPrefix } = Astro.props;
 const steps = [
@@ -9,14 +11,18 @@ const steps = [
   { cmd: 'alr run', what: 'builds it and runs it' },
 ];
 ---
-<section aria-labelledby={`${idPrefix}-qs`} class="dz-card dz-card-body">
+<section aria-labelledby={`${idPrefix}-qs`} class="dz-card dz-card-body" data-copy-scope>
   <div class="dz-card-head"><h2 id={`${idPrefix}-qs`}>Start a project</h2></div>
   <ul class="steps steps-vertical w-full">
-    {steps.map((s) => (
+    {steps.map((s, i) => (
       <li class="step step-primary items-start text-left" data-content="›">
-        <span class="flex min-w-0 flex-col items-start py-1"><code class="font-mono font-semibold">{s.cmd}</code><span class="text-sm text-[var(--muted-foreground)]">{s.what}</span></span>
+        <span class="flex w-full min-w-0 flex-col items-start gap-1 py-1">
+          <span class="dz-cmd dz-code-field w-full py-1 pl-3 pr-1"><code id={`${idPrefix}-qs-${i}`} class="select-all font-semibold">{s.cmd}</code><CopyButton text={s.cmd} target={`${idPrefix}-qs-${i}`} status={false} size="xs" class="shrink-0" /></span>
+          <span class="text-sm text-[var(--muted-foreground)]">{s.what}</span>
+        </span>
       </li>
     ))}
   </ul>
+  <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
   <div class="mt-4"><a class="btn btn-primary btn-sm" href={`${base}install.html`}>Install alr <span aria-hidden="true">→</span></a></div>
 </section>

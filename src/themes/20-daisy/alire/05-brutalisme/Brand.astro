@@ -11,8 +11,9 @@
   </g>
 </svg>
 <style>
-  /* the wordmark is the frame: the home link around it (a ghost button) draws none */
-  :global(.dz-navbar .dz-brand:has(.dz-wm05)) { border-color: transparent; background: transparent; box-shadow: none; padding-inline: 0; }
+  /* the wordmark is the frame: the home link around it (a ghost button) draws none (scoped by the skin: in the lab every family's Brand
+     is in the page, hidden) */
+  :global(html[data-skin="brutalisme"] .dz-navbar .dz-brand) { border-color: transparent; background: transparent; box-shadow: none; padding-inline: 0; }
   .dz-wm05 { display: block; width: 5.9rem; height: 2.2rem; overflow: visible; }
   .dz-wm05-shadow { fill: var(--dz-rule); }
   .dz-wm05-box { fill: var(--color-base-100); stroke: var(--dz-rule); }

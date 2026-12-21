@@ -438,7 +438,7 @@
         </div>
       {/if}
     {:else if tab === 'layout'}
-      {#each [['global', 'Whole site'], ['home', 'Home page'], ['crate', 'Crate pages']] as [g, title]}
+      {#each [['global', 'Whole site'], ['home', 'Home page'], ['crate', 'Crate pages'], ['list', 'Crates list']] as [g, title]}
         <h3 class="dzlab-h3">{title}</h3>
         <div class="grid gap-2">
           {#each LAYOUT_OPTIONS.filter((o) => o.group === g) as opt (opt.key)}

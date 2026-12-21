@@ -213,3 +213,106 @@ html[data-l-home-figure-arrows="off"] .dz-arrow { display: none; }
 html[data-theme="dark"] .dz-mode-light, html[data-theme="light"] .dz-mode-dark { display: none !important; }
 @media (prefers-color-scheme: dark) { html:not([data-theme]) .dz-mode-light { display: none !important; } }
 @media not (prefers-color-scheme: dark) { html:not([data-theme]) .dz-mode-dark { display: none !important; } }
+
+/* S2-3 the crates list (/crates.html, socle markup: StaticList + the search island) in the CARDS view: a grid of framed cards
+   (`list.cardCols`: auto = as many ~18rem columns as fit, or 1/2/3 from md/lg); a card = name, version, description and chips, the direct
+   dependents at the bottom. The table view is untouched (its selectors are the socle's, global.css). */
+.crate-results:not(:has(input[value="table"]:checked)) .crate-rows {
+  display: grid; gap: var(--dz-gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); margin-top: 0.75rem;
+}
+html[data-l-list-card-cols="1"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) {
+  html:is([data-l-list-card-cols="2"], [data-l-list-card-cols="3"]) .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 80rem) {
+  html[data-l-list-card-cols="3"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; align-content: start; gap: 0.35rem;
+  padding: 0.9rem 1rem; border: var(--border) solid var(--dz-rule); border-radius: var(--radius-box); background: var(--color-base-200);
+  box-shadow: var(--dz-shadow);
+}
+.crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] {
+  margin: 0.25rem 0 0; padding-top: 0.5rem; text-align: left; align-self: end;
+  border-top: 1px solid color-mix(in oklab, var(--dz-rule) 45%, transparent);
+}
+
+/* S2-4 main menu: hover and current item drawn from the navbar's own ink (the item's currentColor), never from daisy's fixed menu colours
+   (neutral fill): hover = a light wash of the ink, current = a stronger wash and a bar in the ink. The washes stay light (6 %, 10 %) so the
+   text keeps at least 4.5:1 where the navbar itself has ~6:1. A family restyles both with its own rules (unlayered, they win over these). */
+.dz-navbar .menu { --menu-active-fg: currentColor; --menu-active-bg: color-mix(in oklab, currentColor 10%, transparent); }
+.dz-navbar .menu li > a:hover { background-color: color-mix(in oklab, currentColor 6%, transparent); }
+.dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { box-shadow: inset 0 -2px 0 currentColor; }
+/* the coloured bands (navbar primary / neutral) are the option's, even over a family's own navbar ground: primary = the theme's band
+   (--dz-band and its ink --dz-on-band / --dz-band-ink, when the family defines one) or primary; the menu's hover and current take the band's
+   ink, so a family colour meant for a light navbar (03, 10: the links in primary) cannot vanish on it */
+html[data-l-navbar="primary"] body .dz-navbar { background: var(--dz-band, var(--color-primary)); color: var(--dz-on-band, var(--dz-band-ink, var(--color-primary-content))); }
+html[data-l-navbar="neutral"] body .dz-navbar { background: var(--color-neutral); color: var(--color-neutral-content); }
+html:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) body .dz-navbar .menu li > a[href]:is(:hover, .menu-active, [aria-current="page"]) { color: inherit; }
+
+/* S2-5 rounded frames clip what is painted inside them (heads, bands, rows, stats), so no square corner sticks out of a radius. An element
+   flush with a frame's edge draws its focus ring inside itself (a ring outside would be clipped). Frames that scroll already clip. */
+:is(.dz-card:not(.overflow-x-auto), .dz-install, .dz-facts-grid, .dz-main [data-slot="card"], .dz-main .card-frame,
+  .dz-main .mockup-window, .crate-results .crate-rows > li) { overflow: clip; }
+/* the install block's wrapper is a frame too (a family may give it a ground: 06's install well) */
+.dz-install:not(.alert) { border-radius: var(--radius-box); }
+:is(.dz-card, .dz-install-band, .dz-facts-grid, .dz-main [data-slot="card"], .dz-main .card-frame)
+  :is(.stat, .tab, .list-row, a.dz-letter, [data-slot="card-header"] a, summary):focus-visible { outline-offset: calc(var(--focus-ring-width, 2px) * -1); }
+
+/* S2-6 full-bleed bands (`home.heroBleed`, `crate.headBleed`): the hero / the crate header grows to the window's width (negative margins)
+   while its padding keeps the content in the page width, and it touches the navbar (it is the first block of <main>). The body clips the
+   overflow (no horizontal scrollbar from 100vw, which counts the scrollbar; also with the lab docked: the band ends under the panel). */
+html:is([data-l-home-hero-bleed="on"], [data-l-crate-head-bleed="on"]) body { overflow-x: clip; }
+/* (`body` in the selectors: the band's geometry is the option's, over a family's own padding or margin of the hero / header) */
+html[data-l-home-hero-bleed="on"] body .dz-hero,
+html[data-l-crate-head-bleed="on"] body .dz-crate-head {
+  margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); border-radius: 0; border-inline: 0;
+}
+html[data-l-home-hero-bleed="on"] body .dz-home > .dz-hero:first-child,
+html[data-l-crate-head-bleed="on"] body .dz-crate > .dz-crate-head:first-child { margin-top: calc(var(--dz-gap) * -1.25); }
+/* with the band on <main>'s top edge, the hero without its own ground still needs air above the title */
+html[data-l-home-hero-bleed="on"][data-l-home-hero-bg="none"] body .dz-hero { padding-top: calc(var(--dz-gap) * 1.25); }
+html[data-l-crate-head-bleed="on"]:not([data-l-crate-header="hero"], [data-l-crate-header="primary"]) body .dz-crate-head { padding-top: calc(var(--dz-gap) * 1.25); }
+
+/* S2-7 tabs joined to their panel (`crate.tabsJoin`): no gap between the tab bar and the card under it; the bar sits on the card's top
+   rule and the current tab takes the card's ground, so it opens into it (tabs-lift: daisy's --tab-bg). The vertical menu is not a bar. */
+html[data-l-crate-tabs-join="on"]:not([data-l-crate-tabs="menu"]) .dz-crate-main > .dz-readme { margin-top: calc(var(--dz-gap) * -1); }
+html[data-l-crate-tabs-join="on"]:not([data-l-crate-tabs="menu"]) .dz-tabbar { position: relative; z-index: 1; margin-bottom: calc(var(--border) * -1); --tab-bg: var(--color-base-200); }
+html[data-l-crate-tabs-join="on"]:not([data-l-crate-tabs="menu"]) .dz-readme > :first-child,
+html[data-l-crate-tabs-join="on"]:not([data-l-crate-tabs="menu"]) .dz-readme > :first-child :is([data-slot="card"], .card-frame):first-child { border-top-left-radius: 0; }
+html[data-l-crate-tabs-join="on"][data-l-crate-tabs="border"] .dz-tabbar [aria-current="page"],
+html[data-l-crate-tabs-join="on"][data-l-crate-tabs="box"] .dz-tabbar [aria-current="page"] { background-color: var(--color-base-200); }
+
+/* S2-8 the tags of the facts (and of the list's cards) are delimited chips in every theme. The socle's `pill-link` border is
+   `var(--border-w) solid var(--border)`, and in this theme --border is daisyUI's border WIDTH (1px), not a colour: the rule is void and
+   the chip had no frame. Generic chip on daisy tokens; a family restyles it. Its rule is the theme's rule mixed with the ink: the same
+   where the rule is ink (05), still visible where the rule is a tint of the ground (daisy built-ins: base-300 on base-200). */
+:is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a) {
+  border: var(--border) solid color-mix(in oklab, var(--dz-rule) 50%, currentColor); border-radius: var(--radius-selector); padding: 0.125rem 0.5rem;
+}
+
+/* S2-9 one look for every code field of the theme's pages (README blocks, install commands, the home terminal and quickstart): a light
+   tint of the page in light mode, a dark one in dark (the socle's syntax colours, shiki.css, are GitHub light/dark: they need that), the
+   rule and the field radius, the theme's mono font. A Copy button sits at the top right of a README block (CrateFrame's script). */
+:root { --dz-code-bg: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100)); --dz-code-fg: var(--color-base-content); }
+.dz-main :is(.dz-readme pre, .mockup-code, .dz-install-cmd, .dz-code-field) {
+  background: var(--dz-code-bg); color: var(--dz-code-fg); border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field);
+  font-family: var(--dz-font-mono);
+}
+.dz-main .mockup-code pre[data-prefix]::before { color: var(--muted-foreground); }
+.dz-main .mockup-code pre:is(.text-success, .text-warning) { color: var(--muted-foreground); }
+.dz-code { position: relative; }
+.dz-code > pre { padding-right: 5.5rem; }
+.dz-code-copy { position: absolute; top: 0.5rem; right: 0.5rem; }
+.dz-code-copy svg { width: 0.875rem; height: 0.875rem; }
+.dz-code-copy [data-icon="check"], .dz-code-copy[data-copied] [data-icon="copy"] { display: none; }
+.dz-code-copy[data-copied] [data-icon="check"] { display: inline; }
+.dz-cmd { display: flex; align-items: center; gap: 0.5rem; }
+.dz-cmd > code { flex: 1; min-width: 0; }
+
+/* S2-10 the home grid's columns are `home.columns` alone: a family CSS must not change them (it styles the blocks, not the grid) */
+@media (min-width: 48rem) {
+  html[data-l-home-columns="1"] .dz-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  html:is([data-l-home-columns="2"], [data-l-home-columns="3"]) .dz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (min-width: 72rem) { html[data-l-home-columns="3"] .dz-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }

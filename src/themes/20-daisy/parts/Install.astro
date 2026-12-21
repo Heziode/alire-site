@@ -21,9 +21,9 @@ const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
 {commands.length > 0 && show(K, 'mockup') && (
   <section aria-labelledby={hid('mockup')} data-install data-req="C3" class="dz-install" {...variant(K, 'mockup')}>
     <h2 id={hid('mockup')} class="dz-install-h">Install</h2>
-    <div class="mockup-code bg-neutral text-sm text-neutral-content">
+    <div class="mockup-code text-sm">
       {commands.map((x, i) => (
-        <pre data-prefix="$" class="flex items-center pr-2" data-install-command><code id={cid('m', i)} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('m', i)} status={false} class="shrink-0 !border-current/40 !bg-transparent !text-neutral-content" /></pre>
+        <pre data-prefix="$" class="flex items-center pr-2" data-install-command><code id={cid('m', i)} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('m', i)} status={false} class="shrink-0" /></pre>
       ))}
     </div>
     <ul class="mt-2 grid gap-0.5 text-xs text-[var(--muted-foreground)]">{commands.map((x) => <li><code class="font-mono">{x.cmd.split(' ').slice(0, 2).join(' ')}</code>: {x.label.toLowerCase()}</li>)}</ul>
@@ -50,7 +50,7 @@ const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
   <section aria-labelledby={hid('alert')} data-install data-req="C3" class="dz-install alert alert-info alert-soft flex-col items-stretch" {...variant(K, 'alert')}>
     <h2 id={hid('alert')} class="font-semibold">Install</h2>
     {commands.map((x, i) => (
-      <div class="join w-full" data-install-command><code id={cid('a', i)} class="join-item flex-1 select-all bg-base-100 px-3 py-2 font-mono text-sm text-base-content [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('a', i)} status={false} class="join-item" /></div>
+      <div class="join w-full" data-install-command><code id={cid('a', i)} class="dz-code-field join-item flex-1 select-all px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('a', i)} status={false} class="join-item" /></div>
     ))}
   </section>
 )}

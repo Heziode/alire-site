@@ -10,6 +10,7 @@ import ListBlock from '../parts/ListBlock.astro';
 import Figures from '../parts/Figures.astro';
 import Quickstart from '../parts/Quickstart.astro';
 import FamilySlot from '../parts/FamilySlot.astro';
+import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
 import { LAB, config, show, variant } from '../lab-env';
 import { HOME_SECTIONS } from '../layout';
 
@@ -21,6 +22,12 @@ const demo = data.demo ? { demo: data.demo } : {};
 const tiles = figureTiles(f, r);
 const crateHref = (n: string) => demoCrateHref(r, n);
 const H = 'home.heroAside';
+// the terminal hero component: commands ($, with a Copy button) and their output (>)
+const TERMINAL: [string, string, string?][] = [
+  ['$', 'alr init --bin my_project'], ['>', 'Success: my_project initialized', 'text-success'],
+  ['$', 'cd my_project && alr with hal'], ['>', 'Success: Changes applied', 'text-success'],
+  ['$', 'alr run'], ['>', 'Build finished successfully', 'text-warning'],
+];
 const T = 'home.title';
 
 // lists
@@ -77,13 +84,11 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
         <FamilySlot name="HeroAside" props={{ data, figures: f, tiles, base: r }}>
         {show(H, 'quickstart') && <div {...variant(H, 'quickstart')}><Quickstart base={r} idPrefix="hero" /></div>}
         {show(H, 'terminal') && (
-          <div class="mockup-code w-full bg-neutral text-neutral-content" {...variant(H, 'terminal')} aria-label="A first project with alr">
-            <pre data-prefix="$"><code>alr init --bin my_project</code></pre>
-            <pre data-prefix=">" class="text-success"><code>Success: my_project initialized</code></pre>
-            <pre data-prefix="$"><code>cd my_project && alr with hal</code></pre>
-            <pre data-prefix=">" class="text-success"><code>Success: Changes applied</code></pre>
-            <pre data-prefix="$"><code>alr run</code></pre>
-            <pre data-prefix=">" class="text-warning"><code>Build finished successfully</code></pre>
+          <div class="mockup-code w-full" {...variant(H, 'terminal')} aria-label="A first project with alr" data-copy-scope>
+            {TERMINAL.map(([p, line, cls], i) => p === '$'
+              ? <pre data-prefix="$" class="flex items-center pr-2"><code id={`hero-term-${i}`} class="min-w-0 flex-1 select-all whitespace-pre-wrap">{line}</code><CopyButton text={line} target={`hero-term-${i}`} status={false} class="shrink-0" /></pre>
+              : <pre data-prefix=">" class={cls}><code>{line}</code></pre>)}
+            <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
           </div>
         )}
         {show(H, 'stats') && <div {...variant(H, 'stats')}><Figures tiles={tiles} figures={f} hero /></div>}

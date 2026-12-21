@@ -25,6 +25,8 @@ html[data-skin="arrondi"] {
   --a6-pad-x: 0.875rem;
   --a6-pad-y: 0.625rem;
 }
+/* phone gutters: the reference's 2.5 rem page margin (F2 review F06-3; the lab's default is 1 rem below 48 rem) */
+@media (max-width: 47.99rem) { html[data-skin="arrondi"] { --dz-gutter: 2.5rem; } }
 html[data-skin="arrondi"] body { font-size: var(--font-size-body); line-height: 1.55; font-variant-numeric: tabular-nums; }
 html[data-skin="arrondi"] ::selection { background: var(--color-primary); color: var(--color-primary-content); }
 html[data-skin="arrondi"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance; }
@@ -44,6 +46,12 @@ html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a {
 }
 /* hover: the wash over the whole cell, square (the reference's li); the current item keeps the field radius */
 html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a:hover:not(.menu-active, [aria-current="page"]) { background-color: var(--color-base-300); border-radius: 0; }
+/* keyboard focus (F2 review F06-1, WCAG 2.4.7): the reference's 3 px ring in the blue, drawn inside the full-height cell (a ring outside it
+   would be cut by the bar); on the current, blue-filled item the ring takes the page colour */
+html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: calc(var(--focus-ring-width) * -2);
+}
+html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a:is(.menu-active, [aria-current="page"]):focus-visible { outline-color: var(--color-base-100); }
 html[data-skin="arrondi"]:is([data-l-navbar="bordered"], [data-l-navbar="plain"]) .dz-navbar nav[aria-label="Main"] .menu li > a:is(.menu-active, [aria-current="page"]) {
   background: var(--color-primary); color: var(--color-primary-content); box-shadow: none;
 }
@@ -170,7 +178,9 @@ html[data-skin="arrondi"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-fa
 
 /* Start a project: ruled rows (the command in mono 17 px 700, what it does under it), the Copy button at the row's end, then the full-width
    "Install alr" button of the Search button's family on a ruled strip. */
-html[data-skin="arrondi"] [data-sec="quickstart"] .steps { margin: 0; padding: 0; width: 100%; display: block; }
+/* (F2 review F06-2: no `width: 100%`, and a selector that outranks the panel's inset margin, so the ruled rows span the card exactly: at
+   390 the rows were 13 px wider than the card and its rounded border cut the Copy buttons) */
+html[data-skin="arrondi"] [data-sec="quickstart"] .dz-card > ul.steps { margin: 0; padding: 0; width: auto; display: block; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .steps .step { display: block; min-height: 0; padding: 0.875rem var(--a6-pad-x); border-top: var(--border) solid var(--dz-rule); text-align: left; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .steps .step:first-child { border-top: 0; }
 html[data-skin="arrondi"] .steps .step::before,
@@ -371,6 +381,9 @@ html[data-skin="arrondi"] .crate-results:has(input[value="table"]:checked) .crat
 html[data-skin="arrondi"] .crate-results:has(input[value="table"]:checked) .crate-rows > li { padding: 0.625rem 0.75rem; border-width: 0; border-top: var(--border) solid var(--dz-rule); }
 html[data-skin="arrondi"] .crate-results:has(input[value="table"]:checked) .crate-rows > li:first-child { border-top: 0; }
 html[data-skin="arrondi"] .crate-results:has(input[value="table"]:checked) .crate-rows > li:hover { background: var(--color-base-300); }
+
+/* filter chips of the list (the island's facets): in mono, as a tag is typed (F2 review F06-4) */
+html[data-skin="arrondi"] [data-facets] .facet-chip { font-family: var(--dz-font-mono); }
 
 /* Cards / Table switch: segmented, 10 px, the shown view filled in the blue */
 html[data-skin="arrondi"] [data-slot="view-switch-group"] { border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); background: var(--color-base-200); padding: 0.25rem; gap: 0; }

@@ -1,0 +1,36 @@
+---
+// 02 · Catalogue, family slot Install: the reference's order coupon (../site-theme-02 parts/InstallCard.astro): "Install", then per command
+// its label (the reference's wording, review F2 F02-5) over a one-line field with the Copy button beside it; the command scrolls inside its
+// field on a phone, so it is keyboard-reachable (tabindex, a name), as the reference. Markup and classes of the lab's band style
+// (parts/Install.astro, .dz-install-band), so the family CSS draws it at every place (`at`: top, aside, header). Contract C3 kept
+// (data-install, data-req, data-install-command, the copy status region).
+import { CopyButton } from '../../../../lib/components/ui/copy-button/index.ts';
+import { LAB } from '../../lab-env';
+
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
+const { name, variant: kind, executables, at } = Astro.props;
+const commands: { label: string; cmd: string }[] =
+  kind === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
+  : kind === 'system' ? []
+  : executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${name}` }, { label: 'Get the sources to build or try', cmd: `alr get ${name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy to build or try', cmd: `alr get ${name}` }];
+// one id per rendered copy in the lab (the three places); the production page has one block, id "install"
+const hid = LAB ? `install-${at}-c2` : 'install';
+const cid = (i: number) => `dz-cmd-${at}-c2-${i}`;
+---
+{commands.length > 0 && (
+  <section aria-labelledby={hid} data-install data-req="C3" class="dz-install dz-install-band">
+    <h2 id={hid} class="dz-install-h">Install</h2>
+    <ul class="dz-install-rows">
+      {commands.map((x, i) => (
+        <li data-install-command>
+          <span class="dz-install-label">{x.label}</span>
+          <span class="dz-install-cmd"><code id={cid(i)} tabindex="0" aria-label={`Command, scrollable: ${x.cmd}`} class="select-all font-mono">{x.cmd}</code><CopyButton text={x.cmd} target={cid(i)} status={false} /></span>
+        </li>
+      ))}
+    </ul>
+    {kind === 'toolchain' && <p class="dz-note">Toolchains are chosen with <code class="font-mono">alr toolchain --select</code>, not added to a crate with <code class="font-mono">alr with</code>.</p>}
+    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+  </section>
+)}

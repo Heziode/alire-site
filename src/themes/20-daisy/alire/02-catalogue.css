@@ -34,6 +34,10 @@ html[data-skin="catalogue"] .dz-navbar .menu li > a {
 html[data-skin="catalogue"] .dz-navbar .menu li > a:hover { background: var(--dz-wash); color: var(--dz-band-ink); }
 html[data-skin="catalogue"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { background: transparent; color: var(--dz-band-ink); box-shadow: inset 0 -2px 0 var(--dz-band-ink); }
 html[data-skin="catalogue"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background: var(--dz-wash); }
+/* keyboard focus (review F2 F02-1): the reference's ring, 3 px solid in the second ink (#A3360C; dark: the sand #E6D3A3), 2 px outside the
+   item, on every control of the band (daisy's .menu focus draws none) */
+html[data-skin="catalogue"] { --ring: var(--dz-ring); }
+html[data-skin="catalogue"] .dz-navbar :is(.menu li > a, .dz-brand, [data-theme-trigger]):focus-visible { outline: 3px solid var(--dz-ring); outline-offset: 2px; }
 html[data-skin="catalogue"] .dz-navbar [data-slot="search-field"],
 html[data-skin="catalogue"] .dz-navbar input[type="search"] { background: var(--color-base-200); border-radius: 0; }
 html[data-skin="catalogue"] .dz-navbar [data-slot="search-field"] { border-color: var(--dz-rule); height: 2.5rem; box-shadow: none; }
@@ -163,8 +167,10 @@ html[data-skin="catalogue"] .dz-c2-desc { font-size: 1.1875rem; line-height: 1.4
 html[data-skin="catalogue"] .dz-crate-head nav a { color: var(--dz-link); }
 
 /* install (crate.install band, beside the title): the reference's order coupon frame, "INSTALL", labels over one-line command fields.
-   The command field keeps the lab's shared code field (layout.css S2-9: one look for every code field) with the reference's "$" prompt;
-   the reference fills it with its coupon wash (--code-bg #FBE7A6): not followed, see the report (review G2). */
+   The command field is the shared code field (layout.css S2-9: rule, square, mono) on the reference's coupon wash (--code-bg #FBE7A6 /
+   dark #2E2714; review F2 F02-2) with its "$" prompt. Plain text only (no syntax colours): ink on the wash 13.99:1 / 12.34:1. The README
+   blocks keep the shared near-white ground, as the reference's (white, shiki GitHub-light). */
+html[data-skin="catalogue"] .dz-main .dz-install-cmd { background: var(--dz-wash); }
 @media (min-width: 64rem) { html[data-skin="catalogue"] .dz-install-head { flex: 0 1 24rem; } }
 html[data-skin="catalogue"] .dz-install-band { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); padding: 1rem; }
 html[data-skin="catalogue"] .dz-install-h { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 0.75rem; }

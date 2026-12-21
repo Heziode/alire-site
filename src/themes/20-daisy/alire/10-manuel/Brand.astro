@@ -1,0 +1,24 @@
+---
+// 10 · Manuel de référence, family slot Brand (parts/FamilySlot.astro): the reference wordmark (site-theme-10 zones/Wordmark.astro,
+// manual.css .m10-wordmark): "alire" in Georgia italic 26 px, the link colour (as rendered by the reference: `.m10 a` wins); its underline grows on hover (the direction's only
+// animation, none under reduced motion). Inside the header's home link (G2): decorative, the link has its own name.
+---
+<span class="dz-wm10" aria-hidden="true">alire</span>
+<style>
+  /* the home link around it (a ghost button) draws no ground: the wordmark is the mark (scoped by the skin: in the lab every family's Brand
+     is in the page, hidden) */
+  :global(html[data-skin="manuel"] .dz-navbar .dz-brand) {
+    border-color: transparent; background: transparent; box-shadow: none; padding-inline: 0; color: var(--color-primary);
+  }
+  .dz-wm10 {
+    display: inline-block;
+    font: italic 400 var(--dz-m10-h2, 1.625rem) / 1 var(--dz-font-heading);
+    letter-spacing: -0.01em;
+    padding-block-end: 0.25rem;
+    color: var(--color-primary);
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0% 2px no-repeat;
+    transition: background-size 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  :global(a:is(:hover, :focus-visible)) .dz-wm10 { background-size: 100% 2px; }
+  @media (prefers-reduced-motion: reduce) { .dz-wm10 { transition: none; } }
+</style>

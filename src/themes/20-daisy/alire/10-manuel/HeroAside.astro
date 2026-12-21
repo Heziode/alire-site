@@ -1,0 +1,26 @@
+---
+// 10 · Manuel de référence, family slot HeroAside: the margin of the title page, "The index in numbers" as a table of contents (site-theme-10
+// pages/Home.astro `.m10-home__fig`, manual.css `.m10-leaders`): label in Georgia · a dotted leader · the figure in mono; the whole line is
+// one link (wash on hover); then the as-of line. The reference's labels; #spark and #embedded given as their share of the index.
+import type { FigureTile } from '../../../../lib/home-figures';
+
+interface Props { tiles: FigureTile[]; figures: { crates: number; embedded: number; as_of: string; index_commit: string } }
+const { tiles, figures: f } = Astro.props;
+const pct = (n: number) => `${((100 * n) / Math.max(f.crates, 1)).toFixed(1)}%`;
+const LABEL: Record<string, string> = { crates: 'Crates', releases: 'Releases', spark: 'Tagged #spark', embedded: 'Tagged #embedded', 'spark-embedded': 'SPARK and embedded' };
+const rows = tiles.map((t) => ({
+  ...t,
+  label: LABEL[t.stat] ?? t.label,
+  figure: t.stat === 'embedded' ? pct(f.embedded) : t.figure,
+  title: t.stat === 'spark' || t.stat === 'embedded' ? 'share of the crates of the index' : t.title,
+}));
+---
+<section class="dz-m10-fig" aria-labelledby="hero-stats-h10" data-testid="home-stats-hero">
+  <h2 id="hero-stats-h10">The index in numbers</h2>
+  <ul class="dz-m10-leaders">
+    {rows.map((t) => (
+      <li><a href={t.href} data-stat={t.stat} title={t.title}><span class="dz-m10-lab">{t.label}</span><span class="dz-m10-dots" aria-hidden="true"></span><span class="dz-m10-val">{t.figure}</span></a></li>
+    ))}
+  </ul>
+  <p class="dz-m10-asof">As of <time datetime={f.as_of}>{f.as_of}</time> (index commit <code>{f.index_commit.slice(0, 7)}</code>). The #spark tag is set by the authors; the registry does not check it.</p>
+</section>

@@ -1,0 +1,20 @@
+---
+// 10 · Manuel de référence, family slot Tabs (site-theme-10 parts/CrateFrame.astro `.m10-subnav`): the crate pages as text tabs, the
+// current one bold and underlined by a 2 px rule in the ink, the counts muted after the label (no badge); a wash on hover. Never a
+// sideways scroll: on a phone the tabs read as a two-column table of contents, filled column by column (10-manuel.css).
+// Hooks kept: data-crate-tabs, data-tab-link, aria-current / data-current, data-tab-count, the README anchors (t.anchor).
+interface Tab { id: string; label: string; href: string; current?: boolean; count?: number; anchor?: string }
+interface Props { tabs: Tab[]; tab: string }
+const { tabs, tab } = Astro.props;
+---
+<nav aria-label="Crate pages" data-crate-tabs class="dz-m10-subnav">
+  <ul role="list">
+    {tabs.map((t) => (
+      <li>
+        <a href={t.href} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id}>
+          {t.label}{t.count !== undefined && <span class="dz-m10-count" data-tab-count>{t.count}</span>}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>

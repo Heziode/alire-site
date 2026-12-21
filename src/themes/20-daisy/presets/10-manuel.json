@@ -29,7 +29,7 @@
       "home.lists": "rows",
       "home.tags": "index",
       "crate.cols": "2",
-      "crate.mobile": "main-first",
+      "crate.mobile": "aside-first",
       "crate.facts": "aside",
       "crate.installAt": "aside",
       "crate.header": "plain",
@@ -38,7 +38,13 @@
       "crate.aside": "normal",
       "crate.sticky": "off",
       "crate.readme": "bare",
-      "home.figureArrows": "off"
+      "home.figureArrows": "off",
+      "home.heroBleed": "off",
+      "crate.headBleed": "off",
+      "crate.tabsJoin": "off",
+      "list.cardCols": "2",
+      "list.azIndex": "off",
+      "navPhone": "wrap"
     },
     "sections": [
       {

@@ -1,190 +1,482 @@
-/* 10 · Manuel de référence (daisy lab): a printed manual. A text column, one vertical filet, a margin of leaders, no frames.
-   Every rule is scoped under html[data-skin="manuel"]. Colours are theme variables only (10-manuel.ts). */
+/* 10 · Manuel de référence (daisy lab): a printed manual, ported from site-theme-10/src/themes/10-manuel-reference/manual.css (round 2,
+   lot F2). A page is a SHEET: a text column and a margin, separated by ONE vertical filet (--dz-rule); hairlines (--dz-hair) between the
+   lines of a list. No frame, no card, no filled panel head. Georgia for titles, names and reading; the system sans for controls; the mono
+   for commands, versions, tags. Every rule is scoped under html[data-skin="manuel"]; colours are theme variables only (10-manuel.ts).
+   Family components: alire/10-manuel/{Brand,HeroAside,Tags,CrateHead,Tabs,Facts,Install}.astro. */
 
-/* ---- type: Georgia for titles and reading, the system sans for controls, mono for versions and tags ---- */
-html[data-skin="manuel"] h1,
-html[data-skin="manuel"] h2,
-html[data-skin="manuel"] h3 { font-family: var(--dz-font-heading); font-weight: 400; letter-spacing: -0.01em; }
+/* ==== tokens: the reference's semantic values on the socle's names (muted text, link hover, wash, login chip, code ground) ==== */
+html[data-skin="manuel"] {
+  --muted-foreground: var(--dz-muted);
+  --link-hover: var(--dz-link-hover);
+  --primary-hover: var(--dz-link-hover);
+  --hover-bg: var(--dz-wash);
+  --state-hover-wash: var(--dz-wash);
+  --state-hover-wash-strong: var(--dz-wash);
+  --chip-login-bg: var(--dz-login-bg);
+  --chip-login-foreground: var(--dz-login-fg);
+  --chip-login-hover: var(--dz-link-hover);
+  --font-size-meta: 0.9375rem;
+  --dz-code-bg: var(--dz-field);
+  /* the reference's frame: an 80 rem page with 2 rem gutters (76 rem of content), the 22 rem margin, the 3 rem gap, the 3.25 rem gutter
+     where the README section numbers hang */
+  --dz-m10-margin: 22rem;
+  --dz-m10-gap: 3rem;
+  --dz-m10-gutter: 3.25rem;
+  --dz-m10-h1: 3.25rem;
+  --dz-m10-h2: 1.625rem;
+  --dz-m10-display: 5rem;
+  --dz-m10-version: 1.25rem;
+}
+html[data-skin="manuel"][data-l-width="wide"] { --dz-width: calc(80rem + 2 * var(--dz-gutter)); }
+@media (max-width: 40rem) {
+  html[data-skin="manuel"] { --dz-m10-h1: 2.25rem; --dz-m10-h2: 1.375rem; --dz-m10-display: 2.75rem; --dz-m10-version: 1.0625rem; }
+}
+
+/* ==== base type ==== */
 html[data-skin="manuel"] .dz-body { line-height: 1.45; }
-html[data-skin="manuel"] a.link { text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+html[data-skin="manuel"] :is(h1, h2, h3) { font-family: var(--dz-font-heading); font-weight: 400; letter-spacing: -0.01em; line-height: 1.12; text-wrap: balance; }
+html[data-skin="manuel"] .dz-main a:not(.btn) { text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+html[data-skin="manuel"] .dz-main a.link:hover { color: var(--dz-link-hover); text-decoration-thickness: 2px; }
+html[data-skin="manuel"] ::selection { background: var(--dz-select); color: var(--color-base-content); }
 
-/* ---- the title page: "Alire" in Georgia, roman, 80 px at most (the lab's wordmark variant, capitalised) ---- */
-html[data-skin="manuel"] .dz-hero h1.font-mono {
-  font-family: var(--dz-font-heading);
-  font-size: clamp(3rem, 2rem + 4vw, 5rem);
-  text-transform: capitalize;
-  letter-spacing: -0.01em;
-  line-height: 1.05;
+/* ==== masthead: the italic wordmark (Brand), the menu as text, the search, the theme switch on one line, a hairline under it ==== */
+html[data-skin="manuel"] .dz-navbar { border-bottom: 1px solid var(--dz-hair); }
+html[data-skin="manuel"] .dz-navbar > .dz-wrap { padding-block: 1rem; column-gap: 2rem; }
+html[data-skin="manuel"] .dz-navbar .menu { gap: 0 0.25rem; font-size: 1rem; }
+html[data-skin="manuel"] .dz-navbar .menu li > a { padding: 0.5rem 0.75rem; border-radius: var(--radius-field); font-weight: 500; text-decoration: none; }
+/* on the light navbars (plain, bordered) the menu is the ink, a wash on hover, the current item in the link colour over a 2 px rule; on a
+   coloured band (primary, neutral, floating) the shared S2-4 rules give the band's ink, so nothing here can vanish on it */
+html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"]) .dz-navbar .menu li > a { color: var(--color-base-content); background: transparent; }
+html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"]) .dz-navbar .menu li > a:hover { background: var(--dz-wash); color: var(--color-base-content); }
+html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"]) .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) {
+  background: transparent; color: var(--color-primary); box-shadow: inset 0 -2px 0 var(--color-primary);
 }
-html[data-skin="manuel"] .dz-hero-lead { font-style: italic; font-size: var(--font-size-lead, 1.25rem); }
+html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"]) .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background: var(--dz-wash); }
 
-/* ---- the margin: from 64 rem, the hero splits into text and a 20 rem margin with one filet ---- */
-@media (min-width: 64rem) {
-  html[data-skin="manuel"][data-l-home-hero="split"] .dz-hero-inner {
-    grid-template-columns: minmax(0, 1fr) 20rem;
-    column-gap: 3rem;
+/* the wordmark (Brand) is in the link colour on the light navbars; on a coloured band it takes the band's ink (never primary on primary) */
+html[data-skin="manuel"]:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) body .dz-navbar :is(.dz-brand, .dz-wm10) { color: inherit; }
+
+/* the search field and its button, joined (header, home, list): the field white, the button in the link colour, one 3 px corner */
+html[data-skin="manuel"] [data-slot="search-field"] { background: var(--dz-field); border-color: var(--dz-field-line); border-radius: var(--radius-field); box-shadow: none; }
+html[data-skin="manuel"] [data-slot="search-field"] input { background: transparent; }
+html[data-skin="manuel"] [data-slot="search-field-button"] {
+  background: var(--color-primary); color: var(--color-primary-content); border: 0; border-radius: 0 var(--radius-field) var(--radius-field) 0; font-weight: 600;
+}
+html[data-skin="manuel"] [data-slot="search-field-button"]:hover { background: var(--dz-link-hover); color: var(--color-primary-content); }
+
+/* footer: a hairline, the muted meta size */
+html[data-skin="manuel"] .dz-footer { border-top: 1px solid var(--dz-hair); color: var(--muted-foreground); font-size: var(--font-size-meta); padding-block: 1.5rem 2rem; }
+html[data-skin="manuel"] .dz-footer p.font-semibold { font-weight: 400; }
+
+/* ==== leaders (the figures of the HeroAside slot): label · a dotted leader · the value; the whole line is one link ==== */
+html[data-skin="manuel"] .dz-m10-leaders { margin: 0.75rem 0 0; }
+html[data-skin="manuel"] .dz-m10-leaders > li > a {
+  display: flex; align-items: baseline; gap: 0.5rem; padding: 0.25rem 0.5rem; margin-inline: -0.5rem;
+  border-radius: var(--radius-field); color: var(--color-primary); text-decoration: none;
+  transition: background-color 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-skin="manuel"] .dz-m10-leaders > li > a:hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] .dz-m10-leaders > li > a:hover .dz-m10-lab { text-decoration: underline; }
+html[data-skin="manuel"] .dz-m10-lab { font-family: var(--dz-font-heading); font-size: 1.125rem; min-width: 0; }
+html[data-skin="manuel"] .dz-m10-dots { flex: 1 1 1rem; min-width: 1rem; border-bottom: 1px dotted var(--dz-rule); align-self: center; translate: 0 0.25em; }
+html[data-skin="manuel"] .dz-m10-val { font-family: var(--dz-font-mono); font-variant-numeric: tabular-nums; color: var(--color-base-content); white-space: nowrap; }
+html[data-skin="manuel"] .dz-m10-asof { margin: 1rem 0 0; color: var(--muted-foreground); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-fig h2 { font-size: var(--dz-m10-h2); }
+
+/* ==== home: the title page, then the sheet ==== */
+html[data-skin="manuel"] .dz-hero h1 { font-family: var(--dz-font-heading); font-size: var(--dz-m10-display); font-weight: 400; line-height: 1; letter-spacing: -0.02em; text-transform: none; }
+html[data-skin="manuel"] .dz-hero-main { gap: 0; }
+html[data-skin="manuel"] .dz-hero-lead { margin-top: 0.75rem; max-width: var(--dz-measure); font-family: var(--dz-font-heading); font-style: italic; font-size: 1.3125rem; line-height: 1.35; color: var(--color-base-content); }
+html[data-skin="manuel"] .dz-hero-lead strong { font-weight: 400; }
+html[data-skin="manuel"] .dz-search-label { margin: 2rem 0 0.5rem; font-size: 1rem; font-weight: 600; }
+html[data-skin="manuel"] .dz-hero-search { width: 100%; max-width: 49rem; margin-inline: 0; }
+html[data-skin="manuel"] .dz-hero-search form { margin: 0; max-width: none; }
+html[data-skin="manuel"] .dz-hero-search [data-slot="search-field"] { min-height: 3.125rem; font-size: 1.125rem; }
+html[data-skin="manuel"] .dz-hero-search [data-slot="search-field-button"] { font-size: 1.125rem; padding-inline: 1.5rem; }
+html[data-skin="manuel"] .dz-hero-aside { align-self: start; }
+
+/* the sheet (from 60 rem, the reference's breakpoint, with the split hero and the 2-column grid): the title page and the home blocks share
+   ONE grid, a text column and the 22 rem margin; the margin's blocks (the figures, the most used crates) carry the filet. The hero and the
+   blocks' grid become `display: contents` so their items sit on the sheet; the blocks keep the lab's order (--o-*), visibility and full
+   width (data-l-full, the shared rule). */
+@media (min-width: 60rem) {
+  html[data-skin="manuel"][data-l-home-columns="2"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) .dz-home {
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); column-gap: var(--dz-m10-gap); row-gap: 2rem;
+    padding-inline-start: var(--dz-m10-gutter); align-items: start;
   }
-  html[data-skin="manuel"][data-l-home-hero="split"] .dz-hero-aside {
-    border-inline-start: var(--border) solid var(--dz-rule);
-    padding-inline-start: 1.5rem;
+  html[data-skin="manuel"][data-l-home-columns="2"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) :is(.dz-home > .dz-hero, .dz-hero-inner, .dz-home > .dz-grid) { display: contents; }
+  html[data-skin="manuel"][data-l-home-columns="2"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) :is(.dz-hero-main, .dz-hero-aside) { order: -1; }
+  html[data-skin="manuel"][data-l-home-columns="2"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) .dz-hero-main { grid-column: 1; }
+  html[data-skin="manuel"][data-l-home-columns="2"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) .dz-hero-aside { grid-column: 2; }
+  html[data-skin="manuel"][data-l-home-columns="2"]:not([data-l-full~="latestUpdates"]) .dz-grid > [data-sec="latestUpdates"] { grid-column: 1; }
+  html[data-skin="manuel"][data-l-home-columns="2"]:not([data-l-full~="newCrates"]) .dz-grid > [data-sec="newCrates"] { grid-column: 1; margin-top: 1rem; }
+  html[data-skin="manuel"][data-l-home-columns="2"]:not([data-l-full~="mostUsedCrates"]) .dz-grid > [data-sec="mostUsedCrates"] {
+    grid-column: 2; grid-row: span 2; align-self: stretch; border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem;
   }
+  html[data-skin="manuel"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) .dz-hero-aside { border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem; }
 }
-html[data-skin="manuel"] .dz-hero-aside .dz-card { background: transparent; border: 0; box-shadow: none; }
-
-/* the hero margin is "The index in numbers": each figure is a leader (label ....... value) */
-html[data-skin="manuel"] [data-testid="home-stats-hero"] { display: block; background: transparent; border: 0; box-shadow: none; }
-html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.45rem 0;
-  border: 0;
-  background: transparent;
+@media (max-width: 59.99rem) {
+  /* one column: the margin's blocks fall under the text, a filet above each; the reference's reading order (the text column's blocks,
+     then the margin's): New crates right after Latest releases (its order ties with Latest's and follows it in the DOM), Most used crates
+     after them (the lab's --o-* when set; the fallbacks are production's, which writes no order) */
+  html[data-skin="manuel"] .dz-hero-aside,
+  html[data-skin="manuel"] .dz-grid > [data-sec="mostUsedCrates"] { border-top: 1px solid var(--dz-rule); padding-top: 1rem; }
+  html[data-skin="manuel"] .dz-grid > [data-sec] { order: calc(var(--dz-m10-o, 0) * 4) !important; }
+  html[data-skin="manuel"] .dz-grid > [data-sec="stats"] { --dz-m10-o: var(--o-stats, 0); }
+  html[data-skin="manuel"] .dz-grid > [data-sec="quickstart"] { --dz-m10-o: var(--o-quickstart, 0); }
+  html[data-skin="manuel"] .dz-grid > [data-sec="perYear"] { --dz-m10-o: var(--o-perYear, 4); }
+  html[data-skin="manuel"] .dz-grid > [data-sec="collections"] { --dz-m10-o: var(--o-collections, 4); }
+  html[data-skin="manuel"] .dz-grid > [data-sec="letters"] { --dz-m10-o: var(--o-letters, 4); }
+  html[data-skin="manuel"] .dz-grid > [data-sec="latestUpdates"] { --dz-m10-o: var(--o-latestUpdates, 0); }
+  html[data-skin="manuel"] .dz-grid > [data-sec="newCrates"] { order: calc(var(--o-latestUpdates, 0) * 4 + 1) !important; }
+  html[data-skin="manuel"] .dz-grid > [data-sec="mostUsedCrates"] { order: calc(var(--o-newCrates, 1) * 4 + 2) !important; }
+  html[data-skin="manuel"] .dz-grid > [data-sec="mostUsedTags"] { --dz-m10-o: var(--o-mostUsedTags, 3); }
 }
-html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat-title {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  min-width: 0;
-  padding: 0;
-  font-family: var(--dz-font-heading);
-  font-size: 1.125rem;
-  color: var(--color-primary);
-}
-html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat-title::after {
-  content: "";
-  flex: 1;
-  min-width: 1.5rem;
-  margin-inline: 0.5rem;
-  border-bottom: 1px dotted var(--dz-rule);
-  transform: translateY(-0.3em);
-}
-html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat-value {
-  font-size: 1rem;
-  font-weight: 400;
-  color: var(--color-base-content);
-  white-space: nowrap;
+/* phone: the menu as three columns of text, as the reference */
+@media (max-width: 39.99rem) {
+  html[data-skin="manuel"] .dz-navbar nav[aria-label="Main"] .menu { display: grid; grid-template-columns: repeat(3, max-content); column-gap: 0.5rem; margin-inline-start: -0.75rem; }
 }
 
-/* ---- the home grid: two columns; the 2nd column is the margin (most used crates), with its own filet ---- */
-@media (min-width: 48rem) {
-  html[data-skin="manuel"][data-l-home-columns="2"] .dz-grid > [data-sec="mostUsedCrates"] {
-    border-inline-start: 1px solid var(--dz-rule);
-    padding-inline-start: 1.5rem;
-  }
+/* the home blocks: no frame, a Georgia heading, the head's meta as the lede under it */
+html[data-skin="manuel"] .dz-home .dz-card { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+html[data-skin="manuel"] .dz-home .dz-card.dz-card-body { padding: 0; }
+html[data-skin="manuel"] .dz-home .dz-card-head { display: block; margin: 0; border: 0; padding: 0; background: transparent; }
+html[data-skin="manuel"] .dz-home .dz-card-head h2 { font-size: var(--dz-m10-h2); font-weight: 400; line-height: 1.12; margin-bottom: 0.25rem; }
+html[data-skin="manuel"] .dz-home .dz-card-head .dz-num { display: block; margin-top: 0.5rem; font-family: var(--dz-font-sans); font-size: var(--font-size-meta); color: var(--muted-foreground); white-space: normal; }
+html[data-skin="manuel"] .dz-home .dz-card-head .dz-num::first-letter { text-transform: uppercase; }
+/* the tags block keeps its "All tags" under the index (Tags slot): the head's link goes */
+html[data-skin="manuel"] [data-sec="mostUsedTags"] .dz-card-head > a { display: none; }
+
+/* Latest releases / New crates / Most used crates: name · leader · value; a hairline between lines (none in the margin's leaders) */
+html[data-skin="manuel"] .dz-home .dz-rows { margin-top: 0.75rem; }
+html[data-skin="manuel"] .dz-home .dz-rows > li {
+  display: flex; align-items: baseline; justify-content: flex-start; gap: 0.5rem 0.75rem; padding-block: 0.25rem;
+  border-top: 0; border-bottom: 1px solid var(--dz-hair);
 }
-html[data-skin="manuel"] .dz-card-head { border-bottom: 0; margin-bottom: 0.5rem; }
-html[data-skin="manuel"] .dz-card-head h2 { font-size: 1.625rem; font-weight: 400; line-height: 1.2; }
-html[data-skin="manuel"] .dz-card-head .dz-num { font-size: var(--font-size-meta, 0.9375rem); }
-
-/* ruled lists become leaders: name ........ version or date (the mono figure) */
-html[data-skin="manuel"] .dz-rows > li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding-block: 0.4rem;
-  border-top: 1px solid var(--dz-rule);
-  border-top-color: color-mix(in oklab, var(--dz-rule) 45%, transparent);
+html[data-skin="manuel"] .dz-home .dz-rows > li:last-child { border-bottom: 0; }
+html[data-skin="manuel"] .dz-home .dz-rows > li > a { order: 0; min-width: 0; font-family: var(--dz-font-heading); font-size: 1.125rem; font-weight: 400; color: var(--color-primary); text-decoration: none; }
+html[data-skin="manuel"] .dz-home .dz-rows > li > a:hover { color: var(--dz-link-hover); text-decoration: underline; }
+html[data-skin="manuel"] .dz-home .dz-rows > li::after {
+  content: ""; order: 1; flex: 1 1 1rem; min-width: 1rem; border-bottom: 1px dotted var(--dz-rule); align-self: center; translate: 0 0.25em;
 }
-html[data-skin="manuel"] .dz-rows > li > a { order: 0; }
-html[data-skin="manuel"] .dz-rows > li::after {
-  content: "";
-  order: 1;
-  flex: 1;
-  min-width: 1.5rem;
-  margin-inline: 0.5rem;
-  border-bottom: 1px dotted var(--dz-rule);
-  transform: translateY(-0.3em);
-}
-html[data-skin="manuel"] .dz-rows > li > .dz-num { order: 2; }
-html[data-skin="manuel"] .dz-rows > li > .badge { order: 2; }
-html[data-skin="manuel"] .dz-rows > li > a { font-family: var(--dz-font-heading); font-size: 1.125rem; font-weight: 400; text-decoration: none; }
-html[data-skin="manuel"] .dz-rows > li > a:hover { text-decoration: underline; }
-
-/* the search of the title page is flush with the text column, not centred */
-html[data-skin="manuel"] .dz-hero-search { margin-inline: 0; width: 100%; max-width: 46rem; }
-html[data-skin="manuel"] .dz-hero-search form,
-html[data-skin="manuel"] .dz-hero-search > * { margin-inline: 0 !important; }
-
-/* the header is a text menu: no button frames, the current item underlined in the link colour */
-html[data-skin="manuel"] .dz-navbar .menu li > a { background: transparent; padding-inline: 0.5rem; text-decoration: none; }
-html[data-skin="manuel"] .dz-navbar .menu li > a:hover { background: transparent; text-decoration: underline; text-underline-offset: 0.3em; }
-html[data-skin="manuel"] .dz-navbar .menu li > a.menu-active { background: transparent; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
-html[data-skin="manuel"] .dz-rows > li > .dz-num { font-family: var(--dz-font-mono); }
-
-/* the note under a block reads as a margin note */
-html[data-skin="manuel"] .dz-note { font-family: var(--dz-font-heading); font-style: italic; }
-
-/* ---- the crate page: the content column, then a margin (facts, install, people) with its own filet ---- */
-@media (min-width: 64rem) {
-  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-aside {
-    border-inline-start: 1px solid var(--dz-rule);
-    padding-inline-start: 1.5rem;
-  }
-}
-html[data-skin="manuel"] .dz-crate-head h1 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.25rem); font-weight: 400; }
-html[data-skin="manuel"] .dz-crate-head p { font-family: var(--dz-font-heading); font-style: italic; font-size: 1.3125rem; }
-/* the margin of a crate page is ruled text, not framed panels: the facts card has no fill or frame */
-html[data-skin="manuel"] .dz-crate-aside [data-slot="card"],
-html[data-skin="manuel"] .dz-crate-aside .card-frame { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
-html[data-skin="manuel"] [data-install] { background: var(--color-base-300); border-radius: 0; }
-
-/* the README reads like a book: Georgia 18 px on a 41 rem measure */
-html[data-skin="manuel"] .dz-readme p,
-html[data-skin="manuel"] .dz-readme li {
-  font-family: var(--dz-font-heading);
-  font-size: 1.125rem;
-  line-height: 1.62;
-}
-html[data-skin="manuel"] .dz-readme { max-width: var(--dz-measure); }
-
-/* ---- the footer: a ruled line, the same type as the page ---- */
-html[data-skin="manuel"] .dz-footer { font-family: var(--dz-font-sans); }
-
-/* ---- round 2: the shared hooks (brand text, title brand, tags index, figures heading and as-of note, hero figures) ---- */
-/* the header brand: "alire" in italic lowercase Georgia, as the reference */
-html[data-skin="manuel"] .dz-brand-text {
-  font-family: var(--dz-font-heading);
-  font-style: italic;
-  font-weight: 400;
-  text-transform: lowercase;
-  letter-spacing: 0;
-  font-size: 1.75rem;
-  line-height: 1;
-}
-/* the header menu is a plain text menu: no frame, the current item underlined in the link colour */
-html[data-skin="manuel"] .dz-navbar .menu li > a { font-size: 0.9375rem; font-weight: 400; }
-
-/* the title "Alire" (home.title brand) in Georgia, roman, 80 px at most */
-html[data-skin="manuel"] .dz-hero h1 {
-  font-family: var(--dz-font-heading);
-  font-size: clamp(3rem, 2rem + 4vw, 5rem);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.05;
-}
-
-/* the figures heading and its as-of note, in the margin */
-html[data-skin="manuel"] .dz-stats-title { font-family: var(--dz-font-heading); font-weight: 400; font-size: 1.625rem; line-height: 1.2; }
-html[data-skin="manuel"] .dz-stats-note,
-html[data-skin="manuel"] .dz-hero-stats .dz-note { font-family: var(--dz-font-heading); font-style: italic; font-size: var(--font-size-meta, 0.9375rem); }
-html[data-skin="manuel"] .dz-hero-stats { background: transparent; border: 0; box-shadow: none; }
-
-/* phone: no leader (it would squeeze the name); the date or version wraps under the name, as the reference */
+html[data-skin="manuel"] .dz-home .dz-rows > li > .dz-num { order: 2; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); }
+/* the margin's list is a list of leaders: no hairline, the count in the ink */
+html[data-skin="manuel"] .dz-home [data-sec="mostUsedCrates"] .dz-rows > li { border-bottom: 0; }
+html[data-skin="manuel"] .dz-home [data-sec="mostUsedCrates"] .dz-rows > li > .dz-num { font-size: 1rem; color: var(--color-base-content); }
 @media (max-width: 47.99rem) {
-  html[data-skin="manuel"] .dz-rows > li { flex-wrap: wrap; column-gap: 0.75rem; }
-  html[data-skin="manuel"] .dz-rows > li::after { display: none; }
+  /* phone: the date wraps under the name, no leader (the margin's list keeps its leaders) */
+  html[data-skin="manuel"] .dz-home .dz-rows > li { flex-wrap: wrap; row-gap: 0; }
+  html[data-skin="manuel"] .dz-home [data-sec]:not([data-sec="mostUsedCrates"]) .dz-rows > li > a { flex-basis: 100%; }
+  html[data-skin="manuel"] .dz-home [data-sec]:not([data-sec="mostUsedCrates"]) .dz-rows > li::after { display: none; }
 }
 
-/* the A–Z index of tags: letters in italic Georgia, ruled, tags in mono with their counts */
-html[data-skin="manuel"] .dz-tag-index-letter {
-  font-family: var(--dz-font-heading);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.25rem;
-  border-bottom: 0;
-  padding-bottom: 0.1rem;
+/* the index of tags (Tags slot): letters in Georgia italic, #tags in mono in the link colour, the count muted, four columns */
+html[data-skin="manuel"] .dz-m10-lede { margin: 0.5rem 0 0; color: var(--muted-foreground); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-tagindex { margin: 1rem 0 0; columns: 12rem 4; column-gap: 2rem; }
+html[data-skin="manuel"] .dz-m10-group { break-inside: avoid; margin-bottom: 0.75rem; }
+html[data-skin="manuel"] .dz-m10-letter { display: block; font: italic 400 1.3125rem/1.3 var(--dz-font-heading); color: var(--color-base-content); }
+html[data-skin="manuel"] .dz-m10-group li { padding-block: 0.25rem; }
+html[data-skin="manuel"] .dz-m10-tag { font-family: var(--dz-font-mono); color: var(--color-primary); text-decoration: none; }
+html[data-skin="manuel"] .dz-m10-tag:hover { color: var(--dz-link-hover); text-decoration: underline; }
+html[data-skin="manuel"] .dz-m10-n { color: var(--muted-foreground); font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; }
+html[data-skin="manuel"] .dz-m10-alltags { margin: 0.5rem 0 0; font-size: var(--font-size-meta); }
+
+/* ==== crate page: the sheet. Title and version block on the first row, the tabs + content and the margin under them; ONE filet ==== */
+html[data-skin="manuel"] .dz-m10-title h1 { font-size: var(--dz-m10-h1); line-height: 1.05; letter-spacing: -0.015em; margin-top: 0.5rem; }
+html[data-skin="manuel"] .dz-m10-title nav[aria-label="Breadcrumb"] { font-size: var(--font-size-meta); color: var(--muted-foreground); }
+html[data-skin="manuel"] .dz-m10-desc { font: italic 400 1.3125rem/1.4 var(--dz-font-heading); margin: 0.75rem 0 0; max-width: var(--dz-measure); }
+html[data-skin="manuel"] .dz-m10-vbox { display: grid; align-content: start; gap: 0.25rem; padding-block: 1rem 1.5rem; }
+html[data-skin="manuel"] .dz-m10-key { font-family: var(--dz-font-heading); font-style: italic; color: var(--muted-foreground); }
+html[data-skin="manuel"] .dz-m10-vbox-v {
+  font: 400 var(--dz-m10-version)/1.15 var(--dz-font-mono); color: var(--color-primary); justify-self: start;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em;
 }
-html[data-skin="manuel"] .dz-tag-index-group li { font-family: var(--dz-font-mono); font-size: 0.9375rem; }
-html[data-skin="manuel"] .dz-tag-index-group li a { text-decoration: none; }
-html[data-skin="manuel"] .dz-tag-index-group li a:hover { text-decoration: underline; }
+html[data-skin="manuel"] .dz-m10-vbox-v:hover { color: var(--dz-link-hover); text-decoration-thickness: 2px; }
+html[data-skin="manuel"] .dz-crate-head { align-items: flex-start; }
+@media (min-width: 60rem) {
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate {
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); grid-template-rows: auto 1fr; column-gap: var(--dz-m10-gap); row-gap: 0;
+    padding-inline-start: var(--dz-m10-gutter);
+  }
+  html[data-skin="manuel"][data-l-crate-cols="2"] :is(.dz-crate > .dz-crate-head, .dz-crate > .dz-crate-body) { display: contents; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-m10-title { grid-column: 1; grid-row: 1; min-width: 0; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-m10-vbox { grid-column: 2; grid-row: 1; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-main { grid-column: 1; grid-row: 2; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-aside { grid-column: 2; grid-row: 2; padding-bottom: 1.5rem; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] :is(.dz-m10-vbox, .dz-crate-aside) { border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem; }
+}
+@media (max-width: 59.99rem) {
+  /* one column, the reference's order: title, version, Install and the key facts, the tabs and the content, then the rest of the margin
+     (relations, earlier versions); a filet above each margin block. The aside's blocks join the body's column (display: contents). */
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-body { display: flex; flex-direction: column; gap: 1.5rem; }
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside { display: contents; }
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside > * { order: 4; }
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside > .dz-install-at { order: 1; }
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside > :has([data-facts]) { order: 2; }
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-body > .dz-crate-main { order: 3; }
+  html[data-skin="manuel"] .dz-crate-aside > :is(.dz-install-at, .dz-card:not(:has([data-facts]))) { border-top: 1px solid var(--dz-rule); padding-top: 1rem; }
+  html[data-skin="manuel"] .dz-crate-aside > .dz-card:not(:has([data-facts])) ~ .dz-card:not(:has([data-facts])) { border-top: 0; padding-top: 0; }
+}
+html[data-skin="manuel"] .dz-crate-main { gap: 0; }
+
+/* the margin's blocks: a sans heading, then the content; the space between blocks, no frame */
+html[data-skin="manuel"] .dz-crate-aside { gap: 1.5rem; }
+html[data-skin="manuel"] .dz-crate-aside .dz-card { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
+html[data-skin="manuel"] :is(.dz-m10-h, .dz-crate-aside h2, .dz-crate-aside h3) { font: 600 1rem/1.3 var(--dz-font-sans); letter-spacing: 0; text-transform: none; margin: 0 0 0.5rem; }
+html[data-skin="manuel"] .dz-crate-aside .dz-card-head { display: block; margin: 0; }
+
+/* install (Install slot): italic labels, each command a wash strip with Copy joined on its right behind a hairline */
+html[data-skin="manuel"] .dz-m10-install-label { font-family: var(--dz-font-heading); font-style: italic; color: var(--muted-foreground); font-size: var(--font-size-meta); margin: 0.5rem 0 0.25rem; }
+html[data-skin="manuel"] .dz-m10-install-row { display: flex; align-items: stretch; border-radius: var(--radius-field); background: var(--dz-wash); }
+html[data-skin="manuel"] .dz-m10-install-row code.prompt { flex: 1 1 auto; min-width: 0; padding: 0.5rem 0.75rem; font-family: var(--dz-font-mono); font-size: 1rem; line-height: 1.5; background: transparent; }
+html[data-skin="manuel"] .dz-m10-install-row [data-slot="copy-button"] {
+  flex: none; align-self: stretch; height: auto; min-width: 4.5rem; border: 0; border-left: 1px solid var(--dz-hair);
+  border-radius: 0 var(--radius-field) var(--radius-field) 0; background: transparent; color: var(--color-primary); box-shadow: none; font-weight: 600;
+}
+html[data-skin="manuel"] .dz-m10-install-row [data-slot="copy-button"]:hover { background: var(--dz-hair); color: var(--dz-link-hover); }
+html[data-skin="manuel"] .dz-m10-install-row [data-slot="copy-button"]:focus-visible { outline-offset: -2px; }
+html[data-skin="manuel"] .dz-m10-install-note { font-size: var(--font-size-meta); color: var(--muted-foreground); margin: 0.5rem 0 0; }
+
+/* key facts (Facts slot): label / value lines, labels in Georgia italic; a long value takes the full line, its label above */
+html[data-skin="manuel"] .dz-m10-facts-lead { margin: 0 0 0.75rem; }
+html[data-skin="manuel"] .dz-m10-facts-lead [data-spdx] { font-family: var(--dz-font-mono); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-dl { display: grid; grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr); gap: 0.5rem 1rem; margin: 0; }
+html[data-skin="manuel"] .dz-m10-dl > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; }
+html[data-skin="manuel"] .dz-m10-dl > div[data-wide] { grid-template-columns: minmax(0, 1fr); row-gap: 0.25rem; }
+html[data-skin="manuel"] .dz-m10-dl dt { font-family: var(--dz-font-heading); font-style: italic; color: var(--muted-foreground); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-dl dd { margin: 0; min-width: 0; }
+html[data-skin="manuel"] .dz-m10-dl code { font-family: var(--dz-font-mono); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-meta { font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-dl .exact-date { white-space: nowrap; }
+html[data-skin="manuel"] a.dz-m10-url { display: inline-block; max-width: 100%; }
+html[data-skin="manuel"] .dz-m10-sub { display: block; color: var(--muted-foreground); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-inline { display: inline; }
+html[data-skin="manuel"] .dz-m10-people { display: grid; gap: 0.25rem; }
+html[data-skin="manuel"] .dz-m10-people > li { margin-inline: -0.5rem; padding: 0.25rem 0.5rem; border-radius: var(--radius-field); }
+html[data-skin="manuel"] .dz-m10-people > li:hover { background: var(--dz-wash); }
+html[data-skin="manuel"] .dz-m10-roles { margin-inline-start: 0.5rem; color: var(--muted-foreground); font-family: var(--dz-font-heading); font-style: italic; font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-ctl {
+  min-height: 1.5rem; margin-inline-start: 0.5rem; border: 1px solid var(--dz-field-line); border-radius: var(--radius-field);
+  background: var(--dz-field); color: var(--color-primary); font: 600 var(--font-size-meta)/1 var(--dz-font-sans); box-shadow: none;
+}
+html[data-skin="manuel"] .dz-m10-ctl:hover { background: var(--dz-wash); }
+html[data-skin="manuel"] .dz-m10-logins { margin-top: 0.5rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+html[data-skin="manuel"] .dz-m10-logins .dz-m10-key { font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-chips { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+
+/* chips: #tag an OUTLINE in the link colour (mono), @login FILLED with its person icon (the shared S2-8 frame, recoloured) */
+html[data-skin="manuel"] :is(.tag-chip, .chip-tag, .crate-rows .chips a:not([href*="%40"])) {
+  display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--color-primary); border-radius: var(--radius-selector);
+  background: transparent; color: var(--color-primary); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); text-decoration: none;
+}
+html[data-skin="manuel"] a:is(.tag-chip, .chip-tag):hover,
+html[data-skin="manuel"] .crate-rows .chips a:not([href*="%40"]):hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] :is(.chip-login, .crate-rows .chips a[href*="%40"]) {
+  display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.5rem; padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--dz-login-bg); border-radius: var(--radius-selector); background: var(--dz-login-bg); color: var(--dz-login-fg);
+  font-family: var(--dz-font-mono); font-size: var(--font-size-meta); text-decoration: none;
+}
+html[data-skin="manuel"] :is(a.chip-login, .crate-rows .chips a[href*="%40"]):hover { background: var(--dz-link-hover); border-color: var(--dz-link-hover); color: var(--dz-login-fg); }
+html[data-skin="manuel"] :is(.chip-login, .crate-rows .chips a[href*="%40"])::before {
+  content: ""; flex: none; width: 0.875rem; height: 0.875rem;
+  background:
+    radial-gradient(circle 0.26rem at 50% 30%, currentColor 98%, transparent 100%),
+    radial-gradient(ellipse 0.44rem 0.4rem at 50% 100%, currentColor 98%, transparent 100%);
+}
+
+/* the margin's relations (Depends on / Used by, the rail) one under the other; the names in Georgia, a hairline between lines */
+html[data-skin="manuel"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr) !important; gap: 1.5rem; margin: 0; font-size: 1rem; }
+html[data-skin="manuel"] .dz-crate-aside [data-relations] p { color: var(--muted-foreground); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-crate-aside [data-relations] ul { gap: 0; }
+html[data-skin="manuel"] .dz-crate-aside [data-relations] li { padding-block: 0.25rem; border-bottom: 1px solid var(--dz-hair); }
+html[data-skin="manuel"] .dz-crate-aside [data-relations] li > a:first-child { font-family: var(--dz-font-heading); font-size: 1.125rem; }
+html[data-skin="manuel"] .dz-crate-aside [data-relations] p.mt-1 { margin-top: 0.5rem; }
+/* earlier versions: the version in mono (a link) and its date on the right, no leader, no rule */
+html[data-skin="manuel"] .dz-crate-aside .dz-rows > li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: 0.25rem; border: 0; border-bottom: 1px solid var(--dz-hair); }
+html[data-skin="manuel"] .dz-crate-aside .dz-rows > li:last-child { border-bottom: 0; }
+html[data-skin="manuel"] .dz-crate-aside .dz-rows > li > a { font-family: var(--dz-font-mono); font-size: 1rem; color: var(--color-primary); }
+html[data-skin="manuel"] .dz-crate-aside .dz-rows > li > .dz-num { font-size: var(--font-size-meta); color: var(--color-base-content); }
+
+/* tabs (Tabs slot): text tabs, the current one bold over a 2 px rule in the ink, the counts muted; a phone gets a 2-column contents list */
+html[data-skin="manuel"] .dz-m10-subnav { margin: 1rem 0 1.5rem; }
+html[data-skin="manuel"] .dz-m10-subnav ul { display: flex; flex-wrap: wrap; gap: 0 0.25rem; margin: 0 0 0 -0.75rem; padding: 0; list-style: none; }
+html[data-skin="manuel"] .dz-m10-subnav a {
+  display: block; padding: 0.5rem 0.75rem; border-radius: var(--radius-field); color: var(--color-base-content); text-decoration: none; font-weight: 500; white-space: nowrap;
+}
+html[data-skin="manuel"] .dz-m10-subnav a:hover { background: var(--dz-wash); color: var(--color-base-content); }
+html[data-skin="manuel"] .dz-m10-subnav a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--color-base-content); font-weight: 700; }
+html[data-skin="manuel"] .dz-m10-count { margin-inline-start: 0.25rem; color: var(--muted-foreground); font-weight: 400; }
+@media (max-width: 39.99rem) {
+  html[data-skin="manuel"] .dz-m10-subnav ul {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, auto); column-gap: 1rem; margin-inline-start: -0.5rem;
+  }
+  html[data-skin="manuel"] .dz-m10-subnav ul:has(> li:nth-child(7)) { grid-template-rows: repeat(4, auto); }
+  html[data-skin="manuel"] .dz-m10-subnav ul:not(:has(> li:nth-child(5))) { grid-template-rows: repeat(2, auto); }
+  html[data-skin="manuel"] .dz-m10-subnav a { padding-inline: 0.5rem; }
+}
+
+/* ==== README (the socle's ReadmeCard), bare text in the column: Georgia 18 px on a 41 rem measure, sections numbered in the gutter ==== */
+html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) { background: transparent; box-shadow: none; border: 0; border-radius: 0; padding: 0; gap: 0; overflow: visible; }
+html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > [data-provenance] {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem;
+  padding: 0.25rem 1rem 0.75rem; border: 0; border-bottom: 1px solid var(--dz-rule); border-radius: 0; background: transparent;
+}
+html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > [data-provenance] h2 { font-size: var(--dz-m10-h2); }
+html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > [data-provenance] p { margin: 0; font-size: var(--font-size-meta); color: var(--muted-foreground); }
+html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > div:has(> .prose-author) { padding: 1.5rem 0 1rem; overflow: visible; }
+html[data-skin="manuel"] .dz-readme .prose-author { font: 400 1.125rem/1.62 var(--dz-font-heading); max-width: var(--dz-measure); overflow-wrap: break-word; }
+html[data-skin="manuel"] .dz-readme .prose-author :is(h3, h4, h5, h6) { font-family: var(--dz-font-heading); font-weight: 400; position: relative; border: 0; padding: 0; line-height: 1.25; }
+html[data-skin="manuel"] .dz-readme .prose-author :is(h3, h4) { font-size: var(--dz-m10-h2); margin: 3rem 0 0.75rem; }
+html[data-skin="manuel"] .dz-readme .prose-author > h3:first-child { margin-top: 0; }
+html[data-skin="manuel"] .dz-readme .prose-author h5 { font-size: 1.3125rem; margin: 2rem 0 0.5rem; }
+html[data-skin="manuel"] .dz-readme .prose-author:has(> h3 ~ h3) > h4 { font-size: 1.3125rem; margin-top: 2rem; }
+html[data-skin="manuel"] .dz-readme .prose-author :not(pre) > code { background: var(--dz-wash); border-radius: var(--radius-field); padding: 0.1em 0.3em; font-size: 0.875em; }
+html[data-skin="manuel"] .dz-readme .prose-author blockquote { background: var(--dz-wash); border-radius: var(--radius-field); border-left: 0; padding: 0.5rem 1rem; margin-inline: 0; font-style: normal; }
+html[data-skin="manuel"] .dz-readme .prose-author table { font: 400 var(--font-size-meta)/1.45 var(--dz-font-sans); }
+html[data-skin="manuel"] .dz-main .dz-readme pre { border-color: var(--dz-hair); font-size: var(--font-size-meta); line-height: 1.55; }
+/* the Copy of a README block (S2-9): the reference's hairline control, the link colour, the wash on hover */
+html[data-skin="manuel"] .dz-code-copy {
+  min-height: 1.5rem; border: 1px solid var(--dz-field-line); border-radius: var(--radius-field); background: var(--dz-field);
+  color: var(--color-primary); font: 600 0.8125rem/1 var(--dz-font-sans); box-shadow: none;
+}
+html[data-skin="manuel"] .dz-code-copy:hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] .dz-readme .prose-author { counter-reset: m10-s1 m10-s2; }
+html[data-skin="manuel"] .dz-readme .prose-author:not(:has(> h3 ~ h3)) > h4 { counter-increment: m10-s1; counter-reset: m10-s2; }
+html[data-skin="manuel"] .dz-readme .prose-author:not(:has(> h3 ~ h3)) > h5 { counter-increment: m10-s2; }
+html[data-skin="manuel"] .dz-readme .prose-author:not(:has(> h3 ~ h3)) > h4::before { content: counter(m10-s1); }
+html[data-skin="manuel"] .dz-readme .prose-author:not(:has(> h3 ~ h3)) > h5::before { content: counter(m10-s1) "." counter(m10-s2); }
+html[data-skin="manuel"] .dz-readme .prose-author:has(> h3 ~ h3) > h3 { counter-increment: m10-s1; counter-reset: m10-s2; }
+html[data-skin="manuel"] .dz-readme .prose-author:has(> h3 ~ h3) > h4 { counter-increment: m10-s2; }
+html[data-skin="manuel"] .dz-readme .prose-author:has(> h3 ~ h3) > h3::before { content: counter(m10-s1); }
+html[data-skin="manuel"] .dz-readme .prose-author:has(> h3 ~ h3) > h4::before { content: counter(m10-s1) "." counter(m10-s2); }
+html[data-skin="manuel"] .dz-readme .prose-author > :is(h3, h4, h5)::before {
+  display: inline-block; min-width: 2.25rem; padding-inline-end: 0.5rem; font: 400 var(--font-size-meta)/1 var(--dz-font-mono); color: var(--muted-foreground); vertical-align: 0.15em;
+}
+@media (min-width: 60rem) {
+  html[data-skin="manuel"] .dz-readme .prose-author > :is(h3, h4, h5)::before {
+    position: absolute; right: 100%; top: 0.45em; width: var(--dz-m10-gutter); min-width: 0; text-align: right; padding-inline-end: 0.75rem;
+  }
+}
+/* the end of the text: the manual's end mark ∎ over a filet */
+html[data-skin="manuel"] .dz-readme [data-readme] > [data-content-end] {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; max-width: var(--dz-measure);
+  margin-top: 1rem; padding: 0.75rem 0 0; background: transparent; border: 0; border-top: 1px solid var(--dz-rule); border-radius: 0;
+}
+html[data-skin="manuel"] .dz-readme [data-readme] > [data-content-end] > span:first-child::before { content: "∎"; color: var(--color-base-content); margin-inline-end: 0.5rem; font-size: 1.3125rem; vertical-align: -0.1em; }
+
+/* the other tabs: hairline tables, no card */
+html[data-skin="manuel"] .dz-crate-main :is([data-slot="card"], .card-frame) { background: transparent; box-shadow: none; --tw-ring-shadow: 0 0 #0000; border-radius: 0; }
+html[data-skin="manuel"] .dz-crate-main table :is(th, td) { border-color: var(--dz-hair); }
+html[data-skin="manuel"] .dz-readme :is(h2, h3) { font-weight: 400; }
+html[data-skin="manuel"] .dz-readme section > h2 { font-size: var(--dz-m10-h2); }
+/* the versions list: the socle's rules (`var(--border)` as a colour) are void here, --border being daisy's width: the filet redrawn */
+html[data-skin="manuel"] .dz-readme .versions-list { border-top: 1px solid var(--dz-rule); }
+html[data-skin="manuel"] .dz-readme .versions-list > li { border-bottom: 1px solid var(--dz-rule); }
+html[data-skin="manuel"] .dz-readme .versions-mark[data-mark="latest"] { border: 1px solid var(--dz-rule); border-radius: var(--radius-selector); padding: 0 0.5rem; color: var(--color-base-content); }
+
+/* ==== the crates list (/crates.html): the results in the text column, the filters in the margin behind the filet ==== */
+html[data-skin="manuel"] .dz-main > h1[data-req="R1"] { font-size: var(--dz-m10-h1); font-weight: 400; line-height: 1.05; }
+html[data-skin="manuel"] .dz-main > h1[data-req="R1"] + p { font: italic 400 1.125rem/1.45 var(--dz-font-heading); color: var(--color-base-content); }
+html[data-skin="manuel"] .dz-main > details[data-req="R3"] > summary { text-decoration: none; color: var(--color-primary); cursor: pointer; }
+@media (min-width: 60rem) {
+  html[data-skin="manuel"] .dz-main:has(> h1[data-req="R1"]) { padding-inline-start: calc(var(--dz-gutter) + var(--dz-m10-gutter)); }
+  html[data-skin="manuel"] .dz-main:has(> h1[data-req="R1"]) > :is(h1, p, details) { max-width: calc(100% - var(--dz-m10-margin) - var(--dz-m10-gap)); }
+  html[data-skin="manuel"] .group\/crates:has([data-facets]) {
+    grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); grid-template-rows: auto auto 1fr; column-gap: var(--dz-m10-gap); row-gap: 1rem; align-items: start;
+  }
+  html[data-skin="manuel"] .group\/crates:has([data-facets]) :is(form > *, .dz-results, [data-no-js]) { grid-column: 1; }
+  html[data-skin="manuel"] .group\/crates:has([data-facets]) .dz-results { grid-row: 3; }
+  html[data-skin="manuel"] .group\/crates:has([data-facets]) form > [data-facets] {
+    grid-column: 2; grid-row: 1 / -1; align-self: stretch; border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem;
+  }
+}
+@media (max-width: 59.99rem) {
+  html[data-skin="manuel"] .group\/crates [data-facets] { border-top: 1px solid var(--dz-rule); padding-top: 0.75rem; }
+}
+/* filters: per group a list of "value · count" lines in mono, the link colour; the pressed one on the selection tint */
+html[data-skin="manuel"] [data-facets] > details > summary { font: 400 1.3125rem/1.3 var(--dz-font-heading); }
+html[data-skin="manuel"] [data-facets] h3 { font: 600 1rem/1.3 var(--dz-font-sans); color: var(--color-base-content); margin: 1rem 0 0.25rem; }
+html[data-skin="manuel"] [data-facets] [data-facet-group] ul { display: grid; gap: 0; padding: 0.25rem; }
+html[data-skin="manuel"] [data-facets] [data-facet-group] li { min-width: 0; }
+html[data-skin="manuel"] :is(.facet-chip, [data-facets] a[data-slot="tag"]) {
+  display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 0.75rem; min-height: 1.5rem; padding: 0.25rem 0.5rem;
+  border: 0; border-radius: var(--radius-field); background: transparent; color: var(--color-primary); font: 400 1rem/1.35 var(--dz-font-mono); text-align: left; text-decoration: none;
+}
+html[data-skin="manuel"] :is(.facet-chip, [data-facets] a[data-slot="tag"]) > span { color: var(--muted-foreground); font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; }
+html[data-skin="manuel"] :is(.facet-chip, [data-facets] a[data-slot="tag"]):hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] .facet-chip[aria-pressed="true"] { background: var(--dz-select); color: var(--color-base-content); font-weight: 700; }
+html[data-skin="manuel"] [data-facets] input[type="search"] { width: 100%; border: 1px solid var(--dz-field-line); border-radius: var(--radius-field); background: var(--dz-field); }
+html[data-skin="manuel"] [data-facets] [data-facet-more] { color: var(--muted-foreground); font-size: var(--font-size-meta); }
+/* count + sort, view switch (a joined pair, the pressed one filled with the ink) */
+html[data-skin="manuel"] [data-testid="result-count"] { font: 400 1.3125rem/1.3 var(--dz-font-heading); color: var(--color-base-content); }
+html[data-skin="manuel"] .group\/crates select { border-color: var(--dz-field-line); border-radius: var(--radius-field); background-color: var(--dz-field); }
+html[data-skin="manuel"] [data-slot="view-switch-group"] { border-color: var(--dz-field-line); border-radius: var(--radius-field); overflow: visible; }
+html[data-skin="manuel"] [data-slot="view-switch-group"] > label:has(input:checked) { background: var(--color-base-content); color: var(--color-base-100); }
+
+/* cards view: two columns of ruled entries (a hairline under each), no frame; name in Georgia (link colour) and version in mono on one
+   line, the date under the version, the description in Georgia, the chips; the whole entry opens the crate (a stretched link) */
+html[data-skin="manuel"] .crate-results .crate-rows { border-top: 1px solid var(--dz-rule); column-gap: 2rem; }
+html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { gap: 0 2rem; margin-top: 0; }
+html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li {
+  position: relative; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; column-gap: 0.75rem; row-gap: 0.25rem;
+  padding: 1rem 0.5rem 1.5rem; border: 0; border-bottom: 1px solid var(--dz-hair); border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
+  transition: background-color 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-skin="manuel"] .crate-results .crate-rows > li:hover { background: var(--dz-wash); translate: none; box-shadow: none; }
+html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(1) { grid-column: 1; grid-row: 1; min-width: 0; }
+html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(2) { grid-column: 2; grid-row: 1; text-align: right; font-family: var(--dz-font-mono); font-size: 1rem; color: var(--muted-foreground); }
+html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(2) > a { color: var(--color-primary); text-decoration: none; }
+html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(2) > time { display: block; margin: 0; font: 400 var(--font-size-meta)/1.4 var(--dz-font-sans); color: var(--muted-foreground); white-space: nowrap; }
+html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(3) { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] {
+  grid-column: 1 / -1; grid-row: auto; margin: 0.25rem 0 0; padding: 0; border: 0; text-align: left; font-size: var(--font-size-meta); color: var(--muted-foreground);
+}
+html[data-skin="manuel"] .crate-rows .crate-name { font: 400 1.3125rem/1.25 var(--dz-font-heading); color: var(--color-primary); text-decoration: none; border-radius: 0; }
+html[data-skin="manuel"] .crate-rows > li:hover .crate-name { text-decoration: underline; text-decoration-thickness: 1px; }
+html[data-skin="manuel"] .crate-rows > li > div:nth-child(3) > p[data-user-content] { font: 400 1rem/1.5 var(--dz-font-heading); color: var(--color-base-content); margin: 0.25rem 0 0; }
+html[data-skin="manuel"] .crate-rows .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.5rem; padding: 0; }
+html[data-skin="manuel"] .crate-rows .chips details { display: contents; }
+html[data-skin="manuel"] .crate-rows .chips summary { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--color-primary); font-size: var(--font-size-meta); text-decoration: none; list-style: none; min-height: 1.5rem; flex-basis: 100%; }
+html[data-skin="manuel"] .crate-rows .chips summary::-webkit-details-marker { display: none; }
+html[data-skin="manuel"] .crate-rows .chips summary::before { content: "+"; font-family: var(--dz-font-mono); }
+html[data-skin="manuel"] .crate-rows .chips details[open] > summary::before { content: "−"; }
+html[data-skin="manuel"] .crate-rows .chips summary:hover { text-decoration: underline; }
+html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name::after { content: ""; position: absolute; inset: 0; }
+html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li :is(a:not(.crate-name), summary) { position: relative; z-index: 1; }
+html[data-skin="manuel"] .crate-rows > li:has(.crate-name:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+html[data-skin="manuel"] .crate-rows .crate-name:focus-visible { outline: none; }
+/* table view: one line per crate, crate | version | description, tags and maintainers */
+html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows > li { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--dz-hair); }
+html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows > li > div:nth-child(2) { text-align: left; }
+html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows .crate-name { font-size: 1.125rem; }
+@media (min-width: 40rem) {
+  html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows > li { grid-template-columns: minmax(8rem, 15rem) 8.5rem minmax(0, 1fr) auto; column-gap: 1.5rem; }
+  html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows > li > div { grid-row: 1; grid-column: auto; }
+  html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows > li > div:nth-child(3) > p[data-user-content] { margin-top: 0; }
+  html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-table-head {
+    grid-template-columns: minmax(8rem, 15rem) 8.5rem minmax(0, 1fr) auto; column-gap: 1.5rem;
+    font: 600 var(--font-size-meta)/1.4 var(--dz-font-sans); letter-spacing: 0; text-transform: none; color: var(--color-base-content);
+    border-bottom: 1px solid var(--dz-rule); padding: 0.5rem; background: transparent;
+  }
+  html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows { border-top: 0; }
+}
+
+/* ==== the tags page (/tags.html, socle markup): the title at 52 px, the page in the text column's gutter; the chips, the letters and the
+   lists in the link colour (the chips and letters outlined by it), the letters' headings in capitals ==== */
+html[data-skin="manuel"] .dz-main:has(> #tags-browse) > h1 { font-size: var(--dz-m10-h1); line-height: 1.05; margin-bottom: 0.75rem; }
+@media (min-width: 60rem) {
+  html[data-skin="manuel"] .dz-main:has(> #tags-browse) > :not(h1) { margin-inline-start: var(--dz-m10-gutter); }
+}
+html[data-skin="manuel"] #tags-browse [data-testid="tag-popular"] a,
+html[data-skin="manuel"] #tags-az a { border: 1px solid var(--color-primary); border-radius: var(--radius-selector); color: var(--color-primary); background: transparent; }
+html[data-skin="manuel"] #tags-browse [data-testid="tag-popular"] a:hover,
+html[data-skin="manuel"] #tags-az a:hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] #tags-browse [data-testid="tag-popular"] a > span[aria-hidden] { color: var(--muted-foreground); }
+html[data-skin="manuel"] #tags-browse section[data-group="letter"] a { color: var(--color-primary); }
+html[data-skin="manuel"] #tags-browse section[data-group="letter"] h2 { text-transform: uppercase; }
+html[data-skin="manuel"] #tags-browse input { border-color: var(--dz-field-line); border-radius: var(--radius-field); background: var(--dz-field); }
+
+/* ==== reduced motion: no transition anywhere in the family ==== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="manuel"] :is(.dz-m10-leaders > li > a, .crate-rows > li) { transition: none; }
+}

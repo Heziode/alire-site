@@ -1,0 +1,28 @@
+---
+// 10 · Manuel de référence, family slot Tags: the "Index of tags" of the reference (site-theme-10 pages/Home.astro `.m10-home__tags`,
+// manual.css `.m10-tagindex`): a lede, then the most used tags A–Z grouped by letter like a book's index (the letter in Georgia italic,
+// each #tag in mono in the link colour, its count muted), in up to four columns; "All tags" under the index.
+import { fmt, searchHref } from '../../../../lib/home-figures';
+import { tagsData } from '../../../../lib/theme-data';
+
+interface Item { label: string; n: number; href?: string }
+interface Props { index: [string, Item[]][]; base: string }
+const { index, base: r } = Astro.props;
+const shown = index.reduce((s, [, items]) => s + items.length, 0);
+const total = tagsData(r).items.length;
+const bare = (l: string) => l.replace(/^#/, '');
+---
+<div class="dz-m10-tags">
+  <p class="dz-m10-lede">The {shown} most used of the {fmt(total)} tags, in alphabetical order, with their number of crates.</p>
+  <ul class="dz-m10-tagindex">
+    {index.map(([k, items]) => (
+      <li class="dz-m10-group">
+        <span class="dz-m10-letter" aria-hidden="true">{k}</span>
+        <ul>
+          {items.map((t) => <li><a class="dz-m10-tag" href={t.href ?? searchHref(r, `#${bare(t.label)}`)}>#{bare(t.label)}</a> <span class="dz-m10-n">{fmt(t.n)}</span></li>)}
+        </ul>
+      </li>
+    ))}
+  </ul>
+  <p class="dz-m10-alltags"><a class="link" href={`${r}tags.html`}>All tags</a></p>
+</div>

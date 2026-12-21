@@ -1,0 +1,99 @@
+---
+// 10 · Manuel de référence, family slot Facts: the "Key facts" of the margin (site-theme-10 parts/Facts.astro + parts/People.astro, grid
+// variant): the crate type and its licence as one sentence, then one `dl` of "italic label · value" lines (labels in Georgia italic, not
+// capitals), no frame, no grid of cells; People and Tags take a full line, their label above. The latest release and its date are the
+// version block's (CrateHead), Used by / Depends on the margin's relations and the tabs (each datum once per page).
+// Every link built from manifest data: marker attr + rel (SPEC-DIGEST §6); hrefs from safeUrl() only (socle data); manifest strings go
+// through <Parts> (shared e-mail detector); a URL holding an address is not linked.
+import Time from '../../../../components/Time.astro';
+import Parts from '../../../../components/crate/Parts.astro';
+import ExternalLink from '../../../../components/ExternalLink.astro';
+import License from '../../../../components/crate/License.astro';
+import { licenseList } from '../../../../lib/license';
+import { chipHref } from '../../../../lib/tags';
+import { releaseDate } from '../../../../lib/dates';
+import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
+import { tabHref } from '../../../../lib/crate-view';
+import { peopleOf } from '../../../../lib/people';
+
+interface Props { crate: any; r: string; tagPages: Set<string>; at?: string }
+const { crate: c, r, tagPages, at = 'aside' } = Astro.props;
+const id = `facts-${at}`;
+const licenses = licenseList(c.licenses);
+const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
+const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+// a URL in the narrow margin breaks only after a "/" (never in the middle of a word)
+const slashes = (s: string) => s.split(/(?<=\/)/);
+const variant = c.variant ?? 'source';
+const typeLabel = variant === 'toolchain' ? 'toolchain' : variant === 'system' ? 'system package' : (c.executables ?? []).length > 0 ? 'executable' : 'library';
+const latest = c.versions?.[0] ?? null;
+const origin = latest?.origin ?? null;
+const indexedSince = releaseDate(c.indexed_since ?? null);
+const logins: string[] = c.maintainers_logins ?? [];
+const people = peopleOf(c);
+const repoText: string | null = origin?.repository ?? origin?.url ?? null;
+const showWebsite = !!c.website && !(repoText && bare(c.website) === bare(repoText));
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+---
+<section aria-labelledby={id} data-facts data-req="C6" class="dz-m10-facts">
+  <h2 id={id} class="dz-m10-h">Key facts</h2>
+  <p class="dz-m10-facts-lead"><span data-crate-type>{typeLabel}</span>{licenses.length > 0
+    ? <>, licensed <span data-spdx><License entries={licenses} /></span></>
+    : <>, no licence declared</>}.</p>
+  <dl class="dz-m10-dl">
+    {indexedSince && c.versions.length > 0 && (
+      <div><dt>Indexed since</dt>
+        <dd class="dz-m10-meta" data-indexed-since>{indexedSince.iso ? <Time iso={indexedSince.iso} text={indexedSince.text} relative={indexedSince.kind === 'date'} /> : <span>{indexedSince.text}</span>}</dd></div>
+    )}
+    {origin?.source_link && variant !== 'system' && (
+      <div id={`source-${at}`} data-source><dt>Repository</dt>
+        <dd>{linkable(origin.source_href) && !hasEmail(repoText ?? '')
+          ? <ExternalLink ugc class="link dz-m10-url" data-user-link href={origin.source_href}>{slashes(bare(repoText ?? origin.source_href)).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}</ExternalLink>
+          : <span class="dz-m10-url"><Parts text={repoText} /></span>}
+          {origin.commit && <span class="dz-m10-sub">pinned at <code><Parts text={origin.commit.slice(0, 12)} /></code></span>}</dd></div>
+    )}
+    {variant !== 'system' && origin && !origin.source_link && (
+      <div id={`source-${at}`} data-source><dt>Source</dt>
+        <dd>{origin.kind === 'archive' ? <>Archive{origin.hashes?.length > 0 && <> <code class="dz-m10-sub dz-m10-url"><Parts text={origin.hashes[0]} /></code></>}</>
+          : origin.kind === 'platform-specific' ? <>Per-platform origins (see the JSON)</>
+          : origin.kind === 'git' && origin.commit ? <>Git commit <code><Parts text={origin.commit.slice(0, 12)} /></code></>
+          : <>Unpinned origin</>}</dd></div>
+    )}
+    {showWebsite && <div><dt>Website</dt><dd>{linkable(c.website_href) && !hasEmail(c.website)
+      ? <ExternalLink ugc class="link dz-m10-url" data-user-link href={c.website_href}>{slashes(bare(c.website)).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}</ExternalLink>
+      : <span class="dz-m10-url"><Parts text={c.website} /></span>}</dd></div>}
+    {c.docs_url && <div><dt>API documentation</dt><dd><ExternalLink class="link dz-m10-url" href={c.docs_url}>docs.ada.dev/<wbr />{c.name}</ExternalLink></dd></div>}
+    <div data-builds-link><dt>Builds</dt><dd><a class="link" href={tabHref(r, c.name, 'builds')}>CI results</a> <span class="dz-m10-sub dz-m10-inline">latest release</span></dd></div>
+    <div><dt>Data</dt>
+      <dd><a class="link" href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
+    {c.tags.length > 0 && (
+      <div data-wide><dt>Tags</dt>
+        <dd><ul class="dz-m10-chips">{c.tags.map((t: string) => (
+          <li>{hasEmail(t) ? <span class="tag-chip pill"><Parts text={`#${t}`} /></span>
+            : <a class="tag-chip pill pill-link" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
+        ))}</ul></dd></div>
+    )}
+    <div data-people data-people-count={people.length} data-wide><dt>People</dt>
+      <dd>
+        {people.length > 0 ? (
+          <ul class="dz-m10-people">{people.map((p) => (
+            <li data-person>
+              {p.name != null ? <span><Parts text={p.name} /></span> : <span class="dz-m10-sub dz-m10-inline">Anonymous</span>}
+              <span class="dz-m10-roles">{p.roles.map((role, i) => <>{i > 0 && ' · '}<span data-role={role}>{role}</span></>)}</span>
+              {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="btn btn-xs dz-m10-ctl">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+            </li>
+          ))}</ul>
+        ) : <p class="dz-m10-sub">No author or maintainer listed</p>}
+      </dd>
+      <dd data-forge-logins class="dz-m10-logins">
+        <span class="dz-m10-key">Forge logins</span>
+        {logins.length > 0 ? (
+          <ul class="dz-m10-chips">{logins.map((l) => (
+            <li>{hasEmail(l) ? <span class="chip-login pill"><Parts text={`@${l}`} /></span>
+              : <a class="chip-login pill pill-link" href={q('@' + l)}>@{l}</a>}</li>
+          ))}</ul>
+        ) : <span class="dz-m10-sub dz-m10-inline">No GitHub login listed</span>}
+      </dd>
+    </div>
+  </dl>
+</section>

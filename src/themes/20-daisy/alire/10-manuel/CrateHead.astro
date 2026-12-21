@@ -1,0 +1,32 @@
+---
+// 10 · Manuel de référence, family slot CrateHead (site-theme-10 parts/CrateFrame.astro, areas `title` and `head`): the breadcrumb, the
+// name alone (h1, C2) and the description in Georgia italic; then the version block, set in the MARGIN level with the title by the
+// family CSS (10-manuel.css, "crate sheet"): "Latest version" in italic, the version large in mono (a link to its release), its date.
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import Parts from '../../../../components/crate/Parts.astro';
+import Time from '../../../../components/Time.astro';
+import { releaseDate } from '../../../../lib/dates';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const latest = c.versions?.[0] ?? null;
+const published = latest ? releaseDate(latest.added_on ?? null) : null;
+// a <wbr> after each underscore lets a long crate name wrap there (the h1's text stays the name)
+const parts = c.name.split(/(?<=_)/);
+---
+<div class="dz-m10-title">
+  <Breadcrumb items={data.crumbs} />
+  <h1 data-req="C2">{parts.map((p, i) => <>{i > 0 && <wbr />}{p}</>)}</h1>
+  {c.description && <p class="dz-m10-desc" data-user-content><Parts text={c.description} /></p>}
+</div>
+<div class="dz-m10-vbox" data-meta>
+  <span class="dz-m10-key">Latest version</span>
+  {data.versionHref
+    ? <a class="dz-m10-vbox-v" href={data.versionHref} data-meta-version>{c.version}</a>
+    : <span class="dz-m10-vbox-v">{c.version}</span>}
+  {published && published.kind !== 'unknown' && (
+    <span class="dz-m10-vbox-date">Published {published.iso ? <Time iso={published.iso} text={published.text} /> : published.text}</span>
+  )}
+</div>

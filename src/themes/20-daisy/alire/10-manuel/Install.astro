@@ -1,0 +1,34 @@
+---
+// 10 · Manuel de référence, family slot Install (site-theme-10 parts/Install.astro): a sans "Install" heading, an italic label over each
+// command, the command on a wash strip with Copy JOINED on its right behind a hairline. No card. Same commands and hooks as the socle's
+// InstallCard (data-install, data-req="C3", data-install-command, code.prompt, the kit's CopyButton, one [data-copy-status] region). The
+// command wraps only at its spaces and after an underscore of a crate name (<wbr>), never inside `--select` nor a name segment.
+import { CopyButton } from '../../../../lib/components/ui/copy-button/index.ts';
+import Parts from '../../../../components/crate/Parts.astro';
+
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
+const { name, variant, executables, at } = Astro.props;
+const commands: { label: string; cmd: string }[] =
+  variant === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
+  : variant === 'system' ? []
+  : executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${name}` }, { label: 'Get the sources to build or try', cmd: `alr get ${name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy to build or try', cmd: `alr get ${name}` }];
+const words = (cmd: string) => cmd.split(' ').map((w) => w.split(/(?<=_)/));
+---
+{commands.length > 0 && (
+  <section aria-labelledby={`install-${at}`} data-install data-req="C3" class="dz-m10-install">
+    <h2 id={`install-${at}`} class="dz-m10-h">Install</h2>
+    {commands.map((c, i) => (
+      <div data-install-command>
+        <p class="dz-m10-install-label">{c.label}</p>
+        <div class="dz-m10-install-row">
+          <code id={`install-cmd-${at}-${i}`} class="prompt select-all">{words(c.cmd).map((w, k) => <>{k > 0 && ' '}{w.map((s, j) => <>{j > 0 && <wbr />}<span class="whitespace-nowrap">{s}</span></>)}</>)}</code>
+          <CopyButton text={c.cmd} target={`install-cmd-${at}-${i}`} status={false} />
+        </div>
+      </div>
+    ))}
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+    {variant === 'toolchain' && <p class="dz-m10-install-note">Toolchains are chosen with <code>alr toolchain --select</code>, not added to a crate with <code>alr with</code>.</p>}
+    {executables.length > 0 && <p class="dz-m10-install-note">Executables: <code class="dz-m10-url"><Parts text={executables.join(', ')} /></code></p>}
+  </section>
+)}

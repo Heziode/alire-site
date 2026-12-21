@@ -1,0 +1,22 @@
+---
+// 10 · Manuel de référence, family slot HeroMain (S3-8): the reference's title page (site-theme-10 pages/Home.astro `.m10-home__tp`):
+// "Alire" (A1, one h1, with its full name for assistive tech), the tagline in Georgia italic, "Search N crates", the socle's search
+// island (A2), the #tag / @maintainer hint, the "Start a project" line. A6 "All tags": the Most used tags block's link when that block
+// is on (the reference has no tags line here); otherwise this visible fallback line (the shared .dz-a6-fallback rule: lab, shown only
+// while the block is off; production, rendered only then).
+import CrateSearch from '../../../../components/search/CrateSearch.svelte';
+import { fmt, searchHref } from '../../../../lib/home-figures';
+import { LAB } from '../../lab-env';
+import type { HomeData } from '../../../../lib/theme-data';
+
+interface Props { data: HomeData; figures: { crates: number }; base: string; tagsSection?: boolean }
+const { data, figures: f, base: r, tagsSection = true } = Astro.props;
+const demo = data.demo ? { demo: data.demo } : {};
+---
+<h1 id="hero-title" data-req="A1">Alire<span class="sr-only">, the Ada and SPARK crate registry</span></h1>
+<p class="dz-m10-tagline">The package manager and crate registry for Ada and SPARK</p>
+<p class="dz-search-label">Search {fmt(f.crates)} crates</p>
+<div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
+<p class="dz-m10-hint">Narrow with <code>#tag</code> or <code>@maintainer</code>, for example <a class="link" href={searchHref(r, '#embedded @godunko')}><code>#embedded @godunko</code></a>.</p>
+<p class="dz-m10-init"><span class="dz-m10-key">Start a project</span> <code class="dz-m10-cmd">alr init --bin my_project</code></p>
+{(LAB || !tagsSection) && <p class="dz-hero-tags dz-a6-fallback text-sm"><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>}

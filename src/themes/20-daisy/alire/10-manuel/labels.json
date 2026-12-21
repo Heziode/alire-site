@@ -1,0 +1,9 @@
+{
+  "latestUpdates.title": "Latest releases",
+  "latestUpdates.meta": "The most recent releases of crates already in the index. A date, not a health rating.",
+  "newCrates.meta": "The first release of each crate added to the index, most recent first.",
+  "mostUsedCrates.meta": "Direct dependents of each latest release.",
+  "mostUsedTags.title": "Index of tags",
+  "mostUsedTags.more": "All tags",
+  "hero.latest": "Latest releases"
+}

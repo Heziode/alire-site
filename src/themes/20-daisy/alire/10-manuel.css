@@ -104,6 +104,13 @@ html[data-skin="manuel"] .dz-hero h1 { font-family: var(--dz-font-heading); font
 html[data-skin="manuel"] .dz-hero-main { gap: 0; }
 html[data-skin="manuel"] .dz-hero-lead { margin-top: 0.75rem; max-width: var(--dz-measure); font-family: var(--dz-font-heading); font-style: italic; font-size: 1.3125rem; line-height: 1.35; color: var(--color-base-content); }
 html[data-skin="manuel"] .dz-hero-lead strong { font-weight: 400; }
+/* the title page of the HeroMain slot: tagline, hint, "Start a project" */
+html[data-skin="manuel"] .dz-m10-tagline { margin: 0.75rem 0 0; max-width: var(--dz-measure); font: italic 400 1.3125rem/1.35 var(--dz-font-heading); }
+html[data-skin="manuel"] .dz-m10-hint { margin: 0.5rem 0 0; color: var(--muted-foreground); font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-m10-hint a { white-space: nowrap; }
+html[data-skin="manuel"] .dz-m10-hint code { font-family: var(--dz-font-mono); }
+html[data-skin="manuel"] .dz-m10-init { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; margin: 1.5rem 0 0; }
+html[data-skin="manuel"] .dz-m10-cmd { font-family: var(--dz-font-mono); background: var(--dz-wash); padding: 0.25rem 0.5rem; border-radius: var(--radius-field); }
 html[data-skin="manuel"] .dz-search-label { margin: 2rem 0 0.5rem; font-size: 1rem; font-weight: 600; }
 html[data-skin="manuel"] .dz-hero-search { width: 100%; max-width: 49rem; margin-inline: 0; }
 html[data-skin="manuel"] .dz-hero-search form { margin: 0; max-width: none; }
@@ -150,8 +157,11 @@ html[data-skin="manuel"] .dz-home .dz-card-head { display: block; margin: 0; bor
 html[data-skin="manuel"] .dz-home .dz-card-head h2 { font-size: var(--dz-m10-h2); font-weight: 400; line-height: 1.12; margin-bottom: 0.25rem; }
 html[data-skin="manuel"] .dz-home .dz-card-head .dz-num { display: block; margin-top: 0.5rem; font-family: var(--dz-font-sans); font-size: var(--font-size-meta); color: var(--muted-foreground); white-space: normal; }
 html[data-skin="manuel"] .dz-home .dz-card-head .dz-num::first-letter { text-transform: uppercase; }
-/* the tags block keeps its "All tags" under the index (Tags slot): the head's link goes */
-html[data-skin="manuel"] [data-sec="mostUsedTags"] .dz-card-head > a { display: none; }
+/* the tags block: "All tags" (the head's link, A6, label mostUsedTags.more) stays visible on the heading's line, at its DOM place (the
+   reference sets it under the index; moving it there by CSS would put its focus out of the visual order) */
+html[data-skin="manuel"] .dz-home [data-sec="mostUsedTags"] .dz-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+html[data-skin="manuel"] .dz-home [data-sec="mostUsedTags"] .dz-card-head > a { font-size: var(--font-size-meta); }
+html[data-skin="manuel"] .dz-home [data-sec="mostUsedTags"] .dz-card-head > a > span[aria-hidden="true"] { display: none; }
 
 /* Latest releases / New crates / Most used crates: name · leader · value; a hairline between lines (none in the margin's leaders) */
 html[data-skin="manuel"] .dz-home .dz-rows { margin-top: 0.75rem; }
@@ -165,7 +175,12 @@ html[data-skin="manuel"] .dz-home .dz-rows > li > a:hover { color: var(--dz-link
 html[data-skin="manuel"] .dz-home .dz-rows > li::after {
   content: ""; order: 1; flex: 1 1 1rem; min-width: 1rem; border-bottom: 1px dotted var(--dz-rule); align-self: center; translate: 0 0.25em;
 }
-html[data-skin="manuel"] .dz-home .dz-rows > li > .dz-num { order: 2; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); }
+html[data-skin="manuel"] .dz-home .dz-rows > li > .dz-num { order: 3; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); }
+/* the version (S3-6 `.dz-ver`, a link to its release) after the leader, in the ink's mono, before the date */
+html[data-skin="manuel"] .dz-home .dz-rows > li > .dz-ver { order: 2; margin: 0; font-family: var(--dz-font-mono); font-size: 1rem; color: var(--color-base-content); text-decoration: none; }
+html[data-skin="manuel"] .dz-home .dz-rows > li > a.dz-ver:hover { color: var(--dz-link-hover); text-decoration: underline; }
+/* a crate outside the demo sample: the version is inside the name's link (shared demo handling), set in the ink's mono there */
+html[data-skin="manuel"] .dz-home .dz-rows > li > a > .dz-ver { font-family: var(--dz-font-mono); font-size: 1rem; color: var(--color-base-content); }
 /* the margin's list is a list of leaders: no hairline, the count in the ink */
 html[data-skin="manuel"] .dz-home [data-sec="mostUsedCrates"] .dz-rows > li { border-bottom: 0; }
 html[data-skin="manuel"] .dz-home [data-sec="mostUsedCrates"] .dz-rows > li > .dz-num { font-size: 1rem; color: var(--color-base-content); }
@@ -185,7 +200,7 @@ html[data-skin="manuel"] .dz-m10-group li { padding-block: 0.25rem; }
 html[data-skin="manuel"] .dz-m10-tag { font-family: var(--dz-font-mono); color: var(--color-primary); text-decoration: none; }
 html[data-skin="manuel"] .dz-m10-tag:hover { color: var(--dz-link-hover); text-decoration: underline; }
 html[data-skin="manuel"] .dz-m10-n { color: var(--muted-foreground); font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; }
-html[data-skin="manuel"] .dz-m10-alltags { margin: 0.5rem 0 0; font-size: var(--font-size-meta); }
+
 
 /* ==== crate page: the sheet. Title and version block on the first row, the tabs + content and the margin under them; ONE filet ==== */
 html[data-skin="manuel"] .dz-m10-title h1 { font-size: var(--dz-m10-h1); line-height: 1.05; letter-spacing: -0.015em; margin-top: 0.5rem; }

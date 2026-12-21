@@ -1,7 +1,8 @@
 ---
 // 10 · Manuel de référence, family slot Tags: the "Index of tags" of the reference (site-theme-10 pages/Home.astro `.m10-home__tags`,
 // manual.css `.m10-tagindex`): a lede, then the most used tags A–Z grouped by letter like a book's index (the letter in Georgia italic,
-// each #tag in mono in the link colour, its count muted), in up to four columns; "All tags" under the index.
+// each #tag in mono in the link colour, its count muted), in up to four columns. "All tags" (A6) is the block head's link (Home.astro,
+// label mostUsedTags.more), set under the index by the family CSS: one A6 element, visible.
 import { fmt, searchHref } from '../../../../lib/home-figures';
 import { tagsData } from '../../../../lib/theme-data';
 
@@ -24,5 +25,4 @@ const bare = (l: string) => l.replace(/^#/, '');
       </li>
     ))}
   </ul>
-  <p class="dz-m10-alltags"><a class="link" href={`${r}tags.html`}>All tags</a></p>
 </div>

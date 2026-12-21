@@ -54,7 +54,7 @@ a.dz-press:hover { box-shadow: var(--dz-shadow-press); translate: -2px -2px; }
   html[data-l-home-hero="split"] .dz-hero-inner,
   html[data-l-home-hero="split-reverse"] .dz-hero-inner { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   html[data-l-home-hero="split-reverse"] .dz-hero-main { order: 2; }
-  html[data-l-home-hero-aside="none"] .dz-hero-inner { grid-template-columns: minmax(0, 1fr) !important; }
+  /* a split hero without its component keeps the title column on the left (the right one stays empty) */
 }
 html[data-l-home-hero="centered"] .dz-hero-main,
 html[data-l-home-hero="banner"] .dz-hero-main { align-items: center; text-align: center; margin-inline: auto; max-width: 52rem; }
@@ -88,7 +88,8 @@ html[data-l-home-hero-bg="pattern"] .dz-hero { background-color: var(--color-bas
 html[data-l-full~="stats"] [data-sec="stats"], html[data-l-full~="quickstart"] [data-sec="quickstart"],
 html[data-l-full~="mostUsedCrates"] [data-sec="mostUsedCrates"], html[data-l-full~="newCrates"] [data-sec="newCrates"],
 html[data-l-full~="latestUpdates"] [data-sec="latestUpdates"], html[data-l-full~="mostUsedTags"] [data-sec="mostUsedTags"],
-html[data-l-full~="perYear"] [data-sec="perYear"], html[data-l-full~="collections"] [data-sec="collections"] { grid-column: 1 / -1; }
+html[data-l-full~="perYear"] [data-sec="perYear"], html[data-l-full~="collections"] [data-sec="collections"],
+html[data-l-full~="letters"] [data-sec="letters"] { grid-column: 1 / -1; }
 
 /* ruled rows (home lists) */
 .dz-rows > li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: 0.45rem; border-top: 1px solid color-mix(in oklab, var(--dz-rule) 45%, transparent); }
@@ -131,3 +132,56 @@ html[data-l-crate-readme="bare"] .dz-readme [data-slot="card"],
 html[data-l-crate-readme="bare"] .dz-readme .card-frame { border: 0 !important; box-shadow: none !important; background: transparent !important; padding-inline: 0 !important; --tw-ring-shadow: 0 0 #0000 !important; }
 /* the socle's cards inside the theme follow the daisy box radius */
 .dz-crate [data-slot="card"], .dz-crate .card-frame { border-radius: var(--radius-box); }
+
+/* ---- lot D (requests of the family agents, 2026-12-21) ---- */
+
+/* brand (`brand`): the socle SVG, the name in the heading font, or a letter mark + the name; families restyle .dz-brand-* */
+.dz-brand-lockup { display: inline-flex; align-items: center; gap: 0.5rem; }
+.dz-brand-text { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: var(--dz-heading-tracking); font-size: 1.5rem; line-height: 1; text-transform: none; }
+.dz-brand-mark { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: var(--radius-field); background: var(--color-primary); color: var(--color-primary-content); font-family: var(--dz-font-heading); font-weight: 800; font-size: 1.15rem; line-height: 1; }
+
+/* home: search label, stats heading, tags index, crates by first letter, releases per month, bar colour (--dz-bar) */
+.dz-search-label { font-size: var(--font-size-small); font-weight: 600; margin-bottom: -0.5rem; }
+.dz-stats-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; margin-bottom: 0.75rem; }
+.dz-stats-title { font-size: var(--font-size-h2); font-weight: var(--subheading-weight, 700); }
+.dz-stats-note { font-size: var(--font-size-small); color: var(--muted-foreground); max-width: 40rem; }
+html[data-l-home-stats-head="hidden"] .dz-stats-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dz-tag-index { columns: 4 11rem; column-gap: var(--dz-gap); }
+.dz-tag-index-group { break-inside: avoid; margin-bottom: 0.9rem; }
+.dz-tag-index-letter { font-family: var(--dz-font-heading); font-size: var(--font-size-lead); font-weight: var(--subheading-weight, 700); border-bottom: 1px solid color-mix(in oklab, var(--dz-rule) 50%, transparent); margin-bottom: 0.3rem; }
+.dz-tag-index-group li { display: flex; justify-content: space-between; gap: 0.75rem; padding-block: 0.1rem; }
+.dz-letters { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: 0.4rem; }
+.dz-letter { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0.2rem; border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); }
+.dz-letter:hover { background: var(--color-base-300); }
+.dz-letter.is-empty { opacity: 0.45; }
+.dz-letter-l { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: 1.15rem; }
+.dz-bar { color: var(--dz-bar, var(--color-primary)); }
+.dz-monthly-grid { width: 100%; border-collapse: collapse; font-size: 11px; }
+.dz-monthly-grid th { font-weight: 600; color: var(--muted-foreground); padding: 0 0 0.25rem; text-align: center; }
+.dz-monthly-grid th[scope="row"] { text-align: left; padding-right: 0.4rem; }
+.dz-monthly-grid td { text-align: center; height: 1.35rem; padding: 0; }
+.dz-dot { display: inline-block; width: calc(1.15rem * var(--s, 0)); height: calc(1.15rem * var(--s, 0)); min-width: 3px; min-height: 3px; border-radius: 50%; background: var(--dz-bar, var(--color-primary)); vertical-align: middle; }
+.dz-dot.is-empty { width: 3px; height: 3px; background: color-mix(in oklab, var(--color-base-content) 28%, transparent); }
+
+/* crate: install block (parts/Install.astro), ruled band style, ruled facts grid, phone order */
+.dz-install-h { margin-bottom: 0.5rem; font-size: var(--font-size-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.dz-install-band { border: var(--border) solid var(--dz-rule); border-radius: var(--radius-box); background: var(--color-base-200); padding: 0.9rem 1.1rem; }
+.dz-install-rows { display: grid; }
+.dz-install-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem 1rem; align-items: center; padding-block: 0.5rem; border-top: 1px solid color-mix(in oklab, var(--dz-rule) 45%, transparent); }
+.dz-install-rows > li:first-child { border-top: 0; }
+@media (min-width: 48rem) { .dz-install-top .dz-install-rows > li { grid-template-columns: 16rem minmax(0, 1fr); } }
+.dz-install-label { font-size: var(--font-size-small); color: var(--muted-foreground); }
+.dz-install-cmd { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.4rem 0.35rem 0.75rem; background: var(--color-base-100); border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); }
+.dz-install-cmd code { flex: 1; min-width: 0; }
+.dz-facts-grid { border: var(--border) solid var(--dz-rule); border-radius: var(--radius-box); background: var(--color-base-200); overflow: hidden; }
+.dz-facts-grid [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dz-facts-grid [data-slot="card-content"], .dz-facts-grid [data-slot="facts-grid-host"] { padding: 0 !important; }
+.dz-facts-grid dl[data-slot="facts-grid"] { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)) !important; gap: 0 !important; margin: 0 -1px -1px 0; }
+.dz-facts-grid dl[data-slot="facts-grid"] > div { padding: 0.75rem 1rem; border-right: var(--border) solid var(--dz-rule); border-bottom: var(--border) solid var(--dz-rule); min-width: 0; }
+@media (max-width: 63.99rem) {
+  html[data-l-crate-mobile="main-first"] .dz-crate-body { grid-template-areas: "main" "aside"; }
+  html[data-l-crate-mobile="main-first"][data-l-crate-tabs="menu"] .dz-crate-body { grid-template-areas: "menu" "main" "aside"; }
+}
+/* the socle's search form is centred (mx-auto max-w-xl mt-8): left-aligned in the split and compact heroes, centred in the others */
+.dz-hero-search form { margin-top: 0; }
+html:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"], [data-l-home-hero="compact"]) .dz-hero-search form { margin-inline: 0; }

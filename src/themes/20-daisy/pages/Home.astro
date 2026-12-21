@@ -5,7 +5,7 @@
 import CrateSearch from '../../../components/search/CrateSearch.svelte';
 import { figureTiles, fmt, searchHref } from '../../../lib/home-figures';
 import { crateHref as demoCrateHref, offDemo, releaseHref } from '../../../lib/demo';
-import type { HomeData } from '../../../lib/theme-data';
+import { tagsData, type HomeData } from '../../../lib/theme-data';
 import ListBlock from '../parts/ListBlock.astro';
 import Figures from '../parts/Figures.astro';
 import Quickstart from '../parts/Quickstart.astro';
@@ -34,6 +34,20 @@ const perYear = new Map<number, number>();
 for (const x of counted) { const y = new Date(x.date).getUTCFullYear(); perYear.set(y, (perYear.get(y) ?? 0) + 1); }
 const years = [...perYear.keys()].sort((a, b) => a - b);
 const maxYear = Math.max(1, ...perYear.values());
+const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const perMonth = new Map<string, number>();
+for (const x of counted) { const d = new Date(x.date); const k = `${d.getUTCFullYear()}-${d.getUTCMonth()}`; perMonth.set(k, (perMonth.get(k) ?? 0) + 1); }
+const maxMonth = Math.max(1, ...perMonth.values());
+
+// the 48 most used tags, A–Z by first letter (home.tags: index) and the crates by first letter (section `letters`)
+const tagIndex = (() => {
+  const top = [...tagsData(r).items].sort((a, b) => b.n - a.n).slice(0, 48).sort((a, b) => a.label.localeCompare(b.label));
+  const groups = new Map<string, typeof top>();
+  for (const t of top) { const k = t.label.replace(/^#/, '')[0]?.toUpperCase() ?? '#'; groups.set(k, [...(groups.get(k) ?? []), t]); }
+  return [...groups];
+})();
+const crateNames = [...new Set((data.releases as any[]).map((x) => x.crate as string))];
+const letters = [...'abcdefghijklmnopqrstuvwxyz'].map((l) => ({ l, n: crateNames.filter((c) => c[0] === l).length }));
 
 // sections: production renders the enabled ones in config order; the lab renders all of them, ordered by CSS (--o-<id>)
 const cfgSections = config.layout.sections;
@@ -49,9 +63,14 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
         {show(T, 'tagline') && <h1 id="hero-title" data-req="A1" {...variant(T, 'tagline')}>Ada and SPARK crate registry</h1>}
         {show(T, 'wordmark') && <h1 id={LAB ? 'hero-title-w' : 'hero-title'} data-req="A1" class="font-mono lowercase" {...variant(T, 'wordmark')}>alire</h1>}
         {show(T, 'question') && <h1 id={LAB ? 'hero-title-q' : 'hero-title'} data-req="A1" {...variant(T, 'question')}>Find an Ada or SPARK library</h1>}
+        {show(T, 'registry') && <h1 id={LAB ? 'hero-title-r' : 'hero-title'} data-req="A1" {...variant(T, 'registry')}>The registry of Ada and SPARK crates</h1>}
+        {show(T, 'brand') && <h1 id={LAB ? 'hero-title-b' : 'hero-title'} data-req="A1" {...variant(T, 'brand')}>Alire</h1>}
         <p class="dz-hero-lead">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>: {fmt(f.crates)} crates and {fmt(f.releases)} releases from the Alire community index. Find a library, then add it to your project with one <code class="font-mono">alr with</code> command.</p>
+        {show('home.searchLabel', 'on') && <p class="dz-search-label" {...variant('home.searchLabel', 'on')}>Search crates by name, tag or description</p>}
         <div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
-        <p class="text-sm">Popular: {f.most_used_tags.slice(0, 5).map((t, i) => <>{i > 0 && ' '}<a class="badge badge-soft badge-primary mx-0.5" href={searchHref(r, `#${t.tag}`)}>#{t.tag}</a></>)} <a class="link ml-1" href={`${r}tags.html`} data-req="A6">All tags</a></p>
+        {show('home.heroTags', 'chips') && <p class="dz-hero-tags text-sm" {...variant('home.heroTags', 'chips')}>Popular: {f.most_used_tags.slice(0, 5).map((t, i) => <>{i > 0 && ' '}<a class="badge badge-soft badge-primary mx-0.5" href={searchHref(r, `#${t.tag}`)}>#{t.tag}</a></>)} <a class="link ml-1" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
+        {show('home.heroTags', 'sentence') && <p class="dz-hero-tags text-sm" {...variant('home.heroTags', 'sentence')}>Most used tags: {f.most_used_tags.slice(0, 4).map((t, i) => <>{i > 0 && ', '}<a class="link" href={searchHref(r, `#${t.tag}`)}>{t.tag}</a></>)}. <a class="link" href={`${r}tags.html`} data-req="A6">All tags</a>.</p>}
+        {show('home.heroTags', 'none') && <p class="sr-only" {...variant('home.heroTags', 'none')}><a href={`${r}tags.html`} data-req="A6">All tags</a></p>}
       </div>
       <div class="dz-hero-aside">
         {show(H, 'quickstart') && <div {...variant(H, 'quickstart')}><Quickstart base={r} idPrefix="hero" /></div>}
@@ -95,6 +114,28 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
             </ul>
           </section>
         )}
+        {show(H, 'monthly') && (
+          <section class="dz-card dz-card-body dz-monthly" aria-labelledby="hero-monthly" {...variant(H, 'monthly')}>
+            <div class="dz-card-head"><h2 id="hero-monthly">Releases per month</h2><span class="dz-num">dot area = count</span></div>
+            <table class="dz-monthly-grid">
+              <caption class="sr-only">Stable releases added to the index per month, as of {f.as_of}</caption>
+              <thead><tr><th scope="col"><span class="sr-only">Year</span></th>{MONTHS.map((m) => <th scope="col">{m}</th>)}<th scope="col"><span class="sr-only">Total</span></th></tr></thead>
+              <tbody>
+                {years.map((y) => (
+                  <tr>
+                    <th scope="row" class="dz-num">{y}</th>
+                    {MONTHS.map((m, i) => {
+                      const n = perMonth.get(`${y}-${i}`) ?? 0;
+                      return <td title={`${m} ${y}: ${n}`}><span class:list={['dz-dot', n === 0 && 'is-empty']} style={n ? `--s:${Math.sqrt(n / maxMonth).toFixed(3)}` : undefined}></span><span class="sr-only">{n}</span></td>;
+                    })}
+                    <td class="dz-num text-right">{perYear.get(y)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="dz-note">As of {f.as_of}. Stable releases with a date, by month of release.</p>
+          </section>
+        )}
         {show(H, 'window') && (
           <div class="mockup-window w-full border border-base-300 bg-base-100 text-base-content" {...variant(H, 'window')}>
             <div class="grid gap-3 border-t border-base-300 p-5">
@@ -113,7 +154,10 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
       <div data-sec={s.id} style={orderStyle(s.id, i)}>
         {s.id === 'stats' && (
           <section aria-labelledby="sec-stats">
-            <h2 id="sec-stats" class="sr-only">The index in numbers</h2>
+            <div class="dz-stats-head">
+              <h2 id="sec-stats" class="dz-stats-title">The index in numbers</h2>
+              {show('home.statsHead', 'title-note') && <p class="dz-stats-note" {...variant('home.statsHead', 'title-note')}>As of {f.as_of} (index commit <code class="font-mono">{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest.</p>}
+            </div>
             <div role="region" aria-label="Index statistics" data-req="A4" data-testid="home-stats" data-as-of={f.as_of}><Figures tiles={tiles} figures={f} /></div>
           </section>
         )}
@@ -139,7 +183,30 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
         {s.id === 'mostUsedTags' && (
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-tags">
             <div class="dz-card-head"><h2 id="sec-tags">Most used tags</h2><a class="link text-sm" href={`${r}tags.html`}>All tags →</a></div>
-            <ListBlock items={tags} metaLabel="Crates" nameLabel="Tag" />
+            {show('home.tags', 'list') && <div {...variant('home.tags', 'list')}><ListBlock items={tags} metaLabel="Crates" nameLabel="Tag" /></div>}
+            {show('home.tags', 'chips') && (
+              <ul class="flex flex-wrap gap-2" {...variant('home.tags', 'chips')}>
+                {tags.map((t) => <li><a class="badge badge-outline gap-2 py-3" href={t.href}>{t.name}<span class="font-mono text-xs opacity-70">{t.meta}</span></a></li>)}
+              </ul>
+            )}
+            {show('home.tags', 'index') && (
+              <div class="dz-tag-index" {...variant('home.tags', 'index')}>
+                {tagIndex.map(([k, items]) => (
+                  <section class="dz-tag-index-group" aria-label={`Tags starting with ${k}`}>
+                    <h3 class="dz-tag-index-letter">{k}</h3>
+                    <ul>{items.map((t) => <li><a class="link link-hover font-mono text-sm" href={t.href ?? searchHref(r, t.label)}>{t.label.replace(/^#/, '')}</a> <span class="dz-num">{t.n}</span></li>)}</ul>
+                  </section>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+        {s.id === 'letters' && (
+          <section class="dz-card dz-card-body h-full" aria-labelledby="sec-letters">
+            <div class="dz-card-head"><h2 id="sec-letters">Crates by first letter</h2><a class="link text-sm" href={`${r}crates.html`}>All {fmt(f.crates)} crates →</a></div>
+            <ul class="dz-letters">
+              {letters.map((x) => <li><a class:list={['dz-letter', x.n === 0 && 'is-empty']} href={`${r}crates.html`} title={`${x.n} crates starting with ${x.l.toUpperCase()}`}><span class="dz-letter-l">{x.l.toUpperCase()}</span><span class="dz-num">{x.n}</span></a></li>)}
+            </ul>
           </section>
         )}
         {s.id === 'perYear' && years.length > 0 && (
@@ -148,7 +215,7 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
             <ul class="grid gap-1.5">
               {years.map((y) => {
                 const n = perYear.get(y) ?? 0;
-                return <li class="grid grid-cols-[3rem_1fr_3.5rem] items-center gap-3"><span class="dz-num">{y}</span><progress class="progress progress-primary h-3" max={maxYear} value={n} aria-label={`${n} releases dated ${y}`}>{n}</progress><span class="dz-num text-right">{n}</span></li>;
+                return <li class="grid grid-cols-[3rem_1fr_3.5rem] items-center gap-3"><span class="dz-num">{y}</span><progress class="progress dz-bar h-3" max={maxYear} value={n} aria-label={`${n} releases dated ${y}`}>{n}</progress><span class="dz-num text-right">{n}</span></li>;
               })}
             </ul>
             <p class="dz-note">Stable releases with a date, counted by release date, as of {f.as_of}. A count of the index, not a rating.</p>

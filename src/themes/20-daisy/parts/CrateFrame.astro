@@ -3,15 +3,16 @@
 // (layout.ts): crate.cols (one or two columns, aside side), crate.facts (aside / band above the tabs / after the content), crate.header,
 // crate.tabs (daisy tabs-border / tabs-lift / tabs-box, pills, or a vertical menu in its own column), crate.install, crate.aside,
 // crate.sticky, crate.readme. The grid itself is layout.css (data-l-* on <html>).
+// The install block is parts/Install.astro (crate.install style, crate.installAt place); crate.facts `grid` = the socle's facts grid
+// with ruled cells and no panel (.dz-facts-grid, layout.css); crate.mobile sets the phone order (layout.css).
 // Contract hooks kept: C2 (h1 = the name), C3 (install), C6 (this article), C16 (nav "Crate pages", data-crate-tabs, data-tab-link,
 // data-tab-count), the README anchors on the tab links.
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import Parts from '../../../components/crate/Parts.astro';
 import License from '../../../components/crate/License.astro';
-import InstallCard from '../../../components/crate/InstallCard.astro';
 import FactsCard from '../../../components/crate/FactsCard.astro';
 import Time from '../../../components/Time.astro';
-import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
+import Install from './Install.astro';
 import { releaseDate } from '../../../lib/dates';
 import type { CrateData } from '../../../lib/theme-data';
 import { LAB, cfgValue, show, variant } from '../lab-env';
@@ -21,15 +22,10 @@ const { data } = Astro.props;
 const c = data.crate;
 const r = data.base;
 const latestDate = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
-const commands: { label: string; cmd: string }[] =
-  data.variant === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${c.name}` }]
-  : data.variant === 'system' ? []
-  : data.executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${c.name}` }, { label: 'Get the sources', cmd: `alr get ${c.name}` }]
-  : [{ label: 'Add to your project', cmd: `alr with ${c.name}` }, { label: 'Get a standalone copy', cmd: `alr get ${c.name}` }];
 // the README anchors (#versions, #deps…) go on ONE tab bar: the chosen one (lab: the border bar)
 const anchorsOn = LAB ? 'border' : cfgValue('crate.tabs');
 const TK = 'crate.tabs';
-const IK = 'crate.install';
+const AK = 'crate.installAt';
 const FK = 'crate.facts';
 const bars = [
   { style: 'border', cls: 'tabs tabs-border', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
@@ -37,7 +33,6 @@ const bars = [
   { style: 'box', cls: 'tabs tabs-box w-fit', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
   { style: 'pills', cls: 'join flex-wrap', item: (cur: boolean) => `btn btn-sm join-item ${cur ? 'btn-primary' : ''}` },
 ];
-const installId = (s: string) => (LAB ? `install-${s}` : 'install');
 ---
 <article class="dz-crate" data-req="C6" data-variant={data.variant} data-tab={data.tab} data-theme-page="Crate" data-facts-layout={cfgValue(FK) === 'aside' ? 'right' : 'top'}>
   <header class="dz-crate-head" data-crate-header>
@@ -69,6 +64,11 @@ const installId = (s: string) => (LAB ? `install-${s}` : 'install');
     )}
   </header>
 
+  {show(AK, 'top') && <div class="dz-install-at dz-install-top" {...variant(AK, 'top')}><Install name={c.name} variant={data.variant} executables={data.executables} at="top" /></div>}
+
+  {show(FK, 'grid') && (
+    <div class="dz-facts-grid" {...variant(FK, 'grid')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
+  )}
   {show(FK, 'top') && (
     <div class="dz-card dz-card-body" {...variant(FK, 'top')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
   )}
@@ -105,27 +105,7 @@ const installId = (s: string) => (LAB ? `install-${s}` : 'install');
     </div>
 
     <aside class="dz-crate-aside" aria-label="Crate facts">
-      {commands.length > 0 && show(IK, 'mockup') && (
-        <section aria-labelledby={installId('mockup')} data-install data-req="C3" {...variant(IK, 'mockup')}>
-          <h2 id={installId('mockup')} class="mb-2 text-sm font-semibold uppercase tracking-wider">Install</h2>
-          <div class="mockup-code bg-neutral text-sm text-neutral-content">
-            {commands.map((x, i) => (
-              <pre data-prefix="$" class="flex items-center pr-2" data-install-command><code id={`dz-cmd-${i}`} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={`dz-cmd-${i}`} status={false} class="shrink-0 !border-current/40 !bg-transparent !text-neutral-content" /></pre>
-            ))}
-          </div>
-          <ul class="mt-2 grid gap-0.5 text-xs text-[var(--muted-foreground)]">{commands.map((x) => <li><code class="font-mono">{x.cmd.split(' ').slice(0, 2).join(' ')}</code>: {x.label.toLowerCase()}</li>)}</ul>
-          <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
-        </section>
-      )}
-      {show(IK, 'card') && <div {...variant(IK, 'card')}><InstallCard name={c.name} variant={data.variant} executables={data.executables} /></div>}
-      {commands.length > 0 && show(IK, 'alert') && (
-        <section aria-labelledby={installId('alert')} data-install data-req="C3" class="alert alert-info alert-soft flex-col items-stretch" {...variant(IK, 'alert')}>
-          <h2 id={installId('alert')} class="font-semibold">Install</h2>
-          {commands.map((x, i) => (
-            <div class="join w-full" data-install-command><code id={`dz-acmd-${i}`} class="join-item flex-1 select-all bg-base-100 px-3 py-2 font-mono text-sm text-base-content [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={`dz-acmd-${i}`} status={false} class="join-item" /></div>
-          ))}
-        </section>
-      )}
+      {show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><Install name={c.name} variant={data.variant} executables={data.executables} at="aside" /></div>}
       {show(FK, 'aside') && (
         <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="right" /></div>
       )}

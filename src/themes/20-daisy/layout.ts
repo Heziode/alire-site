@@ -10,6 +10,7 @@ const o = (value: string, label = value): Opt => ({ value, label });
 
 export const LAYOUT_OPTIONS: LayoutOption[] = [
   // ---- global frame ----
+  { key: 'brand', group: 'global', label: 'Brand (header)', help: 'Each family styles .dz-brand-text / .dz-brand-mark in its CSS.', options: [o('svg', 'Socle wordmark (SVG)'), o('text', '“alire” in the heading font'), o('mark', 'Letter mark + “alire”')] },
   { key: 'width', group: 'global', label: 'Page width', options: [o('narrow', 'Narrow (64rem)'), o('default', 'Default (72rem)'), o('wide', 'Wide (84rem)'), o('full', 'Full width')] },
   { key: 'navbar', group: 'global', label: 'Navbar', options: [o('plain', 'Plain'), o('bordered', 'Bordered'), o('neutral', 'Neutral band'), o('primary', 'Primary band'), o('floating', 'Floating card')] },
   { key: 'density', group: 'global', label: 'Density', options: [o('compact', 'Compact'), o('normal', 'Normal'), o('comfy', 'Comfortable')] },
@@ -17,18 +18,24 @@ export const LAYOUT_OPTIONS: LayoutOption[] = [
   { key: 'footer', group: 'global', label: 'Footer', options: [o('simple', 'Ruled line'), o('neutral', 'Neutral band')] },
   // ---- home ----
   { key: 'home.hero', group: 'home', label: 'Hero layout', options: [o('centered', 'Centered'), o('split', 'Split: text left'), o('split-reverse', 'Split: text right'), o('banner', 'Full-bleed banner'), o('compact', 'Compact (search bar only)')] },
-  { key: 'home.heroAside', group: 'home', label: 'Hero component', help: 'What sits beside the title (split) or under the search (centered, banner).', options: [o('quickstart', 'Start a project (steps)'), o('terminal', 'Terminal (mockup-code)'), o('stats', 'Index figures (stats)'), o('mostUsed', 'Most used crates'), o('latest', 'Latest releases (timeline)'), o('tags', 'Tag cloud'), o('window', 'Install window (mockup-window)'), o('none', 'Nothing')] },
+  { key: 'home.heroAside', group: 'home', label: 'Hero component', help: 'What sits beside the title (split) or under the search (centered, banner).', options: [o('quickstart', 'Start a project (steps)'), o('terminal', 'Terminal (mockup-code)'), o('stats', 'Index figures (stats)'), o('mostUsed', 'Most used crates'), o('latest', 'Latest releases (timeline)'), o('tags', 'Tag cloud'), o('window', 'Install window (mockup-window)'), o('monthly', 'Releases per month (dot plate)'), o('none', 'Nothing')] },
+  { key: 'home.searchLabel', group: 'home', label: 'Search label', options: [o('off', 'Hidden'), o('on', 'Visible above the field')] },
+  { key: 'home.heroTags', group: 'home', label: 'Tags under the search', options: [o('chips', 'Chips'), o('sentence', '“Most used tags: …”'), o('none', 'None')] },
   { key: 'home.heroBg', group: 'home', label: 'Hero background', options: [o('none', 'None'), o('base', 'Base-200'), o('neutral', 'Neutral'), o('primary', 'Primary'), o('gradient', 'Gradient'), o('pattern', 'Dot pattern')] },
-  { key: 'home.title', group: 'home', label: 'Hero title', options: [o('tagline', '“Ada and SPARK crate registry”'), o('wordmark', '“alire”'), o('question', '“Find an Ada or SPARK library”')] },
+  { key: 'home.title', group: 'home', label: 'Hero title', options: [o('tagline', '“Ada and SPARK crate registry”'), o('registry', '“The registry of Ada and SPARK crates”'), o('wordmark', '“alire”'), o('brand', '“Alire”'), o('question', '“Find an Ada or SPARK library”')] },
   { key: 'home.stats', group: 'home', label: 'Figures block style', options: [o('stats', 'daisy stats'), o('tiles', 'Tiles (cards)'), o('inline', 'One line'), o('radial', 'Radial progress')] },
+  { key: 'home.statsHead', group: 'home', label: 'Figures heading', options: [o('hidden', 'Hidden'), o('title', '“The index in numbers”'), o('title-note', 'Title + as-of note')] },
+  { key: 'home.tags', group: 'home', label: 'Most used tags block', options: [o('list', 'As the other lists'), o('chips', 'Chips with counts'), o('index', 'A–Z index (48 tags)')] },
   { key: 'home.columns', group: 'home', label: 'Grid columns', options: [o('1'), o('2'), o('3')] },
   { key: 'home.lists', group: 'home', label: 'List style', options: [o('rows', 'Ruled rows'), o('list', 'daisy list'), o('table', 'Table'), o('chips', 'Chips')] },
   // ---- crate ----
   { key: 'crate.cols', group: 'crate', label: 'Columns', help: 'The “Vertical menu” tabs add a column on the left.', options: [o('2', 'Two: content + aside right'), o('1', 'One column (aside first)'), o('1-end', 'One column (aside last)'), o('2-left', 'Two: aside left')] },
-  { key: 'crate.facts', group: 'crate', label: 'Facts placement', help: 'With one column, “aside” falls back to “top”.', options: [o('aside', 'In the aside'), o('top', 'Band above the tabs'), o('bottom', 'After the content')] },
+  { key: 'crate.mobile', group: 'crate', label: 'Phone order', help: 'Below 64rem, whatever the columns.', options: [o('aside-first', 'Install and facts first'), o('main-first', 'Tabs and README first')] },
+  { key: 'crate.facts', group: 'crate', label: 'Facts placement', options: [o('aside', 'In the aside'), o('top', 'Band above the tabs'), o('grid', 'Ruled grid above the tabs'), o('bottom', 'After the content')] },
+  { key: 'crate.installAt', group: 'crate', label: 'Install placement', options: [o('aside', 'In the aside'), o('top', 'Full width under the header')] },
   { key: 'crate.header', group: 'crate', label: 'Header', options: [o('plain', 'Plain'), o('split', 'Title + version box'), o('hero', 'Banner (base-200)'), o('primary', 'Banner (primary)')] },
   { key: 'crate.tabs', group: 'crate', label: 'Tabs', options: [o('border', 'tabs-border'), o('lift', 'tabs-lift'), o('box', 'tabs-box'), o('pills', 'Pills (join)'), o('menu', 'Vertical menu (own column)')] },
-  { key: 'crate.install', group: 'crate', label: 'Install block', options: [o('mockup', 'Terminal (mockup-code)'), o('card', 'Socle card'), o('alert', 'Alert')] },
+  { key: 'crate.install', group: 'crate', label: 'Install block', options: [o('mockup', 'Terminal (mockup-code)'), o('card', 'Socle card'), o('band', 'Ruled band (rows + Copy)'), o('alert', 'Alert')] },
   { key: 'crate.aside', group: 'crate', label: 'Aside width', options: [o('normal', 'Normal (22rem)'), o('narrow', 'Narrow (18rem)'), o('wide', 'Wide (26rem)')] },
   { key: 'crate.sticky', group: 'crate', label: 'Sticky aside', options: [o('on', 'Sticky'), o('off', 'Scrolls')] },
   { key: 'crate.readme', group: 'crate', label: 'README', options: [o('card', 'In a card'), o('bare', 'Bare')] },
@@ -44,6 +51,7 @@ export const HOME_SECTIONS = [
   { id: 'mostUsedTags', label: 'Most used tags' },
   { id: 'perYear', label: 'Releases per year' },
   { id: 'collections', label: 'Collections' },
+  { id: 'letters', label: 'Crates by first letter (A–Z)' },
 ] as const;
 export type SectionId = (typeof HOME_SECTIONS)[number]['id'];
 export interface SectionState { id: SectionId; on: boolean; full: boolean }

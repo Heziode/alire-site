@@ -15,14 +15,18 @@ const radial = [
 ];
 ---
 {hero ? (
-  <div class="stats stats-vertical w-full bg-base-100 text-base-content dz-card" data-testid="home-stats-hero">
-    {tiles.slice(0, 4).map((t) => (
-      <a class="stat hover:bg-base-200" href={t.href} title={t.title}>
-        <div class="stat-title">{t.label}</div>
-        <div class="stat-value font-mono">{t.figure}</div>
-      </a>
-    ))}
-  </div>
+  <section class="dz-card dz-hero-stats" aria-labelledby="hero-stats-h" data-testid="home-stats-hero">
+    <div class="dz-card-head px-4 pt-3"><h2 id="hero-stats-h">The index in numbers</h2></div>
+    <div class="stats stats-vertical w-full bg-transparent">
+      {tiles.map((t) => (
+        <a class="stat py-2.5 hover:bg-base-300" href={t.href} title={t.title}>
+          <div class="stat-title whitespace-normal">{t.label} <span aria-hidden="true">→</span></div>
+          <div class="stat-value font-mono text-3xl">{t.figure}</div>
+        </a>
+      ))}
+    </div>
+    <p class="dz-note px-4 pb-3">As of <time datetime={f.as_of}>{f.as_of}</time>. Counted from every crate manifest.</p>
+  </section>
 ) : (
   <>
     {show(K, 'stats') && (

@@ -1,0 +1,56 @@
+---
+// Theme 20 · the install block of a crate page (contract C3), in the style of `crate.install` (terminal, socle card, ruled band, alert),
+// at the place of `crate.installAt` (`at`: under the header, full width, or in the aside). CrateFrame renders it at both places; the
+// lab's CSS shows the chosen one (production renders only it). Copy buttons: the kit's CopyButton (revealed by assets/site.js).
+import InstallCard from '../../../components/crate/InstallCard.astro';
+import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
+import { LAB, show, variant } from '../lab-env';
+
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' }
+const { name, variant: kind, executables, at } = Astro.props;
+const commands: { label: string; cmd: string }[] =
+  kind === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
+  : kind === 'system' ? []
+  : executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${name}` }, { label: 'Get the sources', cmd: `alr get ${name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy', cmd: `alr get ${name}` }];
+const K = 'crate.install';
+// one id per rendered copy in the lab (both places × four styles); the production page has one block, id "install"
+const hid = (s: string) => (LAB ? `install-${at}-${s}` : 'install');
+const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
+---
+{commands.length > 0 && show(K, 'mockup') && (
+  <section aria-labelledby={hid('mockup')} data-install data-req="C3" class="dz-install" {...variant(K, 'mockup')}>
+    <h2 id={hid('mockup')} class="dz-install-h">Install</h2>
+    <div class="mockup-code bg-neutral text-sm text-neutral-content">
+      {commands.map((x, i) => (
+        <pre data-prefix="$" class="flex items-center pr-2" data-install-command><code id={cid('m', i)} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('m', i)} status={false} class="shrink-0 !border-current/40 !bg-transparent !text-neutral-content" /></pre>
+      ))}
+    </div>
+    <ul class="mt-2 grid gap-0.5 text-xs text-[var(--muted-foreground)]">{commands.map((x) => <li><code class="font-mono">{x.cmd.split(' ').slice(0, 2).join(' ')}</code>: {x.label.toLowerCase()}</li>)}</ul>
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+  </section>
+)}
+{show(K, 'card') && <div class="dz-install" {...variant(K, 'card')}><InstallCard name={name} variant={kind} executables={executables} /></div>}
+{commands.length > 0 && show(K, 'band') && (
+  <section aria-labelledby={hid('band')} data-install data-req="C3" class="dz-install dz-install-band" {...variant(K, 'band')}>
+    <h2 id={hid('band')} class="dz-install-h">Install</h2>
+    <ul class="dz-install-rows">
+      {commands.map((x, i) => (
+        <li data-install-command>
+          <span class="dz-install-label">{x.label}</span>
+          <span class="dz-install-cmd"><code id={cid('b', i)} class="select-all font-mono [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('b', i)} status={false} /></span>
+        </li>
+      ))}
+    </ul>
+    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+  </section>
+)}
+{commands.length > 0 && show(K, 'alert') && (
+  <section aria-labelledby={hid('alert')} data-install data-req="C3" class="dz-install alert alert-info alert-soft flex-col items-stretch" {...variant(K, 'alert')}>
+    <h2 id={hid('alert')} class="font-semibold">Install</h2>
+    {commands.map((x, i) => (
+      <div class="join w-full" data-install-command><code id={cid('a', i)} class="join-item flex-1 select-all bg-base-100 px-3 py-2 font-mono text-sm text-base-content [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('a', i)} status={false} class="join-item" /></div>
+    ))}
+  </section>
+)}

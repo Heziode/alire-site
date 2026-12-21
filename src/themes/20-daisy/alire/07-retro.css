@@ -41,6 +41,8 @@ html[data-skin="retro"] .dz-navbar input { color: var(--color-base-content); }
 html[data-skin="retro"] .dz-navbar input::placeholder { color: var(--dz-plate-muted); opacity: 1; }
 /* focus in the band zones: the yellow ring (9:1 on the band) */
 html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) :focus-visible { outline-color: var(--dz-sun); }
+/* the menu links: daisy's .menu drops the outline; the reference's 3 px yellow ring, kept off the link (review F2 F07-2) */
+html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:focus-visible { outline: 3px solid var(--dz-sun); outline-offset: 2px; }
 html[data-skin="retro"] :is(.dz-r80-start, .dz-r80-vbox) :focus-visible { outline-color: var(--dz-on-sun); }
 
 /* the wordmark (alire/07-retro/Brand.astro): the yellow tab and its violet "a", "alire" in the band's yellow; on a navbar that is not a
@@ -279,6 +281,15 @@ html[data-skin="retro"][data-skin] .dz-az .dz-az-n { font-family: var(--dz-font-
 @media (min-width: 48rem) {
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-results { column-gap: 1.5rem; }
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-az .dz-az-btn { width: 8.5rem; }
+  /* TABLE view (review F2 F07-1): as the reference, the rail becomes a strip of two rows above a full-width table (27 keys: 14 + 13) */
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) { grid-template-columns: minmax(0, 1fr); }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) > #crates-static { grid-row: 2; }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az {
+    grid-column: 1; grid-row: 1; max-height: none; overflow: visible; top: var(--dz-nav-h, 4rem); background: var(--color-base-100); padding-block: 0.5rem; margin-bottom: 0.5rem;
+  }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az-list { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az-list > li { display: flex; min-width: 0; }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az .dz-az-btn { width: 100%; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
 }
 
 /* the crates list head: the display title, the query syntax in a ruled box, the filter headings in small capitals */

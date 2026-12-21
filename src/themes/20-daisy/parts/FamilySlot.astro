@@ -1,10 +1,11 @@
 ---
 // Theme 20 · a part of the page a family may replace (family-slots.ts): <FamilySlot name="Stats" props={{ … }}>generic markup</FamilySlot>.
-// Production: the component of config.ts's light theme's family when it has one, else the generic markup (the slot); when the dark theme is
-// of another family, both are rendered, each shown in its mode (.dz-mode-light / .dz-mode-dark, layout.css). Lab: every family's component
-// (data-fam="<skin>") and the generic markup (data-fam-default="<skins that replace it>"), shown by Shell's familySlotCss() from
-// html[data-skin], so switching theme in the lab switches the component live. `tag`: the wrappers' element (span inside phrasing content);
-// they are `display: contents`.
+// Production: the component of config.ts's family when it has one, else the generic markup (the slot). A light and a dark theme of two
+// different families stop the build as soon as one of them has a component for this slot: production never switches the skin
+// (html[data-skin] is the light theme's; only the lab's boot.js follows the mode), so the dark family's component would render without its
+// CSS, and two copies of a part would duplicate its ids (review S2 r1, F3). Lab: every family's component (data-fam="<skin>") and the
+// generic markup (data-fam-default="<skins that replace it>"), shown by Shell's familySlotCss() from html[data-skin], so switching theme in
+// the lab switches the component live. `tag`: the wrappers' element (span inside phrasing content); they are `display: contents`.
 import { LAB, config } from '../lab-env';
 import { themeByName } from '../themes';
 import { componentFor, familyComponents, type SlotName } from '../family-slots';
@@ -15,9 +16,11 @@ const Tag = tag;
 const all = familyComponents(name);
 const light = componentFor(name, themeByName(config.theme.light)?.skin);
 const dark = componentFor(name, themeByName(config.theme.dark)?.skin);
+if (!LAB && light !== dark) {
+  throw new Error(`[theme 20] config.ts: light "${config.theme.light}" and dark "${config.theme.dark}" are of two families and slot ${name} has a family component: not supported in production (parts/FamilySlot.astro)`);
+}
 const generic = Astro.slots.has('default') ? await Astro.slots.render('default') : '';
 const Light = light?.component as any;
-const Dark = dark?.component as any;
 ---
 {LAB ? (
   all.length === 0 ? <Fragment set:html={generic} /> : (
@@ -26,11 +29,4 @@ const Dark = dark?.component as any;
       <Tag class="contents" data-fam-default={all.map((f) => f.skin).join(' ')}><Fragment set:html={generic} /></Tag>
     </>
   )
-) : light === dark ? (
-  Light ? <Light {...props} /> : <Fragment set:html={generic} />
-) : (
-  <>
-    <Tag class="contents dz-mode-light">{Light ? <Light {...props} /> : <Fragment set:html={generic} />}</Tag>
-    <Tag class="contents dz-mode-dark">{Dark ? <Dark {...props} /> : <Fragment set:html={generic} />}</Tag>
-  </>
-)}
+) : Light ? <Light {...props} /> : <Fragment set:html={generic} />}

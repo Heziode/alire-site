@@ -30,9 +30,12 @@ The site on daisyUI 5 (Tailwind 4), with a theme and layout lab in dev. Branch `
 A family may replace a generic part of the pages with its own component: `alire/<NN-slug>/<Slot>.astro` (e.g.
 `alire/05-brutalisme/Brand.astro`, the 05 wordmark). `family-slots.ts` finds them with an eager glob (no registry; the dev server sees a new
 file on restart) and reads the family's skin from `alire/<NN-slug>.ts`; `parts/FamilySlot.astro` renders them where the part sits.
-Production renders the component of `config.ts`'s light theme's family, or the generic part when that family has none (the dark theme's
-family too when it differs, each shown in its mode); the lab renders every family's component and the generic part, and CSS generated from
-`html[data-skin]` shows the one in force, so switching theme switches components live. A slot name that is not below stops the build.
+Production renders the component of `config.ts`'s family, or the generic part when that family has none; the lab renders every family's
+component and the generic part, and CSS generated from `html[data-skin]` shows the one in force, so switching theme switches components
+live. A slot name that is not below stops the build, and so does a production config whose light and dark themes are of two families when
+a slot has a family component (production never switches the skin with the mode: the dark family's component would lack its CSS).
+In the lab a part that a family replaces sits in a `display: contents` wrapper that production does not have: a family CSS must not use a
+child combinator (`>`) across a slot's edge (e.g. `.dz-crate-head > :first-child` once a family ships CrateHead).
 
 | Slot | Replaces | Props |
 | --- | --- | --- |

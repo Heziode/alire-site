@@ -2,7 +2,8 @@
 // `alire/<NN-slug>/<Slot>.astro` (e.g. alire/05-brutalisme/Brand.astro), rendered by parts/FamilySlot.astro where that part sits.
 // Discovered here by an eager glob, no registry to edit: a new file is picked up by the build (the dev server: on restart). The family's
 // skin (the `html[data-skin]` value its CSS is scoped by) is read from the `skin` of its themes, alire/<NN-slug>.ts.
-// Production renders the component of config.ts's light theme's family (and the dark theme's family when it differs); the lab renders every
+// Production renders the component of config.ts's family (two families for light and dark stop the build when a slot has a component:
+// parts/FamilySlot.astro); the lab renders every
 // family's component and the default, each marked with its family, and familySlotCss() shows the one of the skin in force.
 import type { ThemeDef } from './themes.ts';
 

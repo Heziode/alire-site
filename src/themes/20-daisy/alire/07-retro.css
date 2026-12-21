@@ -1,0 +1,16 @@
+/* 07 · Rétro: a violet band with a yellow stripe under the navigation, uppercase section titles, flat ink. */
+html[data-skin="retro"] .dz-navbar {
+  background: var(--color-secondary);
+  color: var(--color-secondary-content);
+  border-bottom: calc(var(--border) * 4) solid var(--color-accent);
+}
+html[data-skin="retro"] .dz-home h2,
+html[data-skin="retro"] .dz-section h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+html[data-skin="retro"] .tabs .tab[aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-content);
+}
+html[data-skin="retro"] a.link:hover { text-decoration-thickness: 3px; }

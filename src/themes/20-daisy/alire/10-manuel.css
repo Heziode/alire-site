@@ -1,0 +1,14 @@
+/* 10 · Manuel de référence: a single filet down the margin, numbered h2 counters on the home, no frames. */
+html[data-skin="manuel"] .dz-home { counter-reset: manuel-section; }
+html[data-skin="manuel"] .dz-home h2 { counter-increment: manuel-section; }
+html[data-skin="manuel"] .dz-home h2::before {
+  content: counter(manuel-section) ". ";
+  color: var(--color-primary);
+  font-family: var(--dz-font-heading);
+}
+html[data-skin="manuel"] .dz-section {
+  border-inline-start: var(--border) solid var(--dz-rule);
+  padding-inline-start: 1.5rem;
+}
+html[data-skin="manuel"] .card { box-shadow: none; border: 0; background: transparent; }
+html[data-skin="manuel"] a.link { text-decoration-thickness: 2px; }

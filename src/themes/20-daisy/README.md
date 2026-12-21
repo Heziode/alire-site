@@ -29,7 +29,8 @@ variants; the Shell writes the layout attributes; no script.
 
 ## Files
 
-`themes.ts` (registry, 05 + built-ins) · `themes-ported.ts` (02–10) · `theme-css.ts` (theme → CSS) · `layout.ts` (options) ·
-`config.ts` (production) · `tokens.css` (daisyUI plugin, socle tokens mapped on daisy variables) · `layout.css` · `skins*.css`
-(signature effects per family) · `pages/` (Shell, Home, crate tabs) · `parts/` · `lab/` (panel, boot script) · `check-themes.mts`
+`themes.ts` (registry: built-ins + the Alire families) · `alire/NN-family.ts` + `.css` (one Alire family: its light and dark themes,
+its signature effects under `html[data-skin]`) · `presets/NN-family.json` (the family's reference look: theme + layout, listed in the lab)
+· `theme-css.ts` (theme → CSS) · `layout.ts` (options) · `config.ts` (production) · `tokens.css` (daisyUI plugin, socle tokens mapped on
+daisy variables) · `layout.css` · `pages/` (Shell, Home, crate tabs) · `parts/` · `lab/` (panel, boot script) · `check-themes.mts`
 (keys, pairs and AA contrast of the Alire themes).

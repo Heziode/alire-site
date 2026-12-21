@@ -1,0 +1,15 @@
+/* 06 · Arrondi: one radius scale (box 15 px, field 10 px, selector 5 px), borders as the only elevation, a 2 px lift on hover. */
+html[data-skin="arrondi"] .dz-card,
+html[data-skin="arrondi"] .card {
+  border: var(--border) solid var(--dz-rule);
+  transition: transform 120ms ease-out;
+}
+html[data-skin="arrondi"] .dz-card:hover,
+html[data-skin="arrondi"] a.card:hover { transform: translateY(-2px); }
+html[data-skin="arrondi"] .dz-hero {
+  border: var(--border) solid var(--dz-rule);
+  border-radius: var(--radius-box);
+  margin-block: 1rem;
+}
+html[data-skin="arrondi"] .btn { border-radius: var(--radius-field); }
+html[data-skin="arrondi"] .badge { border-radius: var(--radius-selector); }

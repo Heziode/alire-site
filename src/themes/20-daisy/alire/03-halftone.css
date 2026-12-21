@@ -1,0 +1,10 @@
+/* 03 · Halftone daté: a dot screen on the hero (the only circles of the theme), sharp cards that lift 2 px on hover. */
+html[data-skin="halftone"] .dz-hero {
+  background-image: radial-gradient(color-mix(in srgb, var(--color-base-content) 22%, transparent) 1px, transparent 1.6px);
+  background-size: 6px 6px;
+  background-color: var(--color-base-100);
+}
+html[data-skin="halftone"] .dz-card { transition: transform 120ms ease-out; }
+html[data-skin="halftone"] .dz-card:hover { transform: translateY(-2px); }
+html[data-skin="halftone"] h1 { letter-spacing: -0.025em; }
+html[data-skin="halftone"] .badge { letter-spacing: 0.04em; text-transform: uppercase; }

@@ -21,6 +21,10 @@
     ab: [ThemeChoice | null, ThemeChoice | null];
   }
   const KEY = 'dz-lab';
+  // the reference look of each Alire family (presets/NN-family.json: { label, theme, layout }), one click away in the Themes tab
+  const REFS = Object.entries(import.meta.glob<{ default: { label?: string; theme: unknown; layout: unknown } }>('../presets/*.json', { eager: true }))
+    .map(([path, m]) => ({ id: path.replace(/^.*\/|\.json$/g, ''), ...m.default }))
+    .sort((a, b) => a.id.localeCompare(b.id));
   const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
   const emptyOverrides = (): Overrides => ({ light: {}, dark: {}, both: {} });
   function fromConfig(): LabState {
@@ -41,6 +45,18 @@
   }
   function load(): LabState {
     const base = fromConfig();
+    // URL shortcuts for tests and links: ?dzpreset=<presets/ id> (theme + layout), ?dztheme=<theme name> (with its pair), ?dzmode=light|dark
+    const qs = new URLSearchParams(location.search);
+    const pre = REFS.find((p) => p.id === qs.get('dzpreset'));
+    const named = qs.get('dztheme') ? THEMES.find((t) => t.name === qs.get('dztheme')) : undefined;
+    if (pre || named) {
+      let s = pre ? merge(base, clone(pre)) : base;
+      if (named) {
+        const pair = named.pair ? themeByName(named.pair) : undefined;
+        s = { ...s, theme: { ...s.theme, [named.scheme]: named.name, ...(pair ? { [pair.scheme]: pair.name } : {}) } };
+      }
+      return s;
+    }
     try {
       const h = location.hash.match(/dzlab=([^&]+)/);
       const raw = h ? decodeURIComponent(escape(atob(h[1]))) : localStorage.getItem(KEY);
@@ -206,6 +222,8 @@
   onMount(() => {
     const d = document.documentElement;
     mode = d.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const qm = new URLSearchParams(location.search).get('dzmode');
+    if (qm === 'light' || qm === 'dark') setMode(qm);
     const mo = new MutationObserver(() => { mode = d.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; });
     mo.observe(d, { attributes: true, attributeFilter: ['data-theme'] });
     try { presets = JSON.parse(localStorage.getItem('dz-lab-presets') || '{}'); } catch { presets = {}; }
@@ -272,6 +290,12 @@
   <div class="dzlab-body">
     {#if tab === 'themes'}
       <div class="grid gap-2">
+        {#if REFS.length}
+          <div class="flex flex-wrap items-center gap-1 text-xs">
+            <span class="opacity-70" title="Theme + layout that reproduce the family's reference site">Reference looks:</span>
+            {#each REFS as p (p.id)}<button class="btn btn-xs" onclick={() => { st = merge(st, clone(p)); preview = null; flash(`${p.label ?? p.id}: theme + layout`); }}>{p.label ?? p.id}</button>{/each}
+          </div>
+        {/if}
         <div class="flex flex-wrap items-center gap-2">
           <label class="input input-xs grow"><span class="opacity-60">Search</span><input type="search" bind:value={q} placeholder="name…" /></label>
           <button class="btn btn-xs" onclick={random} title="Random theme (r)">Random</button>

@@ -1,5 +1,4 @@
-/* Theme 20 · daisyUI lab: signature effects of 05 Brutalisme that daisy variables cannot express (the ported themes are in
-   skins-ported.css). Scoped by html[data-skin], which the Shell (production) or the lab sets from the theme in force. */
+/* 05 · Brutalisme: square ink frames, hard offset shadow on what can be pressed, uppercase buttons. */
 html[data-skin="brutalisme"] {
   --dz-shadow-soft: 6px 6px 0 var(--dz-rule);
 }

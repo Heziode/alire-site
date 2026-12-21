@@ -1,0 +1,16 @@
+/* 09 · Cartographie: a grid of survey lines on the page, a neatline (double rule) round the cards, grid-blue focus. */
+html[data-skin="cartographie"] body {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-primary) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 7%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+html[data-skin="cartographie"] .dz-card,
+html[data-skin="cartographie"] .card {
+  box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule);
+}
+html[data-skin="cartographie"] .dz-footer {
+  border-top: var(--border) solid var(--dz-rule);
+  box-shadow: 0 -4px 0 0 var(--color-base-100), 0 -5px 0 0 var(--dz-rule);
+}
+html[data-skin="cartographie"] .dz-crate-head h1 { font-family: var(--dz-font-heading); }

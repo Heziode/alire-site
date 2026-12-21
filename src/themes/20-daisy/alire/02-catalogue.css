@@ -1,0 +1,15 @@
+/* 02 · Catalogue: the yellow cover band over the hero, thick link underlines, the tab marked by a rule. */
+html[data-skin="catalogue"] .dz-hero {
+  background: var(--color-accent);
+  color: var(--color-accent-content);
+  border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] .dz-crate-head {
+  background: var(--color-base-300);
+  border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] a.link:hover { text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .tabs .tab[aria-selected="true"] {
+  box-shadow: inset 0 calc(var(--border) * -3) 0 var(--color-secondary);
+}
+html[data-skin="catalogue"] .card:hover { background: var(--color-base-300); }

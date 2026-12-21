@@ -1,0 +1,14 @@
+/* 04 · Synthèse: a dot-matrix face on large crate titles, the amber rule under the navigation, ruled list rows. */
+html[data-skin="synthese"] .dz-crate-head h1 {
+  font-family: "Doto", var(--dz-font-mono);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+html[data-skin="synthese"] .dz-navbar {
+  border-bottom: calc(var(--border) * 3) solid var(--color-accent);
+}
+html[data-skin="synthese"] .dz-section > * + * {
+  border-top: 1px solid var(--dz-rule);
+  padding-top: 0.75rem;
+}
+html[data-skin="synthese"] a.link { text-decoration-thickness: 2px; }

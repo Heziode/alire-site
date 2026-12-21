@@ -11,9 +11,15 @@
 }
 @import "./baked.css";
 @import "./layout.css";
-@import "./skins.css";
-@import "./skins-ported.css";
-
+/* the signature effects of each Alire family (html[data-skin]) */
+@import "./alire/02-catalogue.css";
+@import "./alire/03-halftone.css";
+@import "./alire/04-synthese.css";
+@import "./alire/05-brutalisme.css";
+@import "./alire/06-arrondi.css";
+@import "./alire/07-retro.css";
+@import "./alire/09-cartographie.css";
+@import "./alire/10-manuel.css";
 :root {
   /* colours: the daisy theme in force */
   --background: var(--color-base-100);

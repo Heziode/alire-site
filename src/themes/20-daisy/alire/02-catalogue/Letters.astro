@@ -1,0 +1,21 @@
+---
+// 02 · Catalogue, family slot Letters: the reference's "Crates by first letter" (../site-theme-02 pages/Home.astro, .c2-thumbs): a
+// section title and its line (no panel), then one framed column per letter = a GAUGE (track = the line tone, fill = the second ink, its
+// height a 10 % step of the largest letter), the letter on its band tab, the count under it. A letter without crates is muted, not a link.
+interface Props { letters: { l: string; n: number }[]; total: number; base: string }
+const { letters, base: r } = Astro.props;
+const max = Math.max(1, ...letters.map((x) => x.n));
+const step = (n: number) => Math.round((n / max) * 10) * 10;
+---
+<section class="dz-c2-letters" aria-labelledby="sec-letters" data-testid="home-letters">
+  <div class="dz-c2-sec-head">
+    <h2 id="sec-letters">Crates by first letter</h2>
+    <p>Each tab opens the A to Z list. Bar height is the number of crates.</p>
+  </div>
+  <ul class="dz-c2-thumbs">
+    {letters.map((x) => {
+      const inner = <><span class="dz-c2-thumb-col" aria-hidden="true"><span style={`height:${step(x.n)}%`}></span></span><span class="dz-c2-thumb-tab">{x.l.toUpperCase()}</span> <span class="dz-c2-thumb-n">{x.n}</span><span class="sr-only"> crates</span></>;
+      return <li>{x.n > 0 ? <a class="dz-c2-thumb" href={`${r}crates.html`} title={`${x.n} crates starting with ${x.l.toUpperCase()}`}>{inner}</a> : <span class="dz-c2-thumb is-empty">{inner}</span>}</li>;
+    })}
+  </ul>
+</section>

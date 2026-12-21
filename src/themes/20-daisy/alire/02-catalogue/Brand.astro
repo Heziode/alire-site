@@ -1,0 +1,16 @@
+---
+// 02 · Catalogue, family slot Brand (parts/FamilySlot.astro): the reference wordmark (../site-theme-02 zones/Wordmark.astro), lowercase
+// "alire" with its "a" knocked out of a thumb tab (the tab = the ink, the "a" = the band, "lire" = the band's ink). 76 × 26, drawn at
+// --dz-wm-w (4.75rem, 4.25rem on a phone). Inside the header's home link (G2): decorative, the link has its own name.
+---
+<svg class="dz-wm02" width="76" height="26" viewBox="0 0 76 26" aria-hidden="true" focusable="false">
+  <rect class="dz-wm02-tab" x="0" y="1" width="20" height="24" />
+  <text class="dz-wm02-a" x="4.5" y="19.5" font-size="19" textLength="12" lengthAdjust="spacingAndGlyphs">a</text>
+  <text class="dz-wm02-rest" x="24" y="19.5" font-size="19" textLength="50" lengthAdjust="spacingAndGlyphs">lire</text>
+</svg>
+<style>
+  .dz-wm02 { display: block; width: var(--dz-wm-w, 4.75rem); height: auto; }
+  .dz-wm02-tab { fill: var(--color-base-content); }
+  .dz-wm02-a { fill: var(--dz-band); font-family: var(--dz-font-heading); font-weight: 700; }
+  .dz-wm02-rest { fill: var(--dz-band-ink); font-family: var(--dz-font-heading); font-weight: 700; }
+</style>

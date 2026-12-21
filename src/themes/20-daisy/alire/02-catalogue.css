@@ -1,65 +1,286 @@
-/* 02 · Catalogue: the cover band (navbar and every panel head), hairline-framed panels on paper, a band-filled active tab,
-   thick link underlines. Colours come from the theme (--dz-band / --dz-band-ink, --dz-rule, --color-*). */
-html[data-skin="catalogue"] .dz-navbar {
-  background: var(--dz-band);
-  color: var(--dz-band-ink);
-  border-bottom: var(--border) solid var(--dz-rule);
-}
-html[data-skin="catalogue"] .dz-navbar a,
-html[data-skin="catalogue"] .dz-navbar .btn-ghost { color: var(--dz-band-ink); }
-html[data-skin="catalogue"] .dz-hero {
-  background: transparent;
-  border: 0;
-}
-html[data-skin="catalogue"] .dz-hero-aside,
-html[data-skin="catalogue"] .dz-card,
-html[data-skin="catalogue"] [data-slot="panel"] {
-  border: var(--border) solid var(--dz-rule);
-  background: var(--color-base-200);
-}
-html[data-skin="catalogue"] .dz-card-head,
-html[data-skin="catalogue"] [data-slot="panel-head"] {
-  background: var(--dz-band);
-  color: var(--dz-band-ink);
-  border-bottom: var(--border) solid var(--dz-rule);
-}
-html[data-skin="catalogue"] .dz-crate-head {
-  background: transparent;
-  border-bottom: 0;
-}
-html[data-skin="catalogue"] .tabs .tab[aria-selected="true"] {
-  background: var(--dz-band);
-  color: var(--dz-band-ink);
-  box-shadow: inset 0 3px 0 var(--color-secondary);
-}
-html[data-skin="catalogue"] a.link:hover { text-decoration-thickness: 3px; }
-html[data-skin="catalogue"] .card:hover { background: var(--color-base-300); }
+/* 02 · Catalogue (lot F2: the reference ../site-theme-02/src/themes/02-catalogue/, catalogue.css + tokens.css). Paper, the yellow cover
+   band for the header, every panel head, the current tab and the letter tabs; hairline rules; sharp corners; hover = the wash; no shadow.
+   Colours are the theme's (alire/02-catalogue.ts): --dz-band / --dz-band-ink / --dz-band-muted (the band), --dz-wash (hover), --dz-line
+   (dividers and gauge tracks), --dz-bar (the second ink: bars), --dz-link / --dz-link-hover, --dz-muted (secondary ink), --dz-rule (frames).
+   Family components: alire/02-catalogue/*.astro (classes dz-c2-*). Every rule is scoped by html[data-skin="catalogue"]. */
 
-/* Round 2: the wordmark is a letter tile ("a" knocked out) and the heavy "lire" of the catalogue (tile = ink, letter = paper). */
-html[data-skin="catalogue"] .dz-brand { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--dz-band-ink); text-decoration: none; }
-html[data-skin="catalogue"] .dz-brand-mark {
-  display: inline-grid; place-items: center;
-  width: 1.5rem; height: 1.75rem;
-  background: var(--color-base-content);
-  color: var(--color-base-100);
-  font-family: var(--dz-font-heading); font-weight: 900; font-size: 1.25rem; line-height: 1;
+/* ---- tokens: the reference's secondary ink and link inks, its page (76 rem of content in the `wide` width), wordmark size ---- */
+html[data-skin="catalogue"] {
+  --muted-foreground: var(--dz-muted);
+  --link: var(--dz-link);
+  --link-hover: var(--dz-link-hover);
+  --hover-bg: var(--dz-wash);
+  --state-hover-wash: var(--dz-wash);
+  --panel-head-bg: var(--dz-band);
+  --dz-wm-w: 4.75rem;
 }
-html[data-skin="catalogue"] .dz-brand-text {
-  font-family: var(--dz-font-heading); font-weight: 900; font-size: 1.375rem;
-  letter-spacing: -0.02em; text-transform: lowercase; color: var(--dz-band-ink);
+html[data-skin="catalogue"][data-l-width="wide"] { --dz-width: calc(76rem + 2 * var(--dz-gutter)); }
+html[data-skin="catalogue"] .dz-main a.link,
+html[data-skin="catalogue"] .dz-main .prose-md a { color: var(--dz-link); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+html[data-skin="catalogue"] .dz-main a.link:hover,
+html[data-skin="catalogue"] .dz-main .prose-md a:hover { color: var(--dz-link-hover); text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-main :is(h1, h2, h3) { letter-spacing: -0.01em; line-height: 1.15; }
+
+/* ---- header: the cover band, the wordmark in its thumb tab, plain bold words, the current one underlined in the band's ink ---- */
+html[data-skin="catalogue"] .dz-navbar { background: var(--dz-band); color: var(--dz-band-ink); border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="catalogue"] .dz-navbar > .dz-wrap { min-height: 4rem; }
+html[data-skin="catalogue"] .dz-navbar .dz-brand { color: var(--dz-band-ink); background: transparent; border-color: transparent; box-shadow: none; padding-inline: 0; }
+html[data-skin="catalogue"] .dz-navbar .dz-brand:hover { background: transparent; }
+html[data-skin="catalogue"] .dz-navbar .menu { gap: 0.25rem; font-size: 1rem; font-weight: 600; }
+html[data-skin="catalogue"] .dz-navbar .menu li > a {
+  min-height: 2.5rem; padding-inline: 0.75rem; display: inline-flex; align-items: center; border-radius: 0;
+  color: var(--dz-band-ink); background: transparent; box-shadow: inset 0 -2px 0 transparent;
 }
-html[data-skin="catalogue"] .dz-navbar .dz-brand-mark { background: var(--dz-band-ink); color: var(--dz-band); }
+html[data-skin="catalogue"] .dz-navbar .menu li > a:hover { background: var(--dz-wash); color: var(--dz-band-ink); }
+html[data-skin="catalogue"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { background: transparent; color: var(--dz-band-ink); box-shadow: inset 0 -2px 0 var(--dz-band-ink); }
+html[data-skin="catalogue"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background: var(--dz-wash); }
+html[data-skin="catalogue"] .dz-navbar [data-slot="search-field"],
+html[data-skin="catalogue"] .dz-navbar input[type="search"] { background: var(--color-base-200); border-radius: 0; }
+html[data-skin="catalogue"] .dz-navbar [data-slot="search-field"] { border-color: var(--dz-rule); height: 2.5rem; box-shadow: none; }
+/* the search follows the menu (20 px after it, up to ~33 rem wide), the light/dark switch alone at the right end, as the reference */
+@media (min-width: 48rem) {
+  html[data-skin="catalogue"] .dz-navbar .dz-wrap > div:has(> form) { margin-left: 1.25rem; justify-content: space-between; }
+  html[data-skin="catalogue"] .dz-navbar .dz-wrap > div:has(> form) > form { max-width: 33.5rem; }
+}
+html[data-skin="catalogue"] .dz-navbar [data-theme-trigger] { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); color: var(--color-base-content); }
+html[data-skin="catalogue"] .dz-navbar [data-theme-trigger]:hover { background: var(--dz-wash); }
+/* phone: the reference's smaller display sizes (tokens.css ≤ 40rem) */
+@media (max-width: 40rem) {
+  html[data-skin="catalogue"] { --dz-wm-w: 4.25rem; }
+  /* (`body`: over the desktop sizes set further down) */
+  html[data-skin="catalogue"] body .dz-hero h1 { font-size: 2.25rem; }
+  html[data-skin="catalogue"] body .dz-c2-title h1 { font-size: 2rem; }
+  html[data-skin="catalogue"] body .dz-c2-tile-n { font-size: 1.5rem; }
+  html[data-skin="catalogue"] body .dz-install-cmd code { font-size: 1rem; }
+}
 
-/* Install band: ruled rows, the command on the band, Copy on the right. */
-html[data-skin="catalogue"] .dz-install-band { border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
-html[data-skin="catalogue"] .dz-install-band li { border-top: var(--border) solid var(--dz-rule); }
-html[data-skin="catalogue"] .dz-install-label { font-size: var(--font-size-small, 0.9375rem); color: var(--color-base-content); }
-html[data-skin="catalogue"] .dz-install-cmd { background: var(--dz-band); color: var(--dz-band-ink); font-family: var(--dz-font-mono); }
+/* ---- shared catalogue pieces: the panel (frame + band head flush with it), notes, ruled rows ---- */
+html[data-skin="catalogue"] .dz-c2-panel { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); }
+html[data-skin="catalogue"] .dz-c2-head,
+html[data-skin="catalogue"] .dz-home .dz-card > .dz-card-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; flex-wrap: wrap;
+  background: var(--dz-band); color: var(--dz-band-ink); padding: 0.625rem 1rem; border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] :is(.dz-c2-head, .dz-home .dz-card > .dz-card-head) h2 { font-size: 1.1875rem; font-weight: 700; color: var(--dz-band-ink); }
+html[data-skin="catalogue"] :is(.dz-c2-key, .dz-home .dz-card > .dz-card-head .dz-num) { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 500; color: var(--dz-band-muted); }
+html[data-skin="catalogue"] .dz-home .dz-card > .dz-card-head a { color: var(--dz-band-ink); font-size: 0.8125rem; }
+html[data-skin="catalogue"] .dz-c2-body { padding: 0 1rem 1rem; }
+html[data-skin="catalogue"] .dz-c2-note { margin: 0.75rem 0 0; font-size: 0.9375rem; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-note-top { margin: 0.75rem 0 0.25rem; }
+html[data-skin="catalogue"] .dz-c2-note code { font-family: var(--dz-font-mono); }
 
-/* Facts grid: ruled cells, the first row under a band (the catalogue's facts sheet). */
-html[data-skin="catalogue"] .dz-facts-grid { border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
-html[data-skin="catalogue"] .dz-facts-grid > * { border-color: var(--dz-rule); }
+/* the home's generic panels (Latest updates, New crates, Most used tags): the same frame, the head flush with it (no padding around the
+   band: round-1 remark), the body padded under it */
+html[data-skin="catalogue"] .dz-home .dz-card.dz-card-body { padding: 0 1rem 1rem; background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-radius: 0; box-shadow: none; }
+html[data-skin="catalogue"] .dz-home .dz-card.dz-card-body > .dz-card-head { margin: 0 -1rem 0; }
+html[data-skin="catalogue"] .dz-home .dz-card.dz-card-body > .dz-note { font-size: 0.9375rem; }
+html[data-skin="catalogue"] .dz-home .dz-card .dz-c2-tags { margin-top: 1rem; }
 
-/* Crates by first letter: each letter is a band tab over its count. */
-html[data-skin="catalogue"] .dz-letter-l { background: var(--dz-band); color: var(--dz-band-ink); }
-html[data-skin="catalogue"] .dz-letter { border: var(--border) solid var(--dz-rule); }
+/* ruled rows of the home lists: the name in mono, bold, the second ink, no underline (thick one on hover); the date in mono, small, muted */
+html[data-skin="catalogue"] .dz-rows > li { padding: 0.625rem 0.25rem; border-top: 0; border-bottom: var(--border) solid var(--dz-line); align-items: baseline; }
+html[data-skin="catalogue"] .dz-rows > li:last-child { border-bottom: 0; }
+html[data-skin="catalogue"] .dz-rows > li:hover { background: var(--dz-wash); }
+html[data-skin="catalogue"] .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 600; color: var(--dz-link); text-decoration: none; }
+html[data-skin="catalogue"] .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-rows > li > a .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 400; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-rows .dz-num { font-size: 0.8125rem; color: var(--dz-muted); }
+
+/* ---- home hero: the category title (48 px), the lead in the body ink, the search joined to its button, the facts line ruled above ---- */
+html[data-skin="catalogue"] .dz-hero { background: transparent; border: 0; }
+html[data-skin="catalogue"] .dz-hero h1 { font-size: 3rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 1rem; }
+html[data-skin="catalogue"] .dz-hero-main { gap: 1rem; }
+html[data-skin="catalogue"] .dz-hero-lead { font-size: 1.1875rem; line-height: 1.5; color: var(--color-base-content); max-width: 44.5rem; margin-bottom: 1.5rem; }
+/* the order slip's primary: the search button is the ink with the yellow (dark: the sand with the ink), as the reference's --solid */
+html[data-skin="catalogue"] { --solid: var(--color-primary); --solid-foreground: var(--color-primary-content); --solid-hover: color-mix(in oklab, var(--color-primary) 85%, var(--color-base-100)); }
+html[data-skin="catalogue"] .dz-main [data-slot="search-field"] { border-color: var(--dz-rule); border-radius: 0; box-shadow: none; }
+html[data-skin="catalogue"] .dz-hero-search { max-width: 40rem; }
+html[data-skin="catalogue"] .dz-hero-search [data-slot="search-field"] { background: var(--color-base-200); border-radius: 0; }
+html[data-skin="catalogue"] .dz-hero-tags { font-size: 0.9375rem; padding-top: 0.75rem; border-top: var(--border) solid var(--dz-line); max-width: 40rem; }
+@media (min-width: 64rem) {
+  html[data-skin="catalogue"][data-l-home-hero="split"] .dz-hero-inner { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: 2.5rem; align-items: start; }
+}
+
+/* hero aside (HeroAside): the "Most used crates" tally */
+html[data-skin="catalogue"] .dz-c2-tally-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; padding: 0.625rem 0; border-bottom: var(--border) solid var(--dz-line); }
+html[data-skin="catalogue"] .dz-c2-tally-name { font-family: var(--dz-font-mono); font-weight: 600; color: var(--dz-link); text-decoration: none; }
+html[data-skin="catalogue"] .dz-c2-tally-rows > li:last-child { border-bottom: 0; }
+html[data-skin="catalogue"] .dz-c2-tally-name:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-c2-tally-name .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 400; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-tally-bar { grid-column: 1 / -1; display: block; height: 0.5rem; background: var(--dz-line); }
+html[data-skin="catalogue"] .dz-c2-tally-bar > span { display: block; height: 100%; background: var(--dz-bar); }
+html[data-skin="catalogue"] .dz-c2-tally-n { grid-column: 2; font-family: var(--dz-font-mono); font-weight: 600; }
+
+/* ---- figures (Stats): one ruled strip, the cells joined by hairlines ---- */
+html[data-skin="catalogue"] .dz-c2-tiles { display: flex; flex-wrap: wrap; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
+html[data-skin="catalogue"] .dz-c2-tiles > li { flex: 1 1 9rem; min-width: 0; }
+html[data-skin="catalogue"] .dz-c2-tile { display: grid; gap: 0.25rem; padding: 1rem; height: 100%; border-right: var(--border) solid var(--dz-line); color: var(--color-base-content); text-decoration: none; }
+html[data-skin="catalogue"] .dz-c2-tiles > li:last-child .dz-c2-tile { border-right: 0; }
+html[data-skin="catalogue"] .dz-c2-tile:hover { background: var(--dz-wash); }
+html[data-skin="catalogue"] .dz-c2-tile:focus-visible { outline-offset: -3px; }
+html[data-skin="catalogue"] .dz-c2-tile-l { font-size: 0.8125rem; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-tile-n { font-family: var(--dz-font-mono); font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
+
+/* ---- Crates by first letter (Letters): a gauge per letter, the letter on its band tab, the count under it ---- */
+html[data-skin="catalogue"] .dz-c2-sec-head { display: grid; gap: 0.25rem; margin-bottom: 1rem; }
+html[data-skin="catalogue"] .dz-c2-sec-head h2 { font-size: 1rem; font-weight: 700; }
+html[data-skin="catalogue"] .dz-c2-sec-head p { font-size: 0.9375rem; }
+html[data-skin="catalogue"] .dz-c2-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: 0.25rem; }
+html[data-skin="catalogue"] .dz-c2-thumb { display: grid; text-align: center; text-decoration: none; color: var(--color-base-content); border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
+html[data-skin="catalogue"] a.dz-c2-thumb:hover { background: var(--dz-wash); }
+html[data-skin="catalogue"] a.dz-c2-thumb:hover .dz-c2-thumb-tab { text-decoration: underline; }
+html[data-skin="catalogue"] .dz-c2-thumb-col { display: flex; align-items: flex-end; height: 6rem; background: var(--dz-line); }
+html[data-skin="catalogue"] .dz-c2-thumb-col > span { display: block; width: 100%; background: var(--dz-bar); }
+html[data-skin="catalogue"] .dz-c2-thumb-tab { background: var(--dz-band); color: var(--dz-band-ink); font-weight: 700; font-size: 0.9375rem; padding: 0.25rem 0; }
+html[data-skin="catalogue"] .dz-c2-thumb-n { font-family: var(--dz-font-mono); font-size: 0.8125rem; padding: 0.25rem 0; }
+html[data-skin="catalogue"] a.dz-c2-thumb .dz-c2-thumb-n { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-c2-thumb.is-empty { color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-thumb.is-empty .dz-c2-thumb-tab { background: var(--dz-line); color: var(--dz-muted); }
+
+/* ---- Releases added per year (PerYear): ruled rows, year | gauge | count ---- */
+html[data-skin="catalogue"] .dz-c2-years-rows > li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 3.5rem; align-items: center; gap: 0.75rem; padding: 0.375rem 0.25rem; border-bottom: var(--border) solid var(--dz-line); }
+html[data-skin="catalogue"] .dz-c2-years-rows > li:last-child { border-bottom: 0; }
+html[data-skin="catalogue"] :is(.dz-c2-year, .dz-c2-year-n) { font-family: var(--dz-font-mono); font-size: 0.8125rem; }
+html[data-skin="catalogue"] .dz-c2-year-n { text-align: right; font-weight: 600; }
+html[data-skin="catalogue"] .dz-c2-bar { display: block; height: 0.75rem; background: var(--dz-line); }
+html[data-skin="catalogue"] .dz-c2-bar > span { display: block; height: 100%; background: var(--dz-bar); }
+
+/* ---- tags (Tags): square chips on the card ground ---- */
+html[data-skin="catalogue"] .dz-c2-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+html[data-skin="catalogue"] .dz-c2-tag { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding: 0 0.75rem; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-mono); font-size: 0.8125rem; text-decoration: none; }
+html[data-skin="catalogue"] .dz-c2-tag b { font-weight: 600; }
+html[data-skin="catalogue"] .dz-c2-tag:hover { background: var(--dz-wash); }
+
+/* ---- crate page: the title block (CrateHead) ---- */
+html[data-skin="catalogue"] .dz-crate-head { align-items: flex-start; gap: 2rem; background: transparent; border-bottom: 0; }
+html[data-skin="catalogue"] .dz-c2-title h1 { font-size: 2.5rem; line-height: 1.15; font-weight: 700; margin-top: 0.75rem; }
+html[data-skin="catalogue"] .dz-c2-vbox { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin-top: 0.75rem; }
+html[data-skin="catalogue"] .dz-c2-vbox-key { font-size: 0.8125rem; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-vbox-v { font-family: var(--dz-font-mono); font-size: 1.25rem; font-weight: 600; color: var(--dz-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+html[data-skin="catalogue"] a.dz-c2-vbox-v:hover { color: var(--dz-link-hover); text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-c2-vbox-type { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+html[data-skin="catalogue"] .dz-c2-vbox-lic { font-family: var(--dz-font-mono); font-size: 0.8125rem; }
+html[data-skin="catalogue"] .dz-c2-desc { font-size: 1.1875rem; line-height: 1.45; margin: 0.75rem 0 0; max-width: 68ch; }
+html[data-skin="catalogue"] .dz-crate-head nav a { color: var(--dz-link); }
+
+/* install (crate.install band, beside the title): the reference's order coupon frame, "INSTALL", labels over one-line command fields.
+   The command field keeps the lab's shared code field (layout.css S2-9: one look for every code field) with the reference's "$" prompt;
+   the reference fills it with its coupon wash (--code-bg #FBE7A6): not followed, see the report (review G2). */
+@media (min-width: 64rem) { html[data-skin="catalogue"] .dz-install-head { flex: 0 1 24rem; } }
+html[data-skin="catalogue"] .dz-install-band { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); padding: 1rem; }
+html[data-skin="catalogue"] .dz-install-h { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 0.75rem; }
+html[data-skin="catalogue"] .dz-install-rows { gap: 0.75rem; }
+html[data-skin="catalogue"] .dz-install-rows > li { border-top: 0; padding-block: 0; gap: 0.25rem; }
+html[data-skin="catalogue"] .dz-install-label { font-size: 0.875rem; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-install-cmd { border-radius: 0; padding: 0.375rem 0.375rem 0.375rem 0.75rem; }
+html[data-skin="catalogue"] .dz-install-cmd code { font-size: 1.0625rem; white-space: pre; overflow-x: auto; overflow-wrap: normal !important; }
+html[data-skin="catalogue"] .dz-install-cmd code::before { content: "$ "; font-weight: 600; }
+html[data-skin="catalogue"] .dz-main [data-slot="copy-button"] { border-radius: 0; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-sans); box-shadow: none; }
+html[data-skin="catalogue"] .dz-main [data-slot="copy-button"]:hover { background: var(--dz-wash); }
+
+/* facts grid: ONE frame, its "Crate facts" band head flush with it, the cells ruled inside; dt small capitals, muted */
+html[data-skin="catalogue"] .dz-facts-grid { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); }
+html[data-skin="catalogue"] .dz-facts-grid [data-slot="card-header"] {
+  position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+  background: var(--dz-band); color: var(--dz-band-ink); padding: 0.625rem 1rem; border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] .dz-facts-grid [data-slot="card-header"] h2 { font-size: 1.1875rem; font-weight: 700; text-transform: none; letter-spacing: -0.01em; color: var(--dz-band-ink); }
+html[data-skin="catalogue"] .dz-facts-grid [data-slot="card"] { gap: 0 !important; padding: 0 !important; }
+html[data-skin="catalogue"] .dz-facts-grid dl[data-slot="facts-grid"] > div { padding: 0.75rem 1rem; border-color: var(--dz-rule); display: grid; gap: 0.25rem; align-content: start; }
+html[data-skin="catalogue"] .dz-facts-grid dt { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-facts-grid dd { font-size: 1rem; }
+html[data-skin="catalogue"] .dz-facts-grid dd a:not(.chip-login, [href*="%40"]) { color: var(--dz-link); }
+
+/* chips (facts tags, logins, the list's tags, the people's role): square, framed by the rule, on the card ground, mono; wash on hover */
+html[data-skin="catalogue"] :is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a) {
+  display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.625rem; border: var(--border) solid var(--dz-rule); border-radius: 0;
+  background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-mono); font-size: 0.8125rem; text-decoration: none;
+}
+html[data-skin="catalogue"] .crate-rows .chips a { min-height: 0; padding: 0.125rem 0.375rem; border-color: var(--dz-line); }
+html[data-skin="catalogue"] .crate-rows .chips { gap: 0.375rem; }
+html[data-skin="catalogue"] .crate-rows .chips details summary { font-size: 0.8125rem; }
+html[data-skin="catalogue"] .crate-rows p { margin: 0 0 0.5rem; }
+html[data-skin="catalogue"] :is(a.chip-tag, a.chip-login, a.tag-chip, .crate-rows .chips a):hover { background: var(--dz-wash); color: var(--color-base-content); }
+html[data-skin="catalogue"] .dz-crate .badge { border-radius: 0; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-mono); }
+
+/* tabs (Tabs): bold words on a hairline, the current tab on the band, framed, joined to the README panel (crate.tabsJoin) */
+html[data-skin="catalogue"] .dz-c2-tabs ul { display: flex; flex-wrap: wrap; border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="catalogue"] .dz-c2-tab {
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.5rem; padding: 0 1rem; color: var(--color-base-content); font-weight: 600;
+  text-decoration: none; border: var(--border) solid transparent; border-bottom: 0; margin-bottom: calc(var(--border) * -1);
+}
+html[data-skin="catalogue"] .dz-c2-tab:hover { background: var(--dz-wash); }
+/* (.dz-tabbar.dz-c2-tabs: over layout.css S2-7's joined current tab, which takes the card's ground) */
+html[data-skin="catalogue"] .dz-tabbar.dz-c2-tabs .dz-c2-tab[aria-current="page"] { background: var(--dz-band); color: var(--dz-band-ink); border-color: var(--dz-rule); box-shadow: inset 0 2px 0 var(--dz-bar); }
+html[data-skin="catalogue"] .dz-c2-tab:focus-visible { outline-offset: -3px; }
+html[data-skin="catalogue"] .dz-c2-count { font-family: var(--dz-font-mono); font-size: 0.8125rem; font-weight: 400; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-tab[aria-current="page"] .dz-c2-count { color: var(--dz-band-muted); }
+/* the panel under the tabs (every tab): ONE frame on the card ground, its top rule = the bar's hairline, padded as the reference's
+   (.c2-tabs__panel); the README card inside is not framed a second time; its head and foot rules in the rule colour */
+html[data-skin="catalogue"] .dz-crate-main > .dz-readme { border: var(--border) solid var(--dz-rule); border-top: 0; background: var(--color-base-200); padding: 1.5rem 1rem 2.5rem; }
+html[data-skin="catalogue"] .dz-readme > section:first-child { margin-bottom: 0; }
+html[data-skin="catalogue"] .dz-readme :is([data-slot="card"], .card-frame) { border: 0; border-radius: 0; box-shadow: none; --tw-ring-shadow: 0 0 #0000; background: transparent; }
+html[data-skin="catalogue"] .dz-readme :is([data-slot="card"], .card-frame) > :is(.border-b, .border-t) { border-color: var(--dz-rule); }
+/* the socle's version rows: ruled in the rule colour (their own rule reads --border, a width in this theme), the "latest" mark framed */
+html[data-skin="catalogue"] .dz-readme .versions-list { border-top: var(--border) solid var(--dz-rule); }
+html[data-skin="catalogue"] .dz-readme .versions-list > li { border-bottom: var(--border) solid var(--dz-rule); padding-block: 0.6rem; }
+html[data-skin="catalogue"] .dz-readme .versions-mark { border: var(--border) solid var(--dz-rule); padding: 0 0.375rem; font-size: 0.8125rem; font-weight: 600; }
+/* tables of the tabs (Versions, Dependencies, Builds…): heads on the band, hairline cells, wash on hover */
+html[data-skin="catalogue"] .dz-readme th { background: var(--dz-band); color: var(--dz-band-ink); border: var(--border) solid var(--dz-rule); }
+html[data-skin="catalogue"] .dz-readme td { border: var(--border) solid var(--dz-line); }
+html[data-skin="catalogue"] .dz-readme tr:hover td { background: var(--dz-wash); }
+
+/* the aside = the reference's rail: no frames, a head over a 2 px rule in the ink, one column */
+html[data-skin="catalogue"] .dz-crate-aside .dz-card { border: 0; background: transparent; box-shadow: none; padding: 0; border-radius: 0; }
+html[data-skin="catalogue"] .dz-crate-aside .dz-card-head { background: transparent; color: var(--color-base-content); padding: 0.625rem 0; margin-bottom: 0.25rem; border-bottom: 2px solid var(--color-base-content); }
+html[data-skin="catalogue"] .dz-crate-aside .dz-card-head h2 { font-size: 1.1875rem; font-weight: 700; color: var(--color-base-content); }
+html[data-skin="catalogue"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr) !important; }
+html[data-skin="catalogue"] .dz-crate-aside :is([data-slot="card"], .card-frame) { border: 0; background: transparent; box-shadow: none; --tw-ring-shadow: 0 0 #0000; padding-inline: 0; }
+html[data-skin="catalogue"] .dz-crate-aside a { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-crate-aside .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-crate-aside .dz-rows > li { padding-inline: 0; }
+
+/* ---- crates list: the reference's entries (framed, square, the wash on hover; the name in mono, the second ink) ---- */
+html[data-skin="catalogue"] .crate-results .crate-rows > li { border-radius: 0; box-shadow: none; background: var(--color-base-200); border-color: var(--dz-rule); }
+/* the cards view is the reference's: one entry per line on the table's grid (name | version | description, tags, people | dependents),
+   the entries joined, a rule between them (list.cardCols 1) */
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { display: block; gap: 0; border: 0; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(6rem, 1fr) minmax(0, 3fr) minmax(3.5rem, auto); grid-template-rows: none;
+  gap: 0.25rem 1rem; padding: 1rem; border: 0; border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:last-child { border-bottom: 0; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { margin: 0; padding: 0; border: 0; align-self: start; text-align: right; }
+@media (max-width: 40rem) {
+  html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li { grid-template-columns: minmax(0, 1fr); }
+  html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { text-align: left; }
+}
+/* a login chip of the list is FILLED (the socle's rule, kept): the ink with the yellow of the order slip, as the reference */
+html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"] { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
+html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"]:hover { background: color-mix(in oklab, var(--color-primary) 85%, var(--color-base-100)); color: var(--color-primary-content); }
+html[data-skin="catalogue"] .crate-results .crate-rows > li:hover { background: var(--dz-wash); }
+html[data-skin="catalogue"] .crate-rows .crate-name { font-family: var(--dz-font-mono); font-size: 1.1875rem; font-weight: 600; color: var(--dz-link); text-decoration: none; }
+html[data-skin="catalogue"] .crate-rows .crate-name:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .crate-rows [data-meta="dependents"] { font-family: var(--dz-font-mono); font-size: 0.8125rem; }
+
+html[data-skin="catalogue"] .crate-rows .crate-name .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 400; color: var(--dz-muted); }
+/* the list page's title: the reference's section title (bold, body size) over its line */
+html[data-skin="catalogue"] .dz-main h1[data-req="R1"] { font-size: 1rem; font-weight: 700; letter-spacing: 0; }
+
+/* the A–Z index of the list: the reference's letter tabs (the letter on the band, the count under it, framed, square), a grid of
+   equal cells from md (a phone keeps the one scrolling row) */
+@media (min-width: 48rem) {
+  html[data-skin="catalogue"]:not([data-l-list-az-index="right"]) .dz-az-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: 0.25rem; }
+  html[data-skin="catalogue"]:not([data-l-list-az-index="right"]) .dz-az-btn { width: 100%; }
+}
+html[data-skin="catalogue"] .dz-az-btn:not([aria-disabled="true"]) .dz-az-n { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-az-btn { display: inline-grid; padding: 0; min-width: 2.75rem; border-radius: 0; border-color: var(--dz-rule); background: var(--color-base-200); overflow: hidden; }
+html[data-skin="catalogue"] .dz-az-l { background: var(--dz-band); color: var(--dz-band-ink); font-weight: 700; font-size: 0.9375rem; padding: 0.25rem 0.5rem; }
+html[data-skin="catalogue"] .dz-az-n { font-size: 0.8125rem; color: var(--color-base-content); padding: 0.125rem 0.5rem; }
+html[data-skin="catalogue"] .dz-az-btn:hover:not([aria-disabled="true"]) { background: var(--dz-wash); }
+html[data-skin="catalogue"] .dz-az-btn:hover:not([aria-disabled="true"]) .dz-az-l { text-decoration: underline; }
+html[data-skin="catalogue"] .dz-az-btn[aria-disabled="true"] { opacity: 1; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-az-btn[aria-disabled="true"] .dz-az-l { background: var(--dz-line); color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-az-btn[aria-disabled="true"] .dz-az-n { color: var(--dz-muted); }
+
+/* footer: hairline above, small muted text */
+html[data-skin="catalogue"] .dz-footer { color: var(--dz-muted); font-size: 0.9375rem; }

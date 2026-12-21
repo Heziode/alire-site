@@ -1,0 +1,18 @@
+---
+// 02 · Catalogue, family slot Tabs: the reference's tab bar (../site-theme-02 parts/CrateFrame.astro, .c2-tabs): plain words in bold on a
+// hairline, the current tab filled with the cover band and framed on three sides, sitting on the panel's top rule (crate.tabsJoin: the
+// README panel starts right under it); counts in mono, muted; the wash on hover. Contract hooks kept: nav "Crate pages" data-crate-tabs,
+// data-tab-link, aria-current / data-current, data-tab-count, the README anchors (t.anchor) on the README tab.
+interface Tab { id: string; label: string; href: string; anchor?: string; count?: number; current?: boolean }
+interface Props { tabs: Tab[]; tab: string }
+const { tabs, tab } = Astro.props;
+---
+<nav aria-label="Crate pages" data-crate-tabs class="dz-tabbar dz-c2-tabs">
+  <ul role="list">
+    {tabs.map((t) => (
+      <li><a href={t.href} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id} class="dz-c2-tab">
+        {t.label}{t.count !== undefined && <span class="dz-c2-count" data-tab-count>{t.count}</span>}
+      </a></li>
+    ))}
+  </ul>
+</nav>

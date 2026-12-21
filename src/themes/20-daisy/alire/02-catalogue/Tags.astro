@@ -1,0 +1,10 @@
+---
+// 02 · Catalogue, family slot Tags: the reference's "Tags by crate count" body (../site-theme-02 pages/Home.astro, .c2-tags): square
+// framed chips on the card ground, "#tag" in mono and its count in bold, the wash on hover; the reference's line under them.
+interface Props { tags: { href: string; name: string; meta?: string }[]; index: unknown; base: string }
+const { tags } = Astro.props;
+---
+<ul class="dz-c2-tags">
+  {tags.map((t) => <li><a class="dz-c2-tag" href={t.href}>{t.name} <b>{t.meta}</b></a></li>)}
+</ul>
+<p class="dz-c2-note">Number of crates carrying each tag, most first.</p>

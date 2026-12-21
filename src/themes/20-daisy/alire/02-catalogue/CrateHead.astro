@@ -1,0 +1,31 @@
+---
+// 02 · Catalogue, family slot CrateHead: the reference's title block (../site-theme-02 parts/CrateFrame.astro, .c2-title): the
+// breadcrumb, the name (h1, C2), the version line ("Latest release" key, the version in mono underlined in the link ink, "published" and
+// its date, the crate type in small capitals, the licence), then the description. The reference prints the licence in its facts grid; the
+// lab's facts (the socle's FactsCard, layout "top") leave it to the header, so it closes the version line here (one datum once).
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import Parts from '../../../../components/crate/Parts.astro';
+import Time from '../../../../components/Time.astro';
+import License from '../../../../components/crate/License.astro';
+import { releaseDate } from '../../../../lib/dates';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const latest = c.versions?.[0] ?? null;
+const published = latest ? releaseDate(latest.added_on ?? null) : null;
+const parts = (n: string) => n.split(/(?<=_)/);
+---
+<div class="dz-c2-title min-w-0 flex-1">
+  <Breadcrumb items={data.crumbs} />
+  <h1 data-req="C2">{parts(c.name).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}</h1>
+  <div class="dz-c2-vbox" data-meta>
+    <span class="dz-c2-vbox-key">Latest release</span>
+    {data.versionHref ? <a class="dz-c2-vbox-v" href={data.versionHref} data-meta-version>{c.version}</a> : <span class="dz-c2-vbox-v">{c.version}</span>}
+    {published && published.kind !== 'unknown' && <span class="dz-c2-vbox-key">published {published.iso ? <Time iso={published.iso} text={published.text} /> : published.text}</span>}
+    <span class="dz-c2-vbox-type" data-crate-type>{data.typeLabel}</span>
+    {data.licenses.length > 0 && <span class="dz-c2-vbox-lic" data-spdx><License entries={data.licenses} /></span>}
+  </div>
+  {c.description && <p class="dz-c2-desc" data-user-content><Parts text={c.description} /></p>}
+</div>

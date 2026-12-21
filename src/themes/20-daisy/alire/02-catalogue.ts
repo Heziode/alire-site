@@ -50,7 +50,13 @@ const themes: ThemeDef[] = [
       "--dz-measure": "68ch",
       "--dz-band": "#F4C430",
       "--dz-band-ink": "#1E1B13",
-      "--dz-bar": "#A3360C"
+      "--dz-bar": "#A3360C",
+      "--dz-wash": "#FBE7A6",
+      "--dz-line": "#E4D9B9",
+      "--dz-band-muted": "#4E4530",
+      "--dz-link": "#8A2D0A",
+      "--dz-link-hover": "#6B2107",
+      "--dz-muted": "#5B5240"
     }
   },
   {
@@ -100,7 +106,13 @@ const themes: ThemeDef[] = [
       "--dz-measure": "68ch",
       "--dz-band": "#3B3013",
       "--dz-band-ink": "#F8E3A0",
-      "--dz-bar": "#C9A86A"
+      "--dz-bar": "#C9A86A",
+      "--dz-wash": "#2E2714",
+      "--dz-line": "#3A3322",
+      "--dz-band-muted": "#D9C68E",
+      "--dz-link": "#E6D3A3",
+      "--dz-link-hover": "#F2E3BB",
+      "--dz-muted": "#BBAF8F"
     }
   }
 ];

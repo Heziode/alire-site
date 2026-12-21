@@ -19,6 +19,8 @@ import { docsHome, mainNav } from '../../../lib/nav';
 import { LAB, config, show, variant } from '../lab-env';
 import { layoutAttrs, labVariantCss } from '../layout';
 import { themeByName } from '../themes';
+import { familySlotCss } from '../family-slots';
+import FamilySlot from '../parts/FamilySlot.astro';
 import bootJs from '../lab/boot.js?raw';
 import LabMount from '../lab/LabMount.astro';
 
@@ -50,7 +52,7 @@ if (skinLight) htmlAttrs['data-skin'] = skinLight;
     <meta name="color-scheme" content="light dark" />
     <script is:inline src={`${r}assets/theme-init.js`}></script>
     {LAB && <script is:inline set:html={bootJs}></script>}
-    {LAB && <style is:inline set:html={labVariantCss()}></style>}
+    {LAB && <style is:inline set:html={`${labVariantCss()}\n${familySlotCss()}`}></style>}
     <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />
@@ -62,9 +64,11 @@ if (skinLight) htmlAttrs['data-skin'] = skinLight;
     <header class="dz-navbar site-header">
       <div class="dz-wrap navbar min-h-0 flex-wrap gap-x-4 gap-y-2 py-2">
         <a href={r} class="dz-brand btn btn-ghost px-2 text-current" aria-label="Alire home" data-req="G2">
-          {show('brand', 'svg') && <span class="contents" {...variant('brand', 'svg')}><Wordmark class="h-6 w-auto" /></span>}
-          {show('brand', 'text') && <span class="dz-brand-text" aria-hidden="true" {...variant('brand', 'text')}>alire</span>}
-          {show('brand', 'mark') && <span class="dz-brand-lockup" aria-hidden="true" {...variant('brand', 'mark')}><span class="dz-brand-mark">a</span><span class="dz-brand-text">alire</span></span>}
+          <FamilySlot name="Brand" tag="span">
+            {show('brand', 'svg') && <span class="contents" {...variant('brand', 'svg')}><Wordmark class="h-6 w-auto" /></span>}
+            {show('brand', 'text') && <span class="dz-brand-text" aria-hidden="true" {...variant('brand', 'text')}>alire</span>}
+            {show('brand', 'mark') && <span class="dz-brand-lockup" aria-hidden="true" {...variant('brand', 'mark')}><span class="dz-brand-mark">a</span><span class="dz-brand-text">alire</span></span>}
+          </FamilySlot>
         </a>
         <nav aria-label="Main" data-req="G3" class="order-last w-full md:order-none md:w-auto">
           <ul class="menu menu-horizontal flex-wrap gap-1 p-0 text-sm font-medium">

@@ -1,6 +1,6 @@
-/* Theme 20 · daisyUI lab panel styles. Imported `?inline` by LabMount.astro and injected when the lab mounts, so no production page
-   carries them (a component <style> would be collected into every page's CSS). */
-@media (min-width: 64rem) { html.dzlab-docked body { margin-right: 26rem; } }
+/* Theme 20 · daisyUI lab panel styles. Imported `?inline` by LabMount.astro and written into the panel's shadow root when the lab mounts,
+   so no production page carries them (a component <style> would be collected into every page's CSS). The page's docking rule
+   (`html.dzlab-docked body`) is written in the document by LabMount.astro. */
 .dzlab-fab { position: fixed; right: 1rem; bottom: 1rem; z-index: 70; box-shadow: 0 6px 20px -6px rgb(0 0 0 / .45); }
 .dzlab { position: fixed; top: 0; right: 0; bottom: 0; z-index: 65; width: min(26rem, 100vw); display: flex; flex-direction: column;
   background: var(--color-base-100); color: var(--color-base-content); border-left: 1px solid color-mix(in oklab, var(--color-base-content) 18%, transparent);

@@ -45,16 +45,20 @@
   }
   function load(): LabState {
     const base = fromConfig();
-    // URL shortcuts for tests and links: ?dzpreset=<presets/ id> (theme + layout), ?dztheme=<theme name> (with its pair), ?dzmode=light|dark
+    // URL shortcuts for tests and links: ?dzpreset=<presets/ id> (theme + layout), ?dztheme=<theme name> (with its pair), ?dzmode=light|dark,
+    // ?dzset=<option>:<value>,… (layout options on top of the preset, e.g. dzset=home.heroBleed:on,list.azIndex:top)
     const qs = new URLSearchParams(location.search);
     const pre = REFS.find((p) => p.id === qs.get('dzpreset'));
     const named = qs.get('dztheme') ? THEMES.find((t) => t.name === qs.get('dztheme')) : undefined;
-    if (pre || named) {
+    const set = (qs.get('dzset') ?? '').split(',').map((x) => x.split(':'))
+      .filter(([k, v]) => v && LAYOUT_OPTIONS.some((o) => o.key === k && o.options.some((p) => p.value === v)));
+    if (pre || named || set.length) {
       let s = pre ? merge(base, clone(pre)) : base;
       if (named) {
         const pair = named.pair ? themeByName(named.pair) : undefined;
         s = { ...s, theme: { ...s.theme, [named.scheme]: named.name, ...(pair ? { [pair.scheme]: pair.name } : {}) } };
       }
+      if (set.length) s = merge(s, { layout: { values: Object.fromEntries(set) } });
       return s;
     }
     try {
@@ -230,7 +234,8 @@
     try { open = sessionStorage.getItem('dz-lab-open') === '1'; } catch { /* ignore */ }
     if (location.hash.includes('dzlab=')) history.replaceState(null, '', location.pathname + location.search);
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
+      // the panel is in a shadow root: there e.target is its host; the field typed in is the first node of the composed path
+      const t = e.composedPath()[0] as HTMLElement | null;
       if (t && t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '`') { open = !open; e.preventDefault(); }

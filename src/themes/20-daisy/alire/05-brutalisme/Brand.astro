@@ -1,0 +1,23 @@
+---
+// 05 · Brutalisme, family slot Brand (parts/FamilySlot.astro): the reference wordmark, "alire" in a ruled box on a hard offset shadow that
+// lifts on hover (the 05 reference site's .wm-05). Example of the family component mechanism (lot S2-2); the 05 family agent owns it.
+// Inside the header's home link (G2): decorative, the link has its own name.
+---
+<svg class="dz-wm05" viewBox="0 0 118 44" aria-hidden="true" focusable="false">
+  <rect class="dz-wm05-shadow" x="6" y="6" width="110" height="36" />
+  <g class="dz-wm05-lift">
+    <rect class="dz-wm05-box" x="1.5" y="1.5" width="108" height="35" stroke-width="3" />
+    <text class="dz-wm05-text" x="13" y="28" font-weight="900" font-size="27" letter-spacing="-0.6">alire</text>
+  </g>
+</svg>
+<style>
+  /* the wordmark is the frame: the home link around it (a ghost button) draws none */
+  :global(.dz-navbar .dz-brand:has(.dz-wm05)) { border-color: transparent; background: transparent; box-shadow: none; padding-inline: 0; }
+  .dz-wm05 { display: block; width: 5.9rem; height: 2.2rem; overflow: visible; }
+  .dz-wm05-shadow { fill: var(--dz-rule); }
+  .dz-wm05-box { fill: var(--color-base-100); stroke: var(--dz-rule); }
+  .dz-wm05-text { fill: var(--color-base-content); font-family: var(--dz-font-heading); }
+  .dz-wm05-lift { transition: transform 0.09s ease-out; }
+  :global(a:hover) .dz-wm05 .dz-wm05-lift { transform: translate(-2px, -2px); }
+  @media (prefers-reduced-motion: reduce) { .dz-wm05-lift { transition: none; } }
+</style>

@@ -22,6 +22,32 @@ The site on daisyUI 5 (Tailwind 4), with a theme and layout lab in dev. Branch `
 - **Export**: config.ts object, page CSS, `@plugin "daisyui/theme"` blocks, share link (`#dzlab=`), import, named presets, reset.
 - Shortcuts outside a field: `` ` `` panel · `[` `]` previous/next theme · `m` light/dark · `x` swap A/B · `r` random.
 
+## Family components
+
+A family may replace a generic part of the pages with its own component: `alire/<NN-slug>/<Slot>.astro` (e.g.
+`alire/05-brutalisme/Brand.astro`, the 05 wordmark). `family-slots.ts` finds them with an eager glob (no registry; the dev server sees a new
+file on restart) and reads the family's skin from `alire/<NN-slug>.ts`; `parts/FamilySlot.astro` renders them where the part sits.
+Production renders the component of `config.ts`'s light theme's family, or the generic part when that family has none (the dark theme's
+family too when it differs, each shown in its mode); the lab renders every family's component and the generic part, and CSS generated from
+`html[data-skin]` shows the one in force, so switching theme switches components live. A slot name that is not below stops the build.
+
+| Slot | Replaces | Props |
+| --- | --- | --- |
+| `Brand` | the header wordmark, inside the home link (G2; decorative) | none |
+| `HeroAside` | the hero component (beside or under the title) | `data` (HomeData), `figures`, `tiles` (FigureTile[]), `base` |
+| `Stats` | the index figures, inside the A4 region | `tiles`, `figures`, `base` |
+| `PerYear` | the "Releases added per year" block | `years` ({year, n}[]), `max`, `total`, `asOf` |
+| `Letters` | the "Crates by first letter" block | `letters` ({l, n}[], a–z), `total`, `base` |
+| `Tags` | the content of the "Most used tags" block (under its heading) | `tags` ({href, name, meta}[]), `index` ([letter, items][]), `base` |
+| `Tabs` | the crate tab bar (not the vertical menu) | `tabs` (CrateData.tabs), `tab` (current id); keep `data-crate-tabs`, `data-tab-link`, `aria-current`/`data-current`, `data-tab-count`, and on the README tab the anchor ids (`t.anchor`) |
+| `CrateHead` | the crate title block in the header (breadcrumb, h1 C2, description, version meta) | `data` (CrateData) |
+| `Facts` | the facts card, at each place | `crate`, `r`, `tagPages`, `layout` (top/right), `at` (grid/top/bottom/aside) |
+| `Install` | the install block, at each place (C3) | `name`, `variant`, `executables`, `at` (top/aside/header) |
+| `ListIndex` | the A–Z index of the crates list | `letters` ({key, label, n}[]), `position` (top/right); keep `data-az-index`, each `button[data-az]` and its `[data-az-count]` (driven by the list script) |
+
+Not a slot: one card of the crates list. Its row is the socle's (`components/crates/CrateCard.astro`, and the same row built by the search
+island, `CrateSearch.svelte` `makeRow`, which must stay identical); a family restyles it in CSS (`.crate-rows > li`, `html[data-skin]`).
+
 ## Make a choice the production look
 
 Paste the exported object into `config.ts`, then `node src/themes/20-daisy/bake.mjs` (writes `baked.css`). Pages render only the chosen

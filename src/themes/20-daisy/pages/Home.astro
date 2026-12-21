@@ -9,6 +9,7 @@ import { tagsData, type HomeData } from '../../../lib/theme-data';
 import ListBlock from '../parts/ListBlock.astro';
 import Figures from '../parts/Figures.astro';
 import Quickstart from '../parts/Quickstart.astro';
+import FamilySlot from '../parts/FamilySlot.astro';
 import { LAB, config, show, variant } from '../lab-env';
 import { HOME_SECTIONS } from '../layout';
 
@@ -73,6 +74,7 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
         {show('home.heroTags', 'none') && <p class="sr-only" {...variant('home.heroTags', 'none')}><a href={`${r}tags.html`} data-req="A6">All tags</a></p>}
       </div>
       <div class="dz-hero-aside">
+        <FamilySlot name="HeroAside" props={{ data, figures: f, tiles, base: r }}>
         {show(H, 'quickstart') && <div {...variant(H, 'quickstart')}><Quickstart base={r} idPrefix="hero" /></div>}
         {show(H, 'terminal') && (
           <div class="mockup-code w-full bg-neutral text-neutral-content" {...variant(H, 'terminal')} aria-label="A first project with alr">
@@ -145,6 +147,7 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
             </div>
           </div>
         )}
+        </FamilySlot>
       </div>
     </div>
   </section>
@@ -158,7 +161,7 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
               <h2 id="sec-stats" class="dz-stats-title">The index in numbers</h2>
               {show('home.statsHead', 'title-note') && <p class="dz-stats-note" {...variant('home.statsHead', 'title-note')}>As of {f.as_of} (index commit <code class="font-mono">{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest.</p>}
             </div>
-            <div role="region" aria-label="Index statistics" data-req="A4" data-testid="home-stats" data-as-of={f.as_of}><Figures tiles={tiles} figures={f} /></div>
+            <div role="region" aria-label="Index statistics" data-req="A4" data-testid="home-stats" data-as-of={f.as_of}><FamilySlot name="Stats" props={{ tiles, figures: f, base: r }}><Figures tiles={tiles} figures={f} /></FamilySlot></div>
           </section>
         )}
         {s.id === 'quickstart' && <Quickstart base={r} idPrefix="sec" />}
@@ -183,6 +186,7 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
         {s.id === 'mostUsedTags' && (
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-tags">
             <div class="dz-card-head"><h2 id="sec-tags">Most used tags</h2><a class="link text-sm" href={`${r}tags.html`}>All tags →</a></div>
+            <FamilySlot name="Tags" props={{ tags, index: tagIndex, base: r }}>
             {show('home.tags', 'list') && <div {...variant('home.tags', 'list')}><ListBlock items={tags} metaLabel="Crates" nameLabel="Tag" /></div>}
             {show('home.tags', 'chips') && (
               <ul class="flex flex-wrap gap-2" {...variant('home.tags', 'chips')}>
@@ -199,17 +203,21 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
                 ))}
               </div>
             )}
+            </FamilySlot>
           </section>
         )}
         {s.id === 'letters' && (
+          <FamilySlot name="Letters" props={{ letters, total: f.crates, base: r }}>
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-letters">
             <div class="dz-card-head"><h2 id="sec-letters">Crates by first letter</h2><a class="link text-sm" href={`${r}crates.html`}>All {fmt(f.crates)} crates →</a></div>
             <ul class="dz-letters">
               {letters.map((x) => <li><a class:list={['dz-letter', x.n === 0 && 'is-empty']} href={`${r}crates.html`} title={`${x.n} crates starting with ${x.l.toUpperCase()}`}><span class="dz-letter-l">{x.l.toUpperCase()}</span><span class="dz-num">{x.n}</span></a></li>)}
             </ul>
           </section>
+          </FamilySlot>
         )}
         {s.id === 'perYear' && years.length > 0 && (
+          <FamilySlot name="PerYear" props={{ years: years.map((y) => ({ year: y, n: perYear.get(y) ?? 0 })), max: maxYear, total: counted.length, asOf: f.as_of }}>
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-year" data-testid="per-year">
             <div class="dz-card-head"><h2 id="sec-year">Releases added per year</h2><span class="dz-num">{counted.length} dated</span></div>
             <ul class="grid gap-1.5">
@@ -220,6 +228,7 @@ const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i}
             </ul>
             <p class="dz-note">Stable releases with a date, counted by release date, as of {f.as_of}. A count of the index, not a rating.</p>
           </section>
+          </FamilySlot>
         )}
         {s.id === 'collections' && f.collections.length > 0 && (
           <section aria-labelledby="sec-coll" class="h-full">

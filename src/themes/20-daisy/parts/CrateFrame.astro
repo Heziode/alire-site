@@ -13,6 +13,7 @@ import License from '../../../components/crate/License.astro';
 import FactsCard from '../../../components/crate/FactsCard.astro';
 import Time from '../../../components/Time.astro';
 import Install from './Install.astro';
+import FamilySlot from './FamilySlot.astro';
 import { releaseDate } from '../../../lib/dates';
 import type { CrateData } from '../../../lib/theme-data';
 import { LAB, cfgValue, show, variant } from '../lab-env';
@@ -27,6 +28,9 @@ const anchorsOn = LAB ? 'border' : cfgValue('crate.tabs');
 const TK = 'crate.tabs';
 const AK = 'crate.installAt';
 const FK = 'crate.facts';
+// the props of the family slots Install and Facts (family-slots.ts), one set per place
+const install = (at: 'top' | 'aside' | 'header') => ({ name: c.name, variant: data.variant, executables: data.executables, at });
+const facts = (at: 'grid' | 'top' | 'bottom' | 'aside') => ({ crate: c, r, tagPages: data.tagPages, layout: at === 'aside' ? 'right' as const : 'top' as const, at });
 const bars = [
   { style: 'border', cls: 'tabs tabs-border', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
   { style: 'lift', cls: 'tabs tabs-lift', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
@@ -36,6 +40,7 @@ const bars = [
 ---
 <article class="dz-crate" data-req="C6" data-variant={data.variant} data-tab={data.tab} data-theme-page="Crate" data-facts-layout={cfgValue(FK) === 'aside' ? 'right' : 'top'}>
   <header class="dz-crate-head" data-crate-header>
+    <FamilySlot name="CrateHead" props={{ data }}>
     <div class="min-w-0 flex-1">
       <Breadcrumb items={data.crumbs} />
       <h1 class="mt-1" data-req="C2">{c.name}</h1>
@@ -62,16 +67,17 @@ const bars = [
         </div>
       </div>
     )}
-    {show(AK, 'header') && <div class="dz-install-at dz-install-head" {...variant(AK, 'header')}><Install name={c.name} variant={data.variant} executables={data.executables} at="header" /></div>}
+    </FamilySlot>
+    {show(AK, 'header') && <div class="dz-install-at dz-install-head" {...variant(AK, 'header')}><FamilySlot name="Install" props={install('header')}><Install {...install('header')} /></FamilySlot></div>}
   </header>
 
-  {show(AK, 'top') && <div class="dz-install-at dz-install-top" {...variant(AK, 'top')}><Install name={c.name} variant={data.variant} executables={data.executables} at="top" /></div>}
+  {show(AK, 'top') && <div class="dz-install-at dz-install-top" {...variant(AK, 'top')}><FamilySlot name="Install" props={install('top')}><Install {...install('top')} /></FamilySlot></div>}
 
   {show(FK, 'grid') && (
-    <div class="dz-facts-grid" {...variant(FK, 'grid')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
+    <div class="dz-facts-grid" {...variant(FK, 'grid')}><FamilySlot name="Facts" props={facts('grid')}><FactsCard {...facts('grid')} /></FamilySlot></div>
   )}
   {show(FK, 'top') && (
-    <div class="dz-card dz-card-body" {...variant(FK, 'top')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
+    <div class="dz-card dz-card-body" {...variant(FK, 'top')}><FamilySlot name="Facts" props={facts('top')}><FactsCard {...facts('top')} /></FamilySlot></div>
   )}
 
   <div class="dz-crate-body">
@@ -90,8 +96,9 @@ const bars = [
     )}
 
     <div class="dz-crate-main">
+      <FamilySlot name="Tabs" props={{ tabs: data.tabs, tab: data.tab }}>
       {bars.map((b) => show(TK, b.style) && (
-        <nav aria-label={LAB && b.style !== 'border' ? `Crate pages (${b.style})` : 'Crate pages'} data-crate-tabs class:list={[b.cls, 'overflow-x-auto']} {...variant(TK, b.style)}>
+        <nav aria-label={LAB && b.style !== 'border' ? `Crate pages (${b.style})` : 'Crate pages'} data-crate-tabs class:list={[b.cls, 'dz-tabbar overflow-x-auto']} {...variant(TK, b.style)}>
           {data.tabs.map((t) => (
             <a href={t.href} id={anchorsOn === b.style && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id} class={b.item(t.current)}>
               {t.label}{t.count !== undefined && <span class="badge badge-sm ml-1.5" data-tab-count>{t.count}</span>}
@@ -99,18 +106,51 @@ const bars = [
           ))}
         </nav>
       ))}
+      </FamilySlot>
       <div class="dz-readme min-w-0"><slot /></div>
       {show(FK, 'bottom') && (
-        <div class="dz-card dz-card-body" {...variant(FK, 'bottom')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="top" /></div>
+        <div class="dz-card dz-card-body" {...variant(FK, 'bottom')}><FamilySlot name="Facts" props={facts('bottom')}><FactsCard {...facts('bottom')} /></FamilySlot></div>
       )}
     </div>
 
     <aside class="dz-crate-aside" aria-label="Crate facts">
-      {show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><Install name={c.name} variant={data.variant} executables={data.executables} at="aside" /></div>}
+      {show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
       {show(FK, 'aside') && (
-        <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FactsCard crate={c} r={r} tagPages={data.tagPages} layout="right" /></div>
+        <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
       )}
       <slot name="rail" />
     </aside>
   </div>
+  {/* S2-9: every README code block gets a Copy button (progressive enhancement). Inline, so it runs before the deferred assets/site.js,
+     which reveals and drives the buttons as it does the install commands' (button[data-copy], its status region right after it). */}
+  <script is:inline>
+    (function () {
+      var pres = document.querySelectorAll('.dz-readme pre');
+      for (var i = 0; i < pres.length; i++) {
+        var pre = pres[i];
+        if (pre.closest('[data-install], .dz-code')) continue;
+        var code = pre.querySelector('code') || pre;
+        if (!code.id) code.id = 'dz-code-' + (i + 1);
+        var wrap = document.createElement('div');
+        wrap.className = 'dz-code';
+        pre.parentNode.insertBefore(wrap, pre);
+        wrap.appendChild(pre);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.hidden = true;
+        b.className = 'dz-code-copy btn btn-xs';
+        b.setAttribute('data-slot', 'copy-button');
+        b.setAttribute('data-copy', code.textContent.replace(/\n$/, ''));
+        b.setAttribute('data-copy-target', code.id);
+        b.innerHTML = '<svg data-icon="copy" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 5.5v-3a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3"/></svg><svg data-icon="check" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg><span data-copy-label>Copy</span><span class="sr-only"> code block ' + (i + 1) + '</span>';
+        var status = document.createElement('span');
+        status.className = 'sr-only';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        status.setAttribute('data-copy-status', '');
+        wrap.appendChild(b);
+        wrap.appendChild(status);
+      }
+    })();
+  </script>
 </article>

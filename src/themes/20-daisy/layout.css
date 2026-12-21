@@ -205,3 +205,11 @@ html[data-l-home-figure-arrows="off"] .dz-arrow { display: none; }
 .dz-facts-grid dl[data-slot="facts-grid"] > div:last-child { grid-column-end: -1; }
 /* the tags index keeps two columns on a phone */
 .dz-tag-index { columns: 4 8.5rem; }
+
+/* ---- lot S2 (shared foundations, owner review 2026-12-21) ---- */
+
+/* family components (parts/FamilySlot.astro): in production, when the dark theme is of another family than the light one, both components
+   are rendered and each is shown in its mode (the socle's switch: data-theme; without JS, the system's preference) */
+html[data-theme="dark"] .dz-mode-light, html[data-theme="light"] .dz-mode-dark { display: none !important; }
+@media (prefers-color-scheme: dark) { html:not([data-theme]) .dz-mode-light { display: none !important; } }
+@media not (prefers-color-scheme: dark) { html:not([data-theme]) .dz-mode-dark { display: none !important; } }

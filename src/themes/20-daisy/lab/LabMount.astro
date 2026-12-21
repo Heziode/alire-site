@@ -2,14 +2,71 @@
 // Theme 20 · daisyUI lab: mounts the lab panel (Lab.svelte) from a client script. pages/Shell.astro renders this component in the LAB only,
 // and Astro emits a component's script only where the component is rendered: a production page gets neither the panel's JS nor its CSS
 // (a statically imported island would leave its styles in every page).
+// The panel lives in a shadow root (owner, 2026-12-21: the panel keeps ONE look whatever the page theme): its host resets every inherited
+// property (`all: initial`) and sets daisyUI's built-in "light" theme on :host, and the family skins (`html[data-skin] …`) cannot reach
+// inside. The page's stylesheets (Tailwind + daisyUI, injected by Vite in dev, linked in a built preview) are cloned into the shadow root
+// and kept in sync with <head> (a MutationObserver: Vite rewrites them on every edit); the lab's own page-theme <style> elements are not
+// cloned. Only the docking rule (`html.dzlab-docked body`) is written in the document.
 ---
 <script>
   import { mount } from 'svelte';
   import Lab from './Lab.svelte';
   import labCss from './lab.css?inline';
-  const style = document.createElement('style');
-  style.id = 'dz-lab-panel-css';
-  style.textContent = labCss;
-  document.head.appendChild(style);
-  mount(Lab, { target: document.body });
+  import { resolvedVars, themeByName } from '../themes';
+
+  // the page's rule: on a wide screen the page shrinks beside the docked panel
+  const dock = document.createElement('style');
+  dock.id = 'dz-lab-dock-css';
+  dock.textContent = '@media (min-width: 64rem) { html.dzlab-docked body { margin-right: 26rem; } }';
+  document.head.appendChild(dock);
+
+  const host = document.createElement('div');
+  host.id = 'dz-lab-host';
+  document.body.appendChild(host);
+  const root = host.attachShadow({ mode: 'open' });
+
+  // the page's stylesheets, cloned in document order before the panel's own rules; the lab's page-theme styles stay out
+  const SKIP = new Set(['dz-lab-theme', 'dz-lab-multi', 'dz-lab-dock-css']);
+  const isSheet = (n: Node): n is HTMLStyleElement | HTMLLinkElement =>
+    (n instanceof HTMLStyleElement || (n instanceof HTMLLinkElement && n.rel === 'stylesheet')) && !SKIP.has((n as HTMLElement).id);
+  const sheets = document.createElement('div');
+  sheets.id = 'dz-lab-sheets';
+  root.appendChild(sheets);
+  const clones = new Map<Node, HTMLElement>();
+  function sync() {
+    const live = [...document.head.childNodes].filter(isSheet);
+    for (const [orig, copy] of clones) if (!live.includes(orig as HTMLStyleElement)) { copy.remove(); clones.delete(orig); }
+    let prev: HTMLElement | null = null;
+    for (const orig of live) {
+      let copy = clones.get(orig);
+      if (!copy) { copy = orig.cloneNode(true) as HTMLElement; clones.set(orig, copy); }
+      else if (orig instanceof HTMLStyleElement && copy.textContent !== orig.textContent) copy.textContent = orig.textContent;
+      else if (orig instanceof HTMLLinkElement && (copy as HTMLLinkElement).href !== orig.href) (copy as HTMLLinkElement).href = orig.href;
+      // keep the document order
+      const want = prev ? prev.nextSibling : sheets.firstChild;
+      if (want !== copy) sheets.insertBefore(copy, want);
+      prev = copy;
+    }
+  }
+  sync();
+  let queued = false;
+  new MutationObserver((records) => {
+    // the lab rewrites its page-theme <style> on every edit: not a reason to re-sync
+    const relevant = records.some((r) => {
+      const t = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
+      return (t !== document.head && !(t && SKIP.has(t.id))) || [...r.addedNodes, ...r.removedNodes].some((n) => isSheet(n));
+    });
+    if (!relevant || queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; sync(); });
+  }).observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['href'] });
+
+  // the panel's fixed look: daisyUI "light" (and the lab's defaults for the --dz-* extensions), system font, nothing inherited
+  const fixed = Object.entries(resolvedVars(themeByName('light')!)).map(([k, v]) => `${k}: ${v};`).join(' ');
+  const own = document.createElement('style');
+  own.textContent = `:host { all: initial; ${fixed} color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px; line-height: 1.5; color: var(--color-base-content); }\n${labCss}`;
+  root.appendChild(own);
+
+  mount(Lab, { target: root });
 </script>

@@ -71,5 +71,33 @@
   --font-size-lead: calc(1.125rem * var(--dz-font-scale));
 }
 
+/* S3-5 the `--border` collision. The socle names its rule COLOUR `--border`; daisyUI names its border WIDTH `--border`, and daisy's value
+   (baked.css / the lab, `:root[data-theme]`) wins on :root, so every socle declaration `border: var(--border-w) solid var(--border)` is
+   invalid and draws nothing in this theme (versions list, README tables and quotes, panels, tabs, builds, code view, pills). daisy keeps
+   the name (every daisy component and the families read it as the width); the socle's declarations are restated here with the theme's
+   rule colour. Each selector is the socle's own plus `html body` (+0,0,2): it beats the socle rule it restates and still loses to a
+   family's `html[data-skin] …` rule. The Tailwind colour tokens of `border-border` / `border-input` take the rule colour too (they
+   resolved to "1px", so those borders fell back to currentColor). Not restated: the facts grid (dl[data-facts-grid], every family draws
+   its own) and the site header / footer rules (the theme's Shell has its own). */
+:root { --color-border: var(--dz-rule, var(--color-base-300)); --color-input: var(--dz-rule, var(--color-base-300)); }
+html body .pill-link, html body .prose-md th, html body .prose-md td, html body [data-slot="panel"], html body .home-panel,
+html body [data-slot="stat-tile"], html body .versions-mark[data-mark="latest"], html body .builds-card, html body .builds-matrix th,
+html body .builds-matrix td, html body [data-slot="view-switch-group"], html body [data-slot="code-frame"], html body [data-code-retry],
+html body [data-slot="tabs-panel"] { border: var(--border-w) solid var(--dz-rule); }
+html body [data-slot="tabs-panel"] { border-top: 0; }
+html body .demo-banner, html body .prose-author h3, html body [data-slot="panel-head"], html body .home-panel h2,
+html body [data-slot="tabs-list"], html body .release-diff-row, html body .versions-list > li, html body .builds-card-head,
+html body .builds-bystate li, html body [data-slot="code-head"], html body [data-slot="code-tree"], html body .code-file-head,
+html body [data-code-truncated], html body .builds-older > details:last-child { border-bottom: var(--border-w) solid var(--dz-rule); }
+html body [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > :is(ul, ol) > li + li, html body .home-panel li + li,
+html body [data-slot="panel"][data-ruled] > [data-slot="panel-body"] > [data-slot="panel-note"], html body .release-diff-list,
+html body .versions-list, html body .builds-card > ul > li + li, html body .builds-older > details,
+html body .builds-bystate ul { border-top: var(--border-w) solid var(--dz-rule); }
+html body .prose-md blockquote { border-left: calc(3 * var(--border-w)) solid var(--dz-rule); }
+html body [data-slot="license-tree"] ul, html body [data-slot="view-switch-group"] > label + label { border-left: var(--border-w) solid var(--dz-rule); }
+html body .code-gutter { border-right: var(--border-w) solid var(--dz-rule); }
+html body [data-slot="tab"][aria-current="page"] { border-color: var(--dz-rule); }
+@container (min-width: 44rem) { html body [data-slot="code-tree"] { border-bottom: 0; border-right: var(--border-w) solid var(--dz-rule); } }
+
 body { font-family: var(--dz-font-sans); }
 h1, h2, h3, .dz-heading { font-family: var(--dz-font-heading); text-transform: var(--dz-heading-case); }

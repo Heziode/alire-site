@@ -30,7 +30,24 @@
       css += 'html' + not + ' [data-v="' + spec + '"]{display:none!important}\n';
     });
     if (css) { var m = document.createElement('style'); m.id = 'dz-lab-multi'; m.textContent = css; document.head.appendChild(m); }
+    arrange();
   });
+  // S3-4 / S3-9: the home blocks are moved in the DOM into the lab's order (--o-<id> on <html>), so the tab order is the visual order, and
+  // the first two consecutive visible half-width blocks get data-pair="a" / "b" (home.pairRatio); production renders both at build time
+  function arrange() {
+    var g = document.querySelector('.dz-grid');
+    if (!g) return;
+    var items = Array.prototype.filter.call(g.children, function (e) { return e.hasAttribute('data-sec'); });
+    items.forEach(function (e, i) { if (!e.hasAttribute('data-i')) e.setAttribute('data-i', String(i)); });
+    var at = function (e) { var v = d.style.getPropertyValue('--o-' + e.getAttribute('data-sec')); return v === '' ? +e.getAttribute('data-i') : +v; };
+    items.sort(function (a, b) { return at(a) - at(b); }).forEach(function (e) { g.appendChild(e); });
+    var hide = ' ' + (d.getAttribute('data-l-hide') || '') + ' ', full = ' ' + (d.getAttribute('data-l-full') || '') + ' ';
+    var vis = items.filter(function (e) { return hide.indexOf(' ' + e.getAttribute('data-sec') + ' ') < 0; });
+    var half = function (e) { return e && full.indexOf(' ' + e.getAttribute('data-sec') + ' ') < 0; };
+    items.forEach(function (e) { e.removeAttribute('data-pair'); });
+    for (var i = 0; i < vis.length - 1; i++) if (half(vis[i]) && half(vis[i + 1])) { vis[i].setAttribute('data-pair', 'a'); vis[i + 1].setAttribute('data-pair', 'b'); break; }
+  }
+  window.__dzArrange = arrange;
   window.__dzBoot = function (next) { s = next; skin(); };
   skin();
   // the socle's light/dark switch rewrites data-theme: follow it with the skin of that mode's theme

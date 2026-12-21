@@ -14,6 +14,7 @@ import FactsCard from '../../../components/crate/FactsCard.astro';
 import Time from '../../../components/Time.astro';
 import Install from './Install.astro';
 import FamilySlot from './FamilySlot.astro';
+import People from './People.astro';
 import { releaseDate } from '../../../lib/dates';
 import type { CrateData } from '../../../lib/theme-data';
 import { LAB, cfgValue, show, variant } from '../lab-env';
@@ -117,6 +118,10 @@ const bars = [
       {show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
       {show(FK, 'aside') && (
         <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
+      )}
+      {/* S3-7 crate.people rail: on the README tab, People and the Dependencies / Used by links in the rail (the facts hide their People: layout.css) */}
+      {data.tab === 'readme' && show('crate.people', 'rail') && (
+        <div class="contents" {...variant('crate.people', 'rail')}><FamilySlot name="People" props={{ data }}><People data={data} /></FamilySlot></div>
       )}
       <slot name="rail" />
     </aside>

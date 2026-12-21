@@ -19,7 +19,9 @@ The site on daisyUI 5 (Tailwind 4), with a theme and layout lab in dev. Branch `
   tags, window, nothing), hero background, title, figures style, grid columns, list style, and the home blocks (order, on/off, full width);
   crate columns (1, 1 aside last, 2, 2 aside left), facts placement, header, tabs (border, lift, box, pills, vertical menu), install block,
   aside width, sticky aside, README card or bare; full-bleed hero and crate header bands, tabs joined to their panel; crates list: card
-  columns of the cards view, A–Z index (strip above the results or rail on their right).
+  columns of the cards view, A–Z index (strip above the results or rail on their right). Lot S3: `home.pairRatio` (equal, 7 / 5, 5 / 7:
+  the widths of the first two half-width blocks side by side, 2 columns), `crate.people` (facts, or a People panel with the Dependencies /
+  Used by links in the README tab's rail). In the lab the home blocks are moved in the DOM into the chosen order (tab order = visual order).
 - **Export**: config.ts object, page CSS, `@plugin "daisyui/theme"` blocks, share link (`#dzlab=`), import, named presets, reset.
 - Shortcuts outside a field: `` ` `` panel · `[` `]` previous/next theme · `m` light/dark · `x` swap A/B · `r` random.
 - URL: `?dzpreset=07-retro&dzmode=dark`, `?dztheme=<name>`, `?dzset=home.heroBleed:on,list.azIndex:top` (options on top).
@@ -40,16 +42,31 @@ child combinator (`>`) across a slot's edge (e.g. `.dz-crate-head > :first-child
 | Slot | Replaces | Props |
 | --- | --- | --- |
 | `Brand` | the header wordmark, inside the home link (G2; decorative) | none |
+| `Dateline` | a line under the header, every page (nothing by default; 03's dateline) | `base` |
+| `HeroMain` | the hero's main column: title (A1 h1, one), lead, search label, search (A2: render the socle's CrateSearch island), tags line (A6) | `data` (HomeData), `figures`, `tiles`, `base`, `titles` ({tagline, wordmark, question, registry, brand}), `lead` ({figures: "870 crates and 2,417 releases"}), `tagsSection` (the Most used tags block is on: its link carries A6 when the hero has no tags line) |
 | `HeroAside` | the hero component (beside or under the title) | `data` (HomeData), `figures`, `tiles` (FigureTile[]), `base` |
 | `Stats` | the index figures, inside the A4 region | `tiles`, `figures`, `base` |
 | `PerYear` | the "Releases added per year" block | `years` ({year, n}[]), `max`, `total`, `asOf` |
-| `Letters` | the "Crates by first letter" block | `letters` ({l, n}[], a–z), `total`, `base` |
+| `Letters` | the "Crates by first letter" block | `letters` ({l, n, href}[], a–z, counted from every crate of the index), `digits` ({l: "0–9", n, href}), `total`, `base`; `href` = `crates.html#az-<key>`, which opens the list at that letter |
 | `Tags` | the content of the "Most used tags" block (under its heading) | `tags` ({href, name, meta}[]), `index` ([letter, items][]), `base` |
 | `Tabs` | the crate tab bar (not the vertical menu) | `tabs` (CrateData.tabs), `tab` (current id); keep `data-crate-tabs`, `data-tab-link`, `aria-current`/`data-current`, `data-tab-count`, and on the README tab the anchor ids (`t.anchor`) |
 | `CrateHead` | the crate title block in the header (breadcrumb, h1 C2, description, version meta) | `data` (CrateData) |
 | `Facts` | the facts card, at each place | `crate`, `r`, `tagPages`, `layout` (top/right), `at` (grid/top/bottom/aside) |
+| `People` | the People panel of the README tab's rail (`crate.people: rail`), with the Dependencies / Used by links | `data` (CrateData) |
 | `Install` | the install block, at each place (C3) | `name`, `variant`, `executables`, `at` (top/aside/header) |
 | `ListIndex` | the A–Z index of the crates list | `letters` ({key, label, n}[]: a–z and `0-9`, counts of the full list), `position` (config.ts's top/right; the lab switches it live: style from `html[data-l-list-az-index]`); keep `data-az-index`, each `button[data-az]` (+ `data-az-label`) and its `[data-az-count]`, driven by parts/ListIndexScript.astro |
+
+### Family texts (labels)
+
+The headings, the small texts beside them and the foot notes of the home blocks are labels (`labels.ts`: keys and default texts, e.g.
+`mostUsedTags.title` "Most used tags", `latestUpdates.note` ""). A family overrides any of them in `alire/<NN-slug>/labels.json`
+(`{ "mostUsedTags.title": "Tags by crate count", "latestUpdates.note": "Latest releases, newest first." }`; an unknown key stops the build; "" hides
+a note). `parts/Label.astro` renders them: production the configured family's text, the lab every family's text switched with the skin.
+
+### Lists
+
+`parts/ListBlock.astro` items: `{ href, name, version?, versionHref?, meta?, demo? }`; the version is a small muted mono link apart from the
+name (`.dz-ver`), the list takes an optional foot `note` (`.dz-note.dz-list-note`). New crates and Latest updates pass their version.
 
 Not a slot: one card of the crates list. Its row is the socle's (`components/crates/CrateCard.astro`, and the same row built by the search
 island, `CrateSearch.svelte` `makeRow`, which must stay identical); a family restyles it in CSS (`.crate-rows > li`, `html[data-skin]`).

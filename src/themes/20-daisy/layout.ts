@@ -30,6 +30,7 @@ export const LAYOUT_OPTIONS: LayoutOption[] = [
   { key: 'home.statsHead', group: 'home', label: 'Figures heading', options: [o('hidden', 'Hidden'), o('title', '“The index in numbers”'), o('title-note', 'Title + as-of note')] },
   { key: 'home.tags', group: 'home', label: 'Most used tags block', options: [o('list', 'As the other lists'), o('chips', 'Chips with counts'), o('index', 'A–Z index (48 tags)')] },
   { key: 'home.columns', group: 'home', label: 'Grid columns', options: [o('1'), o('2'), o('3')] },
+  { key: 'home.pairRatio', group: 'home', label: 'First pair of blocks', help: 'With 2 columns: the widths of the first two half-width blocks side by side (the other rows stay equal).', options: [o('equal', 'Equal'), o('7-5', '7 / 5'), o('5-7', '5 / 7')] },
   { key: 'home.lists', group: 'home', label: 'List style', options: [o('rows', 'Ruled rows'), o('list', 'daisy list'), o('table', 'Table'), o('chips', 'Chips')] },
   // ---- crate ----
   { key: 'crate.cols', group: 'crate', label: 'Columns', help: 'The “Vertical menu” tabs add a column on the left.', options: [o('2', 'Two: content + aside right'), o('1', 'One column (aside first)'), o('1-end', 'One column (aside last)'), o('2-left', 'Two: aside left')] },
@@ -40,6 +41,7 @@ export const LAYOUT_OPTIONS: LayoutOption[] = [
   { key: 'crate.headBleed', group: 'crate', label: 'Header band width', help: 'Full bleed: the header background (Banner styles) spans the window and touches the navbar.', options: [o('off', 'Page width'), o('on', 'Full bleed')] },
   { key: 'crate.tabs', group: 'crate', label: 'Tabs', options: [o('border', 'tabs-border'), o('lift', 'tabs-lift'), o('box', 'tabs-box'), o('pills', 'Pills (join)'), o('menu', 'Vertical menu (own column)')] },
   { key: 'crate.tabsJoin', group: 'crate', label: 'Tabs joined to the panel', help: 'No gap between the tab bar and the card under it; the current tab opens into it.', options: [o('off', 'Gap'), o('on', 'Joined')] },
+  { key: 'crate.people', group: 'crate', label: 'People', help: 'Rail: on the README tab, a People panel and the Dependencies / Used by links in the aside, and the facts without People.', options: [o('facts', 'In the facts'), o('rail', 'Panel in the rail')] },
   { key: 'crate.install', group: 'crate', label: 'Install block', options: [o('mockup', 'Terminal (mockup-code)'), o('card', 'Socle card'), o('band', 'Ruled band (rows + Copy)'), o('alert', 'Alert')] },
   { key: 'crate.aside', group: 'crate', label: 'Aside width', options: [o('normal', 'Normal (22rem)'), o('narrow', 'Narrow (18rem)'), o('wide', 'Wide (26rem)')] },
   { key: 'crate.sticky', group: 'crate', label: 'Sticky aside', options: [o('on', 'Sticky'), o('off', 'Scrolls')] },

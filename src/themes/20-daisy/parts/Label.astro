@@ -1,0 +1,22 @@
+---
+// Theme 20 · a text of the home page a family may change (labels.ts, lot S3-10): <Label k="mostUsedTags.title" />. Production: the text of
+// config.ts's family, else the default. Lab: the default and every family's text, each in its own `tag` marked like a family component
+// (data-fam / data-fam-default, shown by Shell's familySlotCss()), so the text switches live with the skin. An empty text renders nothing
+// (a note a family hides, or a note no one sets). `tag`/`class`: the element around the text (span inside a heading; p for a note).
+import { LAB, config } from '../lab-env';
+import { themeByName } from '../themes';
+import { familyLabels, labelFor } from '../family-slots';
+import { LABELS, type LabelKey } from '../labels';
+
+interface Props { k: LabelKey; tag?: 'span' | 'p'; class?: string }
+const { k, tag = 'span', class: cls } = Astro.props;
+const Tag = tag;
+const own = familyLabels(k);
+const text = labelFor(k, themeByName(config.theme.light)?.skin);
+---
+{LAB ? (
+  <>
+    {own.map((x) => x.text && <Tag class={cls} data-fam={x.skin}>{x.text}</Tag>)}
+    {LABELS[k] && (own.length ? <Tag class={cls} data-fam-default={own.map((x) => x.skin).join(' ')}>{LABELS[k]}</Tag> : <Tag class={cls}>{LABELS[k]}</Tag>)}
+  </>
+) : text && (cls || tag !== 'span' ? <Tag class={cls}>{text}</Tag> : <Fragment>{text}</Fragment>)}

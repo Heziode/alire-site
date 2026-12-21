@@ -83,6 +83,8 @@ if (skinLight) htmlAttrs['data-skin'] = skinLight;
         </div>
       </div>
     </header>
+    {/* S3-8 family slot Dateline: a line under the header (03's "Registry data comes from …"); nothing by default */}
+    <FamilySlot name="Dateline" props={{ base: r }} />
     <main id="main" tabindex="-1" class="dz-wrap dz-main">
       <slot />
     </main>

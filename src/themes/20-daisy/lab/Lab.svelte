@@ -110,6 +110,8 @@
     const skins = { light: themeByName(choice.light)?.skin ?? '', dark: themeByName(choice.dark)?.skin ?? '' };
     const boot = { css, attrs, skins, order };
     (window as any).__dzBoot?.(boot);
+    // S3-4: the home blocks in the DOM in this order (tab order = visual order), and the first pair marked (home.pairRatio)
+    (window as any).__dzArrange?.();
     return boot;
   }
   $effect(() => {

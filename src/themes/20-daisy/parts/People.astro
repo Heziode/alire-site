@@ -1,0 +1,40 @@
+---
+// Theme 20 · the People panel of the crate rail (lot S3-7, `crate.people: rail`, README tab; family slot People): every person once with
+// their role words (lib/people.ts, as the facts' People entry), the contact revealed on demand (assets/site.js, button[data-email-obf]),
+// the forge logins apart, then the jump links to the Dependencies and Used by tabs with their counts.
+import Parts from '../../../components/crate/Parts.astro';
+import { peopleOf } from '../../../lib/people';
+import { hasEmail, maskAttr } from '../../../../scripts/lib/diff-view.mts';
+import type { CrateData } from '../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const people = peopleOf(c);
+const logins: string[] = c.maintainers_logins ?? [];
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+const deps = data.tabs.find((t) => t.id === 'dependencies');
+const used = data.tabs.find((t) => t.id === 'dependents');
+---
+<section class="dz-card dz-card-body dz-people" aria-labelledby="rail-people">
+  <div class="dz-card-head"><h2 id="rail-people">People <span class="dz-num">({people.length})</span></h2></div>
+  {people.length > 0 ? (
+    <ul class="dz-people-list">{people.map((p) => (
+      <li class="[overflow-wrap:anywhere]">
+        {p.name != null ? <Parts text={p.name} /> : <span class="text-[var(--muted-foreground)]">Anonymous</span>}
+        {p.roles.map((role) => <span class="tag-chip pill ml-1 text-xs" data-role={role}>{role}</span>)}
+        {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="btn btn-xs ml-2">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+      </li>
+    ))}</ul>
+  ) : <p class="dz-note">No author or maintainer listed</p>}
+  <p class="dz-people-logins"><span class="text-[var(--muted-foreground)]">Forge logins: </span>
+    {logins.length > 0 ? logins.map((l, i) => <>{i > 0 && ' '}{hasEmail(l) ? <span class="tag-chip pill chip-login"><Parts text={`@${l}`} /></span> : <a class="tag-chip pill pill-link chip-login" href={q('@' + l)}>@{l}</a>}</>) : <span class="text-[var(--muted-foreground)]">No GitHub login listed</span>}
+  </p>
+  {(deps || used) && (
+    <nav class="dz-relations-jump mt-3 border-t border-[var(--dz-rule)] pt-3" aria-label="Relations">
+      {deps && <a class="link" href={deps.href}>Dependencies{deps.count !== undefined && ` (${deps.count})`}</a>}
+      {used && <a class="link" href={used.href}>Used by{used.count !== undefined && ` (${used.count})`}</a>}
+    </nav>
+  )}
+</section>

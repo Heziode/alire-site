@@ -238,6 +238,10 @@ html[data-l-list-card-cols="1"] .crate-results:not(:has(input[value="table"]:che
 .dz-navbar .menu { --menu-active-fg: currentColor; --menu-active-bg: color-mix(in oklab, currentColor 10%, transparent); }
 .dz-navbar .menu li > a:hover { background-color: color-mix(in oklab, currentColor 6%, transparent); }
 .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { box-shadow: inset 0 -2px 0 currentColor; }
+/* S3-1 a visible keyboard focus on the main menu's links: daisy's `.menu` removes the outline. The socle's ring width, in the link's own
+   ink (it contrasts with the navbar's ground on every variant, where --focus-ring-color, the primary, vanishes on a primary band). A
+   family that draws its own ring (html[data-skin] …:focus-visible) keeps it: this rule is (0,1,1), unlayered so it beats daisy's layer. */
+:where(.dz-navbar .menu li) > a:focus-visible { outline: var(--focus-ring-width, 3px) solid currentColor; outline-offset: 2px; }
 /* the coloured bands (navbar primary / neutral) are the option's, even over a family's own navbar ground: primary = the theme's band
    (--dz-band and its ink --dz-on-band / --dz-band-ink, when the family defines one) or primary; the menu's hover and current take the band's
    ink, so a family colour meant for a light navbar (03, 10: the links in primary) cannot vanish on it */
@@ -366,3 +370,30 @@ html:not([data-l-list-az-index="off"]):has(.dz-results [data-az-index]) { scroll
   html:is([data-l-home-columns="2"], [data-l-home-columns="3"]) .dz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 @media (min-width: 72rem) { html[data-l-home-columns="3"] .dz-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+
+/* ---- lot S3 (shared changes confirmed by the F2 reviews, 2026-12-21) ---- */
+
+/* S3-9 the first pair of blocks (`home.pairRatio`, 2 columns): the grid gets 12 tracks, a half-width block spans 6, the pair
+   (data-pair a / b: pages/Home.astro at build, lab/boot.js in the lab) 7 + 5 or 5 + 7; full-width blocks keep 1 / -1 (their rule is more
+   specific than the :where() ones) */
+@media (min-width: 48rem) {
+  html[data-l-home-columns="2"]:is([data-l-home-pair-ratio="7-5"], [data-l-home-pair-ratio="5-7"]) .dz-grid { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
+  :where(html[data-l-home-columns="2"]:is([data-l-home-pair-ratio="7-5"], [data-l-home-pair-ratio="5-7"])) .dz-grid > [data-sec] { grid-column: span 6; }
+  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="7-5"]) .dz-grid > [data-pair="a"],
+  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="b"] { grid-column: span 7; }
+  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="7-5"]) .dz-grid > [data-pair="b"],
+  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="a"] { grid-column: span 5; }
+}
+
+/* S3-6 a list item's version apart from its name: small, muted, mono, right after the name (the date stays at the end); the list's foot note */
+.dz-ver { font-family: var(--dz-font-mono); font-size: var(--font-size-small); color: var(--muted-foreground); white-space: nowrap; }
+a.dz-ver { text-decoration: none; }
+a.dz-ver:hover { text-decoration: underline; }
+.dz-rows > li > .dz-ver { margin-right: auto; margin-left: -0.5rem; }
+.dz-list-note { margin-top: 0.75rem; padding-top: 0.6rem; border-top: 1px solid color-mix(in oklab, var(--dz-rule) 45%, transparent); }
+
+/* S3-7 People in the rail (`crate.people: rail`, README tab): the facts drop their People entry, the rail shows parts/People.astro */
+html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] [data-facts] [data-people] { display: none; }
+.dz-people-list { display: grid; gap: 0.35rem; }
+.dz-people-logins { margin-top: 0.6rem; font-size: var(--font-size-small); }
+.dz-relations-jump { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: var(--font-size-small); }

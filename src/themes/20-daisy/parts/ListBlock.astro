@@ -1,19 +1,21 @@
 ---
 // Theme 20 · a list of the home page (most used crates, new crates, latest updates, tags) in the style of layout option `home.lists`:
 // ruled rows, daisyUI `list`, `table` or chips. In the lab the four are rendered and CSS shows the chosen one; in production only it.
+// S3-6: an item may carry its `version` apart from its name (a small muted mono link, `.dz-ver`, to `versionHref` when given), and the
+// list an optional foot `note` (`.dz-note.dz-list-note`; the home page passes its notes through parts/Label.astro instead).
 import DemoMark from '../../../components/theme/DemoMark.astro';
 import { show, variant } from '../lab-env';
 
-export interface Item { href: string; name: string; meta?: string; demo?: boolean }
-interface Props { items: Item[]; metaLabel?: string; nameLabel?: string }
-const { items, metaLabel = '', nameLabel = 'Crate' } = Astro.props;
+export interface Item { href: string; name: string; version?: string; versionHref?: string; meta?: string; demo?: boolean }
+interface Props { items: Item[]; metaLabel?: string; nameLabel?: string; note?: string }
+const { items, metaLabel = '', nameLabel = 'Crate', note } = Astro.props;
 const K = 'home.lists';
 // a zero-width space after each underscore lets long crate names wrap there (JSX is not allowed in the frontmatter)
 const name = (n: string) => n.replace(/_/g, '_​');
 ---
 {show(K, 'rows') && (
   <ul class="dz-rows" {...variant(K, 'rows')}>
-    {items.map((it) => <li><a class="link link-hover font-medium" href={it.href}>{name(it.name)}{it.demo && <DemoMark />}</a>{it.meta && <span class="dz-num">{it.meta}</span>}</li>)}
+    {items.map((it) => <li><a class="link link-hover font-medium" href={it.href}>{name(it.name)}{it.demo && <DemoMark />}</a>{it.version && (it.versionHref ? <a class="dz-ver" href={it.versionHref}>{it.version}</a> : <span class="dz-ver">{it.version}</span>)}{it.meta && <span class="dz-num">{it.meta}</span>}</li>)}
   </ul>
 )}
 {show(K, 'list') && (
@@ -21,7 +23,7 @@ const name = (n: string) => n.replace(/_/g, '_​');
     {items.map((it, i) => (
       <li class="list-row items-center px-2 py-2">
         <span class="dz-num w-6 text-right">{i + 1}</span>
-        <a class="link link-hover list-col-grow font-medium" href={it.href}>{name(it.name)}{it.demo && <DemoMark />}</a>
+        <span class="list-col-grow"><a class="link link-hover font-medium" href={it.href}>{name(it.name)}{it.demo && <DemoMark />}</a>{it.version && <> {it.versionHref ? <a class="dz-ver" href={it.versionHref}>{it.version}</a> : <span class="dz-ver">{it.version}</span>}</>}</span>
         {it.meta && <span class="badge badge-ghost badge-sm font-mono">{it.meta}</span>}
       </li>
     ))}
@@ -32,13 +34,14 @@ const name = (n: string) => n.replace(/_/g, '_​');
     <table class="table table-sm table-zebra">
       <thead><tr><th scope="col">{nameLabel}</th>{metaLabel && <th scope="col" class="text-right">{metaLabel}</th>}</tr></thead>
       <tbody>
-        {items.map((it) => <tr><td><a class="link link-hover" href={it.href}>{name(it.name)}{it.demo && <DemoMark />}</a></td>{metaLabel && <td class="dz-num text-right">{it.meta}</td>}</tr>)}
+        {items.map((it) => <tr><td><a class="link link-hover" href={it.href}>{name(it.name)}{it.demo && <DemoMark />}</a>{it.version && <> {it.versionHref ? <a class="dz-ver" href={it.versionHref}>{it.version}</a> : <span class="dz-ver">{it.version}</span>}</>}</td>{metaLabel && <td class="dz-num text-right">{it.meta}</td>}</tr>)}
       </tbody>
     </table>
   </div>
 )}
 {show(K, 'chips') && (
   <ul class="flex flex-wrap gap-2" {...variant(K, 'chips')}>
-    {items.map((it) => <li><a class="badge badge-outline gap-2 py-3 hover:badge-primary" href={it.href}>{it.name}{it.meta && <span class="font-mono text-xs opacity-70">{it.meta}</span>}{it.demo && <DemoMark />}</a></li>)}
+    {items.map((it) => <li><a class="badge badge-outline gap-2 py-3 hover:badge-primary" href={it.href}>{it.name}{it.version && <span class="font-mono text-xs">{it.version}</span>}{it.meta && <span class="font-mono text-xs opacity-70">{it.meta}</span>}{it.demo && <DemoMark />}</a></li>)}
   </ul>
 )}
+{note && <p class="dz-note dz-list-note">{note}</p>}

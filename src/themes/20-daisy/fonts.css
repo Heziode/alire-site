@@ -3,7 +3,9 @@
 @font-face { font-family: "Schibsted Grotesk"; src: url("./fonts/schibsted-grotesk-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Schibsted Grotesk"; src: url("./fonts/schibsted-grotesk-latin-600-normal.woff2") format("woff2"); font-weight: 500 600; font-display: swap; }
 @font-face { font-family: "Schibsted Grotesk"; src: url("./fonts/schibsted-grotesk-latin-700-normal.woff2") format("woff2"); font-weight: 700 900; font-display: swap; }
-@font-face { font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+/* JetBrains Mono: one 400 file, declared for 400 only (S3-11): declared 100–900 it was used as is for bold, so a bold mono drew regular; the
+   browser now synthesises the bold. (Doto is one 900 display face and Source Serif 4 one 600 face, used at that weight only: kept.) */
+@font-face { font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono-400-latin.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono-600-latin.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
 @font-face { font-family: "Libre Franklin"; src: url("./fonts/libre-franklin-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }

@@ -1,0 +1,69 @@
+---
+// 05 · Brutalisme: a copy of the reference's parts/People.astro (site-theme-05), used by ../Facts.astro (imports re-rooted). Reference comment:
+// Theme 05 · the People block (lot H-B, the socle's FactsCard block): each person once (maintainers and authors merged, lib/people.ts),
+// with role words (never colour alone), "Show email" revealed on demand, and the forge logins apart. Two placements, one datum once per
+// page (owner rule, 2026-12-18): variant "grid" = a cell of the facts grid (every tab but the README); variant "rail" = a panel of the
+// README's right column (the README tab has the rail; its facts grid omits People).
+import Parts from '../../../../../components/crate/Parts.astro';
+import { hasEmail, maskAttr } from '../../../../../../scripts/lib/diff-view.mts';
+import type { PersonEntry } from '../../../../../lib/people';
+
+interface Props { people: PersonEntry[]; logins: string[]; r: string; variant: 'grid' | 'rail' }
+const { people, logins, r, variant } = Astro.props;
+const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+---
+{/* No count shown anywhere in this block (a list of people needs none; one datum once on the page). The count is the data attribute
+    data-people-count on the block itself. */}
+{variant === 'grid' ? (
+  <div data-people data-people-count={people.length}><dt class={DT}>People</dt>
+    <dd>
+      {people.length > 0 ? (
+        <ul class="grid gap-1">{people.map((p) => (
+          <li data-person class="[overflow-wrap:anywhere]">
+            {p.name != null ? <Parts text={p.name} /> : <span class="text-muted-foreground">Anonymous</span>}
+            {p.roles.map((role) => <span class="tag-chip pill ml-1 border border-border bg-code text-xs" data-role={role}>{role}</span>)}
+            {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf}
+              class="focus-ring ml-2 min-h-6 rounded-md border border-border px-2 py-1 text-xs state-control">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+          </li>
+        ))}</ul>
+      ) : <p class="text-muted-foreground">No author or maintainer listed</p>}
+    </dd>
+    <dd>
+      <div data-forge-logins>
+        <span class="text-xs text-muted-foreground">Forge logins: </span>
+        {logins.length > 0 ? (
+          <ul class="inline-flex flex-wrap gap-2 align-middle">{logins.map((l) => (
+            <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
+              : <a class="tag-chip pill pill-link bg-code" href={q('@' + l)}>@{l}</a>}</li>
+          ))}</ul>
+        ) : <span class="text-muted-foreground">No GitHub login listed</span>}
+      </div>
+    </dd>
+  </div>
+) : (
+  <section aria-labelledby="rail-people" data-slot="panel" data-ruled class="b5-rail__people" data-people data-people-count={people.length}>
+    <div data-slot="panel-head" class="b5-head"><h2 id="rail-people">People</h2><span class="b5-head__key">author · maintainer</span></div>
+    <div data-slot="panel-body">
+      {people.length > 0 ? (
+        <ul class="grid gap-1">{people.map((p) => (
+          <li data-person class="[overflow-wrap:anywhere]">
+            {p.name != null ? <Parts text={p.name} /> : <span class="text-muted-foreground">Anonymous</span>}
+            {p.roles.map((role) => <span class="tag-chip pill ml-1 border border-border bg-code text-xs" data-role={role}>{role}</span>)}
+            {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf}
+              class="focus-ring ml-2 min-h-6 rounded-md border border-border px-2 py-1 text-xs state-control">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+          </li>
+        ))}</ul>
+      ) : <p class="text-muted-foreground">No author or maintainer listed</p>}
+      <div data-forge-logins>
+        <span class="text-xs text-muted-foreground">Forge logins: </span>
+        {logins.length > 0 ? (
+          <ul class="inline-flex flex-wrap gap-2 align-middle">{logins.map((l) => (
+            <li>{hasEmail(l) ? <span class="tag-chip pill border border-border bg-code"><Parts text={`@${l}`} /></span>
+              : <a class="tag-chip pill pill-link bg-code" href={q('@' + l)}>@{l}</a>}</li>
+          ))}</ul>
+        ) : <span class="text-muted-foreground">No GitHub login listed</span>}
+      </div>
+    </div>
+  </section>
+)}

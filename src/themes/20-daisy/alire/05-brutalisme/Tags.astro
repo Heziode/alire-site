@@ -1,0 +1,11 @@
+---
+// 05 · Brutalisme, family slot Tags: the most used tags as the reference's chips (site-theme-05 pages/Home.astro, .b5-tags): square mono
+// chips in a 2 px ink rule on the card, the tag without "#", its count in Archivo 800; the note under them. (The block's heading is the
+// page's: "Most used tags" here, "Tags by crate count" on the reference; see the report.)
+interface Props { tags: { href: string; name: string; meta?: string }[] }
+const { tags } = Astro.props;
+---
+<ul class="dz5-tags">
+  {tags.map((t) => <li><a class="dz5-tag" href={t.href}>{t.name.replace(/^#/, '')} <b>{t.meta}</b></a></li>)}
+</ul>
+<p class="dz5-note dz5-note-flat">Number of crates carrying each tag, most first.</p>

@@ -1,0 +1,22 @@
+---
+// 05 · Brutalisme, family slot Tabs: the crate tab bar as the reference's (site-theme-05 parts/CrateFrame.astro, the kit's Tabs markup):
+// ruled cells on the card that share their rules and grow to fill the bar, the current one INVERTED (ink ground, paper text) sitting on
+// the panel's top rule (crate.tabsJoin: on), the counts in a small ruled box. Hooks kept: data-crate-tabs, data-tab-link, aria-current /
+// data-current, data-tab-count, the README anchors (t.anchor) on the README tab.
+interface Tab { id: string; label: string; href: string; anchor?: string; current: boolean; count?: number }
+interface Props { tabs: Tab[]; tab: string }
+const { tabs, tab } = Astro.props;
+---
+<div class="dz5-tabs">
+  <nav aria-label="Crate pages" data-crate-tabs>
+    <ul data-slot="tabs-list" role="list" class="dz5-tabs-list">
+      {tabs.map((t) => (
+        <li>
+          <a data-slot="tab" class="dz5-tab" href={t.href} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id}>
+            {t.label}{t.count !== undefined && <span data-slot="tab-count" class="dz5-count" data-tab-count>{t.count}</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</div>

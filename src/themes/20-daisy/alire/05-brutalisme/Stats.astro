@@ -1,0 +1,15 @@
+---
+// 05 · Brutalisme, family slot Stats: the index figures as the reference's ruled tiles (site-theme-05 pages/Home.astro, .b5-tiles): five
+// cells on one row joined by 3 px rules (the grid's gaps over the ink), each tile a link that fills its cell (the hover wash covers the
+// whole tile), the label small and muted with its arrow, the figure in Archivo 900. The as-of line (A5) comes first, under the section
+// title, as the reference's head paragraph (the preset sets home.statsHead to "title": the heading alone, this note under it).
+import type { FigureTile } from '../../../../lib/home-figures';
+interface Props { tiles: FigureTile[]; figures: { as_of: string; index_commit: string } }
+const { tiles, figures: f } = Astro.props;
+---
+<p class="dz5-sec-note" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time> (index commit <code>{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest. SPARK is declared by the maintainers; the index does not check it.</p>
+<ul class="dz5-tiles" data-grid-check>
+  {tiles.map((t) => (
+    <li data-tile><a class="dz5-tile" href={t.href} data-stat={t.stat} title={t.title}><span class="dz5-tile-lbl">{t.label} <span aria-hidden="true">→</span></span><span class="dz5-tile-fig">{t.figure}</span></a></li>
+  ))}
+</ul>

@@ -1,0 +1,18 @@
+---
+// 05 · Brutalisme, family slot PerYear: "Releases added per year" as the reference's panel (site-theme-05 zones/HomeFree.astro): the kit's
+// Panel markup, the key "added_on" in the head band, one ruled bar per year (a native <progress>: an ink fill in a 2 px frame on the page
+// ground), the exact count in bold on the right, the rows sharing the panel's height, then the note.
+interface Props { years: { year: number; n: number }[]; max: number; total: number; asOf: string }
+const { years, max, total, asOf } = Astro.props;
+---
+<section aria-labelledby="dz5-year-h" data-slot="panel" class="dz5-panel dz5-years" data-testid="per-year">
+  <div data-slot="panel-head" class="dz5-head"><h2 id="dz5-year-h">Releases added per year</h2><span class="dz5-head-key">added_on</span></div>
+  <div data-slot="panel-body" class="dz5-years-body">
+    <ul class="dz5-years-rows">
+      {years.map(({ year, n }) => (
+        <li><span class="dz5-years-y">{year}</span><progress class="dz5-bar" max={max} value={n} aria-label={`${n} releases dated ${year}`}>{n}</progress><span class="dz5-years-n">{n}</span></li>
+      ))}
+    </ul>
+    <p class="dz5-note dz5-note-flat">{total} stable releases with a date, counted by release date, as of <time datetime={asOf}>{asOf}</time>. The current year runs up to that date. A count of the index, not a rating of any crate.</p>
+  </div>
+</section>

@@ -1,6 +1,8 @@
 ---
-// 05 · Brutalisme, family slot Brand (parts/FamilySlot.astro): the reference wordmark, "alire" in a ruled box on a hard offset shadow that
-// lifts on hover (the 05 reference site's .wm-05). Example of the family component mechanism (lot S2-2); the 05 family agent owns it.
+// 05 · Brutalisme, family slot Brand (parts/FamilySlot.astro): the reference wordmark EXACTLY (site-theme-05 zones/Wordmark.astro and
+// brutal.css .wm-05): "alire" in a ruled box on the card, a hard offset shadow (the reference's --b5-shadow: the ink in light, #7D7466 in
+// dark), 118 × 44 px (96 × 36 on a phone). The SVG clips its box (overflow hidden, the reference's P05d mechanism): on hover the box lifts
+// by 2 px, its top and left strokes thin out against the SVG's edge while the shadow stays in place.
 // Inside the header's home link (G2): decorative, the link has its own name.
 ---
 <svg class="dz-wm05" viewBox="0 0 118 44" aria-hidden="true" focusable="false">
@@ -11,14 +13,16 @@
   </g>
 </svg>
 <style>
-  /* the wordmark is the frame: the home link around it (a ghost button) draws none (scoped by the skin: in the lab every family's Brand
-     is in the page, hidden) */
-  :global(html[data-skin="brutalisme"] .dz-navbar .dz-brand) { border-color: transparent; background: transparent; box-shadow: none; padding-inline: 0; }
-  .dz-wm05 { display: block; width: 5.9rem; height: 2.2rem; overflow: visible; }
-  .dz-wm05-shadow { fill: var(--dz-rule); }
-  .dz-wm05-box { fill: var(--color-base-100); stroke: var(--dz-rule); }
+  /* the wordmark is the frame: the home link around it (a ghost button) draws none, and spans the header's height as the reference's
+     .b5-mark (scoped by the skin: in the lab every family's Brand is in the page, hidden) */
+  :global(html[data-skin="brutalisme"] .dz-navbar .dz-brand),
+  :global(html[data-skin="brutalisme"] .dz-navbar .dz-brand:hover) { border: 0; background: transparent; box-shadow: none; padding: 0; height: auto; min-height: 0; translate: none; }
+  .dz-wm05 { display: block; width: 7.375rem; height: 2.75rem; overflow: hidden; }
+  .dz-wm05-shadow { fill: var(--dz-b5-shadow, var(--dz-rule)); }
+  .dz-wm05-box { fill: var(--color-base-200); stroke: var(--dz-rule); }
   .dz-wm05-text { fill: var(--color-base-content); font-family: var(--dz-font-heading); }
   .dz-wm05-lift { transition: transform 0.09s ease-out; }
   :global(a:hover) .dz-wm05 .dz-wm05-lift { transform: translate(-2px, -2px); }
+  @media (max-width: 40rem) { .dz-wm05 { width: 6rem; height: 2.25rem; } }
   @media (prefers-reduced-motion: reduce) { .dz-wm05-lift { transition: none; } }
 </style>

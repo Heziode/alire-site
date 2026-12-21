@@ -47,7 +47,11 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#15120E",
       "--dz-shadow": "none",
       "--dz-shadow-press": "6px 6px 0 #15120E",
-      "--dz-measure": "72ch"
+      "--dz-measure": "72ch",
+      "--dz-b5-muted": "#574D40",
+      "--dz-b5-code": "#E8E0D0",
+      "--dz-b5-shadow": "#15120E",
+      "--dz-b5-solid-hover": "#1A4BAB"
     }
   },
   {
@@ -94,7 +98,11 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#D8CFBF",
       "--dz-shadow": "none",
       "--dz-shadow-press": "6px 6px 0 #7D7466",
-      "--dz-measure": "72ch"
+      "--dz-measure": "72ch",
+      "--dz-b5-muted": "#BCB2A2",
+      "--dz-b5-code": "#2B2620",
+      "--dz-b5-shadow": "#7D7466",
+      "--dz-b5-solid-hover": "#B3CBFF"
     }
   }
 ];

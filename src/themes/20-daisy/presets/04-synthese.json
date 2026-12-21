@@ -1,0 +1,23 @@
+{
+  "label": "04 Synthèse",
+  "theme": { "light": "alire-synthese", "dark": "alire-synthese-dark", "overrides": { "light": {}, "dark": {}, "both": {} } },
+  "layout": {
+    "values": {
+      "width": "wide", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
+      "home.hero": "split", "home.heroAside": "none", "home.heroBg": "none", "home.title": "tagline", "home.stats": "tiles",
+      "home.columns": "2", "home.lists": "rows",
+      "crate.cols": "2", "crate.facts": "top", "crate.header": "split", "crate.tabs": "border", "crate.install": "card",
+      "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card"
+    },
+    "sections": [
+      { "id": "stats", "on": true, "full": true },
+      { "id": "latestUpdates", "on": true, "full": false },
+      { "id": "mostUsedCrates", "on": true, "full": false },
+      { "id": "newCrates", "on": true, "full": false },
+      { "id": "mostUsedTags", "on": true, "full": true },
+      { "id": "perYear", "on": false, "full": false },
+      { "id": "quickstart", "on": false, "full": false },
+      { "id": "collections", "on": false, "full": false }
+    ]
+  }
+}

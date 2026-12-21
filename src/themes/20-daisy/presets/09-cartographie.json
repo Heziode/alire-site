@@ -1,0 +1,23 @@
+{
+  "label": "09 Cartographie",
+  "theme": { "light": "alire-cartographie", "dark": "alire-cartographie-dark", "overrides": { "light": {}, "dark": {}, "both": {} } },
+  "layout": {
+    "values": {
+      "width": "full", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
+      "home.hero": "split", "home.heroAside": "stats", "home.heroBg": "none", "home.title": "tagline", "home.stats": "tiles",
+      "home.columns": "3", "home.lists": "rows",
+      "crate.cols": "2", "crate.facts": "top", "crate.header": "split", "crate.tabs": "border", "crate.install": "card",
+      "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card"
+    },
+    "sections": [
+      { "id": "mostUsedCrates", "on": true, "full": false },
+      { "id": "latestUpdates", "on": true, "full": false },
+      { "id": "mostUsedTags", "on": true, "full": false },
+      { "id": "stats", "on": false, "full": false },
+      { "id": "quickstart", "on": false, "full": false },
+      { "id": "newCrates", "on": false, "full": false },
+      { "id": "perYear", "on": false, "full": false },
+      { "id": "collections", "on": false, "full": false }
+    ]
+  }
+}

@@ -1,14 +1,142 @@
-/* 10 · Manuel de référence: a single filet down the margin, numbered h2 counters on the home, no frames. */
-html[data-skin="manuel"] .dz-home { counter-reset: manuel-section; }
-html[data-skin="manuel"] .dz-home h2 { counter-increment: manuel-section; }
-html[data-skin="manuel"] .dz-home h2::before {
-  content: counter(manuel-section) ". ";
-  color: var(--color-primary);
+/* 10 · Manuel de référence (daisy lab): a printed manual. A text column, one vertical filet, a margin of leaders, no frames.
+   Every rule is scoped under html[data-skin="manuel"]. Colours are theme variables only (10-manuel.ts). */
+
+/* ---- type: Georgia for titles and reading, the system sans for controls, mono for versions and tags ---- */
+html[data-skin="manuel"] h1,
+html[data-skin="manuel"] h2,
+html[data-skin="manuel"] h3 { font-family: var(--dz-font-heading); font-weight: 400; letter-spacing: -0.01em; }
+html[data-skin="manuel"] .dz-body { line-height: 1.45; }
+html[data-skin="manuel"] a.link { text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+
+/* ---- the title page: "Alire" in Georgia, roman, 80 px at most (the lab's wordmark variant, capitalised) ---- */
+html[data-skin="manuel"] .dz-hero h1.font-mono {
   font-family: var(--dz-font-heading);
+  font-size: clamp(3rem, 2rem + 4vw, 5rem);
+  text-transform: capitalize;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
 }
-html[data-skin="manuel"] .dz-section {
-  border-inline-start: var(--border) solid var(--dz-rule);
-  padding-inline-start: 1.5rem;
+html[data-skin="manuel"] .dz-hero-lead { font-style: italic; font-size: var(--font-size-lead, 1.25rem); }
+
+/* ---- the margin: from 64 rem, the hero splits into text and a 20 rem margin with one filet ---- */
+@media (min-width: 64rem) {
+  html[data-skin="manuel"][data-l-home-hero="split"] .dz-hero-inner {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    column-gap: 3rem;
+  }
+  html[data-skin="manuel"][data-l-home-hero="split"] .dz-hero-aside {
+    border-inline-start: var(--border) solid var(--dz-rule);
+    padding-inline-start: 1.5rem;
+  }
 }
-html[data-skin="manuel"] .card { box-shadow: none; border: 0; background: transparent; }
-html[data-skin="manuel"] a.link { text-decoration-thickness: 2px; }
+html[data-skin="manuel"] .dz-hero-aside .dz-card { background: transparent; border: 0; box-shadow: none; }
+
+/* the hero margin is "The index in numbers": each figure is a leader (label ....... value) */
+html[data-skin="manuel"] [data-testid="home-stats-hero"] { display: block; background: transparent; border: 0; box-shadow: none; }
+html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border: 0;
+  background: transparent;
+}
+html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  min-width: 0;
+  padding: 0;
+  font-family: var(--dz-font-heading);
+  font-size: 1.125rem;
+  color: var(--color-primary);
+}
+html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat-title::after {
+  content: "";
+  flex: 1;
+  min-width: 1.5rem;
+  margin-inline: 0.5rem;
+  border-bottom: 1px dotted var(--dz-rule);
+  transform: translateY(-0.3em);
+}
+html[data-skin="manuel"] [data-testid="home-stats-hero"] .stat-value {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--color-base-content);
+  white-space: nowrap;
+}
+
+/* ---- the home grid: two columns; the 2nd column is the margin (most used crates), with its own filet ---- */
+@media (min-width: 48rem) {
+  html[data-skin="manuel"][data-l-home-columns="2"] .dz-grid > [data-sec="mostUsedCrates"] {
+    border-inline-start: 1px solid var(--dz-rule);
+    padding-inline-start: 1.5rem;
+  }
+}
+html[data-skin="manuel"] .dz-card-head { border-bottom: 0; margin-bottom: 0.5rem; }
+html[data-skin="manuel"] .dz-card-head h2 { font-size: 1.625rem; font-weight: 400; line-height: 1.2; }
+html[data-skin="manuel"] .dz-card-head .dz-num { font-size: var(--font-size-meta, 0.9375rem); }
+
+/* ruled lists become leaders: name ........ version or date (the mono figure) */
+html[data-skin="manuel"] .dz-rows > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-block: 0.4rem;
+  border-top: 1px solid var(--dz-rule);
+  border-top-color: color-mix(in oklab, var(--dz-rule) 45%, transparent);
+}
+html[data-skin="manuel"] .dz-rows > li > a { order: 0; }
+html[data-skin="manuel"] .dz-rows > li::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  min-width: 1.5rem;
+  margin-inline: 0.5rem;
+  border-bottom: 1px dotted var(--dz-rule);
+  transform: translateY(-0.3em);
+}
+html[data-skin="manuel"] .dz-rows > li > .dz-num { order: 2; }
+html[data-skin="manuel"] .dz-rows > li > .badge { order: 2; }
+html[data-skin="manuel"] .dz-rows > li > a { font-family: var(--dz-font-heading); font-size: 1.125rem; font-weight: 400; text-decoration: none; }
+html[data-skin="manuel"] .dz-rows > li > a:hover { text-decoration: underline; }
+
+/* the search of the title page is flush with the text column, not centred */
+html[data-skin="manuel"] .dz-hero-search { margin-inline: 0; width: 100%; max-width: 46rem; }
+html[data-skin="manuel"] .dz-hero-search form,
+html[data-skin="manuel"] .dz-hero-search > * { margin-inline: 0 !important; }
+
+/* the header is a text menu: no button frames, the current item underlined in the link colour */
+html[data-skin="manuel"] .dz-navbar .menu li > a { background: transparent; padding-inline: 0.5rem; text-decoration: none; }
+html[data-skin="manuel"] .dz-navbar .menu li > a:hover { background: transparent; text-decoration: underline; text-underline-offset: 0.3em; }
+html[data-skin="manuel"] .dz-navbar .menu li > a.menu-active { background: transparent; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+html[data-skin="manuel"] .dz-rows > li > .dz-num { font-family: var(--dz-font-mono); }
+
+/* the note under a block reads as a margin note */
+html[data-skin="manuel"] .dz-note { font-family: var(--dz-font-heading); font-style: italic; }
+
+/* ---- the crate page: the content column, then a margin (facts, install, people) with its own filet ---- */
+@media (min-width: 64rem) {
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-aside {
+    border-inline-start: 1px solid var(--dz-rule);
+    padding-inline-start: 1.5rem;
+  }
+}
+html[data-skin="manuel"] .dz-crate-head h1 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.25rem); font-weight: 400; }
+html[data-skin="manuel"] .dz-crate-head p { font-family: var(--dz-font-heading); font-style: italic; font-size: 1.3125rem; }
+/* the margin of a crate page is ruled text, not framed panels: the facts card has no fill or frame */
+html[data-skin="manuel"] .dz-crate-aside [data-slot="card"],
+html[data-skin="manuel"] .dz-crate-aside .card-frame { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
+html[data-skin="manuel"] [data-install] { background: var(--color-base-300); border-radius: 0; }
+
+/* the README reads like a book: Georgia 18 px on a 41 rem measure */
+html[data-skin="manuel"] .dz-readme p,
+html[data-skin="manuel"] .dz-readme li {
+  font-family: var(--dz-font-heading);
+  font-size: 1.125rem;
+  line-height: 1.62;
+}
+html[data-skin="manuel"] .dz-readme { max-width: var(--dz-measure); }
+
+/* ---- the footer: a ruled line, the same type as the page ---- */
+html[data-skin="manuel"] .dz-footer { font-family: var(--dz-font-sans); }

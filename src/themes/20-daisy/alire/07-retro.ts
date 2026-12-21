@@ -47,7 +47,16 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#7A6D8E",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
-      "--dz-measure": "72ch"
+      "--dz-measure": "72ch",
+      "--dz-band": "#3A1C71",
+      "--dz-on-band": "#FFD23F",
+      "--dz-band-muted": "#D3C6EE",
+      "--dz-sun": "#FFD23F",
+      "--dz-on-sun": "#2A1450",
+      "--dz-plate": "#FFFFFF",
+      "--dz-on-plate": "#1D1430",
+      "--dz-line": "#E3D9BD",
+      "--dz-plate-muted": "#574C68"
     }
   },
   {
@@ -94,7 +103,16 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#8E80A8",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
-      "--dz-measure": "72ch"
+      "--dz-measure": "72ch",
+      "--dz-band": "#4B2A8C",
+      "--dz-on-band": "#FFD23F",
+      "--dz-band-muted": "#DCD0F7",
+      "--dz-sun": "#FFD23F",
+      "--dz-on-sun": "#2A1450",
+      "--dz-plate": "#F4EDD8",
+      "--dz-on-plate": "#1D1430",
+      "--dz-line": "#3A3148",
+      "--dz-plate-muted": "#574C68"
     }
   }
 ];

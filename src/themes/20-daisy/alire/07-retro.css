@@ -1,16 +1,105 @@
-/* 07 · Rétro: a violet band with a yellow stripe under the navigation, uppercase section titles, flat ink. */
+/* 07 · Rétro: a violet band that carries the header, the home hero and the crate cover (one field, no seam), yellow plates (the
+   install block, the current tab, the search button), violet panel heads, flat ink: no shadow, no radius, no gradient. */
+
+/* the band: one ground for the header and the hero, the violet of the reference (--dz-band, both schemes) */
 html[data-skin="retro"] .dz-navbar {
-  background: var(--color-secondary);
-  color: var(--color-secondary-content);
-  border-bottom: calc(var(--border) * 4) solid var(--color-accent);
+  background: var(--dz-band);
+  color: var(--dz-on-band);
+  border-bottom: 0;
 }
-html[data-skin="retro"] .dz-home h2,
-html[data-skin="retro"] .dz-section h2 {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+html[data-skin="retro"] .dz-navbar a:not(.btn) { color: var(--dz-band-muted); font-weight: 500; }
+html[data-skin="retro"] .dz-navbar a[aria-current="page"],
+html[data-skin="retro"] .dz-navbar a:hover { color: var(--dz-on-band); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.4em; }
+/* the brand is the wordmark on the band: yellow ink, no plate */
+html[data-skin="retro"] .dz-navbar a.btn { background: transparent; border-color: transparent; color: var(--dz-on-band); box-shadow: none; }
+html[data-skin="retro"] .dz-navbar [data-theme-trigger] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); }
+/* the search field in the band: a cream field, ink text (yellow text would vanish on the cream) */
+html[data-skin="retro"] .dz-navbar input { color: var(--color-base-content); }
+html[data-skin="retro"] .dz-navbar input::placeholder { color: var(--dz-plate-muted); opacity: 1; }
+
+html[data-skin="retro"] .dz-hero {
+  background: var(--dz-band);
+  color: var(--dz-on-band);
 }
-html[data-skin="retro"] .tabs .tab[aria-selected="true"] {
-  background: var(--color-accent);
-  color: var(--color-accent-content);
+html[data-skin="retro"] .dz-hero h1 { color: var(--dz-on-band); }
+html[data-skin="retro"] .dz-hero .dz-hero-lead { color: var(--dz-band-muted); opacity: 1; }
+html[data-skin="retro"] .dz-hero a.link { color: var(--dz-sun); }
+html[data-skin="retro"] .dz-hero [data-slot="search-field"] { border: var(--border) solid var(--dz-sun); }
+html[data-skin="retro"] .dz-hero [data-slot="search-field-button"] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); font-weight: 700; }
+html[data-skin="retro"] .dz-hero [data-slot="search-field-button"]:hover { background: var(--color-accent); border-color: var(--color-accent); }
+/* the "Start a project" frame: a light plate laid on the band (the reference's white frame, never a yellow ground) */
+html[data-skin="retro"] .dz-hero-aside .dz-card { background: var(--dz-plate); color: var(--dz-on-plate); --muted-foreground: var(--dz-plate-muted); border: var(--border) solid var(--dz-plate); }
+html[data-skin="retro"] .dz-hero-aside .btn { background: var(--dz-band); color: var(--dz-on-band); border-color: var(--dz-band); }
+
+/* panel heads: the band, flush with the frame, yellow ink */
+html[data-skin="retro"] .dz-card-head {
+  margin: calc(var(--dz-gap) * -0.85) calc(var(--dz-gap) * -0.85) 0.75rem;
+  padding: 0.6rem calc(var(--dz-gap) * 0.85);
+  background: var(--dz-band);
+  color: var(--dz-on-band);
 }
+html[data-skin="retro"] .dz-card-head h2 { color: var(--dz-on-band); font-weight: 700; }
+html[data-skin="retro"] .dz-card-head :is(.badge, .dz-num, small, .text-sm, .text-xs) { color: var(--dz-band-muted); }
+html[data-skin="retro"] .dz-hero-aside .dz-card-head { margin-top: calc(var(--dz-gap) * -0.85); }
+
+/* the index figures: a ruled block, big Jost figures (the reference's "index in numbers"), no boxes */
+html[data-skin="retro"] [data-sec="stats"] .stats {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-top: 2px solid var(--dz-band);
+  border-radius: 0;
+}
+html[data-skin="retro"] [data-sec="stats"] .stat { border-color: var(--dz-line); }
+html[data-skin="retro"] [data-sec="stats"] .stat-value { font-family: var(--dz-font-sans); font-weight: 700; letter-spacing: -0.02em; font-size: clamp(2rem, 1.2rem + 2vw, 3rem); }
+html[data-skin="retro"] [data-sec="stats"] .stat-title { font-family: var(--dz-font-sans); }
+
+/* ruled rows: the reference's hairlines */
+html[data-skin="retro"] .dz-rows > li { border-top-color: var(--dz-line); }
+html[data-skin="retro"] .dz-rows a { font-weight: 700; }
+
+/* the tabs: the current tab on the yellow plate (the theme's own rule) */
+html[data-skin="retro"] .tabs .tab[aria-selected="true"] { background: var(--dz-sun); color: var(--dz-on-sun); }
 html[data-skin="retro"] a.link:hover { text-decoration-thickness: 3px; }
+
+/* the crate cover: the band, yellow title, the latest release on a yellow plate */
+html[data-skin="retro"] .dz-crate-head {
+  background: var(--dz-band);
+  color: var(--dz-on-band);
+  --muted-foreground: var(--dz-band-muted);
+  padding: calc(var(--dz-gap) * 1.25);
+  margin-top: calc(var(--dz-gap) * -0.5);
+}
+html[data-skin="retro"] .dz-crate-head h1 { color: var(--dz-on-band); }
+html[data-skin="retro"] .dz-crate-head a.link,
+html[data-skin="retro"] .dz-crate-head nav a { color: var(--dz-on-band); }
+html[data-skin="retro"] .dz-crate-head .card,
+html[data-skin="retro"] .dz-crate-head [data-slot="card"] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); }
+html[data-skin="retro"] .dz-crate-head .card a.link,
+html[data-skin="retro"] .dz-crate-head [data-slot="card"] a.link { color: var(--dz-on-sun); }
+
+/* the install block: a yellow plate, cream command rows, violet copy buttons */
+html[data-skin="retro"] [data-install] {
+  background: var(--dz-sun);
+  color: var(--dz-on-sun);
+  padding: calc(var(--dz-gap) * 0.85);
+  border: 0;
+}
+html[data-skin="retro"] [data-install] .btn,
+html[data-skin="retro"] [data-install] button {
+  background: var(--dz-band);
+  color: var(--dz-on-band);
+  border-color: var(--dz-band);
+  opacity: 1;
+}
+html[data-skin="retro"] [data-install] { --muted-foreground: var(--dz-on-sun); }
+html[data-skin="retro"] [data-install] pre[data-install-command],
+html[data-skin="retro"] [data-install] code.join-item {
+  background: var(--dz-plate);
+  color: var(--dz-on-plate);
+}
+
+/* focus in the band zones: a yellow ring (9:1 on the band), never a ring that vanishes on the violet */
+html[data-skin="retro"] .dz-navbar :focus-visible,
+html[data-skin="retro"] .dz-hero :focus-visible,
+html[data-skin="retro"] .dz-crate-head :focus-visible { outline-color: var(--dz-sun); }

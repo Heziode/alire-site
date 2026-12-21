@@ -1,15 +1,36 @@
-/* 02 · Catalogue: the yellow cover band over the hero, thick link underlines, the tab marked by a rule. */
+/* 02 · Catalogue: the cover band (navbar and every panel head), hairline-framed panels on paper, a band-filled active tab,
+   thick link underlines. Colours come from the theme (--dz-band / --dz-band-ink, --dz-rule, --color-*). */
+html[data-skin="catalogue"] .dz-navbar {
+  background: var(--dz-band);
+  color: var(--dz-band-ink);
+  border-bottom: var(--border) solid var(--dz-rule);
+}
+html[data-skin="catalogue"] .dz-navbar a,
+html[data-skin="catalogue"] .dz-navbar .btn-ghost { color: var(--dz-band-ink); }
 html[data-skin="catalogue"] .dz-hero {
-  background: var(--color-accent);
-  color: var(--color-accent-content);
+  background: transparent;
+  border: 0;
+}
+html[data-skin="catalogue"] .dz-hero-aside,
+html[data-skin="catalogue"] .dz-card,
+html[data-skin="catalogue"] [data-slot="panel"] {
+  border: var(--border) solid var(--dz-rule);
+  background: var(--color-base-200);
+}
+html[data-skin="catalogue"] .dz-card-head,
+html[data-skin="catalogue"] [data-slot="panel-head"] {
+  background: var(--dz-band);
+  color: var(--dz-band-ink);
   border-bottom: var(--border) solid var(--dz-rule);
 }
 html[data-skin="catalogue"] .dz-crate-head {
-  background: var(--color-base-300);
-  border-bottom: var(--border) solid var(--dz-rule);
+  background: transparent;
+  border-bottom: 0;
+}
+html[data-skin="catalogue"] .tabs .tab[aria-selected="true"] {
+  background: var(--dz-band);
+  color: var(--dz-band-ink);
+  box-shadow: inset 0 3px 0 var(--color-secondary);
 }
 html[data-skin="catalogue"] a.link:hover { text-decoration-thickness: 3px; }
-html[data-skin="catalogue"] .tabs .tab[aria-selected="true"] {
-  box-shadow: inset 0 calc(var(--border) * -3) 0 var(--color-secondary);
-}
 html[data-skin="catalogue"] .card:hover { background: var(--color-base-300); }

@@ -6,7 +6,7 @@
       "width": "wide", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
       "home.hero": "split", "home.heroAside": "quickstart", "home.heroBg": "none", "home.title": "tagline", "home.stats": "tiles",
       "home.columns": "2", "home.lists": "rows",
-      "crate.cols": "2", "crate.facts": "top", "crate.header": "split", "crate.tabs": "lift", "crate.install": "mockup",
+      "crate.cols": "2", "crate.facts": "top", "crate.header": "split", "crate.tabs": "border", "crate.install": "card",
       "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card"
     },
     "sections": [

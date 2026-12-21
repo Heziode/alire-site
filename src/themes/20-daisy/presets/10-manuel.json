@@ -1,0 +1,23 @@
+{
+  "label": "10 Manuel de référence",
+  "theme": { "light": "alire-manuel", "dark": "alire-manuel-dark", "overrides": { "light": {}, "dark": {}, "both": {} } },
+  "layout": {
+    "values": {
+      "width": "wide", "navbar": "plain", "density": "normal", "cards": "flat", "footer": "simple",
+      "home.hero": "split", "home.heroAside": "stats", "home.heroBg": "none", "home.title": "wordmark", "home.stats": "inline",
+      "home.columns": "2", "home.lists": "rows",
+      "crate.cols": "2", "crate.facts": "aside", "crate.header": "plain", "crate.tabs": "border", "crate.install": "card",
+      "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "bare"
+    },
+    "sections": [
+      { "id": "latestUpdates", "on": true, "full": false },
+      { "id": "mostUsedCrates", "on": true, "full": false },
+      { "id": "newCrates", "on": true, "full": false },
+      { "id": "mostUsedTags", "on": true, "full": true },
+      { "id": "stats", "on": false, "full": false },
+      { "id": "quickstart", "on": false, "full": false },
+      { "id": "perYear", "on": false, "full": false },
+      { "id": "collections", "on": false, "full": false }
+    ]
+  }
+}

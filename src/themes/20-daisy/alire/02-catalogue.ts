@@ -47,7 +47,9 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#8A7D5E",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
-      "--dz-measure": "68ch"
+      "--dz-measure": "68ch",
+      "--dz-band": "#F4C430",
+      "--dz-band-ink": "#1E1B13"
     }
   },
   {
@@ -94,7 +96,9 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#8E8263",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
-      "--dz-measure": "68ch"
+      "--dz-measure": "68ch",
+      "--dz-band": "#3B3013",
+      "--dz-band-ink": "#F8E3A0"
     }
   }
 ];

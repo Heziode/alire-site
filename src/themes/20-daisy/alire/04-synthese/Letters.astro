@@ -1,0 +1,33 @@
+---
+// 04 · Synthèse, family slot Letters ("Crates by first letter"): the reference has no such block; drawn as its ruled panels and its year
+// gauges (synthese.css .s4-years / .s4-bar): a ruled panel, its head band touching the frame, one GAUGE per letter (the letter in mono, a
+// ruled native <progress> filled with ink, the exact count), in two columns from 48rem. Owner (2026-12-21): a gauge per letter, no tiles.
+interface Props { letters: { l: string; n: number }[]; total: number; base: string }
+const { letters, total, base } = Astro.props;
+const max = Math.max(1, ...letters.map((x) => x.n));
+---
+<section class="dz-s4-panel h-full" aria-labelledby="s4-letters-h">
+  <div class="dz-s4-panel-head"><h2 id="s4-letters-h">Crates by first letter</h2><a class="dz-s4-panel-key" href={`${base}crates.html`}>All {total} crates</a></div>
+  <ul class="dz-s4-gauges">
+    {letters.map((x) => (
+      <li><span class="dz-s4-gauge-k" aria-hidden="true">{x.l.toUpperCase()}</span><progress class="dz-s4-bar" max={max} value={x.n} aria-label={`${x.n} crates starting with ${x.l.toUpperCase()}`}>{x.n}</progress><span class="dz-s4-gauge-n" aria-hidden="true">{x.n}</span></li>
+    ))}
+  </ul>
+  <p class="dz-s4-panel-note">Crates of the index by the first letter of their name.</p>
+</section>
+<style>
+  .dz-s4-panel { display: flex; flex-direction: column; border: 1px solid var(--dz-rule); background: var(--color-base-200); }
+  .dz-s4-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; background: var(--color-base-300); border-bottom: 1px solid var(--dz-rule); }
+  .dz-s4-panel-head h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  .dz-s4-panel-key { color: var(--color-primary); font-weight: 700; font-size: 0.8125rem; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
+  .dz-s4-gauges { display: grid; gap: 0.375rem 2rem; padding: 0.875rem 1rem; }
+  @media (min-width: 48rem) { .dz-s4-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(13, auto); } }
+  .dz-s4-gauges > li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) 4ch; align-items: center; gap: 0.75rem; }
+  .dz-s4-gauge-k { font-family: var(--dz-font-mono); font-size: 0.9375rem; }
+  .dz-s4-gauge-n { text-align: right; font-weight: 600; }
+  .dz-s4-bar { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 1.125rem; border: 1px solid var(--dz-rule); border-radius: 0; background: var(--color-base-100); }
+  .dz-s4-bar::-webkit-progress-bar { background: var(--color-base-100); }
+  .dz-s4-bar::-webkit-progress-value { background: var(--color-base-content); }
+  .dz-s4-bar::-moz-progress-bar { background: var(--color-base-content); }
+  .dz-s4-panel-note { margin-top: auto; padding: 0.75rem 1rem 0.875rem; border-top: 1px solid var(--dz-rule); font-size: 0.9375rem; color: var(--muted-foreground); }
+</style>

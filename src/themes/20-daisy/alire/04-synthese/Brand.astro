@@ -1,0 +1,20 @@
+---
+// 04 · Synthèse, family slot Brand: the reference wordmark (../site-theme-04 zones/Wordmark.astro), a square crate holding a 4×4 halftone
+// ramp (a fixed symbol, it encodes no data) and "alire". Inside the header's home link (G2): decorative, the link has its own name.
+---
+<svg class="dz-wm04" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 26" aria-hidden="true" focusable="false">
+  <rect x="0.5" y="1.5" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1" />
+  <g class="dz-wm04-dot">
+    <circle cx="4" cy="5" r="0.9" /><circle cx="9" cy="5" r="1.2" /><circle cx="14" cy="5" r="1.5" /><circle cx="19" cy="5" r="1.8" />
+    <circle cx="4" cy="10" r="1.2" /><circle cx="9" cy="10" r="1.5" /><circle cx="14" cy="10" r="1.8" /><circle cx="19" cy="10" r="2.1" />
+    <circle cx="4" cy="15" r="1.5" /><circle cx="9" cy="15" r="1.8" /><circle cx="14" cy="15" r="2.1" /><circle cx="19" cy="15" r="2.3" />
+    <circle cx="4" cy="20" r="1.8" /><circle cx="9" cy="20" r="2.1" /><circle cx="14" cy="20" r="2.3" /><circle cx="19" cy="20" r="2.3" />
+  </g>
+  <text class="dz-wm04-text" x="30" y="19" font-size="21">alire</text>
+</svg>
+<style>
+  /* the frame and the word take the ink of the bar (the home link is text-current): the base ink on the reference's bar, the band's ink on
+     a neutral / primary navbar */
+  .dz-wm04 { display: block; width: 85px; height: 24px; overflow: hidden; }
+  .dz-wm04-dot { fill: var(--color-primary); }
+  .dz-wm04-text { fill: currentColor; font-family: var(--dz-font-sans); font-weight: 600; }</style>

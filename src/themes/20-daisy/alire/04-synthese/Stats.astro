@@ -1,0 +1,37 @@
+---
+// 04 · Synthèse, family slot Stats: the reference's "index in numbers" (../site-theme-04 pages/Home.astro + synthese.css .s4-band): the
+// as-of line (A5) under the heading, then ONE ruled strip of five cells (no cell boxed, rules between them); the full-bleed ink rules above
+// and below the band are drawn by ../04-synthese.css on the section. Each cell is a link that fills it (the hover wash is the whole cell).
+import type { FigureTile } from '../../../../lib/home-figures';
+
+interface Props { tiles: FigureTile[]; figures: { as_of: string; index_commit: string } }
+const { tiles, figures: f } = Astro.props;
+---
+<p class="dz-s4-asof" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time> (index commit <code class="font-mono">{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest. SPARK is declared by the maintainers; the index does not check it.</p>
+<ul class="dz-s4-tiles">
+  {tiles.map((t) => (
+    <li><a class="dz-s4-tile" href={t.href} data-stat={t.stat} title={t.title}><span class="dz-s4-tile-lbl">{t.label} <span aria-hidden="true">→</span></span><span class="dz-s4-tile-fig">{t.figure}</span></a></li>
+  ))}
+</ul>
+<style>
+  .dz-s4-asof { max-width: 62ch; margin: 0 0 1.25rem; color: var(--muted-foreground); }
+  .dz-s4-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .dz-s4-tiles > li { display: flex; min-width: 0; }
+  .dz-s4-tiles > li + li { border-left: 1px solid var(--dz-rule); }
+  .dz-s4-tile { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem 1.125rem 1.25rem; color: var(--color-base-content); text-decoration: none; }
+  .dz-s4-tile:hover { background: var(--color-base-300); }
+  .dz-s4-tile:hover .dz-s4-tile-lbl { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
+  .dz-s4-tile:focus-visible { outline-offset: -6px; }
+  .dz-s4-tile-lbl { font-size: 0.9375rem; font-weight: 600; color: var(--muted-foreground); }
+  .dz-s4-tile-fig { margin-top: auto; font-size: 2.25rem; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
+  /* the reference's steps: two columns up to 68.75rem (the odd last cell spans), one on a phone; the left rule of every cell but the first */
+  @media (max-width: 68.75rem) {
+    .dz-s4-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dz-s4-tiles > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 40rem) {
+    .dz-s4-tiles { grid-template-columns: minmax(0, 1fr); }
+    .dz-s4-tiles > li:last-child:nth-child(odd) { grid-column: auto; }
+    .dz-s4-tile-fig { font-size: 1.75rem; }
+  }
+</style>

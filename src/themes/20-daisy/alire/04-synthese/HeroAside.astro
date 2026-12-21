@@ -1,0 +1,56 @@
+---
+// 04 · Synthèse, family slot HeroAside: the reference's "Monthly releases" halftone (../site-theme-04 zones/HomeAside.astro), drawn on the
+// paper beside the title. One dot per calendar month from the first dated release to the index date; the dot's AREA is the number of
+// releases added that month (sqrt scale); an empty month is a small hollow ring. Data: the releases of HomeData (field `date`, null left
+// out) and the figures' as_of. Static, no script. The numbers are repeated in a screen-reader table.
+import type { HomeData } from '../../../../lib/theme-data';
+
+interface Props { data: HomeData; figures: HomeData['figures'] }
+const { data, figures: home } = Astro.props;
+const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const counts = new Map<string, number>();
+for (const r of data.releases as { date?: string | null }[]) if (r.date) counts.set(r.date.slice(0, 7), (counts.get(r.date.slice(0, 7)) ?? 0) + 1);
+const keys = [...counts.keys()].sort();
+const firstYear = Number(keys[0]?.slice(0, 4) ?? home.as_of.slice(0, 4));
+const lastYear = Number(home.as_of.slice(0, 4));
+const years: number[] = [];
+for (let y = firstYear; y <= lastYear; y++) years.push(y);
+const max = Math.max(1, ...counts.values());
+const CELL = 30, PAD_L = 44, PAD_T = 20, R = 13;
+const cells = years.flatMap((y, i) =>
+  MONTHS.map((_, m) => {
+    const n = counts.get(`${y}-${String(m + 1).padStart(2, '0')}`) ?? 0;
+    return { y, m, n, cx: PAD_L + m * CELL + CELL / 2, cy: PAD_T + i * CELL + CELL / 2, r: n === 0 ? 1.5 : Math.max(2, R * Math.sqrt(n / max)) };
+  }),
+);
+const W = PAD_L + 12 * CELL, H = PAD_T + years.length * CELL;
+const total = [...counts.values()].reduce((a, b) => a + b, 0);
+---
+<section aria-labelledby="s4-ha-h" class="dz-s4-plate min-w-0" data-testid="theme-halftone-months">
+  <h2 id="s4-ha-h">Monthly releases</h2>
+  <p class="dz-s4-plate-note">One dot per month; its area is the number of releases added that month. A small dot is a quiet month, not a verdict on any crate. Data: releases.json, index as of {home.as_of.slice(0, 10)}.</p>
+  <figure class="relative m-0 mt-4">
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} class="block h-auto max-w-full" aria-hidden="true" focusable="false">
+      {MONTHS.map((l, m) => <text class="dz-s4-lbl" x={PAD_L + m * CELL + CELL / 2} y={PAD_T - 6} text-anchor="middle">{l}</text>)}
+      {years.map((y, i) => <text class="dz-s4-lbl" x={PAD_L - 8} y={PAD_T + i * CELL + CELL / 2 + 4} text-anchor="end">{y}</text>)}
+      {cells.map((c) => <circle class={c.n === 0 ? 'dz-s4-zero' : 'dz-s4-dot'} cx={c.cx} cy={c.cy} r={c.r}><title>{MONTH_NAMES[c.m]} {c.y}: {c.n} {c.n === 1 ? 'release' : 'releases'}</title></circle>)}
+    </svg>
+    <div class="sr-only">
+      <table>
+        <caption>Releases added per month, {firstYear} to {lastYear} ({total} dated releases)</caption>
+        <thead><tr><th scope="col">Month</th><th scope="col">Releases</th></tr></thead>
+        <tbody>
+          {cells.map((c) => <tr><th scope="row">{MONTH_NAMES[c.m]} {c.y}</th><td>{c.n}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  </figure>
+</section>
+<style>
+  .dz-s4-plate h2 { font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -0.025em; }
+  .dz-s4-plate-note { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted-foreground); }
+  .dz-s4-dot { fill: var(--color-primary); }
+  .dz-s4-zero { fill: none; stroke: var(--dz-rule); stroke-width: 1px; }
+  .dz-s4-lbl { fill: var(--muted-foreground); font-family: var(--dz-font-mono); font-size: 0.8125rem; }
+</style>

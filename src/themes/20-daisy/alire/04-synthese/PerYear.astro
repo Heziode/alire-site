@@ -1,0 +1,30 @@
+---
+// 04 · Synthèse, family slot PerYear ("Releases added per year"): the reference's year bars (synthese.css .s4-years / .s4-bar): a ruled panel,
+// its head band touching the frame (no inner padding around it), one ruled native <progress> per year filled with ink, the exact count.
+interface Props { years: { year: number; n: number }[]; max: number; total: number; asOf: string }
+const { years, max, total, asOf } = Astro.props;
+---
+<section class="dz-s4-panel h-full" aria-labelledby="s4-year-h" data-testid="per-year">
+  <div class="dz-s4-panel-head"><h2 id="s4-year-h">Releases added per year</h2><span class="dz-s4-panel-key">{total} dated</span></div>
+  <ul class="dz-s4-years">
+    {years.map((y) => (
+      <li><span class="dz-s4-y">{y.year}</span><progress class="dz-s4-bar" max={max} value={y.n} aria-label={`${y.n} releases dated ${y.year}`}>{y.n}</progress><span class="dz-s4-n">{y.n}</span></li>
+    ))}
+  </ul>
+  <p class="dz-s4-panel-note">Stable releases with a date, counted by release date, as of {asOf}. A count of the index, not a rating.</p>
+</section>
+<style>
+  .dz-s4-panel { display: flex; flex-direction: column; border: 1px solid var(--dz-rule); background: var(--color-base-200); }
+  .dz-s4-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; background: var(--color-base-300); border-bottom: 1px solid var(--dz-rule); }
+  .dz-s4-panel-head h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  .dz-s4-panel-key { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--muted-foreground); }
+  .dz-s4-years { flex: 1 1 auto; display: grid; grid-auto-rows: 1fr; align-items: center; gap: 0.5rem; padding: 0.875rem 1rem; }
+  .dz-s4-years > li { display: grid; grid-template-columns: 4ch minmax(0, 1fr) 5ch; align-items: center; gap: 0.75rem; }
+  .dz-s4-y { font-family: var(--dz-font-mono); font-size: 0.9375rem; }
+  .dz-s4-n { text-align: right; font-weight: 600; }
+  .dz-s4-bar { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 1.125rem; border: 1px solid var(--dz-rule); border-radius: 0; background: var(--color-base-100); }
+  .dz-s4-bar::-webkit-progress-bar { background: var(--color-base-100); }
+  .dz-s4-bar::-webkit-progress-value { background: var(--color-base-content); }
+  .dz-s4-bar::-moz-progress-bar { background: var(--color-base-content); }
+  .dz-s4-panel-note { margin-top: auto; padding: 0.75rem 1rem 0.875rem; border-top: 1px solid var(--dz-rule); font-size: 0.9375rem; color: var(--muted-foreground); }
+</style>

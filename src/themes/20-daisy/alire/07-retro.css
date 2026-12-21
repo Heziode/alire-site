@@ -127,6 +127,11 @@ html[data-skin="retro"] .dz-r80-bar-zero { fill: var(--dz-wash); }
 html[data-skin="retro"] .dz-r80-index-n { fill: var(--color-base-content); font-family: var(--dz-font-mono); font-size: 9px; }
 html[data-skin="retro"] .dz-r80-index-tabs { display: grid; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 0.25rem 0 0; padding: 0; }
 html[data-skin="retro"] .dz-r80-index-tabs > li { display: flex; align-items: center; justify-content: center; min-height: 1.75rem; background: var(--dz-sun); color: var(--dz-on-sun); font-weight: 700; font-size: 0.9375rem; line-height: 1; }
+/* each tab is the link to the list at its letter: it fills the tab; hover = the wash, focus = an ink ring inside the tab */
+html[data-skin="retro"] .dz-r80-index-tabs > li > :is(a, span) { display: flex; align-items: center; justify-content: center; align-self: stretch; flex: 1; color: inherit; text-decoration: none; }
+html[data-skin="retro"] .dz-r80-index-tabs > li > a:hover { background: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="retro"] .dz-r80-index-tabs > li > a:focus-visible { outline: 3px solid var(--dz-on-sun); outline-offset: -3px; }
+html[data-skin="retro"] .dz-r80-index-tabs > li:has(> span) { background: var(--dz-wash); color: var(--muted-foreground); }
 @media (max-width: 40rem) {
   html[data-skin="retro"] .dz-r80-index-tabs { gap: 1px; }
   html[data-skin="retro"] .dz-r80-index-tabs > li { font-size: 0.6875rem; min-height: 1.5rem; }
@@ -152,6 +157,11 @@ html[data-skin="retro"] .dz-rows > li:hover { background: var(--dz-row-hover); }
 html[data-skin="retro"] .dz-rows a { color: var(--color-primary); font-weight: 700; text-decoration: none; }
 html[data-skin="retro"] .dz-rows a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
 html[data-skin="retro"] .dz-rows .dz-num { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--muted-foreground); white-space: nowrap; }
+/* the version beside the name (S3-6 .dz-ver): muted mono, as the reference's .r80-row__v */
+html[data-skin="retro"] .dz-rows .dz-ver { font-family: var(--dz-font-mono); font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
+html[data-skin="retro"] .dz-rows a .dz-ver { margin-left: 0.5rem; }
+html[data-skin="retro"] .dz-rows > li > .dz-ver { margin-left: -0.5rem; margin-right: auto; }
+html[data-skin="retro"] .dz-card > .dz-list-note { padding: 0.625rem 1rem 0.75rem; margin: 0; font-size: 0.8125rem; }
 html[data-skin="retro"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-size: 1rem; font-weight: 700; color: var(--color-base-content); }
 
 /* "Most used tags" (alire/07-retro/Tags.astro): outlined mono chips, the count in bold Jost */
@@ -208,6 +218,11 @@ html[data-skin="retro"] .dz-facts-grid dl { border-top: var(--border) solid var(
 html[data-skin="retro"] .dz-facts-grid dl > * { padding: 0.75rem 0.875rem; border-right: var(--border) solid var(--dz-rule); border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="retro"] .dz-facts-grid dt { font-size: 0.8125rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-foreground); }
 html[data-skin="retro"] .dz-facts-grid dd { margin: 0.25rem 0 0; }
+/* the cells flow and the last of a row fills it (the reference's flex grid): no empty cell once People has left for the rail */
+/* (!important: the shared rule, layout.css .dz-facts-grid dl, forces its grid with !important) */
+html[data-skin="retro"] .dz-facts-grid [data-slot="facts-grid"] { display: flex !important; flex-wrap: wrap; }
+html[data-skin="retro"] .dz-facts-grid [data-slot="facts-grid"] > div { flex: 1 1 14rem; min-width: 0; }
+html[data-skin="retro"] .dz-facts-grid [data-slot="facts-grid"] > [data-fact-wide] { flex-basis: 100%; }
 /* tag chips: mono on the wash, ruled (the reference's .chips a) */
 html[data-skin="retro"] :is(.chip-tag, .tag-chip, .crate-rows .chips a) { background: var(--dz-wash); color: var(--color-base-content); border: var(--border) solid var(--dz-rule); border-radius: 0; font-family: var(--dz-font-mono); font-size: 0.8125rem; text-decoration: none; }
 html[data-skin="retro"] :is(.chip-tag, .tag-chip, .crate-rows .chips a):hover { background: var(--dz-hover); }
@@ -253,6 +268,14 @@ html[data-skin="retro"] .dz-crate-aside [data-relations] { margin: 0; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] > * { padding: 0.875rem 1rem; border-top: var(--border) solid var(--dz-line); }
 html[data-skin="retro"] .dz-crate-aside [data-relations] > :first-child { border-top: 0; }
 html[data-skin="retro"] .dz-crate-aside .dz-rows a { font-family: var(--dz-font-mono); font-weight: 400; }
+/* the People panel (crate.people: rail, S3-7): head band, people and logins inset, the role chips on the wash */
+html[data-skin="retro"] .dz-people .dz-card-head .dz-num { color: var(--dz-band-muted); font-size: 0.8125rem; }
+html[data-skin="retro"] .dz-people :is(.dz-people-list, .dz-people-logins, .dz-relations-jump, > .dz-note) { margin: 0; padding: 0.75rem 1rem 0; }
+html[data-skin="retro"] .dz-people .dz-people-list { list-style: none; display: grid; gap: 0.5rem; }
+html[data-skin="retro"] .dz-people .dz-people-logins { font-size: 0.8125rem; padding-bottom: 0.875rem; }
+html[data-skin="retro"] .dz-people .dz-relations-jump { display: flex; gap: 1rem; margin-top: 0; padding-bottom: 0.875rem; border-top: var(--border) solid var(--dz-line); }
+html[data-skin="retro"] .dz-people .dz-relations-jump a { color: var(--color-primary); }
+html[data-skin="retro"] .dz-people button[data-email-obf] { border: var(--border) solid var(--color-base-content); border-radius: 0; background: transparent; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr); gap: 0; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] h3 { font-size: 0.9375rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] li > a { color: var(--color-primary); font-family: var(--dz-font-mono); text-decoration: none; }
@@ -278,6 +301,8 @@ html[data-skin="retro"][data-skin] .dz-az .dz-az-btn:hover:not([aria-disabled="t
 html[data-skin="retro"][data-skin] .dz-az .dz-az-btn[aria-disabled="true"] { background: var(--dz-wash); color: var(--muted-foreground); opacity: 1; }
 html[data-skin="retro"][data-skin] .dz-az .dz-az-l { font-family: var(--dz-font-sans); font-weight: 700; font-size: 1.25rem; text-transform: lowercase; }
 html[data-skin="retro"][data-skin] .dz-az .dz-az-n { font-family: var(--dz-font-mono); font-size: 0.9375rem; color: inherit; }
+/* no 0–9 key while no crate starts with a digit: the reference's index is a–z only (13 + 13 in the table strip; review r2 H07-1) */
+html[data-skin="retro"] .dz-az-list > li:has(> [data-az="0-9"][aria-disabled="true"]) { display: none; }
 @media (min-width: 48rem) {
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-results { column-gap: 1.5rem; }
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-az .dz-az-btn { width: 8.5rem; }
@@ -287,8 +312,9 @@ html[data-skin="retro"][data-skin] .dz-az .dz-az-n { font-family: var(--dz-font-
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az {
     grid-column: 1; grid-row: 1; max-height: none; overflow: visible; top: var(--dz-nav-h, 4rem); background: var(--color-base-100); padding-block: 0.5rem; margin-bottom: 0.5rem;
   }
-  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az-list { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az-list { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az-list > li { display: flex; min-width: 0; }
+  html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az-list > li:has(> [data-az="0-9"][aria-disabled="true"]) { display: none; }
   html[data-skin="retro"][data-l-list-az-index="right"] .dz-results:has(input[value="table"]:checked) .dz-az .dz-az-btn { width: 100%; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
 }
 

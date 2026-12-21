@@ -6,10 +6,10 @@
       "brand": "mark", "width": "default", "navbar": "primary", "navPhone": "wrap", "density": "normal", "cards": "border", "footer": "simple",
       "home.hero": "split", "home.heroAside": "quickstart", "home.heroBg": "primary", "home.heroBleed": "on", "home.title": "tagline",
       "home.stats": "stats", "home.figureArrows": "on", "home.statsHead": "title", "home.searchLabel": "on", "home.heroTags": "sentence",
-      "home.tags": "chips", "home.columns": "2", "home.lists": "rows",
+      "home.tags": "chips", "home.columns": "2", "home.pairRatio": "7-5", "home.lists": "rows",
       "crate.cols": "2", "crate.mobile": "main-first", "crate.facts": "grid", "crate.installAt": "top", "crate.header": "primary",
       "crate.headBleed": "on", "crate.tabs": "border", "crate.tabsJoin": "on", "crate.install": "band", "crate.aside": "narrow",
-      "crate.sticky": "off", "crate.readme": "card",
+      "crate.sticky": "off", "crate.readme": "card", "crate.people": "rail",
       "list.cardCols": "2", "list.azIndex": "right"
     },
     "sections": [

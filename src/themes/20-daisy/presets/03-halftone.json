@@ -3,10 +3,12 @@
   "theme": { "light": "alire-halftone", "dark": "alire-halftone-dark", "overrides": { "light": {}, "dark": {}, "both": {} } },
   "layout": {
     "values": {
-      "width": "full", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
-      "home.hero": "split", "home.heroAside": "latest", "home.heroBg": "none", "home.title": "tagline", "home.stats": "stats",
-      "home.columns": "3", "home.lists": "rows",
-      "crate.cols": "2", "crate.facts": "top", "crate.header": "split", "crate.tabs": "lift", "crate.install": "card",
+      "brand": "text", "width": "full", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
+      "home.hero": "split", "home.heroAside": "monthly", "home.heroBg": "none", "home.title": "tagline",
+      "home.searchLabel": "on", "home.heroTags": "none", "home.stats": "stats", "home.statsHead": "title-note",
+      "home.tags": "chips", "home.columns": "3", "home.lists": "rows",
+      "crate.cols": "2", "crate.mobile": "aside-first", "crate.facts": "grid", "crate.installAt": "top",
+      "crate.header": "split", "crate.tabs": "lift", "crate.install": "band",
       "crate.aside": "narrow", "crate.sticky": "off", "crate.readme": "card"
     },
     "sections": [
@@ -17,7 +19,8 @@
       { "id": "latestUpdates", "on": false, "full": false },
       { "id": "mostUsedTags", "on": true, "full": true },
       { "id": "quickstart", "on": false, "full": false },
-      { "id": "collections", "on": false, "full": false }
+      { "id": "collections", "on": false, "full": false },
+      { "id": "letters", "on": false, "full": false }
     ]
   }
 }

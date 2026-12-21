@@ -1,16 +1,10 @@
 /* 03 · Halftone daté (daisy lab): the reference's look on daisyUI. Every rule is scoped by html[data-skin="halftone"].
    The reference's signatures: plum nav links with an underlined current page, the lowercase "alire" wordmark, the index figures as a ruled
-   column (label left, plum figure right), the release plate in a bordered box, 1 px rules and sharp cards. */
+   column (label left, plum figure right), the release plate in a bordered box, the install as a ruled band, 1 px rules and sharp cards. */
 
-/* Nav: links in the primary colour, current page underlined (no filled pill). */
-html[data-skin="halftone"] .dz-navbar .menu a { color: var(--color-primary); font-weight: 700; }
-html[data-skin="halftone"] .dz-navbar .menu a:hover { background: transparent; text-decoration: underline; text-decoration-thickness: 2px; }
-html[data-skin="halftone"] .dz-navbar .menu a.menu-active { background: transparent; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45rem; }
-
-/* Wordmark: the reference's lowercase "alire" set in the sans face (the socle's SVG wordmark is hidden; its round dot is not drawn). */
-html[data-skin="halftone"] .dz-navbar a[aria-label="Alire home"] svg { display: none; }
-html[data-skin="halftone"] .dz-navbar a[aria-label="Alire home"]::before {
-  content: "alire";
+/* Wordmark: the lowercase "alire" in the heading face, bold, tight; the reference's round dot over the i is not drawn. */
+html[data-skin="halftone"] .dz-brand-text {
+  text-transform: lowercase;
   font-family: var(--dz-font-sans);
   font-weight: 700;
   font-size: 1.625rem;
@@ -18,6 +12,11 @@ html[data-skin="halftone"] .dz-navbar a[aria-label="Alire home"]::before {
   letter-spacing: -0.02em;
   color: var(--color-base-content);
 }
+
+/* Nav: links in the primary colour, current page underlined (no filled pill). */
+html[data-skin="halftone"] .dz-navbar .menu a { color: var(--color-primary); font-weight: 700; }
+html[data-skin="halftone"] .dz-navbar .menu a:hover { background: transparent; text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .dz-navbar .menu a.menu-active { background: transparent; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45rem; }
 
 /* The hero has no dot screen in the reference: the halftone is the plate's dots, not a background. */
 html[data-skin="halftone"] .dz-hero { background-image: none; background-color: var(--color-base-100); }
@@ -37,10 +36,14 @@ html[data-skin="halftone"] [data-sec="stats"] .stat {
 html[data-skin="halftone"] [data-sec="stats"] .stat-title { grid-column: 1; grid-row: 1; font-size: 0.9375rem; color: var(--color-base-content); }
 html[data-skin="halftone"] [data-sec="stats"] .stat-value { grid-column: 2; grid-row: 1; font-size: 1.5rem; font-weight: 700; color: var(--color-primary); font-family: var(--dz-font-sans); }
 
+/* Install band (crate page): a cream band with a ruled top and bottom, the command rows ruled, the label in small caps. */
+html[data-skin="halftone"] .dz-install-band { background: var(--color-base-200); border-top: 1px solid var(--dz-rule); border-bottom: 1px solid var(--dz-rule); }
+html[data-skin="halftone"] .dz-install-label { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75rem; font-weight: 700; }
+
 /* Cards: sharp, the rows of the lists lift on hover (the reference does this on crate rows only). */
 html[data-skin="halftone"] .dz-card { transition: transform 120ms ease-out; }
 html[data-skin="halftone"] .dz-card:hover { transform: translateY(-2px); }
 
-/* Titles: the reference's regular weight and slightly tight tracking. */
+/* Titles: tight tracking; the badges in small caps. */
 html[data-skin="halftone"] h1 { letter-spacing: -0.025em; }
 html[data-skin="halftone"] .badge { letter-spacing: 0.04em; text-transform: uppercase; }

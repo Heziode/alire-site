@@ -34,3 +34,32 @@ html[data-skin="catalogue"] .tabs .tab[aria-selected="true"] {
 }
 html[data-skin="catalogue"] a.link:hover { text-decoration-thickness: 3px; }
 html[data-skin="catalogue"] .card:hover { background: var(--color-base-300); }
+
+/* Round 2: the wordmark is a letter tile ("a" knocked out) and the heavy "lire" of the catalogue (tile = ink, letter = paper). */
+html[data-skin="catalogue"] .dz-brand { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--dz-band-ink); text-decoration: none; }
+html[data-skin="catalogue"] .dz-brand-mark {
+  display: inline-grid; place-items: center;
+  width: 1.5rem; height: 1.75rem;
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  font-family: var(--dz-font-heading); font-weight: 900; font-size: 1.25rem; line-height: 1;
+}
+html[data-skin="catalogue"] .dz-brand-text {
+  font-family: var(--dz-font-heading); font-weight: 900; font-size: 1.375rem;
+  letter-spacing: -0.02em; text-transform: lowercase; color: var(--dz-band-ink);
+}
+html[data-skin="catalogue"] .dz-navbar .dz-brand-mark { background: var(--dz-band-ink); color: var(--dz-band); }
+
+/* Install band: ruled rows, the command on the band, Copy on the right. */
+html[data-skin="catalogue"] .dz-install-band { border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
+html[data-skin="catalogue"] .dz-install-band li { border-top: var(--border) solid var(--dz-rule); }
+html[data-skin="catalogue"] .dz-install-label { font-size: var(--font-size-small, 0.9375rem); color: var(--color-base-content); }
+html[data-skin="catalogue"] .dz-install-cmd { background: var(--dz-band); color: var(--dz-band-ink); font-family: var(--dz-font-mono); }
+
+/* Facts grid: ruled cells, the first row under a band (the catalogue's facts sheet). */
+html[data-skin="catalogue"] .dz-facts-grid { border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
+html[data-skin="catalogue"] .dz-facts-grid > * { border-color: var(--dz-rule); }
+
+/* Crates by first letter: each letter is a band tab over its count. */
+html[data-skin="catalogue"] .dz-letter-l { background: var(--dz-band); color: var(--dz-band-ink); }
+html[data-skin="catalogue"] .dz-letter { border: var(--border) solid var(--dz-rule); }

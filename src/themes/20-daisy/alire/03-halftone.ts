@@ -45,6 +45,7 @@ const themes: ThemeDef[] = [
       "--dz-heading-weight": "400",
       "--dz-heading-tracking": "-0.02em",
       "--dz-rule": "#8C7880",
+      "--dz-bar": "#822856",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
       "--dz-measure": "75ch"
@@ -92,6 +93,7 @@ const themes: ThemeDef[] = [
       "--dz-heading-weight": "400",
       "--dz-heading-tracking": "-0.02em",
       "--dz-rule": "#AB929E",
+      "--dz-bar": "#F4A6CE",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
       "--dz-measure": "75ch"

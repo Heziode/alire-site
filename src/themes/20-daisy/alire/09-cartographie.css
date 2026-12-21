@@ -5,12 +5,33 @@
 html[data-skin="cartographie"][data-l-navbar] .dz-navbar { border-bottom: 3px double var(--dz-rule); }
 html[data-skin="cartographie"] .dz-navbar .menu a { font-weight: 600; font-size: var(--font-size-small); }
 html[data-skin="cartographie"] .dz-navbar .btn-ghost { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: 0.08em; text-transform: uppercase; }
+/* the wordmark of the sheet: serif small caps with a triangle (brand: text) */
+html[data-skin="cartographie"] .dz-brand-text { font-size: 1.125rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: var(--dz-heading-weight); }
+html[data-skin="cartographie"] .dz-brand-text::before { content: "▲"; display: inline-block; font-size: 0.8em; margin-inline-end: 0.45em; vertical-align: 0.05em; }
 html[data-skin="cartographie"] .dz-footer { border-top: 3px double var(--dz-rule); }
 
 /* neatline: a 1 px line 3 px outside each box of the sheet (cards, panels, the version box) */
 html[data-skin="cartographie"] .dz-card,
 html[data-skin="cartographie"] .card {
   box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule);
+}
+
+/* phone: the crate title takes the full row, the version box goes under it (the title column was squeezed to a few pixels) */
+@media (max-width: 40rem) {
+  html[data-skin="cartographie"] .dz-crate-head > :first-child { flex: 1 1 100%; min-width: 0; }
+}
+
+/* the facts grid (crate.facts: grid): its band shows the sheet's title, as the reference's LEGEND band */
+html[data-skin="cartographie"] .dz-facts-grid [data-slot="card-header"] {
+  position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+  background: var(--color-base-300);
+  border-bottom: 1px solid var(--dz-rule);
+  padding: 0.6rem 1rem;
+  font-family: var(--dz-font-heading);
+  font-size: var(--font-size-small);
+  font-weight: var(--dz-heading-weight);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 /* headings in the serif of the sheet */
@@ -43,12 +64,27 @@ html[data-skin="cartographie"] .dz-card-head h2 {
   text-transform: uppercase;
 }
 
-/* the index survey (hero figures): a 2 px ink frame, ruled rows, mono figures on the right */
+/* the index survey (hero figures): one 2 px ink frame round a ruled head band and ruled rows, mono figures on the right */
+html[data-skin="cartographie"] .dz-hero-aside .dz-hero-stats {
+  background: var(--color-base-200);
+  border: 2px solid var(--color-base-content);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+html[data-skin="cartographie"] .dz-hero-aside .dz-hero-stats .dz-card-head {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: var(--color-base-300);
+  border-bottom: 1px solid var(--color-base-content);
+}
+html[data-skin="cartographie"] .dz-hero-aside .dz-hero-stats .dz-note { margin: 0; padding: 0.6rem 1rem; }
 html[data-skin="cartographie"] .dz-hero-aside .stats {
   display: flex;
   flex-direction: column;
-  background: var(--color-base-200);
-  border: 2px solid var(--color-base-content);
+  background: transparent;
+  border: 0;
   border-radius: 0;
   box-shadow: none;
 }

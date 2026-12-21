@@ -114,3 +114,40 @@ html[data-skin="synthese"] .dz-section > * + * {
   border-top: 1px solid var(--dz-rule);
   padding-top: 0.75rem;
 }
+
+/* ---- Round 2: wordmark (brand "mark": an ink tile of amber dots + the heading-face word), hero title and search at the
+   reference's measure and height, the monthly plate drawn on the paper with no frame or head band ---- */
+html[data-skin="synthese"] .dz-brand-mark {
+  display: inline-block;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0.5rem;
+  font-size: 0;
+  border-radius: 0;
+  background-color: var(--color-base-content);
+  background-image: radial-gradient(circle, var(--color-accent) 0.0625rem, transparent 0.125rem);
+  background-size: 0.3125rem 0.3125rem;
+  background-position: center;
+}
+html[data-skin="synthese"] .dz-brand-text {
+  font-family: var(--dz-font-heading);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+html[data-skin="synthese"] .dz-hero-main h1 { max-width: 12ch; }
+html[data-skin="synthese"] .dz-hero-main [data-slot="search-field"] { min-height: 3.5rem; }
+html[data-skin="synthese"] .dz-monthly,
+html[data-skin="synthese"] .dz-monthly > * {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html[data-skin="synthese"] .dz-monthly .dz-card-head,
+html[data-skin="synthese"] .dz-monthly header {
+  background: transparent;
+  border-bottom: 1px solid var(--dz-rule);
+  padding-inline: 0;
+}

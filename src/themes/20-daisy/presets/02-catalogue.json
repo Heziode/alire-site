@@ -3,14 +3,16 @@
   "theme": { "light": "alire-catalogue", "dark": "alire-catalogue-dark", "overrides": { "light": {}, "dark": {}, "both": {} } },
   "layout": {
     "values": {
-      "width": "wide", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
-      "home.hero": "split", "home.heroAside": "mostUsed", "home.heroBg": "none", "home.title": "tagline", "home.stats": "stats",
+      "width": "wide", "brand": "mark", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
+      "home.hero": "split", "home.heroAside": "mostUsed", "home.heroBg": "none", "home.title": "tagline", "home.searchLabel": "off",
+      "home.heroTags": "sentence", "home.stats": "stats", "home.statsHead": "hidden", "home.tags": "chips",
       "home.columns": "2", "home.lists": "rows",
-      "crate.cols": "2", "crate.facts": "top", "crate.header": "split", "crate.tabs": "border", "crate.install": "card",
-      "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card"
+      "crate.cols": "2", "crate.facts": "grid", "crate.header": "split", "crate.tabs": "border", "crate.install": "band",
+      "crate.installAt": "aside", "crate.mobile": "aside-first", "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card"
     },
     "sections": [
       { "id": "stats", "on": true, "full": true },
+      { "id": "letters", "on": true, "full": true },
       { "id": "perYear", "on": true, "full": false },
       { "id": "latestUpdates", "on": true, "full": false },
       { "id": "newCrates", "on": true, "full": false },

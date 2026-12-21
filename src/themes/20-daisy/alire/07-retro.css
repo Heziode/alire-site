@@ -103,3 +103,80 @@ html[data-skin="retro"] [data-install] code.join-item {
 html[data-skin="retro"] .dz-navbar :focus-visible,
 html[data-skin="retro"] .dz-hero :focus-visible,
 html[data-skin="retro"] .dz-crate-head :focus-visible { outline-color: var(--dz-sun); }
+
+/* ---- round 2: the shared hooks (brand mark, figures heading, A–Z letters, facts grid, install band) ---- */
+
+/* the wordmark: the yellow index tab with the violet "a", then "alire" in the band's ink (the reference's mark) */
+html[data-skin="retro"] .dz-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: var(--dz-sun);
+  color: var(--dz-band);
+  font-family: var(--dz-font-sans);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+html[data-skin="retro"] .dz-brand-text {
+  color: var(--dz-on-band);
+  font-family: var(--dz-font-sans);
+  font-weight: 700;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* the figures heading: the title on the left, the as-of note on the right, the ruled block under them */
+html[data-skin="retro"] .dz-stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-bottom: 1rem;
+}
+html[data-skin="retro"] .dz-stats-title { font-family: var(--dz-font-sans); font-weight: 700; font-size: var(--font-size-h2, 1.875rem); letter-spacing: -0.02em; }
+html[data-skin="retro"] .dz-stats-note { color: var(--muted-foreground); font-size: 0.9375rem; max-width: var(--dz-measure); margin: 0; }
+
+/* the A–Z: one yellow thumb tab per first letter, its count under the letter; an empty letter is a wash tab, not a link */
+html[data-skin="retro"] .dz-letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+html[data-skin="retro"] .dz-letter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  background: var(--dz-sun);
+  color: var(--dz-on-sun);
+  text-decoration: none;
+  font-family: var(--dz-font-sans);
+  padding: 0.25rem;
+}
+html[data-skin="retro"] .dz-letter:hover { background: var(--color-accent); color: var(--dz-on-sun); text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="retro"] .dz-letter-l { font-weight: 700; font-size: 1.25rem; line-height: 1; }
+html[data-skin="retro"] .dz-letter :is(small, .dz-letter-n) { font-family: var(--dz-font-mono); font-size: 0.75rem; line-height: 1.2; }
+html[data-skin="retro"] :is(.dz-letter-empty, .dz-letter[aria-disabled="true"]) { background: var(--color-base-300); color: var(--muted-foreground); }
+
+/* the facts grid: ruled cells on the page ground, no card; a label in small capitals, the value in Jost */
+html[data-skin="retro"] .dz-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  border: var(--border) solid var(--dz-rule);
+  background: transparent;
+}
+html[data-skin="retro"] [data-slot="facts-grid"] > div { padding: 0.75rem 1rem; border-right: var(--border) solid var(--dz-line); border-bottom: var(--border) solid var(--dz-line); }
+html[data-skin="retro"] [data-slot="facts-grid"] dt { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--muted-foreground); }
+html[data-skin="retro"] [data-slot="facts-grid"] dd { margin: 0; font-family: var(--dz-font-sans); }
+
+/* the install band (full width under the header): the yellow plate of the reference, rows with a violet Copy */
+html[data-skin="retro"] .dz-crate-head + * [data-install],
+html[data-skin="retro"] [data-install][data-install-at="top"] { margin-bottom: 1.25rem; }

@@ -1,5 +1,5 @@
 /* 06 · Arrondi: one radius scale (box 15 px, field 10 px, selector 5 px), 1 px rules as the only elevation, the index figures on a blue plate
-   with corner dots, the active tab in the engineer's blue. Every rule is scoped to html[data-skin="arrondi"].
+   with corner dots, the active tab in the engineer's blue, the letter mark of the brand. Every rule is scoped to html[data-skin="arrondi"].
    Reference: site-theme-06 (tokens.css, arrondi.css). */
 
 /* Frames: 1 px rules on cards, panels and the install well; no shadow anywhere. */
@@ -16,31 +16,47 @@ html[data-skin="arrondi"] .dz-card-head {
   border-bottom: var(--border) solid var(--dz-rule);
 }
 
-/* Index plate: the figures of the hero aside on a blue plate with four corner dots (the reference's "The index in numbers"). */
-html[data-skin="arrondi"] .dz-hero-aside {
+/* Brand: a blue letter mark (an L with a rounded corner and a square dot) and the lowercase word in Barlow 600 (reference header). */
+html[data-skin="arrondi"] .dz-brand-mark {
+  position: relative; width: 1.75rem; height: 1.75rem; background: transparent; color: transparent; overflow: hidden;
+}
+html[data-skin="arrondi"] .dz-brand-mark::before {
+  content: ""; position: absolute; left: 0.1875rem; top: 0.125rem; width: 0.9375rem; height: 1.4375rem;
+  border-left: 0.5rem solid var(--color-primary); border-bottom: 0.5rem solid var(--color-primary);
+  border-bottom-left-radius: 0.5rem;
+}
+html[data-skin="arrondi"] .dz-brand-mark::after {
+  content: ""; position: absolute; right: 0.125rem; top: 0.125rem; width: 0.5rem; height: 0.5rem; border-radius: 0.125rem; background: var(--color-primary);
+}
+html[data-skin="arrondi"] .dz-brand-text { font-family: var(--dz-font-sans); font-weight: 600; font-size: 1.625rem; letter-spacing: 0; text-transform: none; }
+
+/* Index plate (section.dz-hero-stats: the hero's figures, heading and as-of note): blue, four corner dots, figures in white. */
+html[data-skin="arrondi"] .dz-hero-stats {
   position: relative;
   background: var(--dz-plate);
   color: var(--dz-on-plate);
   border: 0;
   border-radius: var(--radius-box);
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1.25rem 1rem;
 }
-html[data-skin="arrondi"] .dz-hero-aside::before,
-html[data-skin="arrondi"] .dz-hero-aside::after {
+html[data-skin="arrondi"] .dz-hero-stats::before,
+html[data-skin="arrondi"] .dz-hero-stats::after {
   content: ""; position: absolute; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dz-on-plate); opacity: 0.85;
 }
-html[data-skin="arrondi"] .dz-hero-aside::before { top: 0.5rem; left: 0.5rem; }
-html[data-skin="arrondi"] .dz-hero-aside::after { bottom: 0.5rem; right: 0.5rem; }
-html[data-skin="arrondi"] .dz-hero-aside .stats,
-html[data-skin="arrondi"] .dz-hero-aside .stat,
-html[data-skin="arrondi"] .dz-hero-aside .card,
-html[data-skin="arrondi"] .dz-hero-aside .dz-card { background: transparent; box-shadow: none; }
-html[data-skin="arrondi"] .dz-hero-aside .stats { border: 0; }
-html[data-skin="arrondi"] .dz-hero-aside .stat { border-color: color-mix(in srgb, var(--dz-on-plate) 25%, transparent); }
-html[data-skin="arrondi"] .dz-hero-aside .stat-title,
-html[data-skin="arrondi"] .dz-hero-aside .stat-desc { color: color-mix(in srgb, var(--dz-on-plate) 80%, transparent); }
-html[data-skin="arrondi"] .dz-hero-aside .stat-value { color: var(--dz-on-plate); font-family: var(--dz-font-sans); font-weight: 600; font-size: 2rem; letter-spacing: 0; }
-html[data-skin="arrondi"] .dz-hero-aside .stat-title { font-family: var(--dz-font-sans); font-weight: 400; font-size: 0.9375rem; }
+html[data-skin="arrondi"] .dz-hero-stats::before { top: 0.5rem; left: 0.5rem; }
+html[data-skin="arrondi"] .dz-hero-stats::after { bottom: 0.5rem; right: 0.5rem; }
+html[data-skin="arrondi"] .dz-hero-stats .dz-card-head {
+  margin: 0 0 0.25rem; padding: 0.5rem 0; background: transparent; border: 0; color: var(--dz-on-plate);
+}
+html[data-skin="arrondi"] .dz-hero-stats .dz-card-head h2 { color: var(--dz-on-plate); font-weight: 600; font-size: var(--font-size-lead); }
+html[data-skin="arrondi"] .dz-hero-stats .stats,
+html[data-skin="arrondi"] .dz-hero-stats .stat { background: transparent; box-shadow: none; }
+html[data-skin="arrondi"] .dz-hero-stats .stats { border: 0; }
+html[data-skin="arrondi"] .dz-hero-stats .stat { border-color: color-mix(in srgb, var(--dz-on-plate) 25%, transparent); }
+html[data-skin="arrondi"] .dz-hero-stats .stat:hover { background: color-mix(in srgb, var(--dz-on-plate) 10%, transparent); }
+html[data-skin="arrondi"] .dz-hero-stats .stat-title { color: color-mix(in srgb, var(--dz-on-plate) 85%, transparent); font-family: var(--dz-font-sans); font-weight: 400; font-size: 0.9375rem; }
+html[data-skin="arrondi"] .dz-hero-stats .stat-value { color: var(--dz-on-plate); font-family: var(--dz-font-sans); font-weight: 600; font-size: 2rem; letter-spacing: 0; }
+html[data-skin="arrondi"] .dz-hero-stats .dz-note { color: color-mix(in srgb, var(--dz-on-plate) 80%, transparent); font-size: var(--font-size-meta); }
 
 /* Quickstart: ruled rows with the command in mono, no timeline dots, a full-width install button (the reference's "Start a project"). */
 html[data-skin="arrondi"] .steps .step { display: block; min-height: 0; padding: 0.625rem 0.875rem; border-top: var(--border) solid var(--dz-rule); }
@@ -70,6 +86,14 @@ html[data-skin="arrondi"] .dz-crate .tabs-box > .tab-active {
   color: var(--color-primary-content);
 }
 
+/* Facts grid: ruled cells, the label in mono small caps, the value in ink (reference: "License", "Indexed since"…). */
+html[data-skin="arrondi"] .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+html[data-skin="arrondi"] .dz-facts-grid dl[data-slot="facts-grid"] > div { background: var(--color-base-200); }
+@media (max-width: 47.99rem) {
+  html[data-skin="arrondi"] .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+html[data-skin="arrondi"] .dz-facts-grid dt { font-family: var(--dz-font-mono); font-size: var(--font-size-meta); font-weight: 400; color: var(--muted-foreground); text-transform: none; letter-spacing: 0; }
+
 /* Install card: the wash well, outlined copy buttons (the reference's Install block). */
 html[data-skin="arrondi"] [data-v="crate.install:card"],
 html[data-skin="arrondi"] .dz-crate-aside .card {
@@ -78,6 +102,10 @@ html[data-skin="arrondi"] .dz-crate-aside .card {
 }
 html[data-skin="arrondi"] .btn-outline,
 html[data-skin="arrondi"] .btn.btn-sm { border: var(--border) solid var(--dz-rule); }
+
+/* Home search label and sentence of tags: small, muted, in the reference's order. */
+html[data-skin="arrondi"] .dz-hero .label-text,
+html[data-skin="arrondi"] label[for="search"] { font-weight: 600; }
 
 /* Buttons and badges: the field radius, no shadow, no lift. */
 html[data-skin="arrondi"] .btn { border-radius: var(--radius-field); box-shadow: none; font-weight: 600; }

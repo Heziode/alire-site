@@ -140,3 +140,51 @@ html[data-skin="manuel"] .dz-readme { max-width: var(--dz-measure); }
 
 /* ---- the footer: a ruled line, the same type as the page ---- */
 html[data-skin="manuel"] .dz-footer { font-family: var(--dz-font-sans); }
+
+/* ---- round 2: the shared hooks (brand text, title brand, tags index, figures heading and as-of note, hero figures) ---- */
+/* the header brand: "alire" in italic lowercase Georgia, as the reference */
+html[data-skin="manuel"] .dz-brand-text {
+  font-family: var(--dz-font-heading);
+  font-style: italic;
+  font-weight: 400;
+  text-transform: lowercase;
+  letter-spacing: 0;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+/* the header menu is a plain text menu: no frame, the current item underlined in the link colour */
+html[data-skin="manuel"] .dz-navbar .menu li > a { font-size: 0.9375rem; font-weight: 400; }
+
+/* the title "Alire" (home.title brand) in Georgia, roman, 80 px at most */
+html[data-skin="manuel"] .dz-hero h1 {
+  font-family: var(--dz-font-heading);
+  font-size: clamp(3rem, 2rem + 4vw, 5rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+/* the figures heading and its as-of note, in the margin */
+html[data-skin="manuel"] .dz-stats-title { font-family: var(--dz-font-heading); font-weight: 400; font-size: 1.625rem; line-height: 1.2; }
+html[data-skin="manuel"] .dz-stats-note,
+html[data-skin="manuel"] .dz-hero-stats .dz-note { font-family: var(--dz-font-heading); font-style: italic; font-size: var(--font-size-meta, 0.9375rem); }
+html[data-skin="manuel"] .dz-hero-stats { background: transparent; border: 0; box-shadow: none; }
+
+/* phone: no leader (it would squeeze the name); the date or version wraps under the name, as the reference */
+@media (max-width: 47.99rem) {
+  html[data-skin="manuel"] .dz-rows > li { flex-wrap: wrap; column-gap: 0.75rem; }
+  html[data-skin="manuel"] .dz-rows > li::after { display: none; }
+}
+
+/* the A–Z index of tags: letters in italic Georgia, ruled, tags in mono with their counts */
+html[data-skin="manuel"] .dz-tag-index-letter {
+  font-family: var(--dz-font-heading);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.25rem;
+  border-bottom: 0;
+  padding-bottom: 0.1rem;
+}
+html[data-skin="manuel"] .dz-tag-index-group li { font-family: var(--dz-font-mono); font-size: 0.9375rem; }
+html[data-skin="manuel"] .dz-tag-index-group li a { text-decoration: none; }
+html[data-skin="manuel"] .dz-tag-index-group li a:hover { text-decoration: underline; }

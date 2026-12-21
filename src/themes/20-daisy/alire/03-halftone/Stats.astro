@@ -1,0 +1,15 @@
+---
+// 03 · Halftone daté: the index figures as the reference's ruled column (../site-theme-03/.../pages/Home.astro, .b3-tiles): the as-of note
+// first (A5, as the reference), then one ruled row per figure, the label left (with its arrow), the figure right in the primary colour.
+// The preset sets home.statsHead to "title" so the generic note is not shown twice. Styles: .dz-ht-tiles in ../03-halftone.css.
+import type { FigureTile } from '../../../../lib/home-figures';
+
+interface Props { tiles: FigureTile[]; figures: { as_of: string; index_commit: string }; base?: string }
+const { tiles, figures: f } = Astro.props;
+---
+<p class="dz-ht-snote" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time>, index commit <code>{f.index_commit.slice(0, 7)}</code>. Counted from every crate manifest. SPARK is declared by the maintainers; the index does not check it.</p>
+<ul class="dz-ht-tiles">
+  {tiles.map((t) => (
+    <li><a class="dz-ht-tile" href={t.href} data-stat={t.stat} title={t.title}><span class="dz-ht-fig">{t.figure}</span><span class="dz-ht-lbl">{t.label} <span class="dz-arrow" aria-hidden="true">→</span></span></a></li>
+  ))}
+</ul>

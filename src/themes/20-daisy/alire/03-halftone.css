@@ -1,49 +1,219 @@
-/* 03 · Halftone daté (daisy lab): the reference's look on daisyUI. Every rule is scoped by html[data-skin="halftone"].
-   The reference's signatures: plum nav links with an underlined current page, the lowercase "alire" wordmark, the index figures as a ruled
-   column (label left, plum figure right), the release plate in a bordered box, the install as a ruled band, 1 px rules and sharp cards. */
+/* 03 · Halftone daté (daisy lab): the reference's look on daisyUI (../site-theme-03/src/themes/03-halftone-date/halftone.css + tokens.css).
+   Every rule is scoped by html[data-skin="halftone"]. The reference's signatures: a masthead ruled in ink, plum menu links underlined by a
+   2 px bar on hover and on the current page, the "alire" wordmark with a round plum dot, a large light title, the halftone release plate
+   in a framed card, one ink rule before the three-column board (figures as a ruled column, two framed list panels), one ink rule before
+   the tags row; sharp corners, 1 px frames (--dz-rule) and soft row rules (--dz-line-soft). Values: the reference's computed styles. */
 
-/* Wordmark: the lowercase "alire" in the heading face, bold, tight; the reference's round dot over the i is not drawn. */
-html[data-skin="halftone"] .dz-brand-text {
-  text-transform: lowercase;
-  font-family: var(--dz-font-sans);
-  font-weight: 700;
-  font-size: 1.625rem;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--color-base-content);
+html[data-skin="halftone"] {
+  --muted-foreground: var(--color-secondary);
+  --dz-ink-rule: var(--border) solid var(--color-base-content);
+  --dz-soft-rule: var(--border) solid var(--dz-line-soft);
+  /* the socle's Tailwind rules (border-border, divide-border) take the reference's rule colour (here --border is daisy's width) */
+  --color-border: var(--dz-rule);
+  /* the mono face ships one weight (400): the reference lets the browser embolden it (versions, figures in mono) */
+  font-synthesis-weight: auto;
+}
+/* the release list of the Versions tab: ruled rows, the "latest" mark framed (the socle's frame uses --border, a width here) */
+html[data-skin="halftone"] .dz-readme li[data-release] { padding-block: 0.6rem; border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="halftone"] .versions-mark[data-mark="latest"] { border: var(--border) solid var(--dz-rule); border-radius: 0; padding: 0 0.5rem; }
+
+/* ---- masthead ---- */
+html[data-skin="halftone"] .dz-navbar { border-bottom: var(--dz-ink-rule); }
+html[data-skin="halftone"] .dz-navbar > .dz-wrap { max-width: 79rem; padding-inline: 2rem; min-height: 4.5rem; column-gap: 2rem; }
+html[data-skin="halftone"] .dz-brand { padding-inline: 0; height: auto; min-height: 0; border: 0; background: transparent; box-shadow: none; }
+/* Wordmark (Brand.astro): the reference's SVG; the cover takes the navbar's ground so the font's dot never shows. */
+html[data-skin="halftone"] .dz-wm { display: block; height: 1.875rem; width: auto; overflow: visible; }
+html[data-skin="halftone"] .dz-wm-t { font: 700 6.25rem var(--dz-font-sans); fill: var(--color-base-content); }
+html[data-skin="halftone"] .dz-wm-cover { fill: var(--color-base-100); }
+html[data-skin="halftone"] .dz-wm-dot { fill: var(--color-primary); }
+html[data-skin="halftone"][data-l-navbar="primary"] .dz-wm-cover { fill: var(--dz-band, var(--color-primary)); }
+html[data-skin="halftone"][data-l-navbar="neutral"] .dz-wm-cover { fill: var(--color-neutral); }
+html[data-skin="halftone"][data-l-navbar="floating"] .dz-wm-cover { fill: var(--color-base-200); }
+html[data-skin="halftone"]:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) :is(.dz-wm-t, .dz-wm-dot) { fill: currentColor; }
+
+/* Menu: 16 px bold links with a 2 px bar under them on hover and on the current page, no wash, no pill. The plum ink is for the light
+   navbars only (plain, bordered): on a coloured band (primary, neutral) or the floating card the links keep the band's ink (layout.css S2-4),
+   so they never vanish on a primary navbar. */
+html[data-skin="halftone"] .dz-navbar .menu { gap: 0.25rem 1.5rem; font-size: 1rem; }
+html[data-skin="halftone"] .dz-navbar .menu li > a[href] {
+  padding: 0.375rem 0; border-radius: 0; font-weight: 700; background: transparent;
+  border-bottom: 2px solid transparent; box-shadow: none; text-decoration: none;
+}
+html[data-skin="halftone"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"]) .dz-navbar .menu li > a[href] { color: var(--color-primary); }
+html[data-skin="halftone"] body .dz-navbar .menu li > a[href]:is(:hover, .menu-active, [aria-current="page"]) { background: transparent; border-bottom-color: currentColor; box-shadow: none; }
+html[data-skin="halftone"] .dz-navbar .menu li > a[href]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* ---- footer: one ink rule, small muted text ---- */
+html[data-skin="halftone"] .dz-footer { border-top: var(--dz-ink-rule); margin-top: 4rem; padding-block: 1.5rem 2.5rem; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-footer > .dz-wrap { max-width: 79rem; padding-inline: 2rem; }
+html[data-skin="halftone"] .dz-footer .font-semibold { font-weight: 400; }
+
+/* ---- type ---- */
+html[data-skin="halftone"] :is(h1, h2, h3) { line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+html[data-skin="halftone"] .badge { letter-spacing: 0.04em; }
+
+/* ---- home: hero ---- */
+html[data-skin="halftone"] .dz-hero { background: var(--color-base-100); padding-block: 2.5rem 3rem; }
+html[data-skin="halftone"] .dz-hero-inner { align-items: start; gap: 2rem; }
+@media (min-width: 64rem) {
+  html[data-skin="halftone"][data-l-home-hero="split"] .dz-hero-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); gap: 4rem; }
+}
+html[data-skin="halftone"] .dz-hero-main { gap: 0; }
+html[data-skin="halftone"] .dz-hero h1 { font-size: clamp(2.5rem, 4.6vw, 4rem); line-height: 1.12; max-width: 12ch; letter-spacing: -0.02em; }
+html[data-skin="halftone"] .dz-hero-lead { font-size: 1.1875rem; line-height: 1.55; max-width: 44ch; margin-top: 1.25rem; color: var(--color-base-content); }
+html[data-skin="halftone"] .dz-search-label { font-size: 1rem; font-weight: 700; margin: 2rem 0 0; }
+html[data-skin="halftone"] .dz-hero-search { margin-top: 0.5rem; }
+/* the reference keeps the socle's centred search form (max-w-xl, mx-auto) inside the title column */
+html[data-skin="halftone"] .dz-hero-search form { margin-inline: auto; }
+html[data-skin="halftone"] [data-slot="search-field-button"] { background: var(--color-primary); color: var(--color-primary-content); }
+html[data-skin="halftone"] [data-slot="search-field-button"]:hover { background: var(--color-base-content); color: var(--color-base-100); }
+
+/* Release plate (HeroAside.astro) */
+html[data-skin="halftone"] .dz-ht-plate { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); padding: 1.5rem; }
+html[data-skin="halftone"] .dz-ht-title { font-size: 1.25rem; font-weight: 700; }
+html[data-skin="halftone"] .dz-ht-note { margin-top: 0.75rem; font-size: 0.875rem; line-height: 1.55; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-ht-svg { margin-top: 0.75rem; }
+html[data-skin="halftone"] .dz-ht-foot { margin-top: 0.75rem; font-size: 0.75rem; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-ht-label { font: 400 0.6875rem var(--dz-font-sans); fill: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-ht-total { font: 700 0.6875rem var(--dz-font-sans); fill: var(--color-base-content); }
+html[data-skin="halftone"] .dz-ht-ghost { fill: var(--dz-rule); }
+html[data-skin="halftone"] .dz-ht-dot { fill: var(--color-primary); }
+
+/* ---- home: the board (figures + two panels) under an ink rule, then the tags row under another ---- */
+html[data-skin="halftone"] .dz-home { gap: 0; }
+html[data-skin="halftone"] .dz-grid { margin-top: 2.5rem; border-top: var(--dz-ink-rule); padding-top: 2.5rem; gap: 2.5rem 2rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 40rem) {
+  html[data-skin="halftone"]:is([data-l-home-columns="2"], [data-l-home-columns="3"]) .dz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* below 64rem the reference puts the figures on their own row, the two panels side by side */
+  html[data-skin="halftone"][data-l-home-columns="3"] .dz-grid > [data-sec="stats"] { grid-column: 1 / -1; }
+}
+@media (min-width: 64rem) {
+  html[data-skin="halftone"][data-l-home-columns="3"] .dz-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 3rem; }
+  html[data-skin="halftone"][data-l-home-columns="3"]:not([data-l-full~="stats"]) .dz-grid > [data-sec="stats"] { grid-column: auto; }
+}
+html[data-skin="halftone"] .dz-grid > [data-sec="mostUsedTags"] { border-top: var(--dz-ink-rule); padding-top: 2rem; }
+
+/* Figures column: a ruled head (title 20 px regular), the note, the ruled rows (Stats.astro). */
+html[data-skin="halftone"] .dz-stats-head { display: block; margin: 0; padding-bottom: 0.6rem; border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="halftone"] .dz-stats-title { font-size: 1.25rem; font-weight: 400; }
+html[data-skin="halftone"] .dz-ht-snote { margin-top: 0.75rem; font-size: 0.875rem; line-height: 1.55; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-ht-snote code { font-family: var(--dz-font-mono); font-size: 0.9em; }
+html[data-skin="halftone"] .dz-ht-tiles { margin-top: 0.5rem; }
+html[data-skin="halftone"] .dz-ht-tiles > li { border-bottom: var(--dz-soft-rule); }
+html[data-skin="halftone"] .dz-ht-tile { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: 0.6rem; color: var(--color-primary); text-decoration: none; }
+html[data-skin="halftone"] .dz-ht-fig { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.55; }
+html[data-skin="halftone"] .dz-ht-lbl { font-size: 0.875rem; color: var(--color-base-content); }
+html[data-skin="halftone"] .dz-ht-tile:hover .dz-ht-lbl { color: var(--color-primary); }
+
+/* Panels (most used, new crates, tags): a 1 px frame on the card ground, no inner padding; a ruled head; rows ruled edge to edge. */
+html[data-skin="halftone"] .dz-grid .dz-card { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-radius: 0; box-shadow: none; }
+html[data-skin="halftone"] .dz-grid .dz-card.dz-card-body { padding: 0; }
+html[data-skin="halftone"] .dz-grid .dz-card-head { margin: 0; padding: 0.6rem 0.9rem; border-bottom: var(--border) solid var(--dz-rule); flex-wrap: wrap; gap: 0.25rem 1rem; }
+html[data-skin="halftone"] .dz-grid .dz-card-head h2 { font-size: 1.25rem; font-weight: 400; }
+html[data-skin="halftone"] .dz-grid .dz-card-head > :not(h2) { font-family: var(--dz-font-sans); font-size: 0.875rem; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-grid .dz-card-head > a.link { color: var(--color-primary); }
+html[data-skin="halftone"] .dz-grid .dz-rows > li { padding: 0.6rem 0.9rem; border-top: 0; border-bottom: var(--dz-soft-rule); flex-wrap: wrap; gap: 0.25rem 1rem; }
+html[data-skin="halftone"] .dz-grid .dz-rows > li > a { font-weight: 700; color: var(--color-primary); text-decoration: none; }
+html[data-skin="halftone"] .dz-grid .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .dz-grid .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: 1rem; font-weight: 700; color: var(--color-base-content); }
+html[data-skin="halftone"] .dz-grid :is([data-sec="newCrates"], [data-sec="latestUpdates"]) .dz-rows .dz-num { font-size: 0.875rem; font-weight: 400; color: var(--muted-foreground); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+html[data-skin="halftone"] .dz-grid .dz-card > .dz-note { margin: 0.75rem 0.9rem; }
+
+/* Tags row (Tags.astro): outlined mono tags, then the note. */
+html[data-skin="halftone"] .dz-ht-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 2rem 1rem 0; }
+html[data-skin="halftone"] .dz-ht-tag { display: inline-block; padding: 0.375rem 0.625rem; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); color: var(--color-primary); font-family: var(--dz-font-mono); font-size: 0.875rem; line-height: 1.15; text-decoration: none; }
+html[data-skin="halftone"] .dz-ht-tag b { font-weight: 400; color: var(--muted-foreground); margin-left: 0.25rem; }
+html[data-skin="halftone"] .dz-ht-tag:hover { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-300)); }
+html[data-skin="halftone"] .dz-ht-pnote { margin: 0.75rem 1rem 1rem; font-size: 0.875rem; color: var(--muted-foreground); }
+
+/* ---- page titles: light, as every heading of the reference ---- */
+html[data-skin="halftone"] .dz-main h1 { font-weight: 400; }
+
+/* ---- crates list, cards view: the reference's ruled rows (no frame, no ground), the name, version and date on one line, the description,
+   the chips; the row takes the wash on hover. The table view keeps the socle's table. ---- */
+html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { gap: 0; }
+html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.9rem 0; border: 0;
+  border-bottom: var(--dz-soft-rule); border-radius: 0; background: transparent; box-shadow: none;
+}
+html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:hover { background: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
+html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { border-top: 0; padding-top: 0; margin: 0 0 0 auto; text-align: right; }
+html[data-skin="halftone"] .crate-name { font-size: 1.1875rem; font-weight: 700; color: var(--color-primary); text-decoration: none; }
+html[data-skin="halftone"] .crate-rows > li:hover .crate-name { text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .crate-rows .chips a { font-family: var(--dz-font-mono); font-size: 0.75rem; line-height: 1rem; padding: 0.25rem 0.5rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: transparent; color: var(--color-primary); text-decoration: none; }
+html[data-skin="halftone"] .crate-rows .chips a:hover { border-color: var(--color-primary); }
+html[data-skin="halftone"] .crate-rows .chips a:is(.chip-login, [href*="%40"]) { font-family: var(--dz-font-mono); font-weight: 700; background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-content); }
+html[data-skin="halftone"] .crate-rows .chips a:is(.chip-login, [href*="%40"]):hover { background: var(--color-base-content); border-color: var(--color-base-content); color: var(--color-base-100); }
+
+/* ---- code fields: the reference's code ground (--code-bg = base-300) for every code field; GitHub-light keyword red #cb2431 and comment
+   grey #5f6873 keep ≥ 4.7:1 on #F3EBDD (layout.css S2-9 darkens them in light mode); dark: #2D252C, the reference's (html:root: outranks
+   layout.css's :root[data-theme] rules) ---- */
+html:root[data-skin="halftone"] { --dz-code-bg: var(--color-base-300); }
+
+/* ---- crate page ---- */
+html[data-skin="halftone"] .dz-crate { gap: 1.5rem; }
+/* Title block (CrateHead.astro): breadcrumb, name + description left, version box right, an ink rule under it. */
+html[data-skin="halftone"] .dz-crate-head { padding-bottom: 1.5rem; border-bottom: var(--dz-ink-rule); align-items: flex-end; }
+html[data-skin="halftone"] .dz-ht-head { flex: 1 1 100%; min-width: 0; }
+html[data-skin="halftone"] .dz-ht-head > nav { font-size: 0.875rem; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-ht-title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.5rem 2.5rem; margin-top: 1.5rem; }
+html[data-skin="halftone"] .dz-ht-title-main { flex: 1 1 22rem; min-width: 0; }
+html[data-skin="halftone"] .dz-ht-head h1 { font-size: clamp(2.25rem, 4vw, 3.25rem); line-height: 1.05; font-weight: 400; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+html[data-skin="halftone"] .dz-ht-desc { margin-top: 0.5rem; max-width: 60ch; font-size: 1.1875rem; }
+html[data-skin="halftone"] .dz-ht-vbox { display: grid; gap: 0.25rem; min-width: 13rem; padding: 0.75rem 1rem; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
+html[data-skin="halftone"] .dz-ht-vkey { font-size: 0.75rem; color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-ht-v { font-family: var(--dz-font-mono); font-size: 1.25rem; font-weight: 700; color: var(--color-base-content); }
+html[data-skin="halftone"] a.dz-ht-v { color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+html[data-skin="halftone"] a.dz-ht-v:hover { text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .dz-ht-vtype { font-size: 0.875rem; color: var(--muted-foreground); }
+
+/* Install band: the card ground between two soft rules, edge to edge of the page column; a label over each command; the command on the
+   code ground, a plum "$" before it; a small framed Copy button. */
+html[data-skin="halftone"] .dz-install-band { background: var(--color-base-200); border: 0; border-block: var(--dz-soft-rule); border-radius: 0; padding: 1rem; }
+html[data-skin="halftone"] .dz-install-band .dz-install-h { font-size: 0.875rem; letter-spacing: 0; margin-bottom: 0.75rem; }
+html[data-skin="halftone"] .dz-install-band .dz-install-rows > li { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; padding-block: 0 0.75rem; border-top: 0; }
+html[data-skin="halftone"] .dz-install-band .dz-install-rows > li:last-child { padding-bottom: 0; }
+html[data-skin="halftone"] .dz-install-label { font-size: 0.875rem; color: var(--muted-foreground); text-transform: none; letter-spacing: 0; font-weight: 400; }
+html[data-skin="halftone"] .dz-install-cmd { padding: 0.375rem 0.375rem 0.375rem 0.75rem; border-radius: 0; font-size: 0.8125rem; }
+html[data-skin="halftone"] .dz-install-cmd code::before { content: "$ " / ""; color: var(--color-primary); font-weight: 700; }
+html[data-skin="halftone"] :is(.dz-install-cmd, .dz-code) [data-slot="copy-button"] { min-height: 1.75rem; height: 1.75rem; padding: 0 0.625rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); color: var(--color-base-content); font-size: 0.75rem; font-weight: 500; }
+
+/* Facts: the grid on the card ground, 1 px rules; tags as plum mono chips on the code ground. */
+html[data-skin="halftone"] .dz-facts-grid { border-radius: 0; }
+html[data-skin="halftone"] :is(.tag-chip, .chip-tag) { font-family: var(--dz-font-mono); font-size: 0.75rem; line-height: 1rem; padding: 0.125rem 0.5rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-300); color: var(--color-primary); text-decoration: none; }
+html[data-skin="halftone"] :is(.tag-chip, .chip-tag):hover { border-color: var(--color-primary); }
+
+/* Tabs (Tabs.astro): equal cells on a rule, bold 14 px, the current one framed on the card ground with a 2 px plum bar; the panel under
+   them (the README and the other tabs) is framed on the card ground without a top rule (crate.tabsJoin on: no gap). */
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tabs-list"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); margin: 0; padding: 0; list-style: none; border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tabs-list"] > li { display: flex; }
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"] {
+  display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 0.375rem; padding: 0.625rem 0.75rem; margin-bottom: -1px;
+  font-size: 0.875rem; font-weight: 700; color: var(--color-base-content); text-decoration: none; background: transparent; border-radius: 0;
+  border: var(--border) solid transparent; border-bottom: 2px solid transparent;
+}
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"]:hover { background: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"][aria-current="page"] { color: var(--color-primary); background: var(--color-base-200); border-color: var(--dz-rule); border-bottom: 2px solid var(--color-primary); }
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+html[data-skin="halftone"] .dz-ht-count { margin-left: 0.25rem; font-size: 0.75rem; font-weight: 700; color: var(--muted-foreground); }
+html[data-skin="halftone"]:not([data-l-crate-tabs="menu"]) .dz-readme { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-top: 0; padding: 1.5rem; }
+/* the socle cards inside the panel (About, …): the reference frames them with the rule (the socle's border colour is void here, S2-8) */
+html[data-skin="halftone"] .dz-readme :is([data-slot="card"], .card-frame) { border: var(--border) solid var(--dz-rule); border-radius: 0; }
+@media (max-width: 44rem) {
+  html[data-skin="halftone"] .dz-ht-tabs [data-slot="tabs-list"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-skin="halftone"]:not([data-l-crate-tabs="menu"]) .dz-readme { padding: 1rem; }
 }
 
-/* Nav: links in the primary colour, current page underlined (no filled pill). */
-html[data-skin="halftone"] .dz-navbar .menu a { color: var(--color-primary); font-weight: 700; }
-html[data-skin="halftone"] .dz-navbar .menu a:hover { background: transparent; text-decoration: underline; text-decoration-thickness: 2px; }
-html[data-skin="halftone"] .dz-navbar .menu a.menu-active { background: transparent; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45rem; }
-
-/* The hero has no dot screen in the reference: the halftone is the plate's dots, not a background. */
-html[data-skin="halftone"] .dz-hero { background-image: none; background-color: var(--color-base-100); }
-
-/* Index figures as a ruled column: label left, the figure in the primary colour on the right, a rule under each row. */
-html[data-skin="halftone"] [data-sec="stats"] .stats { display: flex; flex-direction: column; border: 0; background: none; box-shadow: none; }
-html[data-skin="halftone"] [data-sec="stats"] .stat {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  column-gap: 1rem;
-  border: 0;
-  border-bottom: 1px solid var(--dz-rule);
-  background: none;
-  padding: 0.75rem 0;
-}
-html[data-skin="halftone"] [data-sec="stats"] .stat-title { grid-column: 1; grid-row: 1; font-size: 0.9375rem; color: var(--color-base-content); }
-html[data-skin="halftone"] [data-sec="stats"] .stat-value { grid-column: 2; grid-row: 1; font-size: 1.5rem; font-weight: 700; color: var(--color-primary); font-family: var(--dz-font-sans); }
-
-/* Install band (crate page): a cream band with a ruled top and bottom, the command rows ruled, the label in small caps. */
-html[data-skin="halftone"] .dz-install-band { background: var(--color-base-200); border-top: 1px solid var(--dz-rule); border-bottom: 1px solid var(--dz-rule); }
-html[data-skin="halftone"] .dz-install-label { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75rem; font-weight: 700; }
-
-/* Cards: sharp, the rows of the lists lift on hover (the reference does this on crate rows only). */
-html[data-skin="halftone"] .dz-card { transition: transform 120ms ease-out; }
-html[data-skin="halftone"] .dz-card:hover { transform: translateY(-2px); }
-
-/* Titles: tight tracking; the badges in small caps. */
-html[data-skin="halftone"] h1 { letter-spacing: -0.025em; }
-html[data-skin="halftone"] .badge { letter-spacing: 0.04em; text-transform: uppercase; }
+/* Aside (the README tab's rail): the relations unframed under an ink rule, one column; the other panels framed with a ruled head and rows. */
+@media (min-width: 64rem) { html[data-skin="halftone"] .dz-crate-body { column-gap: 2.5rem; } }
+html[data-skin="halftone"] .dz-crate-aside { gap: 1.5rem; }
+html[data-skin="halftone"] .dz-crate-aside > .dz-card:has([data-relations]) { border: 0; border-top: var(--dz-ink-rule); background: transparent; padding: 0.5rem 0 0; }
+html[data-skin="halftone"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr); }
+html[data-skin="halftone"] .dz-crate-aside section.dz-card { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-radius: 0; padding: 0; }
+html[data-skin="halftone"] .dz-crate-aside section.dz-card > .dz-card-head { margin: 0; padding: 0.6rem 0.9rem; border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="halftone"] .dz-crate-aside section.dz-card > .dz-card-head h2 { font-size: 1.25rem; font-weight: 400; }
+html[data-skin="halftone"] .dz-crate-aside .dz-rows > li { padding: 0.6rem 0.9rem; border-top: 0; border-bottom: var(--dz-soft-rule); }
+html[data-skin="halftone"] .dz-crate-aside .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 700; color: var(--color-primary); text-decoration: none; }
+html[data-skin="halftone"] .dz-crate-aside .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .dz-crate-aside .dz-rows .dz-num { font-family: var(--dz-font-sans); color: var(--muted-foreground); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+html[data-skin="halftone"] .dz-crate-aside section.dz-card > .dz-note { margin: 0.75rem 0.9rem; }

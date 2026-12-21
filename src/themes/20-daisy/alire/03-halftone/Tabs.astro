@@ -1,0 +1,19 @@
+---
+// 03 · Halftone daté: the crate tab bar of the reference (../site-theme-03/.../parts/CrateFrame.astro, the kit's tabs markup): one row of
+// equal cells over a rule, bold labels, the count small and muted, the current tab framed on the card ground with a 2 px primary bar under
+// it, opening into the panel (crate.tabsJoin on; the panel frame is ../03-halftone.css on .dz-readme). Hooks kept: data-crate-tabs,
+// data-tab-link, aria-current / data-current, data-tab-count, the README anchors (t.anchor).
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { tabs: CrateData['tabs']; tab: string }
+const { tabs, tab } = Astro.props;
+---
+<nav aria-label="Crate pages" data-crate-tabs class="dz-tabbar dz-ht-tabs">
+  <ul data-slot="tabs-list" role="list">
+    {tabs.map((t) => (
+      <li><a data-slot="tab" href={t.href} id={tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id}>
+        {t.label}{t.count !== undefined && <span data-slot="tab-count" class="dz-ht-count" data-tab-count>{t.count}</span>}
+      </a></li>
+    ))}
+  </ul>
+</nav>

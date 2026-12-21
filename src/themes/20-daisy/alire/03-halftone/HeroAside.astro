@@ -1,0 +1,71 @@
+---
+// 03 · Halftone daté: the hero's release plate, ported from the reference (../site-theme-03/src/themes/03-halftone-date/zones/HomeAside.astro):
+// the releases added to the index, one row per year, one dot per month, dot area = releases that month (r = RMAX·√(n / peak)); a grey
+// point = a month of the record with no release; totals per year on the right. Same data as the reference: every release with a date
+// (HomeData.releases = src/generated/releases.json, field `date`); null dates are not plotted. No script. Styles: .dz-ht-* in ../03-halftone.css.
+import type { HomeData } from '../../../../lib/theme-data';
+
+interface Props { data: HomeData; figures: HomeData['figures']; tiles?: unknown; base?: string }
+const { data, figures: f } = Astro.props;
+
+const list = data.releases as unknown as { date: string | null }[];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const PITCH = 36;
+const X0 = 58;
+const Y0 = 36;
+const RMAX = 17;
+const GHOST_R = 1.25;
+
+const counts = new Map<string, number>();
+let undated = 0;
+for (const r of list) {
+  if (!r.date) { undated++; continue; }
+  const key = r.date.slice(0, 7);
+  counts.set(key, (counts.get(key) ?? 0) + 1);
+}
+const keys = [...counts.keys()].sort();
+const firstKey = keys[0] ?? f.as_of.slice(0, 7);
+const lastKey = f.as_of.slice(0, 7);
+const [y0, m0] = firstKey.split('-').map(Number);
+const [y1, m1] = lastKey.split('-').map(Number);
+const span = Math.max(0, (y1 - y0) * 12 + (m1 - m0));
+const cells = Array.from({ length: span + 1 }, (_, i) => {
+  const y = y0 + Math.floor((m0 - 1 + i) / 12);
+  const m = ((m0 - 1 + i) % 12) + 1;
+  return { y, m, n: counts.get(`${y}-${String(m).padStart(2, '0')}`) ?? 0 };
+});
+const peak = cells.reduce((a, c) => (c.n > a.n ? c : a), cells[0]);
+const cap = Math.max(1, peak.n);
+const years = Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i);
+const H = PITCH * (years.length + 1);
+const W = X0 + PITCH * 11 + 58;
+const yearTotal = (y: number) => cells.filter((c) => c.y === y).reduce((s, c) => s + c.n, 0);
+const label = (y: number, m: number) => `${MONTHS[m - 1]} ${y}`;
+const dots = cells.map((c) => ({ cx: X0 + PITCH * (c.m - 1), cy: Y0 + PITCH * (c.y - y0), r: c.n > 0 ? RMAX * Math.sqrt(c.n / cap) : GHOST_R, ghost: c.n === 0 }));
+const ariaLabel =
+  `Releases added to the index per month, one row per year, from the index's first-add date. ` +
+  `Monthly counts: ${cells.map((c) => `${label(c.y, c.m)}: ${c.n}`).join('; ')}. ` +
+  `Yearly totals: ${years.map((y) => `${y}: ${yearTotal(y)}`).join(', ')}. ` +
+  `A month with no release is a grey point; it is not a health judgement. ` +
+  (undated > 0 ? `${undated} releases carry no date, so they are not plotted. ` : '') +
+  `The record runs from ${label(y0, m0)} to ${label(y1, m1)}; months outside it carry no mark.`;
+---
+<section class="dz-ht-plate" aria-labelledby="ht-title" data-testid="halftone-plate">
+  <h2 id="ht-title" class="dz-ht-title">Releases added to the index, by month</h2>
+  <p class="dz-ht-note">One row per year, one dot per month; dot area is the number of releases that month. A grey point is a month with no release. It is not a judgement of any crate.</p>
+  <div class="dz-ht-svg overflow-x-auto">
+    <svg class="block h-auto max-w-full overflow-visible" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={ariaLabel}>
+      {LETTERS.map((l, i) => <text x={X0 + PITCH * i} y="12" text-anchor="middle" class="dz-ht-label">{l}</text>)}
+      {years.map((y, i) => (
+        <g>
+          <text x="0" y={Y0 + PITCH * i + 4} class="dz-ht-label">{y}</text>
+          <text x={W} y={Y0 + PITCH * i + 4} text-anchor="end" class="dz-ht-total">{yearTotal(y)}</text>
+        </g>
+      ))}
+      {dots.filter((d) => d.ghost).map((d) => <circle cx={d.cx} cy={d.cy} r={d.r} class="dz-ht-ghost" />)}
+      {dots.filter((d) => !d.ghost).map((d) => <circle cx={d.cx} cy={d.cy} r={d.r} class="dz-ht-dot" />)}
+    </svg>
+  </div>
+  <p class="dz-ht-foot">Largest month: {label(peak.y, peak.m)}, {cap} releases.{undated > 0 && ` ${undated} releases carry no date and are not plotted.`}</p>
+</section>

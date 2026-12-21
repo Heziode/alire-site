@@ -1,0 +1,34 @@
+---
+// 07 · Rétro, family slot Letters: "Crates by first letter" as the reference's thumb index (../site-theme-07 zones/HomeFree.astro): ink
+// columns (a gauge per letter, its count above it), then the strip of yellow thumb tabs, one per letter. Not a panel. The bars are SVG
+// geometry (no style attribute: CSP); the figures are repeated in a table for screen readers, so the bars are hidden from them.
+interface Props { letters: { l: string; n: number }[]; total?: number; base?: string }
+const { letters } = Astro.props;
+const max = Math.max(1, ...letters.map((x) => x.n));
+const COL = 30; // one column (viewBox units)
+const H = 96; // the tallest column
+const W = letters.length * COL;
+---
+<section aria-labelledby="r80-letters-h" class="dz-r80-letters" data-testid="home-letters">
+  <h2 id="r80-letters-h">Crates by first letter</h2>
+  <p class="dz-r80-letters-sub">Each column counts the crate names that start with its letter.</p>
+  <div class="dz-r80-index" aria-hidden="true">
+    <svg class="dz-r80-index-bars" viewBox={`0 0 ${W} ${H + 4}`} focusable="false">
+      {letters.map((x, i) => {
+        const h = Math.round((x.n / max) * H);
+        return (
+          <g>
+            <rect class={x.n > 0 ? 'dz-r80-bar' : 'dz-r80-bar-zero'} x={i * COL + 5} y={H - h} width={COL - 10} height={Math.max(h, 2)} />
+            <text class="dz-r80-index-n" x={i * COL + COL / 2} y={H - h - 5} text-anchor="middle">{x.n}</text>
+          </g>
+        );
+      })}
+    </svg>
+    <ol class="dz-r80-index-tabs">{letters.map((x) => <li>{x.l}</li>)}</ol>
+  </div>
+  <table class="sr-only">
+    <caption>Crates by first letter</caption>
+    <thead><tr><th scope="col">Letter</th><th scope="col">Crates</th></tr></thead>
+    <tbody>{letters.map((x) => <tr><th scope="row">{x.l}</th><td>{x.n}</td></tr>)}</tbody>
+  </table>
+</section>

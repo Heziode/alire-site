@@ -1,0 +1,35 @@
+---
+// 07 · Rétro, family slot CrateHead: the reference's crate cover (../site-theme-07 parts/CrateFrame.astro, .r80-crate__head): the
+// breadcrumb, then the name (h1, C2) and the description on the left, and on the right the latest release on a yellow box (version in bold
+// mono, its date, the crate type; no licence: it is in the facts). The violet band is the header's (crate.header: primary,
+// crate.headBleed: on). Styles: alire/07-retro.css.
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import Parts from '../../../../components/crate/Parts.astro';
+import Time from '../../../../components/Time.astro';
+import { releaseDate } from '../../../../lib/dates';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const published = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
+---
+<div class="dz-r80-cover">
+  <Breadcrumb items={data.crumbs} />
+  <div class="dz-r80-title">
+    <div class="min-w-0">
+      <h1 data-req="C2">{c.name}</h1>
+      {c.description && <p class="dz-r80-desc" data-user-content><Parts text={c.description} /></p>}
+    </div>
+    <div class="dz-r80-vbox" data-meta>
+      <span class="dz-r80-vbox-key">Latest release</span>
+      {data.versionHref
+        ? <a class="dz-r80-vbox-v" href={data.versionHref} data-meta-version>{c.version}</a>
+        : <span class="dz-r80-vbox-v">{c.version}</span>}
+      {published && published.kind !== 'unknown' && (
+        <span class="dz-r80-vbox-key">published {published.iso ? <Time iso={published.iso} text={published.text} relative={published.kind === 'date'} /> : published.text}</span>
+      )}
+      <span class="dz-r80-vbox-type" data-crate-type>{data.typeLabel}</span>
+    </div>
+  </div>
+</div>

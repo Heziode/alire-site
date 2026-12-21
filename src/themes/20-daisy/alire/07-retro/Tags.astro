@@ -1,0 +1,10 @@
+---
+// 07 · Rétro, family slot Tags: the reference's "Tags by crate count" content (../site-theme-07 pages/Home.astro, .r80-tags): outlined
+// mono chips, the tag then its count in bold Jost, and the note under them.
+interface Props { tags: { href: string; name: string; meta?: string }[]; index?: unknown; base?: string }
+const { tags } = Astro.props;
+---
+<ul class="dz-r80-tags">
+  {tags.map((t) => <li><a class="dz-r80-tag" href={t.href}>{t.name.replace(/^#/, '')} <b>{t.meta}</b></a></li>)}
+</ul>
+<p class="dz-r80-tags-note">Number of crates carrying each tag, most first.</p>

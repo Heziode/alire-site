@@ -1,0 +1,15 @@
+---
+// 07 · Rétro, family slot Stats: the index figures as the reference's ruled tiles (../site-theme-07 pages/Home.astro, .r80-tiles): one row
+// under a thick violet rule, each tile a link (label + arrow, then the big Jost figure), hairlines under the tiles, no box, no divider.
+// The as-of note (A5) sits on the right of the heading as in the reference (alire/07-retro.css places it; the preset hides the generic
+// heading note, home.statsHead: title).
+import type { FigureTile } from '../../../../lib/home-figures';
+interface Props { tiles: FigureTile[]; figures: { as_of: string; index_commit: string }; base?: string }
+const { tiles, figures: f } = Astro.props;
+---
+<p class="dz-r80-numnote" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time> (index commit <code>{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest. SPARK is declared by the maintainers; the index does not check it.</p>
+<ul class="dz-r80-tiles">
+  {tiles.map((t) => (
+    <li><a class="dz-r80-tile" href={t.href} data-stat={t.stat} title={t.title}><span class="dz-r80-tile-lbl">{t.label} <span aria-hidden="true">→</span></span><span class="dz-r80-tile-fig">{t.figure}</span></a></li>
+  ))}
+</ul>

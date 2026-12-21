@@ -1,0 +1,20 @@
+---
+// 07 · Rétro, family slot HeroAside: "Start a project" as the reference's hero frame (../site-theme-07 pages/Home.astro, .r80-start): a
+// light plate laid on the violet band, its head the ink band with yellow text, four ruled steps (the command in bold mono, what it does
+// under it), then "Install alr →" in the ink. Owner 2026-12-15: never a yellow ground under the commands. Styles: alire/07-retro.css.
+interface Props { base: string; data?: unknown; figures?: unknown; tiles?: unknown }
+const { base } = Astro.props;
+const steps = [
+  { cmd: 'alr init --bin my_project', what: 'creates a new executable crate' },
+  { cmd: 'cd my_project', what: 'enters it' },
+  { cmd: 'alr with hal', what: 'adds a crate of the index as a dependency' },
+  { cmd: 'alr run', what: 'builds it and runs it' },
+];
+---
+<section aria-labelledby="r80-start-h" class="dz-r80-start">
+  <div class="dz-r80-start-head"><h2 id="r80-start-h">Start a project</h2></div>
+  <ol class="dz-r80-start-steps">
+    {steps.map((s) => <li><code class="dz-r80-cmd">{s.cmd}</code><span>{s.what}</span></li>)}
+  </ol>
+  <p class="dz-r80-start-cta"><a class="btn dz-r80-btn" href={`${base}install.html`}>Install alr <span aria-hidden="true">→</span></a></p>
+</section>

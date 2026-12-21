@@ -4,6 +4,7 @@
 // "Common tags: …. All tags." line (A6) and the as-of line (A5: date, index commit, how the figures are counted).
 import CrateSearch from '../../../../components/search/CrateSearch.svelte';
 import { searchHref } from '../../../../lib/home-figures';
+import { LAB } from '../../lab-env';
 
 interface Props {
   data: any; base: string; titles: { registry: string };
@@ -12,8 +13,11 @@ interface Props {
 }
 const { data, figures: f, base: r, titles, lead } = Astro.props;
 const demo = data.demo ? { demo: data.demo } : {};
+// the hero's aria-labelledby target: the contract id in production (one family rendered); a lab-only suffix, since the lab renders every
+// family's HeroMain and the generic hero side by side (no duplicate id)
+const hid = LAB ? 'hero-title-c9' : 'hero-title';
 ---
-<h1 id="hero-title" data-req="A1">{titles.registry}</h1>
+<h1 id={hid} data-req="A1">{titles.registry}</h1>
 <p class="dz-hero-lead">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>: {lead.figures} from the Alire community index. Find a library, then add it with <code class="font-mono">alr with</code>.</p>
 <div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
 <p class="dz-hero-tags">Common tags: {f.most_used_tags.slice(0, 4).map((t, i) => <>{i > 0 && ', '}<a class="link" href={searchHref(r, `#${t.tag}`)}>{t.tag}</a></>)}. <a class="link" href={`${r}tags.html`} data-req="A6">All tags</a>.</p>

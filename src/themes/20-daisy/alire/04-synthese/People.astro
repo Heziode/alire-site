@@ -1,0 +1,14 @@
+---
+// 04 · Synthèse, family slot People (README tab, crate.people: rail): the reference's People panel of the rail (./lib/People.astro, variant
+// "rail": head band "People · author · maintainer", one row per person, the forge logins as outlined chips). Its place in the rail (after
+// Used by, before Earlier versions, as the reference) is set by ../04-synthese.css (flex order). The reference's jump links to the rail's
+// Dependencies / Used by panels sit above the tabs: ./Facts.astro.
+import People from './lib/People.astro';
+import { peopleOf } from '../../../../lib/people';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+---
+<div class="dz-s4-people"><People people={peopleOf(c)} logins={c.maintainers_logins ?? []} r={data.base} variant="rail" /></div>

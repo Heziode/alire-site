@@ -113,3 +113,11 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
     </CardContent>
   </Card>
 </section>
+{/* the reference's jump links (parts/CrateFrame.astro .s4-jump): after the facts, above the tabs, to the rail's Dependencies / Used by
+   panels; shown by ../04-synthese.css on the README tab of a narrow page only (the rail is then under the content) */}
+{layout === 'top' && (
+  <nav class="dz-s4-jump" aria-label="Relations of this crate" data-jump>
+    <a class="link" href="#relations-deps">Dependencies</a>
+    <a class="link" href="#relations-rdeps">Used by</a>
+  </nav>
+)}

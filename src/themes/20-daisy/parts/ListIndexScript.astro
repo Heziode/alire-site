@@ -1,0 +1,65 @@
+---
+// Theme 20 · the script of the crates list's A–Z index (lot S2-11), rendered by pages/CratesIndex.astro only when the index is shown (Astro
+// emits a component's script only where it is rendered). It drives the hooks of every [data-az-index] (parts/ListIndex.astro, or a family's
+// ListIndex): the results are the rows the search island keeps in the server list (#crates-static ul: it detaches the rows that do not match
+// and moves the others; none when the region is hidden), so a MutationObserver on that list is the one source, with or without a query,
+// filters or sort, in the cards and the table views. Each button gets the count of results starting with its letter (aria-disabled at 0);
+// a click scrolls the first of them (in the order shown) to the top, under the sticky header and strip, and focuses its name link.
+// It also writes --dz-nav-h (the sticky header's height) and --dz-az-h (the strip's) on <html> for the sticky offsets (layout.css).
+---
+<script>
+  const region = document.getElementById('crates-static');
+  const list = region?.querySelector('ul');
+  const header = document.querySelector<HTMLElement>('header.dz-navbar');
+  if (region && list) {
+    const keyOf = (name: string) => (/^[0-9]/.test(name) ? '0-9' : name.charAt(0).toLowerCase());
+    let first = new Map<string, HTMLElement>();
+    const update = () => {
+      const rows = region.hidden ? [] : ([...list.children] as HTMLElement[]);
+      const count = new Map<string, number>();
+      first = new Map();
+      for (const li of rows) {
+        const k = keyOf(li.dataset.name ?? '');
+        count.set(k, (count.get(k) ?? 0) + 1);
+        if (!first.has(k)) first.set(k, li);
+      }
+      for (const b of document.querySelectorAll<HTMLButtonElement>('[data-az-index] [data-az]')) {
+        const n = count.get(b.dataset.az ?? '') ?? 0;
+        b.setAttribute('aria-disabled', n === 0 ? 'true' : 'false');
+        b.setAttribute('aria-label', `Crates starting with ${b.dataset.azLabel ?? b.dataset.az}, ${n}`);
+        const c = b.querySelector('[data-az-count]');
+        if (c) c.textContent = String(n);
+      }
+    };
+    let queued = false;
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
+    new MutationObserver(later).observe(list, { childList: true });
+    new MutationObserver(later).observe(region, { attributes: true, attributeFilter: ['hidden'] });
+    update();
+
+    document.addEventListener('click', (e) => {
+      const b = (e.target instanceof Element ? e.target.closest('[data-az-index] [data-az]') : null) as HTMLButtonElement | null;
+      if (!b) return;
+      e.preventDefault();
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      const li = first.get(b.dataset.az ?? '');
+      if (!li) return;
+      li.scrollIntoView({ block: 'start' });
+      li.querySelector<HTMLElement>('.crate-name')?.focus({ preventScroll: true });
+    });
+
+    // sticky offsets: the header's height, and the strip's (the visible index, when it sits above the results)
+    const root = document.documentElement;
+    const measure = () => {
+      if (header) root.style.setProperty('--dz-nav-h', `${header.offsetHeight}px`);
+      const strip = [...document.querySelectorAll<HTMLElement>('[data-az-index]')].find((n) => n.offsetParent !== null);
+      const above = strip && getComputedStyle(strip).position === 'sticky' && strip.getBoundingClientRect().width > 200;
+      root.style.setProperty('--dz-az-h', above ? `${strip!.offsetHeight}px` : '0px');
+    };
+    const ro = new ResizeObserver(measure);
+    if (header) ro.observe(header);
+    for (const n of document.querySelectorAll('[data-az-index]')) ro.observe(n);
+    new MutationObserver(measure).observe(root, { attributes: true, attributeFilter: ['data-l-list-az-index'] });
+    measure();
+  }
+</script>

@@ -1,0 +1,57 @@
+---
+// Theme 20 · daisyUI lab, the crates page (/crates.html): the socle's template (components/pages/CratesIndexPage.astro), same data, same
+// contract hooks (R1, R2, R3, R8, the free zone R18, the no-JS note), plus the A–Z index of `list.azIndex` (lot S2-11): a strip above the
+// results (top) or a rail on their right (right), parts/ListIndex.astro (family slot ListIndex), driven by parts/ListIndexScript.astro.
+// The results cell (.dz-results, R8) holds the index and the server-rendered list together, so the index stays in view (sticky) over the
+// whole list. The cards view's grid is CSS on the socle's rows (layout.css, `list.cardCols`).
+import CrateSearch from '../../../components/search/CrateSearch.svelte';
+import StaticList from '../../../components/crates/StaticList.astro';
+import Zone from '../../../components/theme/Zone.astro';
+import SearchResultsEvents from '../../../components/theme/SearchResultsEvents.astro';
+import { zone } from '../../../lib/theme';
+import type { CratesIndexData } from '../../../lib/theme-data';
+import FamilySlot from '../parts/FamilySlot.astro';
+import ListIndex from '../parts/ListIndex.astro';
+import ListIndexScript from '../parts/ListIndexScript.astro';
+import { LAB, cfgValue, show, variant } from '../lab-env';
+
+interface Props { data: CratesIndexData }
+const { data } = Astro.props;
+const code = 'font-mono';
+const demo = data.demo ? { demo: data.demo } : {};
+// the 26 letters and the digits, with the count of crates of each (the static list is every crate, A–Z); the script recounts the results
+const keyOf = (name: string) => (/^[0-9]/.test(name) ? '0-9' : name[0].toLowerCase());
+const counts = new Map<string, number>();
+for (const c of data.crates) counts.set(keyOf(c.name), (counts.get(keyOf(c.name)) ?? 0) + 1);
+const letters = [...'abcdefghijklmnopqrstuvwxyz', '0-9'].map((key) => ({ key, label: key === '0-9' ? '0–9' : key.toUpperCase(), n: counts.get(key) ?? 0 }));
+const AZ = 'list.azIndex';
+const azShown = show(AZ, 'top', 'right');
+// production: config.ts's place; the lab switches it live (html[data-l-list-az-index]), so a family component styles from that attribute
+const position = LAB ? 'top' : cfgValue(AZ);
+---
+<h1 class="text-3xl font-semibold" data-req="R1">Crates</h1>
+<p class="text-muted-foreground mt-2 mb-2">Every crate of the index, as of the last build. Free text matches name and description; combine terms, every term narrows the result.</p>
+<details class="mb-6 text-sm" data-req="R3">
+  <summary class="underline">Query syntax</summary>
+  <ul class="mt-2 list-disc space-y-1 pl-6">
+    {data.syntax.map((e) => <li><code class={code}>{e.term}</code> (<a class="link font-mono" href={e.href}>{e.example}</a>) {e.text}</li>)}
+  </ul>
+</details>
+<p class="mb-6 text-sm"><a class="link" href="./publish/pending.html">Pending submissions</a>: open pull requests against the index and what each is waiting for. <a class="link" href="./tags.html">Browse the tags</a>.</p>
+<div class="group/crates grid gap-4 md:has-[[data-facets]]:grid-cols-[16rem_minmax(0,1fr)] md:has-[[data-facets]]:gap-x-8">
+  <div data-req="R2" class="contents"><CrateSearch client:load indexUrl="./api/v1/search-minisearch.json" base="./" action="./crates.html" staticListId="crates-static" cardMeta={data.cardMeta} dependents={data.dependents} initialFacets={data.facetsProp} {...demo} /></div>
+  {zone('search.filters.free') && <SearchResultsEvents />}
+  <Zone name="search.filters.free" class="md:col-start-1" needsJs data={{ base: './' }} />
+  <!-- A static page cannot search: without JS the search form is hidden ([data-needs-js]) and this note says so (shown only without the `js` class). -->
+  <p data-no-js class="text-muted-foreground col-span-full text-sm">Search needs JavaScript — browse the list below or <a class="link" href="./tags.html">by tag</a>.</p>
+  <!-- Every crate, server-rendered: the page without JS, and the rows the island filters and sorts in place with JS; the A–Z index beside. -->
+  <div data-req="R8" class="dz-results md:group-has-[[data-facets]]/crates:col-start-2">
+    {azShown && (
+      <div class="contents" {...variant(AZ, 'top', 'right')}>
+        <FamilySlot name="ListIndex" props={{ letters, position }}><ListIndex letters={letters} /></FamilySlot>
+      </div>
+    )}
+    <StaticList id="crates-static" crates={data.crates} rel="./" cardMeta={data.cardMeta} dependents={data.dependents} />
+  </div>
+</div>
+{azShown && <ListIndexScript />}

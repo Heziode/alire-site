@@ -1,0 +1,17 @@
+---
+// Theme 20 · the A–Z index of the crates list (lot S2-11, family slot ListIndex): one button per letter and one for the digits, each with
+// the count of results starting with it. Its place (a strip above the results or a rail on their right) is CSS, from html[data-l-list-az-index]
+// (layout.css). The hooks are driven by parts/ListIndexScript.astro: [data-az-index], each button[data-az="<key>"] and its [data-az-count]
+// (recounted on every change of the results; aria-disabled when none; a click moves to the first result of the letter). Without JS it is
+// hidden ([data-needs-js]): there is no target to jump to in the static list.
+interface Props { letters: { key: string; label: string; n: number }[] }
+const { letters } = Astro.props;
+const name = (x: { key: string; label: string }, n: number) => `Crates starting with ${x.key === '0-9' ? 'a digit' : x.label}, ${n}`;
+---
+<nav class="dz-az" aria-label="Crates by first letter" data-az-index data-needs-js>
+  <ul class="dz-az-list">
+    {letters.map((x) => (
+      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.key === '0-9' ? 'a digit' : x.label} aria-label={name(x, x.n)} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l" aria-hidden="true">{x.label}</span><span class="dz-az-n" aria-hidden="true" data-az-count>{x.n}</span></button></li>
+    ))}
+  </ul>
+</nav>

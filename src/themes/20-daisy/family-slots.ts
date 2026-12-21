@@ -58,7 +58,13 @@ export const familyLabels = (k: LabelKey): { skin: string; text: string }[] =>
 /** Lab only: hide a family's components (and texts) while its skin is not in force, and a default while the skin in force replaces it. */
 export function familySlotCss(): string {
   const skins = [...new Set([...[...BY_SLOT.values()].flat().map((c) => c.skin), ...LABELS_BY_SKIN.keys()])];
-  return skins
-    .map((s) => `html:not([data-skin="${s}"]) [data-fam="${s}"],html[data-skin="${s}"] [data-fam-default~="${s}"]{display:none!important}`)
-    .join('\n');
+  // A6 (S3 review r1, G1): a skin whose "All tags" link text differs keeps its link without A6, so the hero's fallback line (pages/Home.astro,
+  // .dz-a6-fallback, shown otherwise only while the tags block is off) shows for it
+  const a6Fallback = familyLabels('mostUsedTags.more').filter((x) => x.text.trim() !== 'All tags')
+    .map((x) => `html[data-skin="${x.skin}"] body .dz-a6-fallback{display:block}`);
+  return [
+    ...skins.map((s) => `html:not([data-skin="${s}"]) [data-fam="${s}"],html[data-skin="${s}"] [data-fam-default~="${s}"]{display:none!important}`),
+    'html:not([data-l-hide~="mostUsedTags"]) .dz-a6-fallback{display:none}',
+    ...a6Fallback,
+  ].join('\n');
 }

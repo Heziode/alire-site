@@ -8,6 +8,8 @@ import { crateHref as demoCrateHref, offDemo, releaseHref } from '../../../lib/d
 import { cratesIndexData, tagsData, type HomeData } from '../../../lib/theme-data';
 import ListBlock from '../parts/ListBlock.astro';
 import Label from '../parts/Label.astro';
+import { familyComponents, familyLabels, labelFor } from '../family-slots';
+import { themeByName } from '../themes';
 import Figures from '../parts/Figures.astro';
 import Quickstart from '../parts/Quickstart.astro';
 import FamilySlot from '../parts/FamilySlot.astro';
@@ -34,6 +36,18 @@ const T = 'home.title';
 const HERO_TITLES = { tagline: 'Ada and SPARK crate registry', wordmark: 'alire', question: 'Find an Ada or SPARK library', registry: 'The registry of Ada and SPARK crates', brand: 'Alire' };
 const HERO_LEAD = { figures: `${fmt(f.crates)} crates and ${fmt(f.releases)} releases` };
 const tagsSectionOn = config.layout.sections.some((s) => s.id === 'mostUsedTags' && s.on);
+// A6 (S3 review r1, G1): the tags block's head link carries A6 only when its text is exactly "All tags" (the family's label); the
+// families whose label differs keep it, without A6, and the hero's fallback line carries A6 instead
+// and the hero has no generic tags line (home.heroTags none, or the family replaces the hero: HeroMain); otherwise the hero carries it
+// (the generic chips / sentence line, the fallback line, or a family HeroMain's own "All tags" link)
+const ALL_TAGS = 'All tags';
+const cfgSkin = themeByName(config.theme.light)?.skin;
+const moreIsAllTags = labelFor('mostUsedTags.more', cfgSkin).trim() === ALL_TAGS;
+const moreOther = familyLabels('mostUsedTags.more').filter((x) => x.text.trim() !== ALL_TAGS);
+const heroSkins = familyComponents('HeroMain').map((c) => c.skin);
+// lab: the skins with their own hero whose head link is "All tags" (it carries A6 whatever home.heroTags)
+const moreA6Fam = heroSkins.filter((s) => !moreOther.some((x) => x.skin === s));
+const headA6 = moreIsAllTags && (cfgValue('home.heroTags') === 'none' || heroSkins.includes(cfgSkin ?? ''));
 // lists
 const mostUsed = f.most_used_crates.map((c) => ({ href: crateHref(c.name), name: c.name, meta: fmt(c.dependents), demo: offDemo(c.name) }));
 // S3-6: the version apart from the name (the crate links to its page, the version to its release page)
@@ -95,9 +109,11 @@ const pairOf = (() => {
         <div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
         {show('home.heroTags', 'chips') && <p class="dz-hero-tags text-sm" {...variant('home.heroTags', 'chips')}><Label k="hero.tagsChips" /> {f.most_used_tags.slice(0, 5).map((t, i) => <>{i > 0 && ' '}<a class="badge badge-soft badge-primary mx-0.5" href={searchHref(r, `#${t.tag}`)}>#{t.tag}</a></>)} <a class="link ml-1" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
         {show('home.heroTags', 'sentence') && <p class="dz-hero-tags text-sm" {...variant('home.heroTags', 'sentence')}><Label k="hero.tagsSentence" /> {f.most_used_tags.slice(0, 4).map((t, i) => <>{i > 0 && ', '}<a class="link" href={searchHref(r, `#${t.tag}`)}>{t.tag}</a></>)}. <a class="link" href={`${r}tags.html`} data-req="A6">All tags</a>.</p>}
-        {/* S3-3 heroTags none: nothing focusable and hidden here; the A6 "All tags" link is the most used tags block's (visible), or, when
-           that block is off, this visible line (production: rendered only then; lab: rendered, shown by CSS only while the block is off) */}
-        {(LAB || (cfgValue('home.heroTags') === 'none' && !tagsSectionOn)) && show('home.heroTags', 'none') && <p class="dz-hero-tags dz-a6-fallback text-sm" {...variant('home.heroTags', 'none')}><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
+        {/* S3-3 heroTags none: nothing focusable and hidden here. The A6 link (accessible name AND visible text exactly "All tags",
+           WCAG 2.5.3) is the tags block's head link when the family's label for it is "All tags"; otherwise (the block off, or a family
+           label such as "Browse all tags", which that link keeps) it is this visible line. Production: rendered only then; lab: rendered,
+           shown by CSS while the block is off or the skin in force has such a label (Shell's familySlotCss()). */}
+        {(LAB || (cfgValue('home.heroTags') === 'none' && (!tagsSectionOn || !moreIsAllTags))) && show('home.heroTags', 'none') && <p class="dz-hero-tags dz-a6-fallback text-sm" {...variant('home.heroTags', 'none')}><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
         </FamilySlot>
       </div>
       <div class="dz-hero-aside">
@@ -213,8 +229,19 @@ const pairOf = (() => {
         )}
         {s.id === 'mostUsedTags' && (
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-tags">
-            <div class="dz-card-head"><h2 id="sec-tags"><Label k="mostUsedTags.title" /></h2>{/* the head link: with home.heroTags none it is THE A6 link, named exactly "All tags" (contract), whatever the family's label;
-               otherwise the family's text (labels: mostUsedTags.more) */}{show('home.heroTags', 'none') && <a class="link text-sm" href={`${r}tags.html`} data-req="A6" {...variant('home.heroTags', 'none')}>All tags<span aria-hidden="true"> →</span></a>}{show('home.heroTags', 'chips', 'sentence') && <a class="link text-sm" href={`${r}tags.html`} {...variant('home.heroTags', 'chips', 'sentence')}><Label k="mostUsedTags.more" /><span aria-hidden="true"> →</span></a>}</div>
+            <div class="dz-card-head"><h2 id="sec-tags"><Label k="mostUsedTags.title" /></h2>{/* the head link: the family's text (labels: mostUsedTags.more). When that text is exactly "All tags" and the hero has no tags
+               line, it is THE A6 link (accessible name = visible text = "All tags"); a family text that differs keeps its link, never A6
+               (the hero's fallback line carries it). Lab: every family's link marked with its skin, and the "All tags" pair by heroTags. */}
+            {LAB && moreOther.map((x) => <a class="link text-sm" href={`${r}tags.html`} data-fam={x.skin}>{x.text}<span aria-hidden="true"> →</span></a>)}
+            {LAB && moreA6Fam.map((s) => <a class="link text-sm" href={`${r}tags.html`} data-fam={s} data-req="A6">{ALL_TAGS}<span aria-hidden="true"> →</span></a>)}
+            {LAB && (
+              <span class="contents" data-fam-default={[...moreOther.map((x) => x.skin), ...moreA6Fam].join(' ') || undefined}>
+                {show('home.heroTags', 'none') && <a class="link text-sm" href={`${r}tags.html`} data-req="A6" {...variant('home.heroTags', 'none')}>{ALL_TAGS}<span aria-hidden="true"> →</span></a>}
+                {show('home.heroTags', 'chips', 'sentence') && <a class="link text-sm" href={`${r}tags.html`} {...variant('home.heroTags', 'chips', 'sentence')}>{ALL_TAGS}<span aria-hidden="true"> →</span></a>}
+              </span>
+            )}
+            {!LAB && <a class="link text-sm" href={`${r}tags.html`} data-req={headA6 ? 'A6' : undefined}><Label k="mostUsedTags.more" /><span aria-hidden="true"> →</span></a>}
+            </div>
             <FamilySlot name="Tags" props={{ tags, index: tagIndex, base: r }}>
             {show('home.tags', 'list') && <div {...variant('home.tags', 'list')}><ListBlock items={tags} metaLabel="Crates" nameLabel="Tag" /></div>}
             {show('home.tags', 'chips') && (

@@ -63,6 +63,12 @@ The headings, the small texts beside them and the foot notes of the home blocks 
 (`{ "mostUsedTags.title": "Tags by crate count", "latestUpdates.note": "Latest releases, newest first." }`; an unknown key stops the build; "" hides
 a note). `parts/Label.astro` renders them: production the configured family's text, the lab every family's text switched with the skin.
 
+A6 ("All tags", contract: exactly one visible link whose accessible name AND visible text are exactly "All tags", WCAG 2.5.3): the tags
+block's head link (`mostUsedTags.more`) carries it when its text is exactly "All tags" and the hero has no generic tags line
+(`home.heroTags: none`, or the family has its own `HeroMain`); a family text such as "Browse all tags" stays on that link, without A6. The
+hero carries it otherwise: the generic chips / sentence line, the fallback line `.dz-a6-fallback` (heroTags none), or, in a family
+`HeroMain` whose tags link text is not "All tags", the family's own visible "All tags" link with `data-req="A6"`.
+
 ### Lists
 
 `parts/ListBlock.astro` items: `{ href, name, version?, versionHref?, meta?, demo? }`; the version is a small muted mono link apart from the

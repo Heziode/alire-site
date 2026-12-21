@@ -20,8 +20,9 @@ export const LABELS = {
   'latestUpdates.meta': 'new releases',
   'latestUpdates.note': '',
   'mostUsedTags.title': 'Most used tags',
-  // the head link's text (the page adds an aria-hidden arrow) while the hero has a tags line; with home.heroTags none that link is the
-  // A6 link and reads exactly "All tags" (contract: accessible name /^All tags$/), whatever this label says
+  // the tags block's head link (the page adds an aria-hidden arrow). Exactly "All tags": with home.heroTags none that link carries A6
+  // (contract: accessible name /^All tags$/, and the visible text the same, WCAG 2.5.3); any other text (e.g. "Browse all tags") is kept
+  // on that link without A6, and the hero's "All tags" line carries A6 instead
   'mostUsedTags.more': 'All tags',
   'mostUsedTags.note': '',
   'letters.title': 'Crates by first letter',

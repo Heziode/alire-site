@@ -385,8 +385,8 @@ html:not([data-l-list-az-index="off"]):has(.dz-results [data-az-index]) { scroll
   :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="7-5"]) .dz-grid > [data-pair="b"],
   :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="a"] { grid-column-end: span 5; }
 }
-/* S3-3 the A6 fallback line of a hero without tags line: shown only while the Most used tags block (which then carries A6) is off */
-html:not([data-l-hide~="mostUsedTags"]) .dz-a6-fallback { display: none; }
+/* S3-3 the A6 fallback line of a hero without tags line (.dz-a6-fallback): production renders it only when it carries A6; the lab's
+   rules (shown while the tags block is off or the skin's tags link text is not "All tags") are Shell's familySlotCss() */
 
 /* S3-6 a list item's version apart from its name: small, muted, mono, right after the name (the date stays at the end); the list's foot note */
 .dz-ver { font-family: var(--dz-font-mono); font-size: var(--font-size-small); color: var(--muted-foreground); white-space: nowrap; }

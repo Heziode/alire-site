@@ -1,0 +1,7 @@
+---
+// 03 · Halftone daté, family slot Dateline: the reference's index line under the masthead, on every page (site-theme-03 pages/Shell.astro,
+// .b3-dateline): generic (no commit, no sync clock), one soft-ruled line in the page frame. Styles: .dz-ht-dateline in ../03-halftone.css.
+interface Props { base: string }
+const { base } = Astro.props;
+---
+<div class="dz-ht-dateline"><div class="dz-ht-dateline-wrap"><p>Registry data comes from the Alire index. Build and sync details: <a class="link" href={`${base}status.html`}>Index status</a>.</p></div></div>

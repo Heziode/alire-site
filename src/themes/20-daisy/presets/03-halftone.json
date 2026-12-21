@@ -8,7 +8,7 @@
       "home.searchLabel": "on", "home.heroTags": "none", "home.stats": "stats", "home.statsHead": "title",
       "home.tags": "chips", "home.columns": "3", "home.lists": "rows",
       "crate.cols": "2", "crate.mobile": "main-first", "crate.facts": "grid", "crate.installAt": "top",
-      "crate.header": "split", "crate.tabs": "lift", "crate.tabsJoin": "on", "crate.install": "band",
+      "crate.header": "split", "crate.tabs": "lift", "crate.tabsJoin": "on", "crate.people": "rail", "crate.install": "band",
       "list.cardCols": "1", "crate.aside": "narrow", "crate.sticky": "off", "crate.readme": "card"
     },
     "sections": [

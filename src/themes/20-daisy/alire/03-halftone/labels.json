@@ -1,0 +1,8 @@
+{
+  "mostUsedCrates.note": "Crates the most others depend on directly, from the latest release of each.",
+  "newCrates.meta": "added to the index",
+  "newCrates.note": "First release of each crate added to the index, most recent first.",
+  "mostUsedTags.title": "Tags by crate count",
+  "mostUsedTags.more": "Browse all tags",
+  "mostUsedTags.note": "Number of crates carrying each tag, most first."
+}

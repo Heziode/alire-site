@@ -1,0 +1,18 @@
+---
+// 03 · Halftone daté, family slot HeroMain: the reference's hero column (site-theme-03 pages/Home.astro, .b3-hero__main): the title (A1),
+// the lead without figures (the reference's wording), the bold search label, the socle's search island (A2), then the hint "All tags, most
+// used first in the tag row below." The A6 hook stays on the tags block's link (pages/Home.astro puts it there with home.heroTags none,
+// which the 03 preset uses), so this hint's link does not repeat it. Styles: the .dz-hero-* rules of ../03-halftone.css.
+import CrateSearch from '../../../../components/search/CrateSearch.svelte';
+import type { HomeData } from '../../../../lib/theme-data';
+import { LAB } from '../../lab-env';
+
+interface Props { data: HomeData; base: string; titles: { tagline: string }; figures?: unknown; tiles?: unknown; lead?: unknown; tagsSection?: boolean }
+const { data, base: r, titles } = Astro.props;
+const demo = data.demo ? { demo: data.demo } : {};
+---
+<h1 id={LAB ? 'hero-title-ht' : 'hero-title'} data-req="A1">{titles.tagline}</h1>
+<p class="dz-hero-lead">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>, from the Alire community index. Find a library, then add it to your project with one <code class="font-mono">alr with</code> command.</p>
+<p class="dz-search-label">Search crates by name, tag or description</p>
+<div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
+<p class="dz-ht-hint"><a class="link" href={`${r}tags.html`}>All tags</a>, most used first in the tag row below.</p>

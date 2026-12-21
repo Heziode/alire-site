@@ -1,10 +1,9 @@
 ---
 // 03 · Halftone daté: the most used tags as the reference's outlined tags (../site-theme-03/.../pages/Home.astro, .b3-tag): the tag name in
-// the mono face without "#", its count muted, a sharp 1 px frame on the card ground; then the panel note. Styles: .dz-ht-tag in ../03-halftone.css.
+// the mono face without "#", its count muted, a sharp 1 px frame on the card ground (the note is the label mostUsedTags.note, labels.json). Styles: .dz-ht-tag in ../03-halftone.css.
 interface Props { tags: { href: string; name: string; meta?: string }[]; index?: unknown; base?: string }
 const { tags } = Astro.props;
 ---
 <ul class="dz-ht-tags">
   {tags.map((t) => <li><a class="dz-ht-tag" href={t.href}>{t.name.replace(/^#/, '')} <b>{t.meta}</b></a></li>)}
 </ul>
-<p class="dz-ht-pnote">Number of crates carrying each tag, most first.</p>

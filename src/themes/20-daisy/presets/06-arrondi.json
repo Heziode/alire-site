@@ -11,75 +11,51 @@
   },
   "layout": {
     "values": {
-      "brand": "mark",
+      "brand": "text",
       "width": "wide",
+      "navPhone": "wrap",
       "navbar": "bordered",
       "density": "normal",
       "cards": "border",
       "footer": "simple",
       "home.hero": "split",
       "home.heroAside": "stats",
-      "home.heroBg": "none",
-      "home.title": "tagline",
       "home.searchLabel": "on",
       "home.heroTags": "sentence",
+      "home.heroBleed": "off",
+      "home.heroBg": "none",
+      "home.title": "tagline",
       "home.stats": "inline",
+      "home.figureArrows": "on",
       "home.statsHead": "title-note",
       "home.tags": "chips",
       "home.columns": "2",
       "home.lists": "rows",
       "crate.cols": "2",
-      "crate.mobile": "aside-first",
+      "crate.mobile": "main-first",
       "crate.facts": "grid",
-      "crate.installAt": "header",
+      "crate.installAt": "top",
       "crate.header": "split",
+      "crate.headBleed": "off",
       "crate.tabs": "box",
+      "crate.tabsJoin": "off",
       "crate.install": "card",
-      "crate.aside": "normal",
+      "crate.aside": "wide",
       "crate.sticky": "off",
-      "crate.readme": "card"
+      "crate.readme": "card",
+      "list.cardCols": "2",
+      "list.azIndex": "off"
     },
     "sections": [
-      {
-        "id": "stats",
-        "on": false,
-        "full": false
-      },
-      {
-        "id": "quickstart",
-        "on": true,
-        "full": true
-      },
-      {
-        "id": "mostUsedCrates",
-        "on": true,
-        "full": false
-      },
-      {
-        "id": "newCrates",
-        "on": true,
-        "full": false
-      },
-      {
-        "id": "latestUpdates",
-        "on": true,
-        "full": false
-      },
-      {
-        "id": "mostUsedTags",
-        "on": true,
-        "full": true
-      },
-      {
-        "id": "perYear",
-        "on": false,
-        "full": false
-      },
-      {
-        "id": "collections",
-        "on": false,
-        "full": false
-      }
+      { "id": "quickstart", "on": true, "full": true },
+      { "id": "mostUsedCrates", "on": true, "full": false },
+      { "id": "newCrates", "on": true, "full": false },
+      { "id": "latestUpdates", "on": true, "full": false },
+      { "id": "mostUsedTags", "on": true, "full": true },
+      { "id": "stats", "on": false, "full": false },
+      { "id": "perYear", "on": false, "full": false },
+      { "id": "collections", "on": false, "full": false },
+      { "id": "letters", "on": false, "full": false }
     ]
   }
 }

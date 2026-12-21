@@ -1,0 +1,38 @@
+---
+// 06 · Arrondi, family slot CrateHead: the reference title block (site-theme-06 parts/CrateFrame.astro, .a6-title): the breadcrumb, then the
+// name (C2) and its description on the left, the version box on the right (its bottom on the description's): "Latest release", the
+// version in mono (a link, underlined on hover), "published <date>", the crate type in a ruled chip. The licence, which the reference shows
+// in its facts, is the box's last line here (the socle's facts card leaves it to the header: each fact once on the page).
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import Parts from '../../../../components/crate/Parts.astro';
+import License from '../../../../components/crate/License.astro';
+import Time from '../../../../components/Time.astro';
+import { releaseDate } from '../../../../lib/dates';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const published = data.latest ? releaseDate(data.latest.added_on ?? null) : null;
+const parts = (n: string) => n.split(/(?<=_)/);
+---
+<div class="dz-a6-head">
+  <Breadcrumb items={data.crumbs} />
+  <div class="dz-a6-title">
+    <div class="min-w-0">
+      <h1 data-req="C2">{parts(c.name).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}</h1>
+      {c.description && <p class="dz-a6-desc" data-user-content><Parts text={c.description} /></p>}
+    </div>
+    <div class="dz-a6-vbox" data-meta>
+      <span class="dz-a6-vbox-key">Latest release</span>
+      {data.versionHref
+        ? <a class="dz-a6-vbox-v" href={data.versionHref} data-meta-version>{c.version}</a>
+        : <span class="dz-a6-vbox-v">{c.version}</span>}
+      {published && published.kind !== 'unknown' && (
+        <span class="dz-a6-vbox-key">published {published.iso ? <Time iso={published.iso} text={published.text} relative={published.kind === 'date'} /> : published.text}</span>
+      )}
+      <span class="dz-a6-vbox-type" data-crate-type>{data.typeLabel}</span>
+      {data.licenses.length > 0 && <span class="dz-a6-vbox-key" data-spdx>licence <span class="font-mono"><License entries={data.licenses} /></span></span>}
+    </div>
+  </div>
+</div>

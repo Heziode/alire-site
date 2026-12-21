@@ -1,0 +1,24 @@
+---
+// 06 · Arrondi, family slot HeroAside: the index plate of the reference hero (site-theme-06 pages/Home.astro, .a6-plate): an
+// engineer's-blue plate with four mounting holes, the heading and the as-of line on it (A5), then the five figures as ruled rows (A4), each
+// row a link whose hover fill covers it. Colours: --dz-plate, --dz-on-plate, --dz-plate-muted (alire/06-arrondi.ts); CSS in 06-arrondi.css.
+import type { FigureTile } from '../../../../lib/home-figures';
+
+interface Props { data?: unknown; figures: { as_of: string; index_commit: string }; tiles: FigureTile[]; base?: string }
+const { figures: f, tiles } = Astro.props;
+---
+<section class="dz-plate-col" aria-labelledby="plate-h">
+  <div class="dz-plate">
+    <div class="dz-plate-head">
+      <h2 id="plate-h">The index in numbers</h2>
+      <p data-req="A5" class="dz-plate-asof">As of <time datetime={f.as_of}>{f.as_of}</time> (index commit <code>{f.index_commit.slice(0, 7)}</code>). Counted from every crate manifest. SPARK is declared by the maintainers; the index does not check it.</p>
+    </div>
+    <div role="region" aria-label="Index statistics" data-req="A4">
+      <ul class="dz-plate-tiles" data-testid="home-stats" data-as-of={f.as_of}>
+        {tiles.map((t) => (
+          <li><a class="dz-plate-tile" href={t.href} data-stat={t.stat} title={t.title}><span class="dz-plate-lbl">{t.label} <span class="dz-arrow" aria-hidden="true">→</span></span><span class="dz-plate-fig">{t.figure}</span></a></li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>

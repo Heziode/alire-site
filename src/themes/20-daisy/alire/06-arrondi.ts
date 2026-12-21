@@ -47,6 +47,11 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#8A7F6C",
       "--dz-plate": "#22419A",
       "--dz-on-plate": "#FFFFFF",
+      "--dz-plate-muted": "#C9D3F3",
+      "--dz-muted": "#595144",
+      "--dz-line": "#DCD3C1",
+      "--dz-primary-hover": "#1A3380",
+      "--dz-font-scale": "1.0625",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
       "--dz-measure": "70ch"
@@ -96,6 +101,11 @@ const themes: ThemeDef[] = [
       "--dz-rule": "#857C6C",
       "--dz-plate": "#2A4FB5",
       "--dz-on-plate": "#F4F1EA",
+      "--dz-plate-muted": "#D5DDF7",
+      "--dz-muted": "#C7BFAE",
+      "--dz-line": "#3A352C",
+      "--dz-primary-hover": "#BBCAF8",
+      "--dz-font-scale": "1.0625",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
       "--dz-measure": "70ch"

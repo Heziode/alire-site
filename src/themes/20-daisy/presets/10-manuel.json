@@ -53,12 +53,12 @@
         "full": false
       },
       {
-        "id": "mostUsedCrates",
+        "id": "newCrates",
         "on": true,
         "full": false
       },
       {
-        "id": "newCrates",
+        "id": "mostUsedCrates",
         "on": true,
         "full": false
       },

@@ -53,6 +53,22 @@ html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"])
 }
 html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"]) .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background: var(--dz-wash); }
 
+/* keyboard focus (F2 review F10-1): daisy's .menu drops the outline; the reference's 2 px ring, 2 px off, in the link colour (the band's
+   ink on a coloured navbar), on the menu, the home link and the theme switch */
+html[data-skin="manuel"] .dz-navbar :is(.menu li > a, .dz-brand, [data-slot="theme-toggle"] button):focus-visible {
+  outline: 2px solid var(--color-primary); outline-offset: 2px;
+}
+html[data-skin="manuel"]:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) .dz-navbar :is(.menu li > a, .dz-brand, [data-slot="theme-toggle"] button):focus-visible { outline-color: currentColor; }
+
+/* phone (F10-2, the reference's masthead): the wordmark and the theme switch on the first row, the menu, then the search full width.
+   The switch moves before the menu visually as in the reference (its DOM order is the reference's too: menu, search, switch). */
+@media (max-width: 39.99rem) {
+  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto { display: contents; }
+  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto > [data-slot="theme-toggle"] { order: 1; margin-inline-start: auto; }
+  html[data-skin="manuel"] .dz-navbar > .dz-wrap > nav[aria-label="Main"] { order: 2; }
+  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto > [data-slot="header-search"] { order: 3; flex: 1 1 100%; max-width: none; }
+}
+
 /* the wordmark (Brand) is in the link colour on the light navbars; on a coloured band it takes the band's ink (never primary on primary) */
 html[data-skin="manuel"]:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) body .dz-navbar :is(.dz-brand, .dz-wm10) { color: inherit; }
 
@@ -110,27 +126,17 @@ html[data-skin="manuel"] .dz-hero-aside { align-self: start; }
   html[data-skin="manuel"][data-l-home-columns="2"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) .dz-hero-aside { grid-column: 2; }
   html[data-skin="manuel"][data-l-home-columns="2"]:not([data-l-full~="latestUpdates"]) .dz-grid > [data-sec="latestUpdates"] { grid-column: 1; }
   html[data-skin="manuel"][data-l-home-columns="2"]:not([data-l-full~="newCrates"]) .dz-grid > [data-sec="newCrates"] { grid-column: 1; margin-top: 1rem; }
+  /* the margin's list sits beside Latest + New (rows 2–3, under the hero's row) whatever its place in the DOM: the preset puts it AFTER
+     New crates (the reference's reading order), so the focus order is the reading order on a phone too (F2 review F10-3) */
   html[data-skin="manuel"][data-l-home-columns="2"]:not([data-l-full~="mostUsedCrates"]) .dz-grid > [data-sec="mostUsedCrates"] {
-    grid-column: 2; grid-row: span 2; align-self: stretch; border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem;
+    grid-column: 2; grid-row: 2 / span 2; align-self: stretch; border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem;
   }
   html[data-skin="manuel"]:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"]) .dz-hero-aside { border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem; }
 }
 @media (max-width: 59.99rem) {
-  /* one column: the margin's blocks fall under the text, a filet above each; the reference's reading order (the text column's blocks,
-     then the margin's): New crates right after Latest releases (its order ties with Latest's and follows it in the DOM), Most used crates
-     after them (the lab's --o-* when set; the fallbacks are production's, which writes no order) */
+  /* one column: the margin's blocks fall under the text, a filet above each; the blocks keep their DOM (= preset) order, no `order` here */
   html[data-skin="manuel"] .dz-hero-aside,
   html[data-skin="manuel"] .dz-grid > [data-sec="mostUsedCrates"] { border-top: 1px solid var(--dz-rule); padding-top: 1rem; }
-  html[data-skin="manuel"] .dz-grid > [data-sec] { order: calc(var(--dz-m10-o, 0) * 4) !important; }
-  html[data-skin="manuel"] .dz-grid > [data-sec="stats"] { --dz-m10-o: var(--o-stats, 0); }
-  html[data-skin="manuel"] .dz-grid > [data-sec="quickstart"] { --dz-m10-o: var(--o-quickstart, 0); }
-  html[data-skin="manuel"] .dz-grid > [data-sec="perYear"] { --dz-m10-o: var(--o-perYear, 4); }
-  html[data-skin="manuel"] .dz-grid > [data-sec="collections"] { --dz-m10-o: var(--o-collections, 4); }
-  html[data-skin="manuel"] .dz-grid > [data-sec="letters"] { --dz-m10-o: var(--o-letters, 4); }
-  html[data-skin="manuel"] .dz-grid > [data-sec="latestUpdates"] { --dz-m10-o: var(--o-latestUpdates, 0); }
-  html[data-skin="manuel"] .dz-grid > [data-sec="newCrates"] { order: calc(var(--o-latestUpdates, 0) * 4 + 1) !important; }
-  html[data-skin="manuel"] .dz-grid > [data-sec="mostUsedCrates"] { order: calc(var(--o-newCrates, 1) * 4 + 2) !important; }
-  html[data-skin="manuel"] .dz-grid > [data-sec="mostUsedTags"] { --dz-m10-o: var(--o-mostUsedTags, 3); }
 }
 /* phone: the menu as three columns of text, as the reference */
 @media (max-width: 39.99rem) {
@@ -317,13 +323,21 @@ html[data-skin="manuel"] .dz-m10-count { margin-inline-start: 0.25rem; color: va
 
 /* ==== README (the socle's ReadmeCard), bare text in the column: Georgia 18 px on a 41 rem measure, sections numbered in the gutter ==== */
 html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) { background: transparent; box-shadow: none; border: 0; border-radius: 0; padding: 0; gap: 0; overflow: visible; }
-html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > [data-provenance] {
+/* the long description (the socle's card): "About" and its provenance on one line over the filet, the text inset as the reference
+   (its socle paddings: the heading 1.5 rem in, the text 2 rem in from sm, 1 rem on a phone) */
+html[data-skin="manuel"] .dz-readme [data-slot="card"] > [data-provenance] {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem;
-  padding: 0.25rem 1rem 0.75rem; border: 0; border-bottom: 1px solid var(--dz-rule); border-radius: 0; background: transparent;
+  padding: 0.25rem 1.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--dz-rule); border-radius: 0; background: transparent;
 }
-html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > [data-provenance] h2 { font-size: var(--dz-m10-h2); }
+html[data-skin="manuel"] .dz-readme [data-slot="card"] > [data-provenance] h2 { font-size: var(--dz-m10-h2); }
 html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > [data-provenance] p { margin: 0; font-size: var(--font-size-meta); color: var(--muted-foreground); }
-html[data-skin="manuel"] .dz-readme :is([data-readme], [data-slot="card"]) > div:has(> .prose-author) { padding: 1.5rem 0 1rem; overflow: visible; }
+html[data-skin="manuel"] .dz-readme [data-slot="card"] > div:has(> .prose-author) { padding: 1.5rem 1rem 1rem; overflow: visible; }
+@media (min-width: 40rem) { html[data-skin="manuel"] .dz-readme [data-slot="card"] > div:has(> .prose-author) { padding-inline: 2rem; } }
+/* a README (data-readme): the reference's bare text in the column, its provenance a muted note above it, the panel heading hidden */
+html[data-skin="manuel"] .dz-readme [data-readme] > [data-provenance] { display: block; padding: 0 0 1.5rem; border: 0; border-radius: 0; background: transparent; }
+html[data-skin="manuel"] .dz-readme [data-readme] > [data-provenance] h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html[data-skin="manuel"] .dz-readme [data-readme] > [data-provenance] p + p { margin-top: 0.25rem; }
+html[data-skin="manuel"] .dz-readme [data-readme] > div:has(> .prose-author) { padding: 1.5rem 0 1rem; overflow: visible; }
 html[data-skin="manuel"] .dz-readme .prose-author { font: 400 1.125rem/1.62 var(--dz-font-heading); max-width: var(--dz-measure); overflow-wrap: break-word; }
 html[data-skin="manuel"] .dz-readme .prose-author :is(h3, h4, h5, h6) { font-family: var(--dz-font-heading); font-weight: 400; position: relative; border: 0; padding: 0; line-height: 1.25; }
 html[data-skin="manuel"] .dz-readme .prose-author :is(h3, h4) { font-size: var(--dz-m10-h2); margin: 3rem 0 0.75rem; }

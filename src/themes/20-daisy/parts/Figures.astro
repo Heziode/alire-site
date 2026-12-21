@@ -20,7 +20,7 @@ const radial = [
     <div class="stats stats-vertical w-full bg-transparent">
       {tiles.map((t) => (
         <a class="stat py-2.5 hover:bg-base-300" href={t.href} title={t.title}>
-          <div class="stat-title whitespace-normal">{t.label} <span aria-hidden="true">→</span></div>
+          <div class="stat-title whitespace-normal">{t.label} <span class="dz-arrow" aria-hidden="true">→</span></div>
           <div class="stat-value font-mono text-3xl">{t.figure}</div>
         </a>
       ))}
@@ -43,7 +43,7 @@ const radial = [
       <ul class="grid grid-cols-2 gap-[var(--dz-gap)] md:grid-cols-3 xl:grid-cols-5" {...variant(K, 'tiles')}>
         {tiles.map((t) => (
           <li><a class="dz-card dz-press flex h-full flex-col justify-between gap-2 p-4" href={t.href} title={t.title}>
-            <span class="text-sm text-[var(--muted-foreground)]">{t.label} <span aria-hidden="true">→</span></span>
+            <span class="text-sm text-[var(--muted-foreground)]">{t.label} <span class="dz-arrow" aria-hidden="true">→</span></span>
             <span class="font-mono text-4xl font-bold text-primary">{t.figure}</span>
           </a></li>
         ))}

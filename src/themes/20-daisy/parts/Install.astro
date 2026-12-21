@@ -6,7 +6,7 @@ import InstallCard from '../../../components/crate/InstallCard.astro';
 import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
 import { LAB, show, variant } from '../lab-env';
 
-interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' }
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
 const { name, variant: kind, executables, at } = Astro.props;
 const commands: { label: string; cmd: string }[] =
   kind === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]

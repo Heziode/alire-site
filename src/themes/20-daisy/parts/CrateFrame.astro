@@ -62,6 +62,7 @@ const bars = [
         </div>
       </div>
     )}
+    {show(AK, 'header') && <div class="dz-install-at dz-install-head" {...variant(AK, 'header')}><Install name={c.name} variant={data.variant} executables={data.executables} at="header" /></div>}
   </header>
 
   {show(AK, 'top') && <div class="dz-install-at dz-install-top" {...variant(AK, 'top')}><Install name={c.name} variant={data.variant} executables={data.executables} at="top" /></div>}
@@ -79,7 +80,7 @@ const bars = [
         <nav aria-label={LAB ? 'Crate pages (menu)' : 'Crate pages'} data-crate-tabs>
           <ul class="menu menu-horizontal w-full rounded-box bg-base-200 lg:menu-vertical">
             {data.tabs.map((t) => (
-              <li><a href={t.href} id={anchorsOn === 'menu' && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-tab-link={t.id} class:list={[t.current && 'menu-active']}>
+              <li><a href={t.href} id={anchorsOn === 'menu' && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id} class:list={[t.current && 'menu-active']}>
                 {t.label}{t.count !== undefined && <span class="badge badge-sm" data-tab-count>{t.count}</span>}
               </a></li>
             ))}
@@ -92,7 +93,7 @@ const bars = [
       {bars.map((b) => show(TK, b.style) && (
         <nav aria-label={LAB && b.style !== 'border' ? `Crate pages (${b.style})` : 'Crate pages'} data-crate-tabs class:list={[b.cls, 'overflow-x-auto']} {...variant(TK, b.style)}>
           {data.tabs.map((t) => (
-            <a href={t.href} id={anchorsOn === b.style && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-tab-link={t.id} class={b.item(t.current)}>
+            <a href={t.href} id={anchorsOn === b.style && data.tab === 'readme' ? t.anchor : undefined} aria-current={t.current ? 'page' : undefined} data-current={t.current ? '' : undefined} data-tab-link={t.id} class={b.item(t.current)}>
               {t.label}{t.count !== undefined && <span class="badge badge-sm ml-1.5" data-tab-count>{t.count}</span>}
             </a>
           ))}

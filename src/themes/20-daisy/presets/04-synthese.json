@@ -1,25 +1,91 @@
 {
   "label": "04 Synthèse",
-  "theme": { "light": "alire-synthese", "dark": "alire-synthese-dark", "overrides": { "light": {}, "dark": {}, "both": {} } },
+  "theme": {
+    "light": "alire-synthese",
+    "dark": "alire-synthese-dark",
+    "overrides": {
+      "light": {},
+      "dark": {},
+      "both": {}
+    }
+  },
   "layout": {
     "values": {
-      "brand": "mark", "width": "wide", "navbar": "bordered", "density": "normal", "cards": "border", "footer": "simple",
-      "home.hero": "split", "home.heroAside": "monthly", "home.heroBg": "none", "home.title": "tagline",
-      "home.searchLabel": "off", "home.heroTags": "sentence", "home.stats": "tiles", "home.statsHead": "title-note",
-      "home.tags": "chips", "home.columns": "2", "home.lists": "rows",
-      "crate.cols": "2", "crate.mobile": "aside-first", "crate.facts": "grid", "crate.installAt": "aside", "crate.header": "split",
-      "crate.tabs": "border", "crate.install": "band", "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card"
+      "brand": "mark",
+      "width": "wide",
+      "navbar": "bordered",
+      "density": "normal",
+      "cards": "border",
+      "footer": "simple",
+      "home.hero": "split",
+      "home.heroAside": "monthly",
+      "home.heroBg": "none",
+      "home.title": "tagline",
+      "home.searchLabel": "off",
+      "home.heroTags": "sentence",
+      "home.stats": "tiles",
+      "home.statsHead": "title-note",
+      "home.tags": "chips",
+      "home.columns": "2",
+      "home.lists": "rows",
+      "crate.cols": "2",
+      "crate.mobile": "aside-first",
+      "crate.facts": "grid",
+      "crate.installAt": "aside",
+      "crate.header": "split",
+      "crate.tabs": "border",
+      "crate.install": "band",
+      "crate.aside": "normal",
+      "crate.sticky": "off",
+      "crate.readme": "card",
+      "navPhone": "scroll"
     },
     "sections": [
-      { "id": "stats", "on": true, "full": true },
-      { "id": "latestUpdates", "on": true, "full": false },
-      { "id": "mostUsedCrates", "on": true, "full": false },
-      { "id": "newCrates", "on": true, "full": true },
-      { "id": "mostUsedTags", "on": true, "full": true },
-      { "id": "perYear", "on": false, "full": false },
-      { "id": "quickstart", "on": false, "full": false },
-      { "id": "letters", "on": false, "full": false },
-      { "id": "collections", "on": false, "full": false }
+      {
+        "id": "stats",
+        "on": true,
+        "full": true
+      },
+      {
+        "id": "latestUpdates",
+        "on": true,
+        "full": false
+      },
+      {
+        "id": "mostUsedCrates",
+        "on": true,
+        "full": false
+      },
+      {
+        "id": "newCrates",
+        "on": true,
+        "full": true
+      },
+      {
+        "id": "mostUsedTags",
+        "on": true,
+        "full": true
+      },
+      {
+        "id": "perYear",
+        "on": false,
+        "full": false
+      },
+      {
+        "id": "quickstart",
+        "on": false,
+        "full": false
+      },
+      {
+        "id": "letters",
+        "on": false,
+        "full": false
+      },
+      {
+        "id": "collections",
+        "on": false,
+        "full": false
+      }
     ]
   }
 }

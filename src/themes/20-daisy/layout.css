@@ -185,3 +185,23 @@ html[data-l-home-stats-head="hidden"] .dz-stats-title { position: absolute; widt
 /* the socle's search form is centred (mx-auto max-w-xl mt-8): left-aligned in the split and compact heroes, centred in the others */
 .dz-hero-search form { margin-top: 0; }
 html:is([data-l-home-hero="split"], [data-l-home-hero="split-reverse"], [data-l-home-hero="compact"]) .dz-hero-search form { margin-inline: 0; }
+
+/* ---- lot D2 (round 2 requests) ---- */
+html[data-l-home-figure-arrows="off"] .dz-arrow { display: none; }
+/* the bar track (per-year bars): --dz-bar-track, default a tint of the bar */
+.dz-bar { background-color: var(--dz-bar-track, color-mix(in oklab, currentColor 20%, transparent)); }
+/* install beside the title (crate.installAt: header): half the header from lg, full width below */
+.dz-install-head { flex: 1 1 100%; min-width: 0; }
+@media (min-width: 64rem) { .dz-install-head { flex: 0 1 30rem; } .dz-crate-head:has(.dz-install-head:not([hidden])) { align-items: flex-start; } }
+/* phone menu: wraps (default) or one scrolling row */
+@media (max-width: 47.99rem) {
+  html[data-l-nav-phone="scroll"] .dz-navbar nav[aria-label="Main"] { overflow-x: auto; }
+  html[data-l-nav-phone="scroll"] .dz-navbar nav[aria-label="Main"] .menu { flex-wrap: nowrap; }
+}
+/* ruled facts grid: 4 columns from lg (2 from md), the last cell of a row stretches to the end, so no empty cell shows */
+.dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: minmax(0, 1fr) !important; }
+@media (min-width: 40rem) { .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (min-width: 64rem) { .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.dz-facts-grid dl[data-slot="facts-grid"] > div:last-child { grid-column-end: -1; }
+/* the tags index keeps two columns on a phone */
+.dz-tag-index { columns: 4 8.5rem; }

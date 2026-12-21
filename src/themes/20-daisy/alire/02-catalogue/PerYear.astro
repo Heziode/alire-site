@@ -2,12 +2,16 @@
 // 02 · Catalogue, family slot PerYear: the reference's "Releases added per year" (../site-theme-02 zones/HomeFree.astro): a catalogue
 // panel whose cover band is FLUSH with its frame (no padding around the head), the reference's line under it, then one ruled row per
 // year = the year, a bar (track = the line tone, fill = the second ink, scaled to the busiest year) and the count written next to it.
+import { LAB } from '../../lab-env';
+
 interface Props { years: { year: number; n: number }[]; max: number; total: number; asOf: string }
 const { years, max, total, asOf } = Astro.props;
 const shown = years.slice(-8);
+// the generic block keeps #sec-year in the lab (hidden while this family is in force)
+const hid = LAB ? 'sec-year-c2' : 'sec-year';
 ---
-<section class="dz-c2-panel dz-c2-years" aria-labelledby="sec-year" data-testid="per-year">
-  <div class="dz-c2-head"><h2 id="sec-year">Releases added per year</h2><span class="dz-c2-key">{total} dated</span></div>
+<section class="dz-c2-panel dz-c2-years" aria-labelledby={hid} data-testid="per-year">
+  <div class="dz-c2-head"><h2 id={hid}>Releases added per year</h2><span class="dz-c2-key">{total} dated</span></div>
   <div class="dz-c2-body">
     <p class="dz-c2-note dz-c2-note-top">Stable releases by the date of each release, as of {asOf}. Activity of the index as a whole, not of one crate.</p>
     <ol class="dz-c2-years-rows">

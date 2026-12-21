@@ -1,15 +1,14 @@
 ---
 // 02 · Catalogue, family slot Stats: the reference's figures (../site-theme-02 pages/Home.astro, .c2-tiles): ONE ruled strip, every
-// figure a link cell joined to the next by a hairline (label above, figure in mono under it), each row filling its width; the as-of line
-// (A5) under the strip.
+// figure a link cell joined to the next by a hairline (label above, figure in mono under it), each row filling its width. No note under it:
+// the as-of line (A5) is the "This edition of the index" panel of the hero (HeroMain), as the reference.
 import type { FigureTile } from '../../../../lib/home-figures';
 
-interface Props { tiles: FigureTile[]; figures: { as_of: string; index_commit?: string }; base: string }
-const { tiles, figures: f } = Astro.props;
+interface Props { tiles: FigureTile[]; figures: unknown; base: string }
+const { tiles } = Astro.props;
 ---
 <ul class="dz-c2-tiles">
   {tiles.map((t) => (
     <li><a class="dz-c2-tile" href={t.href} data-stat={t.stat} title={t.title}><span class="dz-c2-tile-l">{t.label}</span><span class="dz-c2-tile-n">{t.figure}</span></a></li>
   ))}
 </ul>
-<p class="dz-c2-note" data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time>{f.index_commit && <>, index commit <code>{f.index_commit.slice(0, 7)}</code></>}. Counts are taken from every crate manifest; SPARK is declared by the maintainers, not checked by the index.</p>

@@ -1,0 +1,31 @@
+---
+// 02 · Catalogue, family slot HeroMain: the reference's hero column (../site-theme-02 pages/Home.astro, .c2-hero__main): the kicker, the
+// category title (A1, one h1), the lead with the index figures, the search (A2, the socle's CrateSearch island) with its button joined to
+// the field, the facts line (figures in mono, the most used tags and All tags: A6), then the "This edition of the index" panel (A5: the as-of
+// date and the index commit). Values are data (home.json); none is typed by hand.
+import CrateSearch from '../../../../components/search/CrateSearch.svelte';
+import { fmt, searchHref } from '../../../../lib/home-figures';
+import type { HomeData } from '../../../../lib/theme-data';
+import { LAB } from '../../lab-env';
+
+interface Props { data: HomeData; figures: HomeData['figures']; tiles: unknown; base: string; titles: Record<string, string>; lead: { figures: string }; tagsSection: boolean }
+const { data, figures: f, base: r, lead } = Astro.props;
+const demo = data.demo ? { demo: data.demo } : {};
+const topTags = f.most_used_tags.slice(0, 4);
+// the hero section is labelled by #hero-title; in the lab the generic title keeps that id (hidden while this family is in force)
+const hid = LAB ? 'hero-title-c2' : 'hero-title';
+---
+<p class="dz-c2-kicker">Alire index · catalogue of parts</p>
+<h1 id={hid} data-req="A1">Catalogue of Ada and SPARK crates</h1>
+<p class="dz-hero-lead">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>: {lead.figures} from the Alire community index. Find a crate, then take its <code class="font-mono">alr with</code> line into your project.</p>
+<div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
+<p class="dz-c2-facts-line">
+  <span><b>{fmt(f.crates)}</b> crates</span><span><b>{fmt(f.releases)}</b> releases</span><span><b>{fmt(f.spark)}</b> SPARK</span><span><b>{fmt(f.embedded)}</b> embedded</span>
+  <span>Most used tags: {topTags.map((t, i) => <>{i > 0 && ', '}<a class="link" href={searchHref(r, `#${t.tag}`)}>{t.tag}</a></>)}. <a class="link" href={`${r}tags.html`} data-req="A6">All tags</a>.</span>
+</p>
+<section class="dz-c2-panel dz-c2-edition" aria-labelledby="dz-c2-edition-h">
+  <div class="dz-c2-head"><h2 id="dz-c2-edition-h">This edition of the index</h2></div>
+  <div class="dz-c2-body">
+    <p data-req="A5">As of <time datetime={f.as_of}>{f.as_of}</time>, index commit <code>{f.index_commit.slice(0, 7)}</code>. Counts are taken from every crate manifest; SPARK is declared by the maintainers, not checked by the index.</p>
+  </div>
+</section>

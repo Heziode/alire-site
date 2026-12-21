@@ -44,7 +44,9 @@
       "crate.mobile": "main-first",
       "crate.aside": "normal",
       "crate.sticky": "off",
-      "crate.readme": "card"
+      "crate.readme": "card",
+      "crate.people": "rail",
+      "home.pairRatio": "equal"
     },
     "sections": [
       {

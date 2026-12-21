@@ -1,0 +1,47 @@
+---
+// 02 · Catalogue, family slot People (crate.people: rail, README tab): the reference's rail panel (../site-theme-02 parts/People.astro,
+// variant "rail"): "People" over the 2 px ink rule with the key "author · maintainer", each person once with role chips, "Show email" on
+// demand (assets/site.js, button[data-email-obf]), the forge logins apart; then the Dependencies / Used by links (the reference puts them
+// over the tabs: CrateFrame has no slot there, so they close this panel).
+import Parts from '../../../../components/crate/Parts.astro';
+import { peopleOf } from '../../../../lib/people';
+import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
+import type { CrateData } from '../../../../lib/theme-data';
+import { LAB } from '../../lab-env';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const people = peopleOf(c);
+const logins: string[] = c.maintainers_logins ?? [];
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+const deps = data.tabs.find((t) => t.id === 'dependencies');
+const used = data.tabs.find((t) => t.id === 'dependents');
+// the generic panel keeps #rail-people in the lab (hidden while this family is in force)
+const hid = LAB ? 'rail-people-c2' : 'rail-people';
+---
+<section class="dz-card dz-card-body dz-people dz-c2-people" aria-labelledby={hid} data-people data-people-count={people.length}>
+  <div class="dz-card-head"><h2 id={hid}>People</h2><span class="dz-c2-key">author · maintainer</span></div>
+  {people.length > 0 ? (
+    <ul class="dz-c2-people-list">{people.map((p) => (
+      <li data-person class="[overflow-wrap:anywhere]">
+        {p.name != null ? <Parts text={p.name} /> : <span class="dz-c2-muted">Anonymous</span>}
+        {p.roles.map((role) => <span class="tag-chip" data-role={role}>{role}</span>)}
+        {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="btn btn-xs dz-c2-email">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+      </li>
+    ))}</ul>
+  ) : <p class="dz-c2-muted">No author or maintainer listed</p>}
+  <div class="dz-c2-logins" data-forge-logins>
+    <span class="dz-c2-muted">Forge logins: </span>
+    {logins.length > 0 ? (
+      <ul>{logins.map((l) => <li>{hasEmail(l) ? <span class="tag-chip"><Parts text={`@${l}`} /></span> : <a class="tag-chip" href={q('@' + l)}>@{l}</a>}</li>)}</ul>
+    ) : <span class="dz-c2-muted">No GitHub login listed</span>}
+  </div>
+  {(deps || used) && (
+    <nav class="dz-c2-jump" aria-label="Relations of this crate">
+      {deps && <a class="link" href={deps.href}>Dependencies</a>}
+      {used && <a class="link" href={used.href}>Used by</a>}
+    </nav>
+  )}
+</section>

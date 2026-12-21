@@ -87,7 +87,12 @@ html[data-skin="catalogue"] .dz-rows > li:hover { background: var(--dz-wash); }
 html[data-skin="catalogue"] .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 600; color: var(--dz-link); text-decoration: none; }
 html[data-skin="catalogue"] .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
 html[data-skin="catalogue"] .dz-rows > li > a .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 400; color: var(--dz-muted); }
-html[data-skin="catalogue"] .dz-rows .dz-num { font-size: 0.8125rem; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-rows .dz-num { font-size: 0.8125rem; color: var(--dz-muted); margin-left: auto; }
+/* the version apart from the name (S3-6 ListBlock `.dz-ver`): small, muted, mono, as the reference's .c2-row__v; the list's foot note */
+html[data-skin="catalogue"] .dz-rows > li { justify-content: flex-start; gap: 0.25rem 0.5rem; flex-wrap: wrap; }
+html[data-skin="catalogue"] .dz-rows .dz-ver { font-family: var(--dz-font-mono); font-size: 0.8125rem; font-weight: 400; color: var(--dz-link); text-decoration: none; }
+html[data-skin="catalogue"] .dz-rows a.dz-ver:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-home .dz-list-note { margin-top: 0.75rem; padding-top: 0; border-top: 0; font-size: 0.9375rem; color: var(--dz-muted); }
 
 /* ---- home hero: the category title (48 px), the lead in the body ink, the search joined to its button, the facts line ruled above ---- */
 html[data-skin="catalogue"] .dz-hero { background: transparent; border: 0; }
@@ -100,6 +105,13 @@ html[data-skin="catalogue"] .dz-main [data-slot="search-field"] { border-color: 
 html[data-skin="catalogue"] .dz-hero-search { max-width: 40rem; }
 html[data-skin="catalogue"] .dz-hero-search [data-slot="search-field"] { background: var(--color-base-200); border-radius: 0; }
 html[data-skin="catalogue"] .dz-hero-tags { font-size: 0.9375rem; padding-top: 0.75rem; border-top: var(--border) solid var(--dz-line); max-width: 40rem; }
+/* hero column (HeroMain): the kicker, the facts line ruled above (figures in mono), the "This edition of the index" panel */
+html[data-skin="catalogue"] .dz-c2-kicker { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-facts-line { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding-top: 0.75rem; font-size: 0.9375rem; border-top: var(--border) solid var(--dz-line); }
+html[data-skin="catalogue"] .dz-c2-facts-line b { font-family: var(--dz-font-mono); font-weight: 600; }
+html[data-skin="catalogue"] .dz-c2-edition .dz-c2-body { padding: 1rem; }
+html[data-skin="catalogue"] .dz-c2-edition p { margin: 0; font-size: 0.9375rem; }
+html[data-skin="catalogue"] .dz-c2-edition code { font-family: var(--dz-font-mono); }
 @media (min-width: 64rem) {
   html[data-skin="catalogue"][data-l-home-hero="split"] .dz-hero-inner { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: 2.5rem; align-items: start; }
 }
@@ -244,6 +256,20 @@ html[data-skin="catalogue"] .dz-crate-aside :is([data-slot="card"], .card-frame)
 html[data-skin="catalogue"] .dz-crate-aside a { color: var(--dz-link); }
 html[data-skin="catalogue"] .dz-crate-aside .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-crate-aside .dz-rows > li { padding-inline: 0; }
+/* the rail's order, as the reference: Depends on / Used by, then People (People slot, crate.people: rail), then Earlier versions */
+html[data-skin="catalogue"] .dz-crate-aside > :has(> [aria-labelledby="relations-h"]) { order: 1; }
+html[data-skin="catalogue"] .dz-crate-aside .dz-c2-people { order: 2; }
+html[data-skin="catalogue"] .dz-crate-aside [aria-labelledby="rail-versions"] { order: 3; }
+html[data-skin="catalogue"] .dz-crate-aside .dz-c2-key { color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-people-list { display: grid; gap: 0.25rem; padding: 0.5rem 0 0.5rem 0.875rem; }
+html[data-skin="catalogue"] .dz-c2-people-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+html[data-skin="catalogue"] .dz-c2-people-list li > [data-role] { margin-left: auto; }
+html[data-skin="catalogue"] .dz-c2-muted { color: var(--dz-muted); }
+html[data-skin="catalogue"] .dz-c2-email { border-radius: 0; border: var(--border) solid var(--dz-rule); background: var(--color-base-200); font-weight: 400; }
+html[data-skin="catalogue"] .dz-c2-logins { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8125rem; }
+html[data-skin="catalogue"] .dz-c2-logins ul { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
+html[data-skin="catalogue"] .dz-c2-logins a.tag-chip { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-c2-jump { display: flex; gap: 1rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: var(--border) solid var(--dz-line); font-size: 0.9375rem; }
 
 /* ---- crates list: the reference's entries (framed, square, the wash on hover; the name in mono, the second ink) ---- */
 html[data-skin="catalogue"] .crate-results .crate-rows > li { border-radius: 0; box-shadow: none; background: var(--color-base-200); border-color: var(--dz-rule); }
@@ -279,6 +305,8 @@ html[data-skin="catalogue"] .dz-main h1[data-req="R1"] { font-size: 1rem; font-w
   html[data-skin="catalogue"]:not([data-l-list-az-index="right"]) .dz-az-btn { width: 100%; }
 }
 html[data-skin="catalogue"] .dz-az-btn:not([aria-disabled="true"]) .dz-az-n { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-c2-az-h { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dz-muted); margin-bottom: 0.5rem; }
+html[data-skin="catalogue"][data-l-list-az-index="right"] .dz-c2-az-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html[data-skin="catalogue"] .dz-az-btn { display: inline-grid; padding: 0; min-width: 2.75rem; border-radius: 0; border-color: var(--dz-rule); background: var(--color-base-200); overflow: hidden; }
 html[data-skin="catalogue"] .dz-az-l { background: var(--dz-band); color: var(--dz-band-ink); font-weight: 700; font-size: 0.9375rem; padding: 0.25rem 0.5rem; }
 html[data-skin="catalogue"] .dz-az-n { font-size: 0.8125rem; color: var(--color-base-content); padding: 0.125rem 0.5rem; }

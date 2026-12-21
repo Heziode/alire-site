@@ -1,21 +1,29 @@
 ---
 // 02 · Catalogue, family slot Letters: the reference's "Crates by first letter" (../site-theme-02 pages/Home.astro, .c2-thumbs): a
-// section title and its line (no panel), then one framed column per letter = a GAUGE (track = the line tone, fill = the second ink, its
-// height a 10 % step of the largest letter), the letter on its band tab, the count under it. A letter without crates is muted, not a link.
-interface Props { letters: { l: string; n: number }[]; total: number; base: string }
-const { letters, base: r } = Astro.props;
-const max = Math.max(1, ...letters.map((x) => x.n));
+// section title and its line (no panel), then one framed column per key, 0–9 first then A to Z = a GAUGE (track = the line tone, fill = the
+// second ink, its height a 10 % step of the largest key), the key on its band tab, the count under it. Each key opens the crates list at
+// that key (`href` = crates.html#az-<key>, review S3 G3); a key without crates is muted, not a link.
+import { LAB } from '../../lab-env';
+
+interface Key { l: string; n: number; href: string }
+interface Props { letters: Key[]; digits: Key; total: number; base: string }
+const { letters, digits } = Astro.props;
+const keys = [digits, ...letters];
+const max = Math.max(1, ...keys.map((x) => x.n));
 const step = (n: number) => Math.round((n / max) * 10) * 10;
+const label = (x: Key) => (x === digits ? x.l : x.l.toUpperCase());
+// the generic block keeps #sec-letters in the lab (hidden while this family is in force)
+const hid = LAB ? 'sec-letters-c2' : 'sec-letters';
 ---
-<section class="dz-c2-letters" aria-labelledby="sec-letters" data-testid="home-letters">
+<section class="dz-c2-letters" aria-labelledby={hid} data-testid="home-letters">
   <div class="dz-c2-sec-head">
-    <h2 id="sec-letters">Crates by first letter</h2>
-    <p>Each tab opens the A to Z list. Bar height is the number of crates.</p>
+    <h2 id={hid}>Crates by first letter</h2>
+    <p>Each tab opens that part of the A to Z list. Bar height is the number of crates.</p>
   </div>
   <ul class="dz-c2-thumbs">
-    {letters.map((x) => {
-      const inner = <><span class="dz-c2-thumb-col" aria-hidden="true"><span style={`height:${step(x.n)}%`}></span></span><span class="dz-c2-thumb-tab">{x.l.toUpperCase()}</span> <span class="dz-c2-thumb-n">{x.n}</span><span class="sr-only"> crates</span></>;
-      return <li>{x.n > 0 ? <a class="dz-c2-thumb" href={`${r}crates.html`} title={`${x.n} crates starting with ${x.l.toUpperCase()}`}>{inner}</a> : <span class="dz-c2-thumb is-empty">{inner}</span>}</li>;
+    {keys.map((x) => {
+      const inner = <><span class="dz-c2-thumb-col" aria-hidden="true"><span style={`height:${step(x.n)}%`}></span></span><span class="dz-c2-thumb-tab">{label(x)}</span> <span class="dz-c2-thumb-n">{x.n}</span><span class="sr-only"> crates</span></>;
+      return <li>{x.n > 0 ? <a class="dz-c2-thumb" href={x.href}>{inner}</a> : <span class="dz-c2-thumb is-empty">{inner}</span>}</li>;
     })}
   </ul>
 </section>

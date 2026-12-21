@@ -1,0 +1,33 @@
+---
+// 03 · Halftone daté, family slot Install: the reference's install block (the socle's InstallCard as site-theme-03 shows it) in the lab's
+// ruled-band markup: "Install", then a label over each command, with the socle's wording ("Add to your project", "Get a standalone copy to
+// build or try", …; review F2 r1, F03-4), the command on the code ground and its Copy button (the kit's CopyButton, revealed by
+// assets/site.js). One look at every place (`at`); ids are unique per place. Hooks kept: data-install, data-req="C3", data-install-command.
+// Styles: .dz-install-band rules of ../03-halftone.css.
+import { CopyButton } from '../../../../lib/components/ui/copy-button/index.ts';
+
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
+const { name, variant: kind, executables, at } = Astro.props;
+const commands: { label: string; cmd: string }[] =
+  kind === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
+  : kind === 'system' ? []
+  : executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${name}` }, { label: 'Get the sources to build or try', cmd: `alr get ${name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy to build or try', cmd: `alr get ${name}` }];
+const hid = `dz-ht-install-${at}`;
+---
+{commands.length > 0 && (
+  <section aria-labelledby={hid} data-install data-req="C3" class="dz-install dz-install-band">
+    <h2 id={hid} class="dz-install-h">Install</h2>
+    <ul class="dz-install-rows">
+      {commands.map((x, i) => (
+        <li data-install-command>
+          <span class="dz-install-label">{x.label}</span>
+          <span class="dz-install-cmd"><code id={`${hid}-${i}`} class="select-all font-mono [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={`${hid}-${i}`} status={false} /></span>
+        </li>
+      ))}
+    </ul>
+    {kind === 'toolchain' && <p class="dz-note">Toolchains are chosen with <code class="font-mono">alr toolchain --select</code>, not added to a crate with <code class="font-mono">alr with</code>.</p>}
+    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+  </section>
+)}

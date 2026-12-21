@@ -116,7 +116,10 @@ html[data-skin="halftone"] .dz-grid .dz-rows > li { padding: 0.6rem 0.9rem; bord
 html[data-skin="halftone"] .dz-grid .dz-rows > li > a { font-weight: 700; color: var(--color-primary); text-decoration: none; }
 html[data-skin="halftone"] .dz-grid .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 html[data-skin="halftone"] .dz-grid .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: 1rem; font-weight: 700; color: var(--color-base-content); }
-html[data-skin="halftone"] .dz-grid :is([data-sec="newCrates"], [data-sec="latestUpdates"]) .dz-rows .dz-num { font-size: 0.875rem; font-weight: 400; color: var(--muted-foreground); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+/* the dates are plain muted text: the lab row is a span without a title (the reference's dotted <time> carries the exact time as a tooltip) */
+html[data-skin="halftone"] .dz-grid :is([data-sec="newCrates"], [data-sec="latestUpdates"]) .dz-rows .dz-num { font-size: 0.875rem; font-weight: 400; color: var(--muted-foreground); text-decoration: none; }
+/* the demo mark ("→ current site", demo builds only) stays small and muted beside a name, so it does not grow the rows (review F03-3) */
+html[data-skin="halftone"] :is(.crate-name, .dz-rows a, [data-relations] a) .demo-ext { font-size: 0.75rem; font-weight: 400; color: var(--muted-foreground); }
 html[data-skin="halftone"] .dz-grid .dz-card > .dz-note { margin: 0.75rem 0.9rem; }
 
 /* Tags row (Tags.astro): outlined mono tags, then the note. */

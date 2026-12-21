@@ -12,8 +12,10 @@ import type { HomeData } from '../../../../lib/theme-data';
 interface Props { data: HomeData; figures: { crates: number }; base: string; tagsSection?: boolean }
 const { data, figures: f, base: r, tagsSection = true } = Astro.props;
 const demo = data.demo ? { demo: data.demo } : {};
+// the contract id in production (one family rendered); a suffix in the lab, which renders every family's HeroMain and the generic hero
+const hid = LAB ? 'hero-title-m10' : 'hero-title';
 ---
-<h1 id="hero-title" data-req="A1">Alire<span class="sr-only">, the Ada and SPARK crate registry</span></h1>
+<h1 id={hid} data-req="A1">Alire<span class="sr-only">, the Ada and SPARK crate registry</span></h1>
 <p class="dz-m10-tagline">The package manager and crate registry for Ada and SPARK</p>
 <p class="dz-search-label">Search {fmt(f.crates)} crates</p>
 <div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>

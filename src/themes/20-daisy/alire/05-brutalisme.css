@@ -157,16 +157,29 @@ html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li {
 }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li:hover { background: var(--dz-b5-code); }
-html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a {
+html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver) {
   min-width: 0; font-weight: 700; color: var(--color-primary); text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; overflow-wrap: break-word;
 }
-html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:hover { text-decoration-thickness: 4px; }
-html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a::after { content: ""; position: absolute; inset: 0; }
+html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver):hover { text-decoration-thickness: 4px; }
+html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver)::after { content: ""; position: absolute; inset: 0; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li:has(a:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
-html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:focus-visible { outline: none; }
+html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver):focus-visible { outline: none; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows .dz-num { font-size: var(--font-size-meta); color: var(--muted-foreground); }
 html[data-skin="brutalisme"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: var(--font-size-body); font-weight: 800; color: var(--color-base-content); }
-html[data-skin="brutalisme"] .dz-crate-aside .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 400; }
+html[data-skin="brutalisme"] .dz-crate-aside .dz-rows > li > a:not(.dz-ver) { font-family: var(--dz-font-mono); font-weight: 400; color: var(--color-base-content); text-decoration-color: var(--color-primary); }
+/* the facts grid on the README tab with crate.people rail: People is hidden (layout.css S3-7) but the kit's "last fact fills its row"
+   rule (global.css, :nth-child(… of :not([data-fact-wide]))) still counts it, which left an empty cell. The same rule, People left out
+   of the count, for the lab's 2 and 4 columns (!important: the kit's rule and layout.css's columns are !important or more specific). */
+@media (min-width: 40rem) {
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 2 !important; }
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n of :not([data-fact-wide], [data-people])) { grid-column: span 1 !important; }
+}
+@media (min-width: 64rem) {
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 4 !important; }
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+2 of :not([data-fact-wide], [data-people])) { grid-column: span 3 !important; }
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+3 of :not([data-fact-wide], [data-people])) { grid-column: span 2 !important; }
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+4 of :not([data-fact-wide], [data-people])) { grid-column: span 1 !important; }
+}
 
 /* ---- Home ----------------------------------------------------------------------------------------------------------------------------- */
 html[data-skin="brutalisme"] .dz-home { gap: 0; }
@@ -447,26 +460,28 @@ html[data-skin="brutalisme"] [data-slot="view-switch-group"] > label:has(:checke
   html[data-skin="brutalisme"] .dz-hero-search [data-slot="search-field"] { box-shadow: 4px 4px 0 var(--dz-b5-shadow); --tw-shadow: 4px 4px 0 var(--dz-b5-shadow); }
 }
 
-/* ---- The socle's rules drawn with `var(--border-w) solid var(--border)` are void in the lab (--border is daisyUI's border WIDTH there,
-   not a colour: the report's REQUEST R1). The reference draws them in the 3 px ink rule: restated here for the reference's pages (README,
-   Versions, Builds, Code, Licenses, release pages). ---------------------------------------------------------------------------------- */
-html[data-skin="brutalisme"] .versions-list { border-top: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .versions-list > li { border-bottom: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .versions-mark[data-mark="latest"] { border: var(--border) solid var(--dz-rule); border-radius: 0; color: var(--color-base-content); }
-html[data-skin="brutalisme"] .prose-author h3 { border-bottom: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .prose-md blockquote { border-left: calc(3 * var(--border)) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .prose-md :is(th, td) { border: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] :is(.release-diff-list, .builds-bystate ul, .builds-older > details) { border-top: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] :is(.builds-bystate li, .builds-older > details:last-child) { border-bottom: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .builds-card { border: var(--border) solid var(--dz-rule); border-radius: 0; }
-html[data-skin="brutalisme"] .builds-card-head { border-bottom: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .builds-card > ul > li + li { border-top: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] .builds-matrix :is(th, td) { border: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] [data-slot="license-tree"] ul { border-left: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] [data-slot="code-frame"] { border: var(--border) solid var(--dz-rule); border-radius: 0; }
-html[data-skin="brutalisme"] :is([data-slot="code-tree"], .code-file-head, [data-code-truncated]) { border-bottom: var(--border) solid var(--dz-rule); }
-@container (min-width: 44rem) { html[data-skin="brutalisme"] [data-slot="code-tree"] { border-bottom: 0; border-right: var(--border) solid var(--dz-rule); } }
-html[data-skin="brutalisme"] .code-gutter { border-right: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] [data-slot="view-switch-group"] > label + label { border-left: var(--border) solid var(--dz-rule); }
-html[data-skin="brutalisme"] [data-slot="panel"]:not(.dz5-panel) { border: var(--border) solid var(--dz-rule); border-radius: 0; }
-html[data-skin="brutalisme"] [data-slot="panel-head"]:not(.dz5-head) { border-bottom: var(--border) solid var(--dz-rule); }
+/* (F2's restatement of the socle's void `var(--border)` rules is gone: tokens.css S3-5 now draws them in --dz-rule, the 3 px ink here.) */
+
+/* ---- Round 3 (lot S3) ---------------------------------------------------------------------------------------------------------------- */
+/* Home lists (S3-6, labels.json): the version apart, small mono muted right after the name (the reference's .b5-row__v), above the row's
+   stretched link; the date at the end; the foot note on a 2 px rule (.b5-panel__note), at the bottom of its panel. */
+html[data-skin="brutalisme"] .dz-grid .dz-rows .dz-ver { display: inline-block; margin-left: 0.25rem; font-size: var(--font-size-meta); font-weight: 400; color: var(--muted-foreground); text-decoration: none; }
+html[data-skin="brutalisme"] .dz-grid .dz-rows > li > .dz-ver { position: relative; z-index: 1; margin: 0 auto 0 -0.75rem; }
+/* "Browse all tags" without the arrow (the reference's head link; the arrow is decorative, aria-hidden) */
+html[data-skin="brutalisme"] [data-sec="mostUsedTags"] .dz-card-head > a.link > span[aria-hidden="true"] { display: none; }
+html[data-skin="brutalisme"] .dz-grid .dz-card > .dz-list-note { margin: auto 0 0; padding: 0.75rem 1rem 0.875rem; border-top: var(--dz-b5-rule) solid var(--dz-rule); font-size: var(--font-size-small); color: var(--muted-foreground); }
+
+/* People (People.astro, crate.people: rail): the rail's third panel (after Depends on and Used by, before Earlier versions, as the
+   reference), each person on a row: the name, the role chips, Show email; the forge logins under a 2 px rule. */
+html[data-skin="brutalisme"] .dz-crate-aside > .dz-card:has([data-relations]) { order: 1; }
+html[data-skin="brutalisme"] .dz-crate-aside .dz5-people { order: 2; }
+html[data-skin="brutalisme"] .dz-crate-aside > section.dz-card { order: 3; }
+html[data-skin="brutalisme"] .dz5-people-list { margin: 0; padding: 0; list-style: none; }
+html[data-skin="brutalisme"] .dz5-people-list { display: grid; gap: 0.25rem; }
+html[data-skin="brutalisme"] .dz5-people-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 1rem; overflow-wrap: anywhere; }
+html[data-skin="brutalisme"] .dz5-people-list > li + li { border-top: var(--dz-b5-rule) solid var(--dz-rule); }
+html[data-skin="brutalisme"] .dz5-people-list button[data-email-obf] { min-height: 1.75rem; padding: 0.25rem 0.5rem; font-size: var(--font-size-meta); }
+/* the forge logins: a plain line flush with the panel's frame, as the reference draws it (its People panel gives them no inset) */
+html[data-skin="brutalisme"] .dz5-people-logins { display: block; padding: 0; font-size: var(--font-size-body); }
+html[data-skin="brutalisme"] .dz5-people-logins ul { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; vertical-align: middle; }
+html[data-skin="brutalisme"] .dz5-muted { color: var(--muted-foreground); }

@@ -1,0 +1,40 @@
+---
+// 05 · Brutalisme, family slot People (crate.people: rail, README tab): the reference's People panel of the rail (site-theme-05
+// parts/People.astro, variant "rail"): the kit's Panel markup, ruled, the head key "author · maintainer", each person once with their
+// role chips and "Show email" (revealed by assets/site.js), the forge logins apart. Placed after the Depends on / Used by panels in the
+// rail by CSS order (../05-brutalisme.css), as the reference's rail. No jump links here: the reference has none on a wide page, and on a
+// narrow one its jump links sit ABOVE the tabs (.b5-jump), a place this slot cannot reach (the rail comes after the README there).
+import Parts from '../../../../components/crate/Parts.astro';
+import { peopleOf } from '../../../../lib/people';
+import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
+import type { CrateData } from '../../../../lib/theme-data';
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const people = peopleOf(c);
+const logins: string[] = c.maintainers_logins ?? [];
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+---
+<section aria-labelledby="dz5-rail-people" data-slot="panel" data-ruled class="dz5-panel dz5-people" data-people data-people-count={people.length}>
+  <div data-slot="panel-head" class="dz5-head"><h2 id="dz5-rail-people">People</h2><span class="dz5-head-key">author · maintainer</span></div>
+  <div data-slot="panel-body" class="dz5-people-body">
+    {people.length > 0 ? (
+      <ul class="dz5-people-list">{people.map((p) => (
+        <li data-person>
+          {p.name != null ? <Parts text={p.name} /> : <span class="dz5-muted">Anonymous</span>}
+          {p.roles.map((role) => <span class="tag-chip pill" data-role={role}>{role}</span>)}
+          {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf}>Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+        </li>
+      ))}</ul>
+    ) : <p class="dz5-muted">No author or maintainer listed</p>}
+    <div class="dz5-people-logins" data-forge-logins>
+      <span class="dz5-muted">Forge logins: </span>
+      {logins.length > 0 ? (
+        <ul>{logins.map((l) => (
+          <li>{hasEmail(l) ? <span class="tag-chip pill"><Parts text={`@${l}`} /></span> : <a class="tag-chip pill pill-link" href={q('@' + l)}>@{l}</a>}</li>
+        ))}</ul>
+      ) : <span class="dz5-muted">No GitHub login listed</span>}
+    </div>
+  </div>
+</section>

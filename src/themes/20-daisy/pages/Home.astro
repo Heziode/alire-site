@@ -34,8 +34,6 @@ const T = 'home.title';
 const HERO_TITLES = { tagline: 'Ada and SPARK crate registry', wordmark: 'alire', question: 'Find an Ada or SPARK library', registry: 'The registry of Ada and SPARK crates', brand: 'Alire' };
 const HERO_LEAD = { figures: `${fmt(f.crates)} crates and ${fmt(f.releases)} releases` };
 const tagsSectionOn = config.layout.sections.some((s) => s.id === 'mostUsedTags' && s.on);
-const a6OnTagsBlock = LAB || cfgValue('home.heroTags') === 'none';
-
 // lists
 const mostUsed = f.most_used_crates.map((c) => ({ href: crateHref(c.name), name: c.name, meta: fmt(c.dependents), demo: offDemo(c.name) }));
 // S3-6: the version apart from the name (the crate links to its page, the version to its release page)
@@ -87,19 +85,19 @@ const pairOf = (() => {
     <div class="dz-hero-inner">
       <div class="dz-hero-main">
         <FamilySlot name="HeroMain" props={{ data, figures: f, tiles, base: r, titles: HERO_TITLES, lead: HERO_LEAD, tagsSection: tagsSectionOn }}>
-        {show(T, 'tagline') && <h1 id="hero-title" data-req="A1" {...variant(T, 'tagline')}>Ada and SPARK crate registry</h1>}
-        {show(T, 'wordmark') && <h1 id={LAB ? 'hero-title-w' : 'hero-title'} data-req="A1" class="font-mono lowercase" {...variant(T, 'wordmark')}>alire</h1>}
-        {show(T, 'question') && <h1 id={LAB ? 'hero-title-q' : 'hero-title'} data-req="A1" {...variant(T, 'question')}>Find an Ada or SPARK library</h1>}
-        {show(T, 'registry') && <h1 id={LAB ? 'hero-title-r' : 'hero-title'} data-req="A1" {...variant(T, 'registry')}>The registry of Ada and SPARK crates</h1>}
-        {show(T, 'brand') && <h1 id={LAB ? 'hero-title-b' : 'hero-title'} data-req="A1" {...variant(T, 'brand')}>Alire</h1>}
+        {show(T, 'tagline') && <h1 id="hero-title" data-req="A1" {...variant(T, 'tagline')}>{HERO_TITLES.tagline}</h1>}
+        {show(T, 'wordmark') && <h1 id={LAB ? 'hero-title-w' : 'hero-title'} data-req="A1" class="font-mono lowercase" {...variant(T, 'wordmark')}>{HERO_TITLES.wordmark}</h1>}
+        {show(T, 'question') && <h1 id={LAB ? 'hero-title-q' : 'hero-title'} data-req="A1" {...variant(T, 'question')}>{HERO_TITLES.question}</h1>}
+        {show(T, 'registry') && <h1 id={LAB ? 'hero-title-r' : 'hero-title'} data-req="A1" {...variant(T, 'registry')}>{HERO_TITLES.registry}</h1>}
+        {show(T, 'brand') && <h1 id={LAB ? 'hero-title-b' : 'hero-title'} data-req="A1" {...variant(T, 'brand')}>{HERO_TITLES.brand}</h1>}
         <p class="dz-hero-lead">The package manager and crate registry for <strong>Ada</strong> and <strong>SPARK</strong>: {HERO_LEAD.figures} from the Alire community index. Find a library, then add it to your project with one <code class="font-mono">alr with</code> command.</p>
         {show('home.searchLabel', 'on') && <p class="dz-search-label" {...variant('home.searchLabel', 'on')}>Search crates by name, tag or description</p>}
         <div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
         {show('home.heroTags', 'chips') && <p class="dz-hero-tags text-sm" {...variant('home.heroTags', 'chips')}><Label k="hero.tagsChips" /> {f.most_used_tags.slice(0, 5).map((t, i) => <>{i > 0 && ' '}<a class="badge badge-soft badge-primary mx-0.5" href={searchHref(r, `#${t.tag}`)}>#{t.tag}</a></>)} <a class="link ml-1" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
         {show('home.heroTags', 'sentence') && <p class="dz-hero-tags text-sm" {...variant('home.heroTags', 'sentence')}><Label k="hero.tagsSentence" /> {f.most_used_tags.slice(0, 4).map((t, i) => <>{i > 0 && ', '}<a class="link" href={searchHref(r, `#${t.tag}`)}>{t.tag}</a></>)}. <a class="link" href={`${r}tags.html`} data-req="A6">All tags</a>.</p>}
         {/* S3-3 heroTags none: nothing focusable and hidden here; the A6 "All tags" link is the most used tags block's (visible), or, when
-           that block is off, a visible line here (production only: the lab always has the block) */}
-        {!LAB && cfgValue('home.heroTags') === 'none' && !tagsSectionOn && <p class="dz-hero-tags text-sm"><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
+           that block is off, this visible line (production: rendered only then; lab: rendered, shown by CSS only while the block is off) */}
+        {(LAB || (cfgValue('home.heroTags') === 'none' && !tagsSectionOn)) && show('home.heroTags', 'none') && <p class="dz-hero-tags dz-a6-fallback text-sm" {...variant('home.heroTags', 'none')}><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>}
         </FamilySlot>
       </div>
       <div class="dz-hero-aside">
@@ -215,7 +213,8 @@ const pairOf = (() => {
         )}
         {s.id === 'mostUsedTags' && (
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-tags">
-            <div class="dz-card-head"><h2 id="sec-tags"><Label k="mostUsedTags.title" /></h2><a class="link text-sm" href={`${r}tags.html`} data-req={a6OnTagsBlock ? 'A6' : undefined}><Label k="mostUsedTags.more" /></a></div>
+            <div class="dz-card-head"><h2 id="sec-tags"><Label k="mostUsedTags.title" /></h2>{/* the head link: with home.heroTags none it is THE A6 link, named exactly "All tags" (contract), whatever the family's label;
+               otherwise the family's text (labels: mostUsedTags.more) */}{show('home.heroTags', 'none') && <a class="link text-sm" href={`${r}tags.html`} data-req="A6" {...variant('home.heroTags', 'none')}>All tags<span aria-hidden="true"> →</span></a>}{show('home.heroTags', 'chips', 'sentence') && <a class="link text-sm" href={`${r}tags.html`} {...variant('home.heroTags', 'chips', 'sentence')}><Label k="mostUsedTags.more" /><span aria-hidden="true"> →</span></a>}</div>
             <FamilySlot name="Tags" props={{ tags, index: tagIndex, base: r }}>
             {show('home.tags', 'list') && <div {...variant('home.tags', 'list')}><ListBlock items={tags} metaLabel="Crates" nameLabel="Tag" /></div>}
             {show('home.tags', 'chips') && (
@@ -242,7 +241,10 @@ const pairOf = (() => {
           <section class="dz-card dz-card-body h-full" aria-labelledby="sec-letters">
             <div class="dz-card-head"><h2 id="sec-letters"><Label k="letters.title" /></h2><a class="link text-sm" href={`${r}crates.html`}>All {fmt(f.crates)} crates →</a></div>
             <ul class="dz-letters">
-              {[...letters.map((x) => ({ ...x, label: x.l.toUpperCase(), name: x.l.toUpperCase() })), { ...digits, label: digits.l, name: 'a digit' }].map((x) => <li><a class:list={['dz-letter', x.n === 0 && 'is-empty']} href={x.href} aria-label={`${x.n} crates starting with ${x.name}`}><span class="dz-letter-l" aria-hidden="true">{x.label}</span><span class="dz-num" aria-hidden="true">{x.n}</span></a></li>)}
+              {/* a letter without crates is not a link (it would land on nothing); the digits only when some crate starts with one */}
+              {[...letters.map((x) => ({ ...x, label: x.l.toUpperCase(), name: x.l.toUpperCase() })), ...(digits.n > 0 ? [{ ...digits, label: digits.l, name: 'a digit' }] : [])].map((x) => <li>{x.n > 0
+                ? <a class="dz-letter" href={x.href} aria-label={`${x.n} crates starting with ${x.name}`}><span class="dz-letter-l" aria-hidden="true">{x.label}</span><span class="dz-num" aria-hidden="true">{x.n}</span></a>
+                : <span class="dz-letter is-empty" aria-label={`No crate starting with ${x.name}`} role="img"><span class="dz-letter-l" aria-hidden="true">{x.label}</span><span class="dz-num" aria-hidden="true">0</span></span>}</li>)}
             </ul>
           </section>
           </FamilySlot>

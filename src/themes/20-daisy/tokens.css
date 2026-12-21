@@ -78,14 +78,16 @@
    rule colour. Each selector is the socle's own plus `html body` (+0,0,2): it beats the socle rule it restates and still loses to a
    family's `html[data-skin] …` rule. The Tailwind colour tokens of `border-border` / `border-input` take the rule colour too (they
    resolved to "1px", so those borders fell back to currentColor). Not restated: the facts grid (dl[data-facts-grid], every family draws
-   its own) and the site header / footer rules (the theme's Shell has its own). */
+   its own) and the site header / footer rules (the theme's Shell has its own). Intended visible change: the demo banner (demo builds only)
+   draws its bottom rule again, in the family's rule colour and width (every page 1 px taller, 3 px on 05). Guard: check-borders.mts lists
+   every socle declaration that uses var(--border) as a colour and is neither restated here nor excluded; run it after a socle update. */
 :root { --color-border: var(--dz-rule, var(--color-base-300)); --color-input: var(--dz-rule, var(--color-base-300)); }
-html body .pill-link, html body .prose-md th, html body .prose-md td, html body [data-slot="panel"], html body .home-panel,
+html body .pill-link, html body .prose-md pre, html body .prose-md th, html body .prose-md td, html body [data-slot="panel"], html body .home-panel,
 html body [data-slot="stat-tile"], html body .versions-mark[data-mark="latest"], html body .builds-card, html body .builds-matrix th,
 html body .builds-matrix td, html body [data-slot="view-switch-group"], html body [data-slot="code-frame"], html body [data-code-retry],
-html body [data-slot="tabs-panel"] { border: var(--border-w) solid var(--dz-rule); }
+html body [data-slot="tabs-panel"], html body .skip-link:focus { border: var(--border-w) solid var(--dz-rule); }
 html body [data-slot="tabs-panel"] { border-top: 0; }
-html body .demo-banner, html body .prose-author h3, html body [data-slot="panel-head"], html body .home-panel h2,
+html body .demo-banner, html body .freshness-banner, html body .prose-author h3, html body [data-slot="panel-head"], html body .home-panel h2,
 html body [data-slot="tabs-list"], html body .release-diff-row, html body .versions-list > li, html body .builds-card-head,
 html body .builds-bystate li, html body [data-slot="code-head"], html body [data-slot="code-tree"], html body .code-file-head,
 html body [data-code-truncated], html body .builds-older > details:last-child { border-bottom: var(--border-w) solid var(--dz-rule); }

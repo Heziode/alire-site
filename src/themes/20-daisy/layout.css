@@ -378,12 +378,15 @@ html:not([data-l-list-az-index="off"]):has(.dz-results [data-az-index]) { scroll
    specific than the :where() ones) */
 @media (min-width: 48rem) {
   html[data-l-home-columns="2"]:is([data-l-home-pair-ratio="7-5"], [data-l-home-pair-ratio="5-7"]) .dz-grid { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
-  :where(html[data-l-home-columns="2"]:is([data-l-home-pair-ratio="7-5"], [data-l-home-pair-ratio="5-7"])) .dz-grid > [data-sec] { grid-column: span 6; }
+  /* the END of the column only (review S3 r1, G2): a family's grid-column-start (06: 1) keeps the span instead of turning it into span 1 */
+  :where(html[data-l-home-columns="2"]:is([data-l-home-pair-ratio="7-5"], [data-l-home-pair-ratio="5-7"])) .dz-grid > [data-sec] { grid-column-end: span 6; }
   :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="7-5"]) .dz-grid > [data-pair="a"],
-  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="b"] { grid-column: span 7; }
+  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="b"] { grid-column-end: span 7; }
   :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="7-5"]) .dz-grid > [data-pair="b"],
-  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="a"] { grid-column: span 5; }
+  :where(html[data-l-home-columns="2"][data-l-home-pair-ratio="5-7"]) .dz-grid > [data-pair="a"] { grid-column-end: span 5; }
 }
+/* S3-3 the A6 fallback line of a hero without tags line: shown only while the Most used tags block (which then carries A6) is off */
+html:not([data-l-hide~="mostUsedTags"]) .dz-a6-fallback { display: none; }
 
 /* S3-6 a list item's version apart from its name: small, muted, mono, right after the name (the date stays at the end); the list's foot note */
 .dz-ver { font-family: var(--dz-font-mono); font-size: var(--font-size-small); color: var(--muted-foreground); white-space: nowrap; }

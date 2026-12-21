@@ -20,7 +20,9 @@ export const LABELS = {
   'latestUpdates.meta': 'new releases',
   'latestUpdates.note': '',
   'mostUsedTags.title': 'Most used tags',
-  'mostUsedTags.more': 'All tags →',
+  // the head link's text (the page adds an aria-hidden arrow) while the hero has a tags line; with home.heroTags none that link is the
+  // A6 link and reads exactly "All tags" (contract: accessible name /^All tags$/), whatever this label says
+  'mostUsedTags.more': 'All tags',
   'mostUsedTags.note': '',
   'letters.title': 'Crates by first letter',
   'perYear.title': 'Releases added per year',

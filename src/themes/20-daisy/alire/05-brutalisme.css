@@ -22,6 +22,7 @@ html[data-skin="brutalisme"] {
   --state-hover-shadow: 3px 3px 0 var(--dz-b5-shadow);
   --state-link-underline-hover: 4px;
   --focus-ring-width: 3px;
+  --focus-ring-offset: 0px;
   --focus-ring-color: var(--color-primary);
   --font-size-meta: calc(0.8125rem * var(--dz-font-scale, 1));
   --font-size-small: calc(0.9375rem * var(--dz-font-scale, 1));
@@ -50,6 +51,12 @@ html[data-skin="brutalisme"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: bala
 html[data-skin="brutalisme"] :is(code, kbd) { font-family: var(--dz-font-mono); letter-spacing: 0; }
 html[data-skin="brutalisme"] .link { text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
 html[data-skin="brutalisme"] .link:hover { text-decoration-thickness: 4px; }
+html[data-skin="brutalisme"] .dz-ver { text-underline-offset: auto; }
+/* Focus: the reference's ring (P05e), one rule: 3 px solid primary on the border box (offset 0), unlayered so it beats daisy's
+   `.link:focus-visible` (2 px currentColor) and the kit's button rules. Search fields keep their group ring below; joined groups clip. */
+html[data-skin="brutalisme"] :is(a[href], button, summary, select, textarea, input, [tabindex]:not([tabindex="-1"])):not([data-slot="search-field"] *, [data-joined] *):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0;
+}
 html[data-skin="brutalisme"] .dz-main { padding-top: 2rem; padding-bottom: 0; }
 
 /* ---- Header: one ruled row on the card: the wordmark (Brand.astro), the nav as ruled cells the bar's height (the current one inverted),
@@ -62,13 +69,13 @@ html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu { display: 
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li { display: flex; flex-direction: row; align-items: stretch; }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a {
   display: flex; align-self: stretch; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border: 0; border-right: var(--border) solid var(--dz-rule); border-radius: 0;
-  background: transparent; color: var(--color-base-content); font-size: var(--font-size-body); font-weight: 700; box-shadow: none; text-decoration: none;
+  background: transparent; color: var(--color-base-content); font-size: var(--font-size-body); font-weight: 700; box-shadow: none; text-decoration: none; transition: none;
 }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a:hover { background: var(--dz-b5-code); color: var(--color-base-content); }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a:is([aria-current="page"], .menu-active),
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a:is([aria-current="page"], .menu-active):hover { background: var(--color-base-content); color: var(--color-base-100); box-shadow: none; }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a[aria-current="page"]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: -6px; }
+html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
 /* the search and the theme switch are laid out as the reference's: the search grows in the gap, the switch sits on the right */
 html[data-skin="brutalisme"] .dz-navbar > .dz-wrap > :last-child { display: contents; }
 html[data-skin="brutalisme"] .dz-navbar [data-slot="header-search"] { flex: 1 1 14rem; min-width: 0; max-width: var(--header-search-max, none); align-self: center; margin-block: 0.75rem; }
@@ -85,7 +92,7 @@ html[data-skin="brutalisme"] [data-slot="search-field-button"] {
   background: var(--color-primary); color: var(--color-primary-content); border: 0; border-left: var(--border) solid var(--dz-rule); border-radius: 0;
   padding-inline: 1.25rem; font-size: var(--font-size-body); font-weight: 700; box-shadow: none; translate: none;
 }
-html[data-skin="brutalisme"] [data-slot="search-field-button"]:hover { background: var(--dz-b5-solid-hover); color: var(--color-primary-content); }
+html[data-skin="brutalisme"] [data-slot="search-field-button"]:hover { background: var(--dz-b5-solid-hover); color: var(--color-primary-content); box-shadow: var(--state-hover-shadow); }
 html[data-skin="brutalisme"] [data-slot="search-field"] :focus-visible { outline: none; }
 html[data-skin="brutalisme"] [data-slot="search-field"]:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
 
@@ -126,13 +133,18 @@ html[data-skin="brutalisme"] button[data-email-obf] { border-width: var(--border
 /* Badges: a ruled chip in mono (counts, labels of the socle's tables). */
 html[data-skin="brutalisme"] .badge { border: 2px solid var(--dz-rule); border-radius: 0; font-family: var(--dz-font-mono); }
 
-/* Tags: square mono chips, ink on the card, a 2 px ink rule (the facts, the list cards, the home, the hero chips); hover = the wash and the relief. */
+/* Tags: square mono chips, ink on the card, a 2 px ink rule (the facts, the list cards, the home, the hero chips); hover = the wash and the
+   relief. A #tag of the crate rows and of the release page (.chip-tag) fills link blue with the card's text and underlines on hover, as the
+   reference (lot M); a @login (.chip-login) is filled with the solid tokens. */
 html[data-skin="brutalisme"] :is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a, .dz5-tag, p.dz-hero-tags a.badge) {
-  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0.125rem 0.5rem; border: 2px solid var(--color-base-content); border-radius: 0;
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0.125rem 0.5rem; border: 2px solid var(--dz-rule); border-radius: 0;
   background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); font-weight: 400; line-height: 1; text-decoration: none;
   transition: background-color 0.09s ease-out, box-shadow 0.09s ease-out;
 }
 html[data-skin="brutalisme"] :is(a.chip-tag, a.chip-login, a.tag-chip, .crate-rows .chips a, a.dz5-tag, p.dz-hero-tags a.badge):hover { background: var(--dz-b5-code); color: var(--color-base-content); box-shadow: var(--state-hover-shadow); text-decoration: none; }
+html[data-skin="brutalisme"] :is(.crate-rows .chips a:not([href*="%40"]), a.chip-tag) { background: var(--color-base-200); color: var(--color-base-content); border-color: var(--color-base-content); }
+html[data-skin="brutalisme"] :is(.crate-rows .chips a:not([href*="%40"]), a.chip-tag):hover:not(:disabled) { background: var(--color-primary); color: var(--color-base-100); border-color: var(--color-primary); text-decoration: underline; }
+html[data-skin="brutalisme"] :is(.crate-rows .chips a[href*="%40"], a.chip-login):hover:not(:disabled) { background: var(--dz-b5-solid-hover); color: var(--solid-foreground); border-color: var(--solid); }
 html[data-skin="brutalisme"] [data-role] { border-color: var(--dz-rule); }
 html[data-skin="brutalisme"] .dz5-tag b { font-family: var(--dz-font-sans); font-weight: 800; }
 
@@ -168,17 +180,34 @@ html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:no
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows .dz-num { font-size: var(--font-size-meta); color: var(--muted-foreground); }
 html[data-skin="brutalisme"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: var(--font-size-body); font-weight: 800; color: var(--color-base-content); }
 html[data-skin="brutalisme"] .dz-crate-aside .dz-rows > li > a:not(.dz-ver) { font-family: var(--dz-font-mono); font-weight: 400; color: var(--color-base-content); text-decoration-color: var(--color-primary); }
-/* the facts grid on the README tab with crate.people rail: People is hidden (layout.css S3-7) but the kit's "last fact fills its row"
-   rule (global.css, :nth-child(… of :not([data-fact-wide]))) still counts it, which left an empty cell. The same rule, People left out
-   of the count, for the lab's 2 and 4 columns (!important: the kit's rule and layout.css's columns are !important or more specific). */
-@media (min-width: 40rem) {
+/* the facts grid columns: the reference's container queries on the facts host (kit FactsGrid: 1, 2 from 30 rem, 3 from 48 rem, 4 from 64 rem)
+   and the last fact fills its row; with People in the README rail the hidden People cell is left out of the count. The lab's layout.css sets
+   the columns from the viewport (!important) and the kit's span rules count every cell, so these restate both inside the host's query. */
+html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: minmax(0, 1fr) !important; }
+html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] a.tag-chip { font-weight: 600; }
+@container (min-width: 30rem) {
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(2n+1 of :not([data-fact-wide])),
   html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 2 !important; }
-  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n of :not([data-fact-wide], [data-people])) { grid-column: span 1 !important; }
 }
-@media (min-width: 64rem) {
+@container (min-width: 48rem) {
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(3n+1 of :not([data-fact-wide])),
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(3n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 3 !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(3n+2 of :not([data-fact-wide])),
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(3n+2 of :not([data-fact-wide], [data-people])) { grid-column: span 2 !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(3n of :not([data-fact-wide])),
+  html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(3n of :not([data-fact-wide], [data-people])) { grid-column: span 1 !important; }
+}
+@container (min-width: 64rem) {
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+1 of :not([data-fact-wide])),
   html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 4 !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+2 of :not([data-fact-wide])),
   html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+2 of :not([data-fact-wide], [data-people])) { grid-column: span 3 !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+3 of :not([data-fact-wide])),
   html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+3 of :not([data-fact-wide], [data-people])) { grid-column: span 2 !important; }
+  html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+4 of :not([data-fact-wide])),
   html[data-skin="brutalisme"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+4 of :not([data-fact-wide], [data-people])) { grid-column: span 1 !important; }
 }
 
@@ -231,7 +260,7 @@ html[data-skin="brutalisme"] .dz5-tiles > li { display: flex; min-width: 0; back
 html[data-skin="brutalisme"] .dz5-tile { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem 1.125rem 1.25rem; color: var(--color-base-content); text-decoration: none; }
 html[data-skin="brutalisme"] .dz5-tile:hover { background: var(--dz-b5-code); }
 html[data-skin="brutalisme"] .dz5-tile:hover .dz5-tile-lbl { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="brutalisme"] .dz5-tile:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: -6px; }
+html[data-skin="brutalisme"] .dz5-tile:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
 html[data-skin="brutalisme"] .dz5-tile-lbl { font-size: var(--font-size-small); font-weight: 600; color: var(--muted-foreground); }
 html[data-skin="brutalisme"] .dz5-tile-fig { margin-top: auto; font-size: calc(2.75rem * var(--dz-font-scale, 1)); font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
 
@@ -264,6 +293,7 @@ html[data-skin="brutalisme"]:not([data-l-crate-install-at="aside"], [data-l-crat
 html[data-skin="brutalisme"] .dz5-crate-head { flex: 1 1 100%; min-width: 0; font-size: var(--font-size-small); color: var(--color-base-content); }
 html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] { color: var(--muted-foreground); }
 html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] a { color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
+html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] a:hover { text-decoration-thickness: 4px; }
 html[data-skin="brutalisme"] .dz5-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: end; padding-top: 0.875rem; }
 html[data-skin="brutalisme"] .dz-crate-head .dz5-title h1 { font-size: calc(3.75rem * var(--dz-font-scale, 1)); font-weight: 900; letter-spacing: -0.035em; line-height: 1; overflow-wrap: break-word; }
 html[data-skin="brutalisme"] .dz5-title-desc { margin-top: 0.875rem; font-size: var(--font-size-lead); line-height: 1.55; max-width: 52ch; }
@@ -301,7 +331,7 @@ html[data-skin="brutalisme"] .dz-facts-grid dl[data-slot="facts-grid"] dd ul.fle
 /* Tabs (Tabs.astro) joined to their panel (crate.tabsJoin: on): ruled cells on the card sharing their rules and filling the bar, the
    current one inverted and sitting on the panel; the panel is ONE 3 px frame (no top: the tab row's rule is its top). */
 html[data-skin="brutalisme"] .dz5-tabs { position: relative; z-index: 1; container: dz5-tabs / inline-size; }
-html[data-skin="brutalisme"] .dz5-tabs-list { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; border-bottom: var(--border) solid var(--dz-rule); }
+html[data-skin="brutalisme"] .dz5-tabs-list { display: flex; flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; list-style: none; border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="brutalisme"] .dz5-tabs-list > li { display: flex; flex: 1 1 auto; }
 html[data-skin="brutalisme"] .dz5-tab {
   display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 0.375rem; padding: 0.75rem 0.625rem; margin: 0 calc(-1 * var(--border)) 0 0;
@@ -312,7 +342,7 @@ html[data-skin="brutalisme"] .dz5-tabs-list > li:last-child > .dz5-tab { margin-
 html[data-skin="brutalisme"] .dz5-tab:hover { background: var(--dz-b5-code); }
 html[data-skin="brutalisme"] .dz5-tab[aria-current="page"],
 html[data-skin="brutalisme"] .dz5-tab[aria-current="page"]:hover { margin-bottom: calc(-1 * var(--border)); background: var(--color-base-content); color: var(--color-base-100); border-color: var(--color-base-content); box-shadow: none; }
-html[data-skin="brutalisme"] .dz5-tab:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: -6px; }
+html[data-skin="brutalisme"] .dz5-tab:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
 html[data-skin="brutalisme"] .dz5-count { display: inline-block; padding: 0.1875rem 0.25rem; border: var(--dz-b5-rule) solid currentColor; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); font-weight: 400; line-height: 1; }
 @container dz5-tabs (max-width: 51.99rem) { html[data-skin="brutalisme"] .dz5-tab { padding-inline: 0.5rem; font-size: var(--font-size-small); } }
 @container dz5-tabs (max-width: 44.99rem) {
@@ -351,7 +381,10 @@ html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li { position: rel
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li + li { border-top: var(--dz-b5-rule) solid var(--dz-rule); }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li:hover { background: var(--dz-b5-code); }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a { font-family: var(--dz-font-sans); font-weight: 700; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
+html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a:hover { text-decoration-thickness: 4px; }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a::after { content: ""; position: absolute; inset: 0; }
+html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li:has(a:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
+html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li:has(a:focus-visible) > a:focus-visible { outline: none; }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] p { margin: 0; padding: 0.75rem 1rem; }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] :is(ul + p, p + p) { border-top: var(--dz-b5-rule) solid var(--dz-rule); }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] p > a { font-weight: 700; }
@@ -473,7 +506,10 @@ html[data-skin="brutalisme"] [data-sec="mostUsedTags"] .dz-card-head > a.link > 
 html[data-skin="brutalisme"] .dz-grid .dz-card > .dz-list-note { margin: auto 0 0; padding: 0.75rem 1rem 0.875rem; border-top: var(--dz-b5-rule) solid var(--dz-rule); font-size: var(--font-size-small); color: var(--muted-foreground); }
 
 /* People (People.astro, crate.people: rail): the rail's third panel (after Depends on and Used by, before Earlier versions, as the
-   reference), each person on a row: the name, the role chips, Show email; the forge logins under a 2 px rule. */
+   reference), each person on a row: the name, the role chips, Show email; the forge logins under a 2 px rule. The shared CrateFrame puts
+   the People slot BEFORE the page's rail slot in the DOM, so CSS order restores the reference's visual order here; keyboard order stays
+   the DOM's (People before Depends on / Used by): fixed only by a shared change (CrateFrame's rail order). */
+html[data-skin="brutalisme"] .dz-crate-aside { reading-flow: flex-visual; }
 html[data-skin="brutalisme"] .dz-crate-aside > .dz-card:has([data-relations]) { order: 1; }
 html[data-skin="brutalisme"] .dz-crate-aside .dz5-people { order: 2; }
 html[data-skin="brutalisme"] .dz-crate-aside > section.dz-card { order: 3; }

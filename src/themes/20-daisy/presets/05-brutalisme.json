@@ -7,7 +7,7 @@
       "home.hero": "split", "home.heroAside": "quickstart", "home.heroBg": "none", "home.heroBleed": "off", "home.title": "tagline", "home.stats": "tiles",
       "home.figureArrows": "off", "home.searchLabel": "on", "home.heroTags": "sentence", "home.statsHead": "title", "home.tags": "chips",
       "home.columns": "2", "home.pairRatio": "7-5", "home.lists": "rows",
-      "crate.cols": "2", "crate.mobile": "main-first", "crate.facts": "grid", "crate.installAt": "top", "crate.header": "split", "crate.headBleed": "off",
+      "crate.cols": "2", "crate.mobile": "main-first", "crate.facts": "grid", "crate.installAt": "aside", "crate.header": "split", "crate.headBleed": "off",
       "crate.tabs": "border", "crate.tabsJoin": "on", "crate.install": "card", "crate.people": "rail",
       "crate.aside": "normal", "crate.sticky": "off", "crate.readme": "card",
       "list.cardCols": "2", "list.azIndex": "off"

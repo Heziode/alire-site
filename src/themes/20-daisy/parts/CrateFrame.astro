@@ -4,7 +4,7 @@
 // crate.tabs (daisy tabs-border / tabs-lift / tabs-box, pills, or a vertical menu in its own column), crate.install, crate.aside,
 // crate.sticky, crate.readme. The grid itself is layout.css (data-l-* on <html>).
 // The install block is parts/Install.astro (crate.install style, crate.installAt place); crate.facts `grid` = the socle's facts grid
-// with ruled cells and no panel (.dz-facts-grid, layout.css); crate.mobile sets the phone order (layout.css).
+// with ruled cells and no panel (.dz-facts-grid, layout.css); crate.mobile sets the phone order (layout.css; `split`: in the markup, .dz-crate-prim).
 // Contract hooks kept: C2 (h1 = the name), C3 (install), C6 (this article), C16 (nav "Crate pages", data-crate-tabs, data-tab-link,
 // data-tab-count), the README anchors on the tab links.
 import Breadcrumb from '../../../components/Breadcrumb.astro';
@@ -35,6 +35,13 @@ const RK = 'crate.railTabs';
 // production page keeps ONE data-req="C3". In the lab every variant is rendered (the moved copy shows the aside style alone).
 const movedInstall = LAB || (cfgValue(RK) === 'readme' && cfgValue(AK) === 'aside' && data.tab !== 'readme');
 const asideInstall = LAB || !(cfgValue(RK) === 'readme' && cfgValue(AK) === 'aside' && data.tab !== 'readme');
+// S5 P1-3 crate.mobile `split`: the aside's install and facts are rendered in .dz-crate-prim BEFORE .dz-crate-main (keyboard / reading order
+// = the phone's visual order: install and facts, the tabs and the content, the rest of the aside); the family places the block (10: in the
+// margin beside the tabs; layout.css for the others). Production renders them once, there or in the aside; the lab renders both, and
+// layout.css hides the aside copies (data-prim-copy) while `split` is chosen.
+const MK = 'crate.mobile';
+const asidePrim = LAB || cfgValue(MK) !== 'split';
+const primCopy = LAB ? { 'data-prim-copy': '' } : {};
 // the props of the family slots Install and Facts (family-slots.ts), one set per place
 const install = (at: 'top' | 'aside' | 'header') => ({ name: c.name, variant: data.variant, executables: data.executables, at });
 const facts = (at: 'grid' | 'top' | 'bottom' | 'aside') => ({ crate: c, r, tagPages: data.tagPages, layout: at === 'aside' ? 'right' as const : 'top' as const, at });
@@ -108,6 +115,15 @@ const bars = [
       </div>
     )}
 
+    {show(MK, 'split') && (show(AK, 'aside') || show(FK, 'aside')) && (
+      <div class="dz-crate-prim" {...variant(MK, 'split')}>
+        {asideInstall && show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
+        {show(FK, 'aside') && (
+          <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
+        )}
+      </div>
+    )}
+
     <div class="dz-crate-main">
       <FamilySlot name="Tabs" props={{ tabs: data.tabs, tab: data.tab }}>
       {bars.map((b) => show(TK, b.style) && (
@@ -127,9 +143,9 @@ const bars = [
     </div>
 
     <aside class="dz-crate-aside" aria-label="Crate facts">
-      {asideInstall && show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
-      {show(FK, 'aside') && (
-        <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
+      {asidePrim && asideInstall && show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')} {...primCopy}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
+      {asidePrim && show(FK, 'aside') && (
+        <div class="dz-card dz-card-body" {...variant(FK, 'aside')} {...primCopy}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
       )}
       {/* S5-1 the rail in the owner's order, in the markup (tab / reading order = visual order): Install, Facts, then the page's `rail` slot
          (Depends on / Used by), People, the `rail-after` slot (Earlier versions). */}

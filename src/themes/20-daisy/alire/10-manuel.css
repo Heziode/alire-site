@@ -42,7 +42,7 @@ html[data-skin="manuel"] .dz-main a.link:hover { color: var(--dz-link-hover); te
    shared hover rule of layout.css, so the hover thickness is kept here) */
 html[data-skin="manuel"] :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a, [data-code-crumbs] a, [data-code-actions] a, .code-file-head a, [data-slot="code-tree"] a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
 /* the reference's link hovers that the base metric above would keep at 1px: thickness 2px on hover */
-html[data-skin="manuel"] body :is(#tags-browse a, .dz-m10-tag, .crate-rows .chips a, .dz-crate-aside .tag-chip, .dz-home .dz-rows > li > a, .dz-main a.card-link, .dz-m10-vbox-v):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="manuel"] body :is(#tags-browse a, .dz-m10-tag, .crate-rows .chips a, .dz-crate-aside .tag-chip, .dz-crate-prim .tag-chip,.dz-home .dz-rows > li > a, .dz-main a.card-link, .dz-m10-vbox-v):hover { text-decoration-thickness: var(--state-link-underline-hover); }
 /* the code browser (S4-3, the reference's Code page): the actions and the file tree in the link colour, the hover colour on hover,
    no underline in the tree (the shared code browser rules underline the actions, not the tree) */
 html[data-skin="manuel"] body :is([data-code-crumbs] a, [data-code-actions] a, .code-file-head a):hover { color: var(--dz-link-hover); }
@@ -232,35 +232,37 @@ html[data-skin="manuel"] .dz-crate-head { align-items: flex-start; }
    column on every tab, as the reference's .m10-crate__prim; the rail blocks (relations, earlier versions) are on the README tab only. */
 @media (min-width: 60rem) {
   html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate {
-    display: grid; grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); grid-template-rows: auto 1fr; column-gap: var(--dz-m10-gap); row-gap: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); grid-template-rows: auto auto 1fr; column-gap: var(--dz-m10-gap); row-gap: 0;
     padding-inline-start: var(--dz-m10-gutter);
   }
   html[data-skin="manuel"][data-l-crate-cols="2"] :is(.dz-crate > .dz-crate-head, .dz-crate > .dz-crate-body) { display: contents; }
   html[data-skin="manuel"][data-l-crate-cols="2"] .dz-m10-title { grid-column: 1; grid-row: 1; min-width: 0; }
   html[data-skin="manuel"][data-l-crate-cols="2"] .dz-m10-vbox { grid-column: 2; grid-row: 1; }
-  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-main { grid-column: 1; grid-row: 2; }
-  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-aside { grid-column: 2; grid-row: 2; padding-bottom: 1.5rem; }
-  html[data-skin="manuel"][data-l-crate-cols="2"] :is(.dz-m10-vbox, .dz-crate-aside) { border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem; }
+  /* S5 P1-3 (crate.mobile: split): the install and key facts (.dz-crate-prim, before the tabs in the markup) on row 2 of the margin, the
+     rest of the margin (.dz-crate-aside) on row 3, the tabs + content spanning both: the same sheet as one margin column. The aside's
+     ::before takes the 1.5rem the aside's gap put between the facts and the relations (and, alone on the other tabs, the facts' bottom). */
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-main { grid-column: 1; grid-row: 2 / 4; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-prim { grid-column: 2; grid-row: 2; gap: 1.5rem; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate-aside { grid-column: 2; grid-row: 3; padding-bottom: 1.5rem; }
+  html[data-skin="manuel"][data-l-crate-cols="2"][data-l-crate-mobile="split"] .dz-crate-aside::before { content: ""; }
+  html[data-skin="manuel"][data-l-crate-cols="2"] :is(.dz-m10-vbox, .dz-crate-prim, .dz-crate-aside) { border-inline-start: 1px solid var(--dz-rule); padding-inline-start: 2rem; }
 }
 @media (max-width: 59.99rem) {
   /* one column, the reference's order: title, version, Install and the key facts, the tabs and the content, then the rest of the margin
-     (relations, earlier versions); a filet above each margin block. The aside's blocks join the body's column (display: contents). */
+     (relations, earlier versions); a filet above each margin block. S5 P1-3: that is the markup's order (crate.mobile: split, the install
+     and facts in .dz-crate-prim before .dz-crate-main), no CSS `order`; both margin blocks join the body's column (display: contents). */
   html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-body { display: flex; flex-direction: column; gap: 1.5rem; }
-  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside { display: contents; }
-  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside > * { order: 4; }
-  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside > .dz-install-at { order: 1; }
-  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-aside > :has([data-facts]) { order: 2; }
-  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate-body > .dz-crate-main { order: 3; }
-  html[data-skin="manuel"] .dz-crate-aside > :is(.dz-install-at, .dz-card:not(:has([data-facts]))) { border-top: 1px solid var(--dz-rule); padding-top: 1rem; }
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) :is(.dz-crate-prim, .dz-crate-aside) { display: contents; }
+  html[data-skin="manuel"] :is(.dz-crate-prim, .dz-crate-aside) > :is(.dz-install-at, .dz-card:not(:has([data-facts]))) { border-top: 1px solid var(--dz-rule); padding-top: 1rem; }
   html[data-skin="manuel"] .dz-crate-aside > .dz-card:not(:has([data-facts])) ~ .dz-card:not(:has([data-facts])) { border-top: 0; padding-top: 0; }
 }
 html[data-skin="manuel"] .dz-crate-main { gap: 0; }
 
 /* the margin's blocks: a sans heading, then the content; the space between blocks, no frame */
 html[data-skin="manuel"] .dz-crate-aside { gap: 1.5rem; }
-html[data-skin="manuel"] .dz-crate-aside .dz-card { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
-html[data-skin="manuel"] :is(.dz-m10-h, .dz-crate-aside h2, .dz-crate-aside h3) { font: 600 1rem/1.3 var(--dz-font-sans); letter-spacing: 0; text-transform: none; margin: 0 0 0.5rem; }
-html[data-skin="manuel"] .dz-crate-aside .dz-card-head { display: block; margin: 0; }
+html[data-skin="manuel"] :is(.dz-crate-prim, .dz-crate-aside) .dz-card { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
+html[data-skin="manuel"] :is(.dz-m10-h, .dz-crate-prim h2, .dz-crate-prim h3, .dz-crate-aside h2, .dz-crate-aside h3) { font: 600 1rem/1.3 var(--dz-font-sans); letter-spacing: 0; text-transform: none; margin: 0 0 0.5rem; }
+html[data-skin="manuel"] :is(.dz-crate-prim, .dz-crate-aside) .dz-card-head { display: block; margin: 0; }
 
 /* install (Install slot): italic labels, each command a wash strip with Copy joined on its right behind a hairline */
 html[data-skin="manuel"] .dz-m10-install-label { font-family: var(--dz-font-heading); font-style: italic; color: var(--muted-foreground); font-size: var(--font-size-meta); margin: 0.5rem 0 0.25rem; }

@@ -417,6 +417,21 @@ html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-i
 /* S5-2 `crate.railTabs: facts`: on every tab but README the aside stays, with the install block and the facts card only (People,
    relations, earlier versions not shown); no moved copy of the install block (CrateFrame renders it for `readme` only). */
 html[data-l-crate-rail-tabs="facts"] .dz-crate:not([data-tab="readme"]) .dz-crate-aside > :not(.dz-install-at):not(:has([data-facts])) { display: none; }
+/* S5 P1-3 `crate.mobile: split` (CrateFrame): the aside's install and facts are rendered in .dz-crate-prim before .dz-crate-main, the rest
+   of the aside after it; markup order = phone order (prim, main, aside). Two columns: prim and the aside stacked in the aside's column.
+   The lab renders the aside copies too (data-prim-copy): hidden while `split` is chosen. Nothing here applies without `split`. */
+html[data-l-crate-mobile="split"] .dz-crate-aside > [data-prim-copy] { display: none !important; }
+html[data-l-crate-mobile="split"] .dz-crate-prim { grid-area: prim; min-width: 0; display: flex; flex-direction: column; gap: var(--dz-gap); }
+html[data-l-crate-mobile="split"] .dz-crate-body { grid-template-areas: "prim" "main" "aside"; }
+html[data-l-crate-mobile="split"][data-l-crate-tabs="menu"] .dz-crate-body { grid-template-areas: "menu" "prim" "main" "aside"; }
+@media (min-width: 64rem) {
+  html[data-l-crate-mobile="split"][data-l-crate-cols="2"] .dz-crate-body { grid-template-rows: auto 1fr; grid-template-areas: "main prim" "main aside"; }
+  html[data-l-crate-mobile="split"][data-l-crate-cols="2-left"] .dz-crate-body { grid-template-rows: auto 1fr; grid-template-areas: "prim main" "aside main"; }
+  html[data-l-crate-mobile="split"][data-l-crate-tabs="menu"][data-l-crate-cols="2"] .dz-crate-body { grid-template-rows: auto 1fr; grid-template-areas: "menu main prim" "menu main aside"; }
+  html[data-l-crate-mobile="split"][data-l-crate-tabs="menu"][data-l-crate-cols="2-left"] .dz-crate-body { grid-template-rows: auto 1fr; grid-template-areas: "menu prim main" "menu aside main"; }
+  html[data-l-crate-mobile="split"][data-l-crate-tabs="menu"]:is([data-l-crate-cols="1"], [data-l-crate-cols="1-end"]) .dz-crate-body { grid-template-areas: "menu prim" "menu main" "menu aside"; }
+}
+html[data-l-crate-mobile="split"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-prim { display: none; }
 
 /* S4-2 the code browser's token colours (`--code-token-*`, global.css `.ct-*`): themes.ts writes the defaults of theme 20 in every theme
    (CODE_TOKEN_DEFAULTS, light and dark), a family overrides them in its theme vars (`alire/<NN>.ts`: `--code-token-keyword` …), which

@@ -34,7 +34,7 @@ export const LAYOUT_OPTIONS: LayoutOption[] = [
   { key: 'home.lists', group: 'home', label: 'List style', options: [o('rows', 'Ruled rows'), o('list', 'daisy list'), o('table', 'Table'), o('chips', 'Chips')] },
   // ---- crate ----
   { key: 'crate.cols', group: 'crate', label: 'Columns', help: 'The “Vertical menu” tabs add a column on the left.', options: [o('2', 'Two: content + aside right'), o('1', 'One column (aside first)'), o('1-end', 'One column (aside last)'), o('2-left', 'Two: aside left')] },
-  { key: 'crate.mobile', group: 'crate', label: 'Phone order', help: 'Below 64rem, whatever the columns.', options: [o('aside-first', 'Install and facts first'), o('main-first', 'Tabs and README first')] },
+  { key: 'crate.mobile', group: 'crate', label: 'Phone order', help: 'Below 64rem, whatever the columns.', options: [o('aside-first', 'Install and facts first'), o('main-first', 'Tabs and README first'), o('split', 'Install and facts first, the rest of the aside last (in the markup)')] },
   { key: 'crate.facts', group: 'crate', label: 'Facts placement', options: [o('aside', 'In the aside'), o('top', 'Band above the tabs'), o('grid', 'Ruled grid above the tabs'), o('bottom', 'After the content')] },
   { key: 'crate.installAt', group: 'crate', label: 'Install placement', options: [o('aside', 'In the aside'), o('top', 'Full width under the header'), o('header', 'Beside the title (half width)')] },
   { key: 'crate.header', group: 'crate', label: 'Header', options: [o('plain', 'Plain'), o('split', 'Title + version box'), o('hero', 'Banner (base-200)'), o('primary', 'Banner (primary)')] },

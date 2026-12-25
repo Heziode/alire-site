@@ -76,10 +76,6 @@ html[data-skin="brutalisme"] :is(a[href], button, summary, select, textarea, inp
   outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0;
 }
 html[data-skin="brutalisme"] .dz-main { padding-top: 2rem; padding-bottom: 0; }
-/* the README's sticky Sections bar (ReadmeCard [data-sticky-head], top: --site-header-h) sticks flush at the top: 05's header is not
-   sticky (it scrolls away, below), so the header's height is no offset here; the same 0 sets the bar's list height and the headings'
-   scroll margin (3 rem: they land under the bar). */
-html[data-skin="brutalisme"] .dz-readme { --site-header-h: 0px; }
 
 /* ---- Header: one ruled row on the card: the wordmark (Brand.astro), the nav as ruled cells the bar's height (the current one inverted),
    the joined search in the gap, the theme switch on the right. Not sticky (the reference's header scrolls away). --------------------------- */

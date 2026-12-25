@@ -16,6 +16,10 @@ html[data-l-density="comfy"] { --dz-gap: 2.25rem; }
 
 /* navbar */
 .dz-navbar { position: sticky; top: 0; z-index: 40; background: var(--color-base-100); }
+/* the socle's sticky offset (ReadmeCard's Sections bar top, its list height, the README headings' scroll margin) is the height the
+   header really covers when it is sticky, 0 when the family's header scrolls away (--dz-sticky-h: pages/Shell.astro); it overrides
+   assets/site.js's --site-header-h (the header's height whatever its position) for everything in the body */
+.dz-body { --site-header-h: var(--dz-sticky-h, 5rem); }
 html[data-l-navbar="bordered"] .dz-navbar { border-bottom: var(--border) solid var(--dz-rule); }
 html[data-l-navbar="neutral"] .dz-navbar { background: var(--color-neutral); color: var(--color-neutral-content); }
 html[data-l-navbar="primary"] .dz-navbar { background: var(--color-primary); color: var(--color-primary-content); }

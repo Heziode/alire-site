@@ -67,7 +67,7 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
     <div><dt>Data</dt>
       <dd><a class="link" href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
     {c.tags.length > 0 && (
-      <div data-wide><dt>Tags</dt>
+      <div data-wide data-tags><dt>Tags</dt>
         <dd><ul class="dz-m10-chips">{c.tags.map((t: string) => (
           <li>{hasEmail(t) ? <span class="tag-chip pill"><Parts text={`#${t}`} /></span>
             : <a class="tag-chip pill pill-link" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>

@@ -1,0 +1,39 @@
+---
+// 10 · Manuel de référence, family slot People (`crate.people: rail`, README tab): the reference's "People" block of the margin, after
+// Depends on / Used by (site-theme-10, aside "Relations and people"): the heading of the margin's blocks, each person with the roles in
+// italic and Show email, then the forge logins; no jump links (the relations are in the margin above). The same lines as the People
+// entry of the facts (Facts.astro), which the facts drop on that tab (layout.css S3-7).
+import Parts from '../../../../components/crate/Parts.astro';
+import { peopleOf } from '../../../../lib/people';
+import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
+import type { CrateData } from '../../../../lib/theme-data';
+
+interface Props { data: CrateData }
+const { data } = Astro.props;
+const c = data.crate;
+const r = data.base;
+const people = peopleOf(c);
+const logins: string[] = c.maintainers_logins ?? [];
+const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
+---
+<section class="dz-card dz-card-body dz-m10-people-block" aria-labelledby="rail-people" data-people-count={people.length}>
+  <div class="dz-card-head"><h2 id="rail-people" class="dz-m10-h">People</h2></div>
+  {people.length > 0 ? (
+    <ul class="dz-m10-people">{people.map((p) => (
+      <li data-person>
+        {p.name != null ? <span><Parts text={p.name} /></span> : <span class="dz-m10-sub dz-m10-inline">Anonymous</span>}
+        <span class="dz-m10-roles">{p.roles.map((role, i) => <>{i > 0 && ' · '}<span data-role={role}>{role}</span></>)}</span>
+        {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="btn btn-xs dz-m10-ctl">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
+      </li>
+    ))}</ul>
+  ) : <p class="dz-m10-sub">No author or maintainer listed</p>}
+  <div data-forge-logins class="dz-m10-logins">
+    <span class="dz-m10-key">Forge logins</span>
+    {logins.length > 0 ? (
+      <ul class="dz-m10-chips">{logins.map((l) => (
+        <li>{hasEmail(l) ? <span class="chip-login pill"><Parts text={`@${l}`} /></span>
+          : <a class="chip-login pill pill-link" href={q('@' + l)}>@{l}</a>}</li>
+      ))}</ul>
+    ) : <span class="dz-m10-sub dz-m10-inline">No GitHub login listed</span>}
+  </div>
+</section>

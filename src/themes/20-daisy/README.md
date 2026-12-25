@@ -51,6 +51,12 @@ The rail's markup order (S5-1, `parts/CrateFrame.astro`) is the owner's: Install
 by), People (`crate.people: rail`), the `rail-after` slot (Earlier versions). A family no longer needs CSS `order` / `reading-flow`
 for it, so keyboard and reading order equal the visual order in every browser.
 
+`crate.tags` (F5-4, layout option): `facts` (default, today's look) or `rail`: on the README tab the facts drop their Tags entry (the
+socle FactsCard's chip row, or a family Facts entry marked `data-tags`) and the rail opens with a Tags panel (`parts/RailTags.astro`,
+`.dz-rail-tags`), right after the facts' place: Install, Facts, Tags, Depends on / Used by, People, Earlier versions. 10 Manuel uses it
+with `crate.people: rail` and its family People block, as its reference (:4410) does on the README tab; its other tabs keep tags and
+People in the key facts.
+
 No empty aside (F5-1): production emits `<aside class="dz-crate-aside">` only when it holds a block (a tab without rail whose install and
 facts sit elsewhere has none), and the lab marks it `hidden` while none of its blocks shows (`lab/boot.js`; `.dz-crate-prim` too). With
 neither, the body grid has no aside column (`layout.css` F5-1). Its accessible name is "Crate facts" when it holds the facts card, else

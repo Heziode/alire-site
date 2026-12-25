@@ -400,6 +400,10 @@ html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] [data-facts] [data
 .dz-people-list { display: grid; gap: 0.35rem; }
 .dz-people-logins { margin-top: 0.6rem; font-size: var(--font-size-small); }
 .dz-relations-jump { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: var(--font-size-small); }
+/* F5-4 Tags in the rail (`crate.tags: rail`, README tab): the facts drop their Tags entry (the socle's FactsCard: its row of .chip-tag;
+   a family Facts component marks it data-tags), the rail shows parts/RailTags.astro at its head */
+html[data-l-crate-tags="rail"] .dz-crate[data-tab="readme"] [data-facts] :is([data-tags], dl > div:has(> dd .chip-tag)) { display: none; }
+.dz-rail-tags-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 /* ---- lot S4 (shared changes, owner correction 2026-12-25: every behaviour is the theme's; unset = today's look) ---- */
 
 /* S4-1 the aside on the README tab only (`crate.railTabs: readme`, default `all` = today's behaviour): on every other tab (Versions,

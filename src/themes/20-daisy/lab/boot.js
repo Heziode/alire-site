@@ -48,7 +48,8 @@
       var parts = [];
       Array.prototype.forEach.call(el.children, function (c) {
         if (!shown(c)) return;
-        var p = c.matches('.dz-install-at') ? 'install' : c.querySelector('[data-facts]') ? 'facts' : c.querySelector('[data-relations]') ? 'dependencies and dependents'
+        var p = c.matches('.dz-install-at') ? 'install' : c.querySelector('[data-facts]') ? 'facts' : c.matches('.dz-rail-tags') ? 'tags'
+          : c.querySelector('[data-relations]') ? 'dependencies and dependents'
           : c.matches('[aria-labelledby="rail-versions"]') ? 'earlier versions' : 'people';
         if (parts.indexOf(p) < 0) parts.push(p);
       });

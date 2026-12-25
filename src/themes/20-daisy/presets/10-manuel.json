@@ -35,6 +35,8 @@
       "crate.header": "plain",
       "crate.tabs": "border",
       "crate.railTabs": "facts",
+      "crate.people": "rail",
+      "crate.tags": "rail",
       "crate.install": "card",
       "crate.aside": "normal",
       "crate.sticky": "off",

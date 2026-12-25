@@ -255,6 +255,8 @@ html[data-skin="manuel"] .dz-crate-head { align-items: flex-start; }
   html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) :is(.dz-crate-prim, .dz-crate-aside) { display: contents; }
   html[data-skin="manuel"] :is(.dz-crate-prim, .dz-crate-aside) > :is(.dz-install-at, .dz-card:not(:has([data-facts]))) { border-top: 1px solid var(--dz-rule); padding-top: 1rem; }
   html[data-skin="manuel"] .dz-crate-aside > .dz-card:not(:has([data-facts])) ~ .dz-card:not(:has([data-facts])) { border-top: 0; padding-top: 0; }
+  /* F5-4 README: the reference's space between the content and the rest of the margin (Tags, relations, People, Earlier versions) */
+  html[data-skin="manuel"]:not([data-l-crate-tabs="menu"]) .dz-crate[data-tab="readme"] .dz-crate-main { margin-bottom: 2rem; }
 }
 html[data-skin="manuel"] .dz-crate-main { gap: 0; }
 
@@ -301,7 +303,7 @@ html[data-skin="manuel"] .dz-m10-ctl {
 html[data-skin="manuel"] .dz-m10-ctl:hover { background: var(--dz-wash); }
 html[data-skin="manuel"] .dz-m10-logins { margin-top: 0.5rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
 html[data-skin="manuel"] .dz-m10-logins .dz-m10-key { font-size: var(--font-size-meta); }
-html[data-skin="manuel"] .dz-m10-chips { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+html[data-skin="manuel"] :is(.dz-m10-chips, .dz-rail-tags-list) { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 
 /* chips: #tag an OUTLINE in the link colour (mono), @login FILLED with its person icon (the shared S2-8 frame, recoloured) */
 html[data-skin="manuel"] :is(.tag-chip, .chip-tag) {

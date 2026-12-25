@@ -1,0 +1,18 @@
+---
+// Theme 20 · the Tags panel of the crate rail (lot F5-4, `crate.tags: rail`, README tab): the crate's tags as chips at the head of the
+// rail (Install, Facts, then this panel, Depends on / Used by, People, Earlier versions; after the content on a phone), the facts then
+// drop their Tags entry (layout.css). A family styles it (.dz-rail-tags).
+import Parts from '../../../components/crate/Parts.astro';
+import { chipHref } from '../../../lib/tags';
+import { hasEmail } from '../../../../scripts/lib/diff-view.mts';
+
+interface Props { tags: string[]; r: string; tagPages: Set<string>; [attr: string]: unknown }
+const { tags, r, tagPages, ...attrs } = Astro.props;
+---
+<section class="dz-card dz-card-body dz-rail-tags" aria-labelledby="rail-tags" {...attrs}>
+  <div class="dz-card-head"><h2 id="rail-tags">Tags</h2></div>
+  <ul class="dz-rail-tags-list">{tags.map((t) => (
+    <li>{hasEmail(t) ? <span class="tag-chip pill"><Parts text={`#${t}`} /></span>
+      : <a class="tag-chip pill pill-link" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
+  ))}</ul>
+</section>

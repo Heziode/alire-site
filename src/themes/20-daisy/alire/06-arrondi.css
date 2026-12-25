@@ -22,6 +22,7 @@ html[data-skin="arrondi"] {
   --font-size-h2: 1.625rem;
   --font-size-h1: 2.125rem;
   --focus-ring-width: 3px;
+  --state-link-underline-hover: 3px;
   --a6-pad-x: 0.875rem;
   --a6-pad-y: 0.625rem;
 }
@@ -30,8 +31,32 @@ html[data-skin="arrondi"] {
 html[data-skin="arrondi"] body { font-size: var(--font-size-body); line-height: 1.55; font-variant-numeric: tabular-nums; }
 html[data-skin="arrondi"] ::selection { background: var(--color-primary); color: var(--color-primary-content); }
 html[data-skin="arrondi"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance; }
-html[data-skin="arrondi"] .link { color: var(--link); text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="arrondi"] .link:hover { text-decoration-thickness: 3px; }
+/* S4-3: the link language is the shared tokens (alire/06-arrondi.ts: ink #1D1A15 / #F1EBDF, always underlined, 2px, offset 3px,
+   hover same colour and 3px via --state-link-underline-hover). The reference's site-specific values kept here: muted contexts (footer
+   #595144 / #C7BFAE, breadcrumb, hero tags) keep the muted ink, the facts' licence link stays in the primary blue, the bare
+   `.underline` links of the tags and release pages are browser-default (auto/auto) in the reference, and README prose links are the
+   reference's `.prose-md a` (ink in light, primary in dark, underline auto / offset 2px, hover 3px). The two prose rules repeat the
+   shared selector with the skin prefix so they outrank layout.css's `html body :is(...)` (same specificity, later in the sheet). */
+html[data-skin="arrondi"] .dz-footer { color: var(--dz-muted); }
+html[data-skin="arrondi"] body :is(.text-muted-foreground, .dz-hero-tags, [data-breadcrumb]) a.link { color: inherit !important; }
+html[data-skin="arrondi"] body .dz-footer a { color: var(--dz-muted) !important; }
+html[data-skin="arrondi"] body .dz-main a.underline:not(.link) { color: inherit !important; text-decoration-thickness: auto; text-underline-offset: auto; }
+html[data-skin="arrondi"] body .dz-main a.underline:not(.link):hover { text-decoration-thickness: auto !important; }
+html[data-skin="arrondi"] body :is(.dz-facts-grid a.text-primary, .dz-a6-vbox [data-spdx] a) { color: var(--color-primary) !important; }
+html[data-skin="arrondi"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover {
+  text-decoration-thickness: var(--state-link-underline-hover);
+}
+html[data-skin="arrondi"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) {
+  color: var(--dz-link);
+}
+html[data-skin="arrondi"] body :is(.dz-main .prose-md a, .prose-md a) {
+  color: var(--color-base-content); text-decoration-thickness: auto; text-underline-offset: 2px;
+}
+html[data-skin="arrondi"][data-theme="dark"] body :is(.dz-main .prose-md a, .prose-md a) { color: var(--color-primary); }
+@media (prefers-color-scheme: dark) { html[data-skin="arrondi"]:not([data-theme]) body :is(.dz-main .prose-md a, .prose-md a) { color: var(--color-primary); } }
+html[data-skin="arrondi"] body :is(.dz-main .prose-md a, .prose-md a):hover { color: var(--color-base-content); }
+html[data-skin="arrondi"][data-theme="dark"] body :is(.dz-main .prose-md a, .prose-md a):hover { color: var(--color-primary); }
+@media (prefers-color-scheme: dark) { html[data-skin="arrondi"]:not([data-theme]) body :is(.dz-main .prose-md a, .prose-md a):hover { color: var(--color-primary); } }
 html[data-skin="arrondi"] .dz-main { padding-top: 2rem; }
 
 /* ---- Header: the card ground, the wordmark cell ruled on its right, the nav items as full-height cells (17 px, 700), the current one the
@@ -166,8 +191,7 @@ html[data-skin="arrondi"] .dz-card:has(> .dz-card-head) > .dz-note { margin: aut
 html[data-skin="arrondi"] .dz-rows > li { padding: var(--a6-pad-y) var(--a6-pad-x); border-top: var(--border) solid var(--dz-rule); align-items: center; }
 html[data-skin="arrondi"] .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="arrondi"] .dz-card .dz-rows > li:hover { background: var(--color-base-300); }
-html[data-skin="arrondi"] .dz-rows > li > a.link { font-weight: 700; color: inherit; text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; overflow-wrap: break-word; min-width: 0; }
-html[data-skin="arrondi"] .dz-rows > li > a.link:hover { text-decoration-thickness: 3px; }
+html[data-skin="arrondi"] .dz-rows > li > a.link { font-weight: 700; overflow-wrap: break-word; min-width: 0; }
 html[data-skin="arrondi"] .dz-rows .dz-num { font-size: var(--font-size-meta); color: var(--muted-foreground); }
 html[data-skin="arrondi"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: var(--font-size-body); font-weight: 800; color: var(--color-base-content); }
 /* The reference has NO side-by-side pair on the row of "Most used crates": its pair grid is 7fr / 5fr (pages/Home.astro .a6-pair) with an

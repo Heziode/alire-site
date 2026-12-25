@@ -43,6 +43,7 @@
       "crate.tabsJoin": "off",
       "crate.install": "card",
       "crate.aside": "wide",
+      "crate.railTabs": "readme",
       "crate.sticky": "off",
       "crate.readme": "card",
       "list.cardCols": "2",

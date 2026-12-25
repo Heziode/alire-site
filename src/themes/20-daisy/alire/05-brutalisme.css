@@ -433,8 +433,10 @@ html[data-skin="brutalisme"] .crate-results:not(:has(input[value="table"]:checke
 html[data-skin="brutalisme"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"][data-one]::after { content: " crate"; }
 html[data-skin="brutalisme"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name { color: var(--color-base-content); font-size: var(--font-size-h3); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; text-decoration: none; }
 html[data-skin="brutalisme"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name:is(:hover, :focus-visible) { text-decoration: underline; text-decoration-thickness: 0.1875rem; }
-/* the card's hover cue: the wash (above), the pointer of its link, the name underlined, unless the pointer is on a control of its own */
-html[data-skin="brutalisme"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:hover:not(:has(.chips :is(a, summary):hover, > div:nth-child(2) a:hover)) .crate-name { text-decoration: underline; text-decoration-thickness: 0.1875rem; }
+/* the card's hover cue: the wash (above), the pointer of its link, the name underlined, unless the pointer is on a control of its own.
+   The name's :hover alone (the rule above) draws it: its ::after is the card's cover, so the pointer anywhere on the card but its
+   controls (above the cover) hovers the name. No `li:hover:not(:has(… :hover))`: every hover change inside a card then re-styled the
+   whole list (~200 ms per element entered, owner 2026-12-25 "hover after ~1 s"). */
 /* the whole card opens the crate (the stretched link: the name's ::after covers the card, the card's own controls sit above it). The
    name stays static so its ::after takes the card (the li) as its box; the controls are named from the li (`> div:nth-child(2)`: inside
    :is() a bare `div:nth-child(2) a` also matched the name through any ancestor div of the page, which kept the cover on the name). */

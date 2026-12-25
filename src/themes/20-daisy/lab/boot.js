@@ -31,7 +31,35 @@
     });
     if (css) { var m = document.createElement('style'); m.id = 'dz-lab-multi'; m.textContent = css; document.head.appendChild(m); }
     arrange();
+    aside();
+    new MutationObserver(aside).observe(d, { attributes: true });
+    var raf = 0;
+    window.addEventListener('resize', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(aside); });
   });
+  // F5-1 the crate aside (and .dz-crate-prim) is `hidden` while none of its blocks shows (the lab renders every variant; production does
+  // not emit an empty one, parts/CrateFrame.astro), and the aside is named after the blocks it shows (the names of CrateFrame's list)
+  function aside() {
+    var shown = function (e) {
+      if (getComputedStyle(e).display === 'contents') return Array.prototype.some.call(e.children, shown);
+      return e.checkVisibility();
+    };
+    document.querySelectorAll('.dz-crate-aside, .dz-crate-prim').forEach(function (el) { el.hidden = false; });
+    document.querySelectorAll('.dz-crate-aside, .dz-crate-prim').forEach(function (el) {
+      var parts = [];
+      Array.prototype.forEach.call(el.children, function (c) {
+        if (!shown(c)) return;
+        var p = c.matches('.dz-install-at') ? 'install' : c.querySelector('[data-facts]') ? 'facts' : c.querySelector('[data-relations]') ? 'dependencies and dependents'
+          : c.matches('[aria-labelledby="rail-versions"]') ? 'earlier versions' : 'people';
+        if (parts.indexOf(p) < 0) parts.push(p);
+      });
+      el.hidden = parts.length === 0;
+      if (el.matches('aside')) {
+        var name = parts.indexOf('facts') >= 0 || !parts.length ? 'Crate facts' : parts.join(', ').replace(/^./, function (ch) { return ch.toUpperCase(); });
+        if (el.getAttribute('aria-label') !== name) el.setAttribute('aria-label', name);
+      }
+    });
+  }
+  window.__dzAside = aside;
   // S3-4 / S3-9: the home blocks are moved in the DOM into the lab's order (--o-<id> on <html>), so the tab order is the visual order, and
   // the first two consecutive visible half-width blocks get data-pair="a" / "b" (home.pairRatio); production renders both at build time
   function arrange() {

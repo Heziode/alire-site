@@ -42,6 +42,21 @@ const asideInstall = LAB || !(cfgValue(RK) === 'readme' && cfgValue(AK) === 'asi
 const MK = 'crate.mobile';
 const asidePrim = LAB || cfgValue(MK) !== 'split';
 const primCopy = LAB ? { 'data-prim-copy': '' } : {};
+// F5-1 the aside is emitted only when it holds something (production: a tab without rail and with install and facts elsewhere has none;
+// the body grid then has no aside column, layout.css), and its name says what it holds: "Crate facts" with the facts card, else the
+// list of its blocks. The lab renders every variant: lab/boot.js hides the aside while none of its blocks shows and renames it live
+// (same names there: keep both lists in step).
+const railHtml: string = Astro.slots.has('rail') ? await Astro.slots.render('rail') : '';
+const railAfterHtml: string = Astro.slots.has('rail-after') ? await Astro.slots.render('rail-after') : '';
+const asideParts = [
+  asidePrim && asideInstall && cfgValue(AK) === 'aside' && 'install',
+  asidePrim && cfgValue(FK) === 'aside' && 'facts',
+  railHtml.trim() !== '' && 'dependencies and dependents',
+  data.tab === 'readme' && cfgValue('crate.people') === 'rail' && 'people',
+  railAfterHtml.trim() !== '' && 'earlier versions',
+].filter((p): p is string => !!p);
+const asideName = LAB || asideParts.includes('facts') ? 'Crate facts' : asideParts.join(', ').replace(/^./, (ch) => ch.toUpperCase());
+const emitAside = LAB || asideParts.length > 0;
 // the props of the family slots Install and Facts (family-slots.ts), one set per place
 const install = (at: 'top' | 'aside' | 'header') => ({ name: c.name, variant: data.variant, executables: data.executables, at });
 const facts = (at: 'grid' | 'top' | 'bottom' | 'aside') => ({ crate: c, r, tagPages: data.tagPages, layout: at === 'aside' ? 'right' as const : 'top' as const, at });
@@ -142,20 +157,22 @@ const bars = [
       )}
     </div>
 
-    <aside class="dz-crate-aside" aria-label="Crate facts">
+    {emitAside && (
+    <aside class="dz-crate-aside" aria-label={asideName}>
       {asidePrim && asideInstall && show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')} {...primCopy}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
       {asidePrim && show(FK, 'aside') && (
         <div class="dz-card dz-card-body" {...variant(FK, 'aside')} {...primCopy}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
       )}
       {/* S5-1 the rail in the owner's order, in the markup (tab / reading order = visual order): Install, Facts, then the page's `rail` slot
          (Depends on / Used by), People, the `rail-after` slot (Earlier versions). */}
-      <slot name="rail" />
+      <Fragment set:html={railHtml} />
       {/* S3-7 crate.people rail: on the README tab, People and the Dependencies / Used by links in the rail (the facts hide their People: layout.css) */}
       {data.tab === 'readme' && show('crate.people', 'rail') && (
         <div class="contents" {...variant('crate.people', 'rail')}><FamilySlot name="People" props={{ data }}><People data={data} /></FamilySlot></div>
       )}
-      <slot name="rail-after" />
+      <Fragment set:html={railAfterHtml} />
     </aside>
+    )}
   </div>
   {/* S2-9: every README code block gets a Copy button (progressive enhancement). Inline, so it runs before the deferred assets/site.js,
      which reveals and drives the buttons as it does the install commands' (button[data-copy], its status region right after it). */}

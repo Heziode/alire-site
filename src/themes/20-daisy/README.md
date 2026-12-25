@@ -51,6 +51,11 @@ The rail's markup order (S5-1, `parts/CrateFrame.astro`) is the owner's: Install
 by), People (`crate.people: rail`), the `rail-after` slot (Earlier versions). A family no longer needs CSS `order` / `reading-flow`
 for it, so keyboard and reading order equal the visual order in every browser.
 
+No empty aside (F5-1): production emits `<aside class="dz-crate-aside">` only when it holds a block (a tab without rail whose install and
+facts sit elsewhere has none), and the lab marks it `hidden` while none of its blocks shows (`lab/boot.js`; `.dz-crate-prim` too). With
+neither, the body grid has no aside column (`layout.css` F5-1). Its accessible name is "Crate facts" when it holds the facts card, else
+the list of what it holds (e.g. "Dependencies and dependents, people, earlier versions"); CrateFrame and `lab/boot.js` share that list.
+
 ### Code token colours (`--code-token-*`, S4-2)
 
 The Code page colours its tokens through `--code-token-keyword`, `-string`, `-comment`, `-constant`, `-function`, `-parameter`,

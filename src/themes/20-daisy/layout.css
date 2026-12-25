@@ -432,6 +432,15 @@ html[data-l-crate-mobile="split"][data-l-crate-tabs="menu"] .dz-crate-body { gri
   html[data-l-crate-mobile="split"][data-l-crate-tabs="menu"]:is([data-l-crate-cols="1"], [data-l-crate-cols="1-end"]) .dz-crate-body { grid-template-areas: "menu prim" "menu main" "menu aside"; }
 }
 html[data-l-crate-mobile="split"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-prim { display: none; }
+/* F5-1 no empty aside: production does not emit it when it would hold nothing (CrateFrame), the lab marks it `hidden` while none of its
+   blocks shows (lab/boot.js; also .dz-crate-prim). Without an aside (nor .dz-crate-prim), the body has no aside column or row: the
+   content takes the full width (the menu column stays). `!important` as S4-1: the layout's, over a family's own grid. */
+:is(.dz-crate-aside, .dz-crate-prim)[hidden] { display: none !important; }
+.dz-crate-body:not(:has(> :is(.dz-crate-aside, .dz-crate-prim):not([hidden]))) { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "main" !important; }
+html[data-l-crate-tabs="menu"] .dz-crate-body:not(:has(> :is(.dz-crate-aside, .dz-crate-prim):not([hidden]))) { grid-template-areas: "menu" "main" !important; }
+@media (min-width: 64rem) {
+  html[data-l-crate-tabs="menu"] .dz-crate-body:not(:has(> :is(.dz-crate-aside, .dz-crate-prim):not([hidden]))) { grid-template-columns: 12rem minmax(0, 1fr) !important; grid-template-areas: "menu main" !important; }
+}
 
 /* S4-2 the code browser's token colours (`--code-token-*`, global.css `.ct-*`): themes.ts writes the defaults of theme 20 in every theme
    (CODE_TOKEN_DEFAULTS, light and dark), a family overrides them in its theme vars (`alire/<NN>.ts`: `--code-token-keyword` …), which

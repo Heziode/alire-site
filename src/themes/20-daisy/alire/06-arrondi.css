@@ -309,8 +309,16 @@ html[data-skin="arrondi"] .dz-crate .dz-tabbar .tab:focus-visible { outline-offs
 /* code fields (S2-9's one look): the selector radius of the reference's pre and command fields (5 px) */
 html[data-skin="arrondi"] .dz-main :is(.dz-readme pre, .dz-install-cmd, .dz-code-field) { border-radius: var(--radius-selector); }
 
-/* README (the socle's ReadmeCard): not framed; its head band ("About") and its end strip are the wash bands of the reference */
-html[data-skin="arrondi"] .dz-readme [data-slot="card"] { border: 0; box-shadow: none; --tw-ring-shadow: 0 0 transparent; background: transparent; border-radius: var(--radius-box); }
+/* README (the socle's ReadmeCard): owner 2026-12-25, the README is a card of its own, distinct from the page. The reference
+   (:4406) draws no surface (its bands only), so the family's card surface: the ruled 15 px frame on the card ground (base-200),
+   as the rail panels and the other tabs; its head band ("About") and its end strip are the wash bands, flush with the frame.
+   overflow: clip (not hidden) so the sticky Sections bar inside keeps sticking to the viewport. */
+html[data-skin="arrondi"] .dz-readme [data-slot="card"] {
+  border: var(--border) solid var(--dz-rule); box-shadow: none; --tw-ring-shadow: 0 0 transparent; background: var(--color-base-200);
+  border-radius: var(--radius-box); overflow: clip;
+}
+/* the Sections bar (socle: bg-background) takes the card ground inside the frame, not a page-coloured stripe; its sticky rules untouched */
+html[data-skin="arrondi"] .dz-readme [data-sections] { background-color: var(--color-base-200); border-bottom-color: var(--dz-rule); }
 html[data-skin="arrondi"] .dz-readme [data-provenance] { padding: var(--a6-pad-y) var(--a6-pad-x); background: var(--color-base-300); border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="arrondi"] .dz-readme [data-provenance] h2 { font-size: var(--font-size-lead); font-weight: 800; }
 html[data-skin="arrondi"] .dz-readme [data-provenance] p { color: var(--color-base-content); }

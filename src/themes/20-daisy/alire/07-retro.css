@@ -12,6 +12,11 @@ html[data-skin="retro"] { --state-link-underline-hover: 3px; }
 html[data-skin="retro"] a.link:hover { text-decoration-thickness: var(--state-link-underline-hover); }
 /* the shared S4-3 thickness token would keep the hover at the rest thickness: the reference thickens to 3 px on hover */
 html[data-skin="retro"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* README prose links (review S5 P1-2, measured on the reference :4407): ink in light, yellow in dark (--dz-prose-link, per mode in
+   07-retro.ts), the same colour on hover, underline at auto thickness and 2 px offset, 3 px on hover. (0,4,3)/(0,5,3) beat the S5-3
+   pins (0,3,3) and their hover (0,4,3); the token is only read here, so the other 07 links keep --dz-link. */
+html[data-skin="retro"][data-skin] body .prose-md a:any-link { color: var(--dz-prose-link); text-decoration-thickness: auto; text-underline-offset: 2px; }
+html[data-skin="retro"][data-skin] body .prose-md a:any-link:hover { color: var(--dz-prose-link); text-decoration-thickness: var(--state-link-underline-hover); }
 
 /* ---- header: the violet band, the wordmark, the menu on the right (search between them when the page has one), the yellow switch ---- */
 html[data-skin="retro"] body .dz-navbar { background: var(--dz-band); color: var(--dz-on-band); border-bottom: 0; }

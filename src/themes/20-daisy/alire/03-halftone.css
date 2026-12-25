@@ -163,9 +163,8 @@ html[data-skin="halftone"] .dz-ht-dateline-wrap { max-width: 79rem; margin-inlin
 /* hero hint (HeroMain.astro) */
 html[data-skin="halftone"] .dz-ht-hint { margin-top: 0.75rem; font-size: 0.875rem; color: var(--muted-foreground); }
 
-/* ---- the README rail (crate.people: rail): relations first, then People, then the other panels, as in the reference ---- */
-html[data-skin="halftone"] .dz-crate-aside > section.dz-card:not(.dz-people) { order: 2; }
-html[data-skin="halftone"] .dz-crate-aside .dz-people { order: 1; }
+/* ---- the README rail (crate.people: rail): relations first, then People, then the other panels, as in the reference (the markup's
+   order, CrateFrame S5-1) ---- */
 html[data-skin="halftone"] .dz-people > :is(.dz-people-list, .dz-people-logins, .dz-relations-jump, .dz-note) { margin-inline: 0.9rem; }
 html[data-skin="halftone"] .dz-people > .dz-people-list { margin-top: 0.75rem; }
 html[data-skin="halftone"] .dz-people > :last-child { margin-bottom: 0.75rem; }

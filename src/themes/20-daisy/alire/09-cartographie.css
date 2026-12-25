@@ -101,9 +101,6 @@ html[data-skin="cartographie"] .dz-rows a .dz-ver { margin-inline: 0.35rem 0; fo
 html[data-skin="cartographie"] .dz-card .dz-list-note { border-top: 0; padding-top: 0; margin: 0.5rem 1rem 0; }
 /* "Browse all tags" without the shared arrow (the reference's head key has none) */
 html[data-skin="cartographie"] [data-sec="mostUsedTags"] .dz-card-head a.link span[aria-hidden="true"] { display: none; }
-/* the rail in the reference's order: Depends on / Used by, People, Earlier versions */
-html[data-skin="cartographie"] .dz-crate-aside .dz-people09 { order: 1; }
-html[data-skin="cartographie"] .dz-crate-aside section[aria-labelledby="rail-versions"] { order: 2; }
 html[data-skin="cartographie"] .dz-rows .dz-ver { font-size: var(--font-size-meta); color: var(--muted-foreground); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 html[data-skin="cartographie"] .dz-rows a.dz-ver:hover { color: var(--muted-foreground); text-decoration-thickness: 2px; }
 html[data-skin="cartographie"] .dz-card .dz-note { margin: 0.5rem 1rem 0; }

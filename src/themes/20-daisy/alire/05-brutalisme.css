@@ -518,13 +518,8 @@ html[data-skin="brutalisme"] [data-sec="mostUsedTags"] .dz-card-head > a.link > 
 html[data-skin="brutalisme"] .dz-grid .dz-card > .dz-list-note { margin: auto 0 0; padding: 0.75rem 1rem 0.875rem; border-top: var(--dz-b5-rule) solid var(--dz-rule); font-size: var(--font-size-small); color: var(--muted-foreground); }
 
 /* People (People.astro, crate.people: rail): the rail's third panel (after Depends on and Used by, before Earlier versions, as the
-   reference), each person on a row: the name, the role chips, Show email; the forge logins under a 2 px rule. The shared CrateFrame puts
-   the People slot BEFORE the page's rail slot in the DOM, so CSS order restores the reference's visual order here; keyboard order stays
-   the DOM's (People before Depends on / Used by): fixed only by a shared change (CrateFrame's rail order). */
-html[data-skin="brutalisme"] .dz-crate-aside { reading-flow: flex-visual; }
-html[data-skin="brutalisme"] .dz-crate-aside > .dz-card:has([data-relations]) { order: 1; }
-html[data-skin="brutalisme"] .dz-crate-aside .dz5-people { order: 2; }
-html[data-skin="brutalisme"] .dz-crate-aside > section.dz-card { order: 3; }
+   reference, the markup's order: CrateFrame S5-1), each person on a row: the name, the role chips, Show email; the forge logins under a
+   2 px rule. */
 html[data-skin="brutalisme"] .dz5-people-list { margin: 0; padding: 0; list-style: none; }
 html[data-skin="brutalisme"] .dz5-people-list { display: grid; gap: 0.25rem; }
 html[data-skin="brutalisme"] .dz5-people-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 1rem; overflow-wrap: anywhere; }

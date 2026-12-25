@@ -265,10 +265,6 @@ html[data-skin="catalogue"] .dz-crate-aside :is([data-slot="card"], .card-frame)
 html[data-skin="catalogue"] .dz-crate-aside a { color: var(--dz-link); }
 html[data-skin="catalogue"] .dz-crate-aside .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-crate-aside .dz-rows > li { padding-inline: 0; }
-/* the rail's order, as the reference: Depends on / Used by, then People (People slot, crate.people: rail), then Earlier versions */
-html[data-skin="catalogue"] .dz-crate-aside > :has(> [aria-labelledby="relations-h"]) { order: 1; }
-html[data-skin="catalogue"] .dz-crate-aside .dz-c2-people { order: 2; }
-html[data-skin="catalogue"] .dz-crate-aside [aria-labelledby="rail-versions"] { order: 3; }
 html[data-skin="catalogue"] .dz-crate-aside .dz-c2-key { color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-c2-people-list { display: grid; gap: 0.25rem; padding: 0.5rem 0 0.5rem 0.875rem; }
 html[data-skin="catalogue"] .dz-c2-people-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }

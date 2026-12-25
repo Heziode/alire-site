@@ -201,10 +201,6 @@ html[data-skin="synthese"] .dz-s4-people [data-person] > [data-role] { margin-le
 html[data-skin="synthese"] .dz-s4-people button[data-email-obf] { margin-left: 0.5rem; padding: 0.25rem 0.5rem; border: 1px solid var(--dz-rule); border-radius: 0; background: transparent; color: var(--color-base-content); font-size: 0.8125rem; }
 html[data-skin="synthese"] .dz-s4-people button[data-email-obf]:hover { background: var(--color-base-300); }
 html[data-skin="synthese"] .dz-s4-people [data-forge-logins] { padding: 0 1rem 0.75rem; font-size: 0.8125rem; }
-/* the rail in the reference's order: Depends on / Used by, People, Earlier versions */
-html[data-skin="synthese"] .dz-crate-aside .dz-card:has([data-relations]) { order: 1; }
-html[data-skin="synthese"] .dz-crate-aside .dz-s4-people { order: 2; }
-html[data-skin="synthese"] .dz-crate-aside [aria-labelledby="rail-versions"] { order: 3; }
 html[data-skin="synthese"] .dz-facts-grid dl[data-slot="facts-grid"] > div { padding: 0.875rem 1rem; border-color: var(--dz-rule); }
 html[data-skin="synthese"] [data-facts] dt { font-family: var(--dz-font-mono); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted-foreground); }
 html[data-skin="synthese"] [data-facts] dd { margin-top: 0.375rem; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }

@@ -46,7 +46,8 @@
       "crate.sticky": "off",
       "crate.readme": "card",
       "crate.people": "rail",
-      "home.pairRatio": "equal"
+      "home.pairRatio": "equal",
+      "crate.railTabs": "readme"
     },
     "sections": [
       {

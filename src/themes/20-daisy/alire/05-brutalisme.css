@@ -90,7 +90,8 @@ html[data-skin="brutalisme"] [data-slot="search-field"] :focus-visible { outline
 html[data-skin="brutalisme"] [data-slot="search-field"]:has(:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
 
 /* Theme switch (kit ThemeToggle): a ruled square on the card, the relief on hover, the open state and the chosen item inverted. */
-html[data-skin="brutalisme"] [data-slot="theme-toggle"] > [data-theme-trigger] { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); color: var(--color-base-content); box-shadow: none; }
+html[data-skin="brutalisme"] [data-slot="theme-toggle"] > [data-theme-trigger] { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); color: var(--color-base-content); box-shadow: none; }
+html[data-skin="brutalisme"] [data-slot="theme-toggle"] > [data-theme-trigger] > svg { width: 1.375rem; height: 1.375rem; }
 html[data-skin="brutalisme"] [data-slot="theme-toggle"] > [data-theme-trigger]:hover { background: var(--dz-b5-code); box-shadow: var(--state-hover-shadow); }
 html[data-skin="brutalisme"] [data-slot="theme-toggle"] > [data-theme-trigger][aria-expanded="true"] { background: var(--color-base-content); color: var(--color-base-100); box-shadow: none; }
 html[data-skin="brutalisme"] [data-slot="theme-toggle"] [data-theme-list] { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); box-shadow: 6px 6px 0 var(--dz-b5-shadow); }
@@ -125,13 +126,13 @@ html[data-skin="brutalisme"] button[data-email-obf] { border-width: var(--border
 /* Badges: a ruled chip in mono (counts, labels of the socle's tables). */
 html[data-skin="brutalisme"] .badge { border: 2px solid var(--dz-rule); border-radius: 0; font-family: var(--dz-font-mono); }
 
-/* Tags: square mono chips, ink on the card, a 2 px ink rule (the facts, the list cards, the home); hover = the wash and the relief. */
-html[data-skin="brutalisme"] :is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a, .dz5-tag) {
+/* Tags: square mono chips, ink on the card, a 2 px ink rule (the facts, the list cards, the home, the hero chips); hover = the wash and the relief. */
+html[data-skin="brutalisme"] :is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a, .dz5-tag, p.dz-hero-tags a.badge) {
   display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0.125rem 0.5rem; border: 2px solid var(--color-base-content); border-radius: 0;
-  background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); line-height: 1; text-decoration: none;
+  background: var(--color-base-200); color: var(--color-base-content); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); font-weight: 400; line-height: 1; text-decoration: none;
   transition: background-color 0.09s ease-out, box-shadow 0.09s ease-out;
 }
-html[data-skin="brutalisme"] :is(a.chip-tag, a.chip-login, a.tag-chip, .crate-rows .chips a, a.dz5-tag):hover { background: var(--dz-b5-code); color: var(--color-base-content); box-shadow: var(--state-hover-shadow); text-decoration: none; }
+html[data-skin="brutalisme"] :is(a.chip-tag, a.chip-login, a.tag-chip, .crate-rows .chips a, a.dz5-tag, p.dz-hero-tags a.badge):hover { background: var(--dz-b5-code); color: var(--color-base-content); box-shadow: var(--state-hover-shadow); text-decoration: none; }
 html[data-skin="brutalisme"] [data-role] { border-color: var(--dz-rule); }
 html[data-skin="brutalisme"] .dz5-tag b { font-family: var(--dz-font-sans); font-weight: 800; }
 

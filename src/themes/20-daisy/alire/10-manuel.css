@@ -37,6 +37,17 @@ html[data-skin="manuel"] .dz-body { line-height: 1.45; }
 html[data-skin="manuel"] :is(h1, h2, h3) { font-family: var(--dz-font-heading); font-weight: 400; letter-spacing: -0.01em; line-height: 1.12; text-wrap: balance; }
 html[data-skin="manuel"] .dz-main a:not(.btn) { text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 html[data-skin="manuel"] .dz-main a.link:hover { color: var(--dz-link-hover); text-decoration-thickness: 2px; }
+/* S4-3: the reference link language (tokens in 10-manuel.ts): colour and underline from the tokens; every link thickens its underline to
+   --state-link-underline-hover on hover, as the reference's `.m10 a:hover` (the reference's own base rule is more specific than the
+   shared hover rule of layout.css, so the hover thickness is kept here) */
+html[data-skin="manuel"] :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a, [data-code-crumbs] a, [data-code-actions] a, .code-file-head a, [data-slot="code-tree"] a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* the reference's link hovers that the base metric above would keep at 1px: thickness 2px on hover */
+html[data-skin="manuel"] body :is(#tags-browse a, .dz-m10-tag, .crate-rows .chips a, .dz-crate-aside .tag-chip, .dz-home .dz-rows > li > a, .dz-main a.card-link, .dz-m10-vbox-v):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* the code browser (S4-3, the reference's Code page): the actions and the file tree in the link colour, the hover colour on hover,
+   no underline in the tree (the shared code browser rules underline the actions, not the tree) */
+html[data-skin="manuel"] body :is([data-code-crumbs] a, [data-code-actions] a, .code-file-head a):hover { color: var(--dz-link-hover); }
+html[data-skin="manuel"] body [data-slot="code-tree"] a { color: var(--dz-link); }
+html[data-skin="manuel"] body [data-slot="code-tree"] a:hover { color: var(--dz-link-hover); }
 html[data-skin="manuel"] ::selection { background: var(--dz-select); color: var(--color-base-content); }
 
 /* ==== masthead: the italic wordmark (Brand), the menu as text, the search, the theme switch on one line, a hairline under it ==== */
@@ -170,15 +181,18 @@ html[data-skin="manuel"] .dz-home .dz-rows > li {
   border-top: 0; border-bottom: 1px solid var(--dz-hair);
 }
 html[data-skin="manuel"] .dz-home .dz-rows > li:last-child { border-bottom: 0; }
-html[data-skin="manuel"] .dz-home .dz-rows > li > a { order: 0; min-width: 0; font-family: var(--dz-font-heading); font-size: 1.125rem; font-weight: 400; color: var(--color-primary); text-decoration: none; }
-html[data-skin="manuel"] .dz-home .dz-rows > li > a:hover { color: var(--dz-link-hover); text-decoration: underline; }
+html[data-skin="manuel"] .dz-home .dz-rows > li > a { order: 0; min-width: 0; font-family: var(--dz-font-heading); font-size: 1.125rem; font-weight: 400; color: var(--color-primary); text-decoration-line: none; }
+html[data-skin="manuel"] .dz-home .dz-rows > li > a:hover { color: var(--dz-link-hover); text-decoration-line: underline; }
+/* S4-3: the shared token rule underlines a.link always; the reference's home lists are not underlined at rest, underlined on hover */
+html[data-skin="manuel"] body .dz-home .dz-rows > li > a { text-decoration-line: none !important; }
+html[data-skin="manuel"] body .dz-home .dz-rows > li > a:hover { text-decoration-line: underline !important; }
 html[data-skin="manuel"] .dz-home .dz-rows > li::after {
   content: ""; order: 1; flex: 1 1 1rem; min-width: 1rem; border-bottom: 1px dotted var(--dz-rule); align-self: center; translate: 0 0.25em;
 }
 html[data-skin="manuel"] .dz-home .dz-rows > li > .dz-num { order: 3; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); }
 /* the version (S3-6 `.dz-ver`, a link to its release) after the leader, in the ink's mono, before the date */
 html[data-skin="manuel"] .dz-home .dz-rows > li > .dz-ver { order: 2; margin: 0; font-family: var(--dz-font-mono); font-size: 1rem; color: var(--color-base-content); text-decoration: none; }
-html[data-skin="manuel"] .dz-home .dz-rows > li > a.dz-ver:hover { color: var(--dz-link-hover); text-decoration: underline; }
+html[data-skin="manuel"] .dz-home .dz-rows > li > a.dz-ver:hover { color: var(--dz-link-hover); text-decoration-line: underline; }
 /* a crate outside the demo sample: the version is inside the name's link (shared demo handling), set in the ink's mono there */
 html[data-skin="manuel"] .dz-home .dz-rows > li > a > .dz-ver { font-family: var(--dz-font-mono); font-size: 1rem; color: var(--color-base-content); }
 /* the margin's list is a list of leaders: no hairline, the count in the ink */
@@ -198,7 +212,7 @@ html[data-skin="manuel"] .dz-m10-group { break-inside: avoid; margin-bottom: 0.7
 html[data-skin="manuel"] .dz-m10-letter { display: block; font: italic 400 1.3125rem/1.3 var(--dz-font-heading); color: var(--color-base-content); }
 html[data-skin="manuel"] .dz-m10-group li { padding-block: 0.25rem; }
 html[data-skin="manuel"] .dz-m10-tag { font-family: var(--dz-font-mono); color: var(--color-primary); text-decoration: none; }
-html[data-skin="manuel"] .dz-m10-tag:hover { color: var(--dz-link-hover); text-decoration: underline; }
+html[data-skin="manuel"] .dz-m10-tag:hover { color: var(--dz-link-hover); text-decoration-line: underline; }
 html[data-skin="manuel"] .dz-m10-n { color: var(--muted-foreground); font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; }
 
 
@@ -214,6 +228,15 @@ html[data-skin="manuel"] .dz-m10-vbox-v {
 }
 html[data-skin="manuel"] .dz-m10-vbox-v:hover { color: var(--dz-link-hover); text-decoration-thickness: 2px; }
 html[data-skin="manuel"] .dz-crate-head { align-items: flex-start; }
+/* S4-1 crate.railTabs: readme. In this family the RAIL is the aside's last blocks (relations, earlier versions); the margin's install and
+   key facts (crate.installAt/facts: aside) stay in the right column on every tab, as the reference's .m10-crate__prim. The shared rule
+   hides the whole aside on the other tabs and moves the install under the header: undo both here, drop the rail blocks only. */
+html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-aside { display: flex; }
+@media (max-width: 59.99rem) {
+  html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-aside { display: contents; }
+}
+html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-install-moved { display: none; }
+html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-aside > :not(.dz-install-at):not(:has([data-facts])) { display: none; }
 @media (min-width: 60rem) {
   html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate {
     display: grid; grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); grid-template-rows: auto 1fr; column-gap: var(--dz-m10-gap); row-gap: 0;
@@ -286,12 +309,17 @@ html[data-skin="manuel"] .dz-m10-logins .dz-m10-key { font-size: var(--font-size
 html[data-skin="manuel"] .dz-m10-chips { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 
 /* chips: #tag an OUTLINE in the link colour (mono), @login FILLED with its person icon (the shared S2-8 frame, recoloured) */
-html[data-skin="manuel"] :is(.tag-chip, .chip-tag, .crate-rows .chips a:not([href*="%40"])) {
+html[data-skin="manuel"] :is(.tag-chip, .chip-tag) {
   display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--color-primary); border-radius: var(--radius-selector);
-  background: transparent; color: var(--color-primary); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); text-decoration: none;
+  background: transparent; color: var(--color-primary); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); text-decoration-line: none;
 }
-html[data-skin="manuel"] a:is(.tag-chip, .chip-tag):hover,
-html[data-skin="manuel"] .crate-rows .chips a:not([href*="%40"]):hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] .crate-rows .chips a:not([href*="%40"]) {
+  display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--color-primary); border-radius: var(--radius-selector);
+  background: transparent; color: var(--color-primary); font-family: var(--dz-font-mono); font-size: var(--font-size-meta); text-decoration-line: none;
+}
+html[data-skin="manuel"] a:is(.tag-chip, .chip-tag):hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+/* the crate rows' chips keep the link colour on hover in the reference (only the wash and the underline thickness change) */
+html[data-skin="manuel"] .crate-rows .chips a:not([href*="%40"]):hover { background: var(--dz-wash); color: var(--color-primary); }
 html[data-skin="manuel"] :is(.chip-login, .crate-rows .chips a[href*="%40"]) {
   display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.5rem; padding: 0.0625rem 0.375rem;
   border: 1px solid var(--dz-login-bg); border-radius: var(--radius-selector); background: var(--dz-login-bg); color: var(--dz-login-fg);
@@ -469,7 +497,7 @@ html[data-skin="manuel"] .crate-rows .chips summary { display: inline-flex; alig
 html[data-skin="manuel"] .crate-rows .chips summary::-webkit-details-marker { display: none; }
 html[data-skin="manuel"] .crate-rows .chips summary::before { content: "+"; font-family: var(--dz-font-mono); }
 html[data-skin="manuel"] .crate-rows .chips details[open] > summary::before { content: "−"; }
-html[data-skin="manuel"] .crate-rows .chips summary:hover { text-decoration: underline; }
+html[data-skin="manuel"] .crate-rows .chips summary:hover { text-decoration-line: underline; }
 html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name::after { content: ""; position: absolute; inset: 0; }
 html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li :is(a:not(.crate-name), summary) { position: relative; z-index: 1; }
 html[data-skin="manuel"] .crate-rows > li:has(.crate-name:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: -2px; }
@@ -504,6 +532,13 @@ html[data-skin="manuel"] #tags-browse [data-testid="tag-popular"] a > span[aria-
 html[data-skin="manuel"] #tags-browse section[data-group="letter"] a { color: var(--color-primary); }
 html[data-skin="manuel"] #tags-browse section[data-group="letter"] h2 { text-transform: uppercase; }
 html[data-skin="manuel"] #tags-browse input { border-color: var(--dz-field-line); border-radius: var(--radius-field); background: var(--dz-field); }
+
+/* ==== the explore index (a.card-link): the link colour, no underline; on hover the wash, the hover colour and the title underlined
+   (the reference's .m10-xtopic) ==== */
+html[data-skin="manuel"] .dz-main a.card-link { color: var(--color-primary); text-decoration-line: none; }
+html[data-skin="manuel"] .dz-main a.card-link:hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+html[data-skin="manuel"] .dz-main a.card-link > span:first-child { color: var(--color-primary); }
+html[data-skin="manuel"] .dz-main a.card-link:hover > span:first-child { text-decoration: underline; }
 
 /* ==== reduced motion: no transition anywhere in the family ==== */
 @media (prefers-reduced-motion: reduce) {

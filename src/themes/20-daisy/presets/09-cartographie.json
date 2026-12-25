@@ -34,6 +34,7 @@
       "crate.installAt": "top",
       "crate.header": "split",
       "crate.tabs": "border",
+      "crate.railTabs": "readme",
       "crate.install": "band",
       "crate.aside": "narrow",
       "crate.sticky": "off",

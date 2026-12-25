@@ -49,8 +49,22 @@ html[data-skin="brutalisme"] body { font-size: var(--font-size-body); line-heigh
 html[data-skin="brutalisme"] ::selection { background: var(--color-primary); color: var(--color-primary-content); }
 html[data-skin="brutalisme"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance; }
 html[data-skin="brutalisme"] :is(code, kbd) { font-family: var(--dz-font-mono); letter-spacing: 0; }
-html[data-skin="brutalisme"] .link { text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="brutalisme"] .link:hover { text-decoration-thickness: 4px; }
+/* S4-3: the link language is the shared tokens (`alire/05-brutalisme.ts`: --dz-link, --dz-link-underline: always, 2px / offset 3px,
+   hover 4px via --state-link-underline-hover). The reference's site exceptions kept in this file: README prose links (ink in light,
+   primary in dark, underline auto / offset 2px, hover 4px), the bare `.underline` links of the tags, docs, status and release pages
+   (their own ink, browser-default thickness and offset; the ones with a hover:underline utility thicken to 4px), the rail's version
+   links (ink text, primary underline), and `summary.link` (not an `a.link`: the shared rule does not cover it). */
+html[data-skin="brutalisme"] body :is(a.link, .prose-md a, .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="brutalisme"] body .dz-main a.underline:not(.link)[class~="hover:underline"]:hover { text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="brutalisme"] body .dz-main .prose-md a { color: var(--color-base-content); text-decoration-thickness: auto; text-underline-offset: 2px; }
+html[data-skin="brutalisme"][data-theme="dark"] body .dz-main .prose-md a { color: var(--color-primary); }
+@media (prefers-color-scheme: dark) { html[data-skin="brutalisme"]:not([data-theme]) body .dz-main .prose-md a { color: var(--color-primary); } }
+html[data-skin="brutalisme"] body .dz-main .prose-md a:hover { color: var(--color-base-content); text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="brutalisme"][data-theme="dark"] body .dz-main .prose-md a:hover { color: var(--color-primary); }
+@media (prefers-color-scheme: dark) { html[data-skin="brutalisme"]:not([data-theme]) body .dz-main .prose-md a:hover { color: var(--color-primary); } }
+html[data-skin="brutalisme"] body .dz-main a.underline:not(.link) { color: revert-layer; text-decoration-thickness: revert-layer; text-underline-offset: revert-layer; }
+html[data-skin="brutalisme"] summary.link { text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
+html[data-skin="brutalisme"] summary.link:hover { text-decoration-thickness: 4px; }
 html[data-skin="brutalisme"] .dz-ver { text-underline-offset: auto; }
 /* Focus: the reference's ring (P05e), one rule: 3 px solid primary on the border box (offset 0), unlayered so it beats daisy's
    `.link:focus-visible` (2 px currentColor) and the kit's button rules. Search fields keep their group ring below; joined groups clip. */
@@ -157,7 +171,7 @@ html[data-skin="brutalisme"] :is(.dz5-head, .dz-grid .dz-card-head, .dz-crate-as
 }
 html[data-skin="brutalisme"] :is(.dz5-head, .dz-grid .dz-card-head, .dz-crate-aside .dz-card-head) > h2 { margin: 0; font-size: var(--font-size-lead); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
 html[data-skin="brutalisme"] :is(.dz5-head-key, .dz-grid .dz-card-head > .dz-num) { font-family: var(--dz-font-mono); font-size: var(--font-size-meta); color: var(--muted-foreground); }
-html[data-skin="brutalisme"] .dz-grid .dz-card-head > a.link { font-family: var(--dz-font-sans); font-size: var(--font-size-meta); font-weight: 700; color: var(--color-primary); }
+html[data-skin="brutalisme"] .dz-grid .dz-card-head > a.link { font-family: var(--dz-font-sans); font-size: var(--font-size-meta); font-weight: 700; }
 html[data-skin="brutalisme"] .dz5-note { font-size: var(--font-size-small); color: var(--muted-foreground); }
 html[data-skin="brutalisme"] .dz5-note-flat { margin: 0; padding: 0.75rem 0 0; }
 /* the home's generic cards (Most used crates, New crates, Latest updates, Most used tags) are panels: no padding, a column */
@@ -171,15 +185,16 @@ html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li {
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li:hover { background: var(--dz-b5-code); }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver) {
-  min-width: 0; font-weight: 700; color: var(--color-primary); text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; overflow-wrap: break-word;
+  min-width: 0; font-weight: 700; overflow-wrap: break-word;
 }
-html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver):hover { text-decoration-thickness: 4px; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver)::after { content: ""; position: absolute; inset: 0; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li:has(a:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows > li > a:not(.dz-ver):focus-visible { outline: none; }
 html[data-skin="brutalisme"] :is(.dz-grid, .dz-crate-aside) .dz-rows .dz-num { font-size: var(--font-size-meta); color: var(--muted-foreground); }
 html[data-skin="brutalisme"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: var(--font-size-body); font-weight: 800; color: var(--color-base-content); }
 html[data-skin="brutalisme"] .dz-crate-aside .dz-rows > li > a:not(.dz-ver) { font-family: var(--dz-font-mono); font-weight: 400; color: var(--color-base-content); text-decoration-color: var(--color-primary); }
+/* the version beside a home row's name is a plain span in the reference (.b5-row__v): never underlined, even when it is an a.dz-ver link */
+html[data-skin="brutalisme"] body .dz-rows a.dz-ver { text-decoration-line: none !important; }
 /* the facts grid columns: the reference's container queries on the facts host (kit FactsGrid: 1, 2 from 30 rem, 3 from 48 rem, 4 from 64 rem)
    and the last fact fills its row; with People in the README rail the hidden People cell is left out of the count. The lab's layout.css sets
    the columns from the viewport (!important) and the kit's span rules count every cell, so these restate both inside the host's query. */
@@ -292,8 +307,7 @@ html[data-skin="brutalisme"]:not([data-l-crate-install-at="aside"], [data-l-crat
 /* Head (CrateHead.astro): breadcrumb at the small size, the name 60 px Archivo 900 beside the version box. */
 html[data-skin="brutalisme"] .dz5-crate-head { flex: 1 1 100%; min-width: 0; font-size: var(--font-size-small); color: var(--color-base-content); }
 html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] { color: var(--muted-foreground); }
-html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] a { color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] a:hover { text-decoration-thickness: 4px; }
+html[data-skin="brutalisme"] .dz5-crate-head [data-breadcrumb] a { color: var(--color-primary); }
 html[data-skin="brutalisme"] .dz5-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: end; padding-top: 0.875rem; }
 html[data-skin="brutalisme"] .dz-crate-head .dz5-title h1 { font-size: calc(3.75rem * var(--dz-font-scale, 1)); font-weight: 900; letter-spacing: -0.035em; line-height: 1; overflow-wrap: break-word; }
 html[data-skin="brutalisme"] .dz5-title-desc { margin-top: 0.875rem; font-size: var(--font-size-lead); line-height: 1.55; max-width: 52ch; }
@@ -368,7 +382,6 @@ html[data-skin="brutalisme"] .dz-readme [data-provenance] h2 { font-size: var(--
 html[data-skin="brutalisme"] .dz-readme [data-provenance] p { color: var(--color-base-content); }
 html[data-skin="brutalisme"] .dz-readme [data-sections] { border-bottom-width: var(--dz-b5-rule); }
 html[data-skin="brutalisme"] .dz-readme [data-content-end] { padding: 0.75rem 1rem; border-top: var(--border) solid var(--dz-rule); background: var(--color-base-300); color: var(--color-base-content); font-size: var(--font-size-body); font-weight: 700; }
-html[data-skin="brutalisme"] .dz-readme [data-content-end] a { color: var(--color-primary); }
 
 /* README rail: Depends on, Used by and Earlier versions, each a ruled panel whose head band touches its frame. */
 html[data-skin="brutalisme"] .dz-crate-aside { gap: 1.5rem; }
@@ -380,8 +393,7 @@ html[data-skin="brutalisme"] .dz-crate-aside [data-relations] ul { gap: 0; margi
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li { position: relative; padding: 0.5rem 1rem; }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li + li { border-top: var(--dz-b5-rule) solid var(--dz-rule); }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li:hover { background: var(--dz-b5-code); }
-html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a { font-family: var(--dz-font-sans); font-weight: 700; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a:hover { text-decoration-thickness: 4px; }
+html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a { font-family: var(--dz-font-sans); font-weight: 700; }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li > a::after { content: ""; position: absolute; inset: 0; }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li:has(a:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="brutalisme"] .dz-crate-aside [data-relations] li:has(a:focus-visible) > a:focus-visible { outline: none; }

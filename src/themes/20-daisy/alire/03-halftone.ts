@@ -49,7 +49,19 @@ const themes: ThemeDef[] = [
       "--dz-bar": "#822856",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
-      "--dz-measure": "75ch"
+      "--dz-measure": "75ch",
+      "--code-token-keyword": "#311F2B",
+      "--code-token-string": "#311F2B",
+      "--code-token-comment": "#311F2B",
+      "--code-token-constant": "#311F2B",
+      "--code-token-function": "#311F2B",
+      "--code-token-parameter": "#311F2B",
+      "--code-token-link": "#311F2B",
+      "--dz-link": "#822856",
+      "--dz-link-hover": "#822856",
+      "--dz-link-underline": "always",
+      "--dz-link-decoration-thickness": "1px",
+      "--dz-link-offset": "0.2em"
     }
   },
   {
@@ -98,7 +110,19 @@ const themes: ThemeDef[] = [
       "--dz-bar": "#F4A6CE",
       "--dz-shadow": "none",
       "--dz-shadow-press": "none",
-      "--dz-measure": "75ch"
+      "--dz-measure": "75ch",
+      "--code-token-keyword": "#F9F0E2",
+      "--code-token-string": "#F9F0E2",
+      "--code-token-comment": "#F9F0E2",
+      "--code-token-constant": "#F9F0E2",
+      "--code-token-function": "#F9F0E2",
+      "--code-token-parameter": "#F9F0E2",
+      "--code-token-link": "#F9F0E2",
+      "--dz-link": "#F4A6CE",
+      "--dz-link-hover": "#F4A6CE",
+      "--dz-link-underline": "always",
+      "--dz-link-decoration-thickness": "1px",
+      "--dz-link-offset": "0.2em"
     }
   }
 ];

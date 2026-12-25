@@ -13,6 +13,28 @@ html[data-skin="halftone"] {
   /* the mono face ships one weight (400): the reference lets the browser embolden it (versions, figures in mono) */
   font-synthesis-weight: auto;
 }
+
+/* ---- S4-3 links: the reference's link language (tokens in 03-halftone.ts): plum #822856 / #F4A6CE, same colour on hover, rest
+   underline 1 px at 0.2em (2.8 px at 14 px, 3.2 px at 16 px, 3.8 px at 19 px, as the reference computes), hover 2 px
+   (--state-link-underline-hover). The shared S4-3 rule sets the rest thickness on the same elements, which outranks the socle's
+   `:hover` rules: this hover rule restores the reference's thickening on every site. */
+html[data-skin="halftone"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* List rows and the rail rows: no underline at rest, 2 px on hover (table (c): 03 list row and rail). The shared S4-3 rule forces
+   `always` on every `.dz-rows a` and the socle underlines a `.link`; `text-decoration-line` only, so the hover thickness applies. */
+html[data-skin="halftone"] .dz-rows > li > a:not(.dz-ver) { text-decoration-line: none !important; }
+html[data-skin="halftone"] .dz-rows > li > a:not(.dz-ver):hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
+/* The tags page (socle TagList): entries in the link colour, no underline at rest, 2 px on hover; the letter strip's boxed
+   anchors keep their frame and take the code ground, as the reference's #tags-az (measured). */
+html[data-skin="halftone"] #tags-browse a { color: var(--dz-link); text-decoration-line: none; text-decoration-thickness: var(--dz-link-decoration-thickness); text-underline-offset: var(--dz-link-offset); }
+html[data-skin="halftone"] #tags-browse a:hover { text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="halftone"] #tags-browse a > span:not(.sr-only) { color: var(--muted-foreground); }
+html[data-skin="halftone"] .dz-main #tags-az a { color: var(--dz-link); border-color: var(--dz-rule); background: var(--color-base-300); text-decoration-line: none; }
+html[data-skin="halftone"] .dz-main #tags-az a:hover { text-decoration-line: none; background: var(--color-base-300); }
+/* The explore pages (socle tiles): link-coloured, never underlined (the reference's .b3-xtopic, .b3-xq, .b3-xfig__tile); the
+   "Start here" crate name is the reference's .crate-name: no underline at rest, 2 px on hover. */
+html[data-skin="halftone"] .dz-main a.card-link[data-tile] { color: var(--dz-link); text-decoration-line: none; text-decoration-thickness: var(--dz-link-decoration-thickness); text-underline-offset: var(--dz-link-offset); }
+html[data-skin="halftone"] .dz-main section[aria-labelledby="explore-start"] h3 a.link { color: var(--dz-link); text-decoration-line: none !important; text-decoration-thickness: var(--dz-link-decoration-thickness); text-underline-offset: var(--dz-link-offset); }
+html[data-skin="halftone"] .dz-main section[aria-labelledby="explore-start"] h3 a.link:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
 /* the release list of the Versions tab: ruled rows, the "latest" mark framed (the socle's frame uses --border, a width here) */
 html[data-skin="halftone"] .dz-readme li[data-release] { padding-block: 0.6rem; border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="halftone"] .versions-mark[data-mark="latest"] { border: var(--border) solid var(--dz-rule); border-radius: 0; padding: 0 0.5rem; }
@@ -113,8 +135,8 @@ html[data-skin="halftone"] .dz-grid .dz-card-head h2 { font-size: 1.25rem; font-
 html[data-skin="halftone"] .dz-grid .dz-card-head > :not(h2) { font-family: var(--dz-font-sans); font-size: 0.875rem; color: var(--muted-foreground); }
 html[data-skin="halftone"] .dz-grid .dz-card-head > a.link { color: var(--color-primary); }
 html[data-skin="halftone"] .dz-grid .dz-rows > li { padding: 0.6rem 0.9rem; border-top: 0; border-bottom: var(--dz-soft-rule); flex-wrap: wrap; gap: 0.25rem 1rem; }
-html[data-skin="halftone"] .dz-grid .dz-rows > li > a { font-weight: 700; color: var(--color-primary); text-decoration: none; }
-html[data-skin="halftone"] .dz-grid .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .dz-grid .dz-rows > li > a { font-weight: 700; color: var(--dz-link); }
+html[data-skin="halftone"] .dz-grid .dz-rows > li > a:hover { text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="halftone"] .dz-grid .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: 1rem; font-weight: 700; color: var(--color-base-content); }
 /* the dates are plain muted text: the lab row is a span without a title (the reference's dotted <time> carries the exact time as a tooltip) */
 html[data-skin="halftone"] .dz-grid :is([data-sec="newCrates"], [data-sec="latestUpdates"]) .dz-rows .dz-num { font-size: 0.875rem; font-weight: 400; color: var(--muted-foreground); text-decoration: none; }
@@ -174,8 +196,8 @@ html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)
 }
 html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:hover { background: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
 html[data-skin="halftone"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { border-top: 0; padding-top: 0; margin: 0 0 0 auto; text-align: right; }
-html[data-skin="halftone"] .crate-name { font-size: 1.1875rem; font-weight: 700; color: var(--color-primary); text-decoration: none; }
-html[data-skin="halftone"] .crate-rows > li:hover .crate-name { text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .crate-name { font-size: 1.1875rem; font-weight: 700; color: var(--dz-link); text-decoration-line: none; }
+html[data-skin="halftone"] .crate-rows > li:hover .crate-name { text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); text-underline-offset: var(--dz-link-offset); }
 html[data-skin="halftone"] .crate-rows .chips a { font-family: var(--dz-font-mono); font-size: 0.75rem; line-height: 1rem; padding: 0.25rem 0.5rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: transparent; color: var(--color-primary); text-decoration: none; }
 html[data-skin="halftone"] .crate-rows .chips a:hover { border-color: var(--color-primary); }
 html[data-skin="halftone"] .crate-rows .chips a:is(.chip-login, [href*="%40"]) { font-family: var(--dz-font-mono); font-weight: 700; background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-content); }
@@ -249,7 +271,7 @@ html[data-skin="halftone"] .dz-crate-aside section.dz-card { background: var(--c
 html[data-skin="halftone"] .dz-crate-aside section.dz-card > .dz-card-head { margin: 0; padding: 0.6rem 0.9rem; border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="halftone"] .dz-crate-aside section.dz-card > .dz-card-head h2 { font-size: 1.25rem; font-weight: 400; }
 html[data-skin="halftone"] .dz-crate-aside .dz-rows > li { padding: 0.6rem 0.9rem; border-top: 0; border-bottom: var(--dz-soft-rule); }
-html[data-skin="halftone"] .dz-crate-aside .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 700; color: var(--color-primary); text-decoration: none; }
-html[data-skin="halftone"] .dz-crate-aside .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+html[data-skin="halftone"] .dz-crate-aside .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 700; color: var(--dz-link); }
+html[data-skin="halftone"] .dz-crate-aside .dz-rows > li > a:hover { text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="halftone"] .dz-crate-aside .dz-rows .dz-num { font-family: var(--dz-font-sans); color: var(--muted-foreground); text-decoration: underline dotted; text-underline-offset: 0.2em; }
 html[data-skin="halftone"] .dz-crate-aside section.dz-card > .dz-note { margin: 0.75rem 0.9rem; }

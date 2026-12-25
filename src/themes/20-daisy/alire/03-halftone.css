@@ -254,8 +254,11 @@ html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"][aria-current="page"] { 
 html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 html[data-skin="halftone"] .dz-ht-count { margin-left: 0.25rem; font-size: 0.75rem; font-weight: 700; color: var(--muted-foreground); }
 html[data-skin="halftone"]:not([data-l-crate-tabs="menu"]) .dz-readme { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-top: 0; padding: 1.5rem; }
-/* the socle cards inside the panel (About, …): the reference frames them with the rule (the socle's border colour is void here, S2-8) */
+/* the cards inside the panel. The README card (About … End of description) is ONE card with the panel: the reference rings it with the
+   kit's faint 1 px ring-foreground/10, not the rule (a ruled card inside the ruled panel read as two nested cards, owner 2026-12-25).
+   The Code tab's file frame (data-slot=code-frame) keeps the rule, as the reference's (the socle's border colour is void here, S2-8). */
 html[data-skin="halftone"] .dz-readme :is([data-slot="card"], .card-frame) { border: var(--border) solid var(--dz-rule); border-radius: 0; }
+html[data-skin="halftone"] .dz-readme [data-slot="card"] { border: 0; box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 10%, transparent); }
 @media (max-width: 44rem) {
   html[data-skin="halftone"] .dz-ht-tabs [data-slot="tabs-list"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html[data-skin="halftone"]:not([data-l-crate-tabs="menu"]) .dz-readme { padding: 1rem; }

@@ -8,7 +8,10 @@ html[data-skin="retro"][data-l-width="default"] { --dz-width: 75rem; }
 @media (min-width: 48rem) { html[data-skin="retro"] { --dz-gutter: 2rem; } }
 html[data-skin="retro"] body { font-size: 1.0625rem; line-height: 1.55; }
 html[data-skin="retro"] ::selection { background: var(--dz-sun); color: var(--dz-on-sun); }
-html[data-skin="retro"] a.link:hover { text-decoration-thickness: 3px; }
+html[data-skin="retro"] { --state-link-underline-hover: 3px; }
+html[data-skin="retro"] a.link:hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* the shared S4-3 thickness token would keep the hover at the rest thickness: the reference thickens to 3 px on hover */
+html[data-skin="retro"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
 
 /* ---- header: the violet band, the wordmark, the menu on the right (search between them when the page has one), the yellow switch ---- */
 html[data-skin="retro"] body .dz-navbar { background: var(--dz-band); color: var(--dz-on-band); border-bottom: 0; }
@@ -72,7 +75,8 @@ html[data-skin="retro"] .dz-hero .dz-hero-lead code { color: var(--dz-on-band); 
 html[data-skin="retro"] .dz-hero .dz-search-label { margin: 2rem 0 0; font-size: 1.0625rem; font-weight: 500; color: var(--dz-on-band); }
 html[data-skin="retro"] .dz-hero .dz-hero-search { margin-top: 0.5rem; max-width: 34rem; }
 html[data-skin="retro"] .dz-hero .dz-hero-tags { margin-top: 0.75rem; font-size: 0.9375rem; color: var(--dz-band-muted); }
-html[data-skin="retro"] .dz-hero .dz-hero-tags a { color: var(--dz-on-band); }
+/* on the band: yellow, not the page link colour (the shared S4-3 rule sets --dz-link on every a.link: beat it in specificity) */
+html[data-skin="retro"] body .dz-hero .dz-hero-tags a { color: var(--dz-on-band); }
 html[data-skin="retro"] .dz-hero [data-slot="search-field"] { border: var(--border) solid var(--dz-sun); border-radius: 0; min-height: 2.75rem; font-weight: 500; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); font-weight: 700; border-radius: 0; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"]:hover { background: #FFE37A; border-color: #FFE37A; color: var(--dz-on-sun); }
@@ -147,15 +151,17 @@ html[data-skin="retro"] .dz-card-head {
 }
 html[data-skin="retro"] .dz-card-head h2 { color: var(--dz-on-band); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
 html[data-skin="retro"] .dz-card-head :is(.dz-num, .badge, small) { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--dz-band-muted); background: transparent; border: 0; }
-html[data-skin="retro"] .dz-card-head a.link { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--dz-on-band); text-decoration: none; }
-html[data-skin="retro"] .dz-card-head a.link:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="retro"] body .dz-card-head a.link { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--dz-on-band); text-decoration: none !important; }
+html[data-skin="retro"] body .dz-card-head a.link:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
 html[data-skin="retro"] .dz-card > .dz-note { padding: 0.625rem 1rem 0.75rem; margin: 0; }
 /* ruled rows: the reference's hairlines, edge to edge, the name in bold violet (underlined on hover), the figure or date in mono */
 html[data-skin="retro"] .dz-rows > li { padding: 0.625rem 1rem; gap: 0.5rem 1rem; border-top: var(--border) solid var(--dz-line); }
 html[data-skin="retro"] .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="retro"] .dz-rows > li:hover { background: var(--dz-row-hover); }
-html[data-skin="retro"] .dz-rows a { color: var(--color-primary); font-weight: 700; text-decoration: none; }
-html[data-skin="retro"] .dz-rows a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+/* the reference's list rows: link colour, no underline at rest, 3 px underline on hover (the shared S4-3 rule forces `always`) */
+/* specificity beats the shared :is(.dz-main a.underline:not(.link)) rule (its !important `always`) */
+html[data-skin="retro"] body .dz-main .dz-rows a { color: var(--dz-link); font-weight: 700; text-decoration: none !important; }
+html[data-skin="retro"] body .dz-main .dz-rows a:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
 html[data-skin="retro"] .dz-rows .dz-num { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--muted-foreground); white-space: nowrap; }
 /* the version beside the name (S3-6 .dz-ver): muted mono, as the reference's .r80-row__v */
 html[data-skin="retro"] .dz-rows .dz-ver { font-family: var(--dz-font-mono); font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
@@ -177,7 +183,7 @@ html[data-skin="retro"] .dz-footer > .dz-wrap { justify-content: center; column-
 html[data-skin="retro"] .dz-footer p.font-semibold { font-weight: 400; }
 html[data-skin="retro"] .dz-footer p.font-semibold::after { content: "." / ""; }
 html[data-skin="retro"] .dz-footer p:nth-child(n + 3)::before { content: "·" / ""; margin-right: 0.35rem; }
-html[data-skin="retro"] .dz-footer .link { color: var(--color-primary); }
+html[data-skin="retro"] .dz-footer .link { color: var(--dz-link); }
 
 /* ---- crate cover (alire/07-retro/CrateHead.astro): the band (full bleed with the preset), the breadcrumb, the name and its description,
    the latest release on a yellow box on the right ---- */
@@ -185,12 +191,12 @@ html[data-skin="retro"] body .dz-crate-head { background: var(--dz-band); color:
 html[data-skin="retro"][data-l-crate-head-bleed="off"] body .dz-crate-head { padding-inline: var(--dz-gutter); }
 html[data-skin="retro"] .dz-r80-cover { flex: 1 1 100%; min-width: 0; }
 html[data-skin="retro"] .dz-crate-head nav { color: var(--dz-band-muted); font-size: 0.9375rem; }
-html[data-skin="retro"] body .dz-crate-head nav a { color: var(--dz-on-band); }
+html[data-skin="retro"] body .dz-crate .dz-crate-head nav a.link { color: var(--dz-on-band); }
 html[data-skin="retro"] .dz-r80-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: end; margin-top: 0.75rem; }
 html[data-skin="retro"] .dz-crate-head .dz-r80-title h1 { color: var(--dz-on-band); font-size: 3.5rem; line-height: 1.12; }
 html[data-skin="retro"] .dz-r80-desc { margin-top: 0.5rem; max-width: 52ch; font-size: 1.25rem; color: var(--dz-band-muted); }
 html[data-skin="retro"] .dz-r80-vbox { display: grid; gap: 0.25rem; justify-items: start; min-width: 12rem; padding: 0.875rem 1rem; background: var(--dz-sun); color: var(--dz-on-sun); }
-html[data-skin="retro"] .dz-r80-vbox :is(a, time, abbr, span) { color: var(--dz-on-sun); }
+html[data-skin="retro"] body .dz-crate .dz-r80-vbox :is(a, time, abbr, span) { color: var(--dz-on-sun); }
 html[data-skin="retro"] .dz-r80-vbox-key { font-size: 0.8125rem; }
 html[data-skin="retro"] .dz-r80-vbox-v { font-family: var(--dz-font-mono); font-weight: 700; font-size: 1.75rem; line-height: 1.2; text-decoration: none; }
 html[data-skin="retro"] a.dz-r80-vbox-v:hover { text-decoration: underline; text-decoration-thickness: 3px; }
@@ -274,12 +280,13 @@ html[data-skin="retro"] .dz-people :is(.dz-people-list, .dz-people-logins, .dz-r
 html[data-skin="retro"] .dz-people .dz-people-list { list-style: none; display: grid; gap: 0.5rem; }
 html[data-skin="retro"] .dz-people .dz-people-logins { font-size: 0.8125rem; padding-bottom: 0.875rem; }
 html[data-skin="retro"] .dz-people .dz-relations-jump { display: flex; gap: 1rem; margin-top: 0; padding-bottom: 0.875rem; border-top: var(--border) solid var(--dz-line); }
-html[data-skin="retro"] .dz-people .dz-relations-jump a { color: var(--color-primary); }
+html[data-skin="retro"] .dz-people .dz-relations-jump a { color: var(--dz-link); }
 html[data-skin="retro"] .dz-people button[data-email-obf] { border: var(--border) solid var(--color-base-content); border-radius: 0; background: transparent; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr); gap: 0; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] h3 { font-size: 0.9375rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
-html[data-skin="retro"] .dz-crate-aside [data-relations] li > a { color: var(--color-primary); font-family: var(--dz-font-mono); text-decoration: none; }
-html[data-skin="retro"] .dz-crate-aside [data-relations] li > a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+/* the reference's rail links: link colour, no underline at rest, 3 px on hover (the shared S4-3 rule forces `always`) */
+html[data-skin="retro"] .dz-crate-aside [data-relations] li > a { color: var(--dz-link); font-family: var(--dz-font-mono); text-decoration: none !important; }
+html[data-skin="retro"] .dz-crate-aside [data-relations] li > a:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
 
 /* ---- crates list: two columns of ruled cards; the A–Z rail of violet thumb tabs, the letter in bold Jost, its count in mono ---- */
 html[data-skin="retro"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); box-shadow: none; }

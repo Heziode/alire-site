@@ -10,6 +10,7 @@
       "crate.cols": "2", "crate.mobile": "main-first", "crate.facts": "grid", "crate.installAt": "top", "crate.header": "primary",
       "crate.headBleed": "on", "crate.tabs": "border", "crate.tabsJoin": "on", "crate.install": "band", "crate.aside": "narrow",
       "crate.sticky": "off", "crate.readme": "card", "crate.people": "rail",
+      "crate.railTabs": "readme",
       "list.cardCols": "2", "list.azIndex": "right"
     },
     "sections": [

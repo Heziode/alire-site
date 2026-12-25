@@ -46,7 +46,8 @@
       "home.figureArrows": "off",
       "navPhone": "wrap",
       "list.cardCols": "1",
-      "list.azIndex": "off"
+      "list.azIndex": "off",
+      "home.pairRatio": "equal"
     },
     "sections": [
       {

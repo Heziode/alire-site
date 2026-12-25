@@ -47,7 +47,8 @@
       "crate.tabsJoin": "off",
       "list.cardCols": "2",
       "list.azIndex": "off",
-      "navPhone": "wrap"
+      "navPhone": "wrap",
+      "home.pairRatio": "equal"
     },
     "sections": [
       {

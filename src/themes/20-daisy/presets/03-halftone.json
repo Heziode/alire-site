@@ -10,7 +10,8 @@
       "crate.cols": "2", "crate.mobile": "main-first", "crate.facts": "grid", "crate.installAt": "top",
       "crate.header": "split", "crate.tabs": "lift", "crate.tabsJoin": "on", "crate.people": "rail", "crate.install": "band",
       "crate.railTabs": "readme",
-      "list.cardCols": "1", "crate.aside": "narrow", "crate.sticky": "off", "crate.readme": "card"
+      "list.cardCols": "1", "crate.aside": "narrow", "crate.sticky": "off", "crate.readme": "card",
+      "navPhone": "wrap", "home.heroBleed": "off", "home.figureArrows": "on", "home.pairRatio": "equal", "crate.headBleed": "off", "list.azIndex": "off"
     },
     "sections": [
       { "id": "stats", "on": true, "full": false },

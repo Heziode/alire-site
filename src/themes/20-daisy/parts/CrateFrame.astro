@@ -131,11 +131,14 @@ const bars = [
       {show(FK, 'aside') && (
         <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
       )}
+      {/* S5-1 the rail in the owner's order, in the markup (tab / reading order = visual order): Install, Facts, then the page's `rail` slot
+         (Depends on / Used by), People, the `rail-after` slot (Earlier versions). */}
+      <slot name="rail" />
       {/* S3-7 crate.people rail: on the README tab, People and the Dependencies / Used by links in the rail (the facts hide their People: layout.css) */}
       {data.tab === 'readme' && show('crate.people', 'rail') && (
         <div class="contents" {...variant('crate.people', 'rail')}><FamilySlot name="People" props={{ data }}><People data={data} /></FamilySlot></div>
       )}
-      <slot name="rail" />
+      <slot name="rail-after" />
     </aside>
   </div>
   {/* S2-9: every README code block gets a Copy button (progressive enhancement). Inline, so it runs before the deferred assets/site.js,

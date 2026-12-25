@@ -34,7 +34,7 @@
       "crate.installAt": "aside",
       "crate.header": "plain",
       "crate.tabs": "border",
-      "crate.railTabs": "readme",
+      "crate.railTabs": "facts",
       "crate.install": "card",
       "crate.aside": "normal",
       "crate.sticky": "off",

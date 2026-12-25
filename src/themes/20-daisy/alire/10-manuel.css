@@ -228,15 +228,8 @@ html[data-skin="manuel"] .dz-m10-vbox-v {
 }
 html[data-skin="manuel"] .dz-m10-vbox-v:hover { color: var(--dz-link-hover); text-decoration-thickness: 2px; }
 html[data-skin="manuel"] .dz-crate-head { align-items: flex-start; }
-/* S4-1 crate.railTabs: readme. In this family the RAIL is the aside's last blocks (relations, earlier versions); the margin's install and
-   key facts (crate.installAt/facts: aside) stay in the right column on every tab, as the reference's .m10-crate__prim. The shared rule
-   hides the whole aside on the other tabs and moves the install under the header: undo both here, drop the rail blocks only. */
-html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-aside { display: flex; }
-@media (max-width: 59.99rem) {
-  html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-aside { display: contents; }
-}
-html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-install-moved { display: none; }
-html[data-skin="manuel"][data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-aside > :not(.dz-install-at):not(:has([data-facts])) { display: none; }
+/* crate.railTabs: facts (preset, shared rule S5-2): the margin's install and key facts (crate.installAt/facts: aside) stay in the right
+   column on every tab, as the reference's .m10-crate__prim; the rail blocks (relations, earlier versions) are on the README tab only. */
 @media (min-width: 60rem) {
   html[data-skin="manuel"][data-l-crate-cols="2"] .dz-crate {
     display: grid; grid-template-columns: minmax(0, 1fr) var(--dz-m10-margin); grid-template-rows: auto 1fr; column-gap: var(--dz-m10-gap); row-gap: 0;

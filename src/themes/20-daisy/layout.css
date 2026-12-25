@@ -414,6 +414,9 @@ html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-cra
 html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-install-moved { display: block; min-width: 0; }
 /* in the lab the block is rendered at every place: the moved copy shows the `crate.installAt: aside` one alone */
 html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-install-moved > [data-v]:not([data-v="crate.installAt:aside"]) { display: none !important; }
+/* S5-2 `crate.railTabs: facts`: on every tab but README the aside stays, with the install block and the facts card only (People,
+   relations, earlier versions not shown); no moved copy of the install block (CrateFrame renders it for `readme` only). */
+html[data-l-crate-rail-tabs="facts"] .dz-crate:not([data-tab="readme"]) .dz-crate-aside > :not(.dz-install-at):not(:has([data-facts])) { display: none; }
 
 /* S4-2 the code browser's token colours (`--code-token-*`, global.css `.ct-*`): themes.ts writes the defaults of theme 20 in every theme
    (CODE_TOKEN_DEFAULTS, light and dark), a family overrides them in its theme vars (`alire/<NN>.ts`: `--code-token-keyword` …), which
@@ -428,28 +431,66 @@ html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-i
    in dark, underline always, thickness auto, offset 2px; bare underlined links of tags / crate-list pages and list rows (.dz-rows a):
    their own ink colour and underline. A style container query on <html> reads each token only when declared. Focus ring untouched;
    hover keeps the theme's underline thickening (--state-link-underline-hover). */
+/* S5-3 the selector lists are in :where() (specificity 0, no !important), so a family's plain `html[data-skin=…] a…` rule wins over
+   them. README prose links are also written at (0,2,1) (`:where(html body) .prose-md a:any-link`), the weight of the socle's own prose
+   rules (global.css `[data-theme="dark"] .prose-md a`, `.prose-md a:hover`), which they must still beat. */
 html { container: dz-link / normal; }
 @container dz-link style(--dz-link-underline) and style(--dz-link) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { color: var(--dz-link); }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
+  :where(html body) .prose-md a:any-link { color: var(--dz-link); }
 }
 @container dz-link style(--dz-link-underline) and style(--dz-link-hover) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { color: var(--dz-link-hover); }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover),
+  :where(html body) .prose-md a:any-link:hover { color: var(--dz-link-hover); }
 }
 @container dz-link style(--dz-link-underline: none) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: none !important; }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
+  :where(html body) .prose-md a:any-link { text-decoration-line: none; }
 }
 @container dz-link style(--dz-link-underline: always) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: underline !important; }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
+  :where(html body) .prose-md a:any-link { text-decoration-line: underline; }
 }
 @container dz-link style(--dz-link-underline: hover) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-line: none !important; }
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):is(:hover, :focus-visible) { text-decoration-line: underline !important; }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
+  :where(html body) .prose-md a:any-link { text-decoration-line: none; }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):is(:hover, :focus-visible)),
+  :where(html body) .prose-md a:any-link:is(:hover, :focus-visible) { text-decoration-line: underline; }
 }
 @container dz-link style(--dz-link-underline) and style(--dz-link-decoration-thickness) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-thickness: var(--dz-link-decoration-thickness); }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
+  :where(html body) .prose-md a:any-link { text-decoration-thickness: var(--dz-link-decoration-thickness); }
 }
 @container dz-link style(--dz-link-underline) and style(--dz-link-offset) {
-  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-underline-offset: var(--dz-link-offset); }
+  :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
+  :where(html body) .prose-md a:any-link { text-underline-offset: var(--dz-link-offset); }
+}
+/* S5-3 pins: 02 Catalogue, 07 Rétro and 09 Cartographie have rules that lose to the S4-3 weight today and must keep losing (measured
+   2026-12-25: e.g. 02-catalogue.css:96 `.dz-rows > li > a { text-decoration: none }` resets the thickness, the card-head link colour
+   of 02 over the hover colour, 09's "Browse all tags" colour and its rail hover underline, 07's home hover colour). For these three
+   skins only, the S4-3 rules at their old weight (0,3,3) and !important, unchanged: drop a skin from the list once its sheet no longer
+   needs it. `html:where([data-skin…]) body` = the old `html body` weight. */
+@container dz-link style(--dz-link-underline) and style(--dz-link) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { color: var(--dz-link); }
+}
+@container dz-link style(--dz-link-underline) and style(--dz-link-hover) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { color: var(--dz-link-hover); }
+}
+@container dz-link style(--dz-link-underline: none) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: none !important; }
+}
+@container dz-link style(--dz-link-underline: always) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: underline !important; }
+}
+@container dz-link style(--dz-link-underline: hover) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-line: none !important; }
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):is(:hover, :focus-visible) { text-decoration-line: underline !important; }
+}
+@container dz-link style(--dz-link-underline) and style(--dz-link-decoration-thickness) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-thickness: var(--dz-link-decoration-thickness); }
+}
+@container dz-link style(--dz-link-underline) and style(--dz-link-offset) {
+  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-underline-offset: var(--dz-link-offset); }
 }

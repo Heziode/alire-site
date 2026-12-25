@@ -1,6 +1,6 @@
 ---
 // Theme 20 · daisyUI lab, crate page, README tab (/crates/<name>.html). Frame: parts/CrateFrame.astro (layout options). The README is the
-// socle's ReadmeCard; the aside rail adds the relations summary and the earlier versions.
+// socle's ReadmeCard; the aside rail adds the relations summary (slot rail, before People) and the earlier versions (slot rail-after).
 import CrateFrame from '../parts/CrateFrame.astro';
 import ReadmeCard from '../../../components/crate/ReadmeCard.astro';
 import RelationsSummary from '../../../components/crate/RelationsSummary.astro';
@@ -31,6 +31,8 @@ const earlier = versions.slice(1);
   <Zone name="crate.readme.after" class="mt-8" data={{ crate: c, base: r }} />
   <Fragment slot="rail">
     <div class="dz-card dz-card-body"><RelationsSummary crate={c} r={r} direct={data.usedBy.direct} /></div>
+  </Fragment>
+  <Fragment slot="rail-after">
     {earlier.length > 0 && (
       <section aria-labelledby="rail-versions" class="dz-card dz-card-body">
         <div class="dz-card-head"><h2 id="rail-versions">Earlier versions</h2></div>

@@ -43,6 +43,13 @@ from its reference theme in `alire/<NN>.ts` (light and dark entries). The measur
 - `readme`: the aside on the README tab only. Versions, Dependencies, Dependents, Builds, Licenses and Code take the full width of the
   crate body (`html[data-l-crate-rail-tabs="readme"]`, `layout.css`). If `crate.installAt` is `aside` the install block is rendered
   again, full width below the header, on the other tabs (`.dz-install-moved`), so C3 is visible once on each tab in production.
+- `facts` (S5-2): the aside stays on every tab, but on the tabs other than README it keeps only the install block (`.dz-install-at`)
+  and the facts card; People, Depends on / Used by and Earlier versions are not shown (`html[data-l-crate-rail-tabs="facts"]`,
+  `layout.css`). No `.dz-install-moved` copy: the install block is already in the aside (C3 once per page). Used by 10 Manuel.
+
+The rail's markup order (S5-1, `parts/CrateFrame.astro`) is the owner's: Install, Facts, the page's `rail` slot (Depends on / Used
+by), People (`crate.people: rail`), the `rail-after` slot (Earlier versions). A family no longer needs CSS `order` / `reading-flow`
+for it, so keyboard and reading order equal the visual order in every browser.
 
 ### Code token colours (`--code-token-*`, S4-2)
 
@@ -74,6 +81,11 @@ the tags and crate-list pages, list rows (`.dz-rows a`) and the footer. Tokens, 
 A family opts in by setting `--dz-link-underline`; without it no S4-3 rule applies and its current CSS stays. Setting only `--dz-link`
 and `--dz-link-hover` (as 02 and 10 already do for their own styles) changes nothing. Hover keeps thickening the underline to
 `--state-link-underline-hover`. The focus ring is untouched.
+
+Specificity (S5-3): the shared selectors are in `:where()` (0,0,0, no `!important`), so a family's plain `html[data-skin=…] a…` rule
+overrides them; README prose links are also written at (0,2,1) to beat the socle's prose rules (`global.css`). 02 Catalogue, 07 Rétro
+and 09 Cartographie are pinned to the old weight ((0,3,3), `!important` on the underline line) because some of their rules must keep
+losing to it (measured 2026-12-25, list in `layout.css` "S5-3 pins"); take a skin out of the pin list once its sheet is cleaned.
 
 ## Family components
 

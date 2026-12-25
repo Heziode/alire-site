@@ -12,6 +12,7 @@ html[data-skin="synthese"] {
   --chip-login-bg: var(--color-accent);
   --chip-login-foreground: var(--color-accent-content);
   --chip-login-hover: var(--dz-solid-hover);
+  --state-link-underline-hover: 4px;
 }
 /* the reference's column: 84rem of content between 3rem gutters (1.25rem on a phone) */
 html[data-skin="synthese"] { --dz-gutter: 1.25rem; }
@@ -21,8 +22,8 @@ html[data-skin="synthese"][data-l-width="wide"] { --dz-width: 90rem; }
 html[data-skin="synthese"][data-l-crate-aside="normal"] { --dz-aside: 27.5rem; }
 html[data-skin="synthese"] body { line-height: 1.55; font-variant-numeric: tabular-nums; }
 html[data-skin="synthese"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance; }
-html[data-skin="synthese"] .link { text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="synthese"] .link:hover { text-decoration-thickness: 0.25rem; }
+/* S4-3 the reference's hover: the underline thickens from 2px to 4px (layout.css sets the rest thickness; the hover keeps --state-link-underline-hover) */
+html[data-skin="synthese"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="synthese"] :is(.dz-card, .btn, .input, .select, .badge) { border-radius: 0; box-shadow: none; }
 html[data-skin="synthese"] .dz-main { padding-top: 2rem; }
 
@@ -145,8 +146,7 @@ html[data-skin="synthese"] [data-sec="mostUsedTags"] .dz-card-head a.link > span
 html[data-skin="synthese"] .dz-rows > li { padding: 0.625rem 1rem; border-top: 1px solid var(--dz-rule); }
 html[data-skin="synthese"] .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="synthese"] .dz-rows > li:hover { background: var(--color-base-300); }
-html[data-skin="synthese"] .dz-rows > li > a.link { font-weight: 700; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-html[data-skin="synthese"] .dz-rows > li > a.link:hover { text-decoration-thickness: 0.25rem; }
+html[data-skin="synthese"] .dz-rows > li > a.link { font-weight: 700; }
 html[data-skin="synthese"] .dz-rows > li > a.font-mono { font-weight: 400; }
 html[data-skin="synthese"] .dz-rows .dz-num { font-size: 0.8125rem; }
 /* S3-6 a release row's version apart (the reference's .s4-row__v): mono meta, muted, an underlined link a space after the name */
@@ -289,7 +289,7 @@ html[data-skin="synthese"] .dz-crate-aside [data-relations] ul { gap: 0; }
 html[data-skin="synthese"] .dz-crate-aside [data-relations] li { padding: 0.5rem 1rem; }
 html[data-skin="synthese"] .dz-crate-aside [data-relations] li + li { border-top: 1px solid var(--dz-rule); }
 html[data-skin="synthese"] .dz-crate-aside [data-relations] li:hover { background: var(--color-base-300); }
-html[data-skin="synthese"] .dz-crate-aside [data-relations] li > a { font-family: var(--dz-font-sans); font-weight: 700; color: var(--color-primary); text-decoration-thickness: 2px; }
+html[data-skin="synthese"] .dz-crate-aside [data-relations] li > a { font-family: var(--dz-font-sans); font-weight: 700; }
 html[data-skin="synthese"] .dz-crate-aside [data-relations] p { margin: 0; padding: 0.75rem 1rem; }
 html[data-skin="synthese"] .dz-crate-aside [data-relations] ul + p { border-top: 1px solid var(--dz-rule); }
 html[data-skin="synthese"] .dz-crate-aside [data-relations] p > a { font-weight: 700; }

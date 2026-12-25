@@ -38,6 +38,7 @@
       "crate.header": "split",
       "crate.headBleed": "off",
       "crate.tabs": "border",
+      "crate.railTabs": "readme",
       "crate.tabsJoin": "on",
       "crate.people": "rail",
       "crate.install": "band",

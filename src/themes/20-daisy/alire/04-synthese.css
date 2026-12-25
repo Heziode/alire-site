@@ -24,6 +24,11 @@ html[data-skin="synthese"] body { line-height: 1.55; font-variant-numeric: tabul
 html[data-skin="synthese"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance; }
 /* S4-3 the reference's hover: the underline thickens from 2px to 4px (layout.css sets the rest thickness; the hover keeps --state-link-underline-hover) */
 html[data-skin="synthese"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* S5 P1-1 the reference's README prose links are their own site (measured live on :4404): ink in light, the link tone in dark, underline
+   auto / offset 2px at rest, 4px on hover (rule above); the shared tokens (2px / 3px) stay for every other link */
+html[data-skin="synthese"] body .dz-main .prose-md a { color: var(--color-base-content); text-decoration-thickness: auto; text-underline-offset: 2px; }
+html[data-skin="synthese"][data-theme="dark"] body .dz-main .prose-md a { color: var(--dz-link); }
+@media (prefers-color-scheme: dark) { html[data-skin="synthese"]:not([data-theme]) body .dz-main .prose-md a { color: var(--dz-link); } }
 html[data-skin="synthese"] :is(.dz-card, .btn, .input, .select, .badge) { border-radius: 0; box-shadow: none; }
 html[data-skin="synthese"] .dz-main { padding-top: 2rem; }
 

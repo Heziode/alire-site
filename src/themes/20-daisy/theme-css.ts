@@ -1,7 +1,7 @@
 // Theme 20 · daisyUI lab: turn a light theme and a dark theme into the CSS of the page. Shared by the lab (a <style> it injects, live)
 // and bake.mjs (baked.css, the production build). The selectors are the socle's light/dark switch (assets/theme-init.js sets
 // <html data-theme="light|dark">; without JS, prefers-color-scheme decides), so the socle's toggle keeps working unchanged.
-import { resolvedVars, themeByName, type ThemeDef, type Vars } from './themes.ts';
+import { CODE_TOKEN_DEFAULTS, resolvedVars, themeByName, type ThemeDef, type Vars } from './themes.ts';
 
 export interface ThemeChoice {
   /** Theme names (themes.ts). */
@@ -26,8 +26,9 @@ export function modeVars(choice: ThemeChoice): { light: Vars; dark: Vars; lightD
   return {
     lightDef,
     darkDef,
-    light: resolvedVars(lightDef, { ...o.both, ...o.light }),
-    dark: resolvedVars(darkDef, { ...o.both, ...o.dark }),
+    // S4-2: the code token defaults of the mode, overridden by any --code-token-* the theme declares, then the lab's edits
+    light: { ...CODE_TOKEN_DEFAULTS.light, ...resolvedVars(lightDef, { ...o.both, ...o.light }) },
+    dark: { ...CODE_TOKEN_DEFAULTS.dark, ...resolvedVars(darkDef, { ...o.both, ...o.dark }) },
   };
 }
 

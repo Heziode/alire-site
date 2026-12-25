@@ -29,6 +29,12 @@ const anchorsOn = LAB ? 'border' : cfgValue('crate.tabs');
 const TK = 'crate.tabs';
 const AK = 'crate.installAt';
 const FK = 'crate.facts';
+const RK = 'crate.railTabs';
+// S4-1: with crate.railTabs: readme the aside is hidden on the other tabs; an install block in the aside would go with it, so on those
+// tabs CrateFrame renders it once, full width below the header (layout.css `.dz-install-moved`), and not in the hidden aside: each
+// production page keeps ONE data-req="C3". In the lab every variant is rendered (the moved copy shows the aside style alone).
+const movedInstall = LAB || (cfgValue(RK) === 'readme' && cfgValue(AK) === 'aside' && data.tab !== 'readme');
+const asideInstall = LAB || !(cfgValue(RK) === 'readme' && cfgValue(AK) === 'aside' && data.tab !== 'readme');
 // the props of the family slots Install and Facts (family-slots.ts), one set per place
 const install = (at: 'top' | 'aside' | 'header') => ({ name: c.name, variant: data.variant, executables: data.executables, at });
 const facts = (at: 'grid' | 'top' | 'bottom' | 'aside') => ({ crate: c, r, tagPages: data.tagPages, layout: at === 'aside' ? 'right' as const : 'top' as const, at });
@@ -71,6 +77,12 @@ const bars = [
     </FamilySlot>
     {show(AK, 'header') && <div class="dz-install-at dz-install-head" {...variant(AK, 'header')}><FamilySlot name="Install" props={install('header')}><Install {...install('header')} /></FamilySlot></div>}
   </header>
+
+  {movedInstall && (
+    <div class="dz-install-moved">
+      <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>
+    </div>
+  )}
 
   {show(AK, 'top') && <div class="dz-install-at dz-install-top" {...variant(AK, 'top')}><FamilySlot name="Install" props={install('top')}><Install {...install('top')} /></FamilySlot></div>}
 
@@ -115,7 +127,7 @@ const bars = [
     </div>
 
     <aside class="dz-crate-aside" aria-label="Crate facts">
-      {show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
+      {asideInstall && show(AK, 'aside') && <div class="dz-install-at" {...variant(AK, 'aside')}><FamilySlot name="Install" props={install('aside')}><Install {...install('aside')} /></FamilySlot></div>}
       {show(FK, 'aside') && (
         <div class="dz-card dz-card-body" {...variant(FK, 'aside')}><FamilySlot name="Facts" props={facts('aside')}><FactsCard {...facts('aside')} /></FamilySlot></div>
       )}

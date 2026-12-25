@@ -22,10 +22,58 @@ The site on daisyUI 5 (Tailwind 4), with a theme and layout lab in dev. Branch `
   columns of the cards view, A–Z index (strip above the results or rail on their right). Lot S3: `home.pairRatio` (equal, 7 / 5, 5 / 7:
   the widths of the first two half-width blocks side by side, 2 columns), `crate.people` (facts, or a People panel with the Dependencies /
   Used by links in the README tab's rail). In the lab the home blocks are moved in the DOM into the chosen order (tab order = visual order).
+- Lot S4 (owner correction 2026-12-25: each behaviour follows the family's reference theme; unset = today's look): `crate.railTabs`
+  (`all` = the aside on every crate tab, today's behaviour; `readme` = the aside on the README tab only, every other tab — Versions,
+  Dependencies, Dependents, Builds, Licenses, Code — full width; an install block placed in the aside then shows full width below the
+  header on those tabs, C3 kept). Code token colours and link tokens: see "S4 tokens" below.
 - **Export**: config.ts object, page CSS, `@plugin "daisyui/theme"` blocks, share link (`#dzlab=`), import, named presets, reset.
 - Shortcuts outside a field: `` ` `` panel · `[` `]` previous/next theme · `m` light/dark · `x` swap A/B · `r` random.
 - URL: `?dzpreset=07-retro&dzmode=dark`, `?dztheme=<name>`, `?dzset=home.heroBleed:on,list.azIndex:top` (options on top).
 - The panel keeps one look (daisyUI light, system font) whatever the page theme: it lives in a shadow root (lab/LabMount.astro).
+
+## S4 tokens (per family, in its theme vars `alire/<NN>.ts`)
+
+Every S4 behaviour is the theme's: the shared files provide the mechanism and the defaults (today's look), a family sets its own values
+from its reference theme in `alire/<NN>.ts` (light and dark entries). The measured reference values of the 8 families are in
+`ux-analysis/spec-2026-12-12/daisy-lab/S4-reference-values.md`.
+
+### `crate.railTabs` (layout option, `layout.ts`)
+
+- `all` (default): the aside (install, facts, rail) on every crate tab; today's behaviour.
+- `readme`: the aside on the README tab only. Versions, Dependencies, Dependents, Builds, Licenses and Code take the full width of the
+  crate body (`html[data-l-crate-rail-tabs="readme"]`, `layout.css`). If `crate.installAt` is `aside` the install block is rendered
+  again, full width below the header, on the other tabs (`.dz-install-moved`), so C3 is visible once on each tab in production.
+
+### Code token colours (`--code-token-*`, S4-2)
+
+The Code page colours its tokens through `--code-token-keyword`, `-string`, `-comment`, `-constant`, `-function`, `-parameter`,
+`-link` (socle `global.css` `.ct-*`). Theme 20 defines a default for light and dark in `themes.ts` (`CODE_TOKEN_DEFAULTS`), written
+into the page's theme CSS for every theme; a family overrides any of them in its theme vars, per mode:
+
+```ts
+"--code-token-keyword": "#A40E26", // e.g. 05 Brutalisme light
+```
+
+Defaults (measured >= 4.5:1 on the code ground of all 8 presets, light and dark): light keyword `#C8232E`, string `#0A3069`,
+comment `#57606A`, constant/link `#0550AE`, function `#6639BA`, parameter `#953800`; dark keyword `#FF7B72`, string `#A5D6FF`,
+comment `#9AA3AD`, constant/link `#79C0FF`, function `#D2A8FF`, parameter `#FFA657`. README code blocks keep their own colours.
+
+### Link tokens (S4-3)
+
+`layout.css` applies one link language to `a.link` (main, facts, rail, release, explore), `.prose-md a`, the bare underlined links of
+the tags and crate-list pages, list rows (`.dz-rows a`) and the footer. Tokens, set per mode in the family's theme vars:
+
+| Token | Values | Today's computed value (default a family starts from) |
+| --- | --- | --- |
+| `--dz-link` | colour | `.link`, facts, rail, footer: `var(--link)`; README prose: ink in light, primary in dark |
+| `--dz-link-hover` | colour | `var(--link-hover)` |
+| `--dz-link-underline` | `none` \| `always` \| `hover` | `always` (`.link`, prose, footer); list rows: `hover` (none at rest); README prose: `always` |
+| `--dz-link-decoration-thickness` | length or `auto` | `auto` (`.link` thickness is the family's own, e.g. 2px on 05) |
+| `--dz-link-offset` | length | `2px` |
+
+A family opts in by setting `--dz-link-underline`; without it no S4-3 rule applies and its current CSS stays. Setting only `--dz-link`
+and `--dz-link-hover` (as 02 and 10 already do for their own styles) changes nothing. Hover keeps thickening the underline to
+`--state-link-underline-hover`. The focus ring is untouched.
 
 ## Family components
 

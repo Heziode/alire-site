@@ -48,6 +48,33 @@ export const DZ_DEFAULTS: Vars = {
   '--dz-measure': '75ch',
 };
 
+/** S4-2 the code browser's token colours (--code-token-*, global.css `.ct-*`): the defaults of theme 20 when a theme declares none.
+ * They are the socle's GitHub light/dark token colours (00-base/tokens.css), measured on the CODE GROUND of each of the 8 presets,
+ * light and dark (the code view's .code-text / pre: the code field ground, --dz-code-bg, per family; see README "S4-2"):
+ * every token >= 4.5:1 on all 8 grounds in both modes. Two values differ from 00-base because of the measured ground: light keyword
+ * #C8232E (00-base #CF222E: 4.52:1 on 03's #f3ebdd) and dark comment #9AA3AD (00-base #8B949E: 4.29:1 on 09's #27313c).
+ * A family sets its own --code-token-* in its theme vars (`alire/<NN>.ts`, per mode): they replace these defaults (theme-css.ts). */
+export const CODE_TOKEN_DEFAULTS: { light: Vars; dark: Vars } = {
+  light: {
+    '--code-token-keyword': '#C8232E',
+    '--code-token-string': '#0A3069',
+    '--code-token-comment': '#57606A',
+    '--code-token-constant': '#0550AE',
+    '--code-token-function': '#6639BA',
+    '--code-token-parameter': '#953800',
+    '--code-token-link': '#0550AE',
+  },
+  dark: {
+    '--code-token-keyword': '#FF7B72',
+    '--code-token-string': '#A5D6FF',
+    '--code-token-comment': '#9AA3AD',
+    '--code-token-constant': '#79C0FF',
+    '--code-token-function': '#D2A8FF',
+    '--code-token-parameter': '#FFA657',
+    '--code-token-link': '#79C0FF',
+  },
+};
+
 /** Every daisyUI variable a complete theme declares (daisyUI rule: a custom theme sets all of them). */
 export const DAISY_KEYS = [
   '--color-base-100', '--color-base-200', '--color-base-300', '--color-base-content',

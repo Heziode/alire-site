@@ -400,3 +400,56 @@ html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] [data-facts] [data
 .dz-people-list { display: grid; gap: 0.35rem; }
 .dz-people-logins { margin-top: 0.6rem; font-size: var(--font-size-small); }
 .dz-relations-jump { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: var(--font-size-small); }
+/* ---- lot S4 (shared changes, owner correction 2026-12-25: every behaviour is the theme's; unset = today's look) ---- */
+
+/* S4-1 the aside on the README tab only (`crate.railTabs: readme`, default `all` = today's behaviour): on every other tab (Versions,
+   Dependencies, Dependents, Builds, Licenses, Code) the aside is not shown and the content takes the full width of the body. An install
+   block placed in the aside (`crate.installAt: aside`) would vanish on those tabs: it moves to a full-width row below the header (the
+   `.dz-install-moved` copy of the block, CrateFrame), so C3 stays visible on every tab. The grid columns are `!important`: the option is
+   the layout's, over a family's own grid (10's sheet is untouched: its .dz-crate-body is display: contents and its gutter comes from
+   .dz-crate). A family that hides the aside itself (04, 07) is unchanged. */
+html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "main" !important; }
+html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) .dz-crate-body > .dz-crate-aside { display: none; }
+.dz-install-moved { display: none; }
+html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-install-moved { display: block; min-width: 0; }
+/* in the lab the block is rendered at every place: the moved copy shows the `crate.installAt: aside` one alone */
+html[data-l-crate-rail-tabs="readme"] .dz-crate:not([data-tab="readme"]) > .dz-install-moved > [data-v]:not([data-v="crate.installAt:aside"]) { display: none !important; }
+
+/* S4-2 the code browser's token colours (`--code-token-*`, global.css `.ct-*`): themes.ts writes the defaults of theme 20 in every theme
+   (CODE_TOKEN_DEFAULTS, light and dark), a family overrides them in its theme vars (`alire/<NN>.ts`: `--code-token-keyword` …), which
+   replace the defaults in the CSS of the page. README blocks keep their own shiki colours (S2-9). */
+
+/* S4-3 one link language, driven by the theme's tokens: --dz-link, --dz-link-hover (colours), --dz-link-underline (none | always |
+   hover), --dz-link-decoration-thickness, --dz-link-offset (set in the theme's vars, `alire/<NN>.ts`, per mode). A family opts in by
+   setting --dz-link-underline (the gate): unset, no rule below applies and today's per-site CSS stays (no visual change). Setting only
+   --dz-link / --dz-link-hover (as 02 and 10 already do for their own CSS) changes nothing here. Today's computed values, per site, are
+   the defaults a family starts from (README, "S4-3"): .link, facts, rail, release, explore: var(--link) / var(--link-hover), underline
+   always (hover thickness --state-link-underline-hover), thickness auto, offset 2px; README prose (.prose-md a): ink in light, primary
+   in dark, underline always, thickness auto, offset 2px; bare underlined links of tags / crate-list pages and list rows (.dz-rows a):
+   their own ink colour and underline. A style container query on <html> reads each token only when declared. Focus ring untouched;
+   hover keeps the theme's underline thickening (--state-link-underline-hover). */
+html { container: dz-link / normal; }
+@container dz-link style(--dz-link-underline) and style(--dz-link) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { color: var(--dz-link); }
+}
+@container dz-link style(--dz-link-underline) and style(--dz-link-hover) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { color: var(--dz-link-hover); }
+}
+@container dz-link style(--dz-link-underline: none) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: none !important; }
+}
+@container dz-link style(--dz-link-underline: always) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: underline !important; }
+}
+@container dz-link style(--dz-link-underline: hover) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-line: none !important; }
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):is(:hover, :focus-visible) { text-decoration-line: underline !important; }
+}
+@container dz-link style(--dz-link-underline) and style(--dz-link-decoration-thickness) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-thickness: var(--dz-link-decoration-thickness); }
+}
+@container dz-link style(--dz-link-underline) and style(--dz-link-offset) {
+  html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-underline-offset: var(--dz-link-offset); }
+}

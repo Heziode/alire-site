@@ -54,7 +54,7 @@
   --dz-b5-solid-hover: #1A4BAB;
   --dz-link: #1F5ACC;
   --dz-link-hover: #1F5ACC;
-  --dz-link-underline: always;
+  --dz-link-underline: hover;
   --dz-link-decoration-thickness: 2px;
   --dz-link-offset: 3px;
 }
@@ -112,7 +112,7 @@
   --dz-b5-solid-hover: #B3CBFF;
   --dz-link: #8DB1FF;
   --dz-link-hover: #8DB1FF;
-  --dz-link-underline: always;
+  --dz-link-underline: hover;
   --dz-link-decoration-thickness: 2px;
   --dz-link-offset: 3px;
 }
@@ -171,7 +171,7 @@
     --dz-b5-solid-hover: #B3CBFF;
     --dz-link: #8DB1FF;
     --dz-link-hover: #8DB1FF;
-    --dz-link-underline: always;
+    --dz-link-underline: hover;
     --dz-link-decoration-thickness: 2px;
     --dz-link-offset: 3px;
   }

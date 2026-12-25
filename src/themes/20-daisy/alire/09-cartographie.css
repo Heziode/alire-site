@@ -85,12 +85,11 @@ html[data-skin="cartographie"] .dz-card-head { display: flex; align-items: basel
 html[data-skin="cartographie"] .dz-card-head h2 { font-family: var(--dz-font-heading); font-size: var(--font-size-small); font-weight: var(--dz-heading-weight); line-height: 1.15; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
 html[data-skin="cartographie"] .dz-card-head .dz-num,
 html[data-skin="cartographie"] .dz-card-head a.link { font-family: var(--dz-font-sans); font-size: var(--font-size-meta); color: var(--muted-foreground); }
-html[data-skin="cartographie"] .dz-card-head a.link { color: var(--color-primary); }
 html[data-skin="cartographie"] .dz-rows > li { padding: 0.4rem 1rem; min-height: 2.75rem; gap: 0.75rem; border-top: 1px solid var(--dz-line); }
 html[data-skin="cartographie"] .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="cartographie"] .dz-rows > li:hover { background: var(--dz-hover); }
-/* a crate name in the rows: the serif of the sheet, ink, no underline at rest (the reference's .c9-row__link: grid blue and underlined on hover). `!important` on the line: the shared S4-3 tokens force the rest underline with it (`--dz-link-underline: always`) */
-html[data-skin="cartographie"] .dz-grid .dz-rows a.link { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); color: var(--color-base-content); text-decoration-line: none !important; text-decoration-thickness: auto; }
+/* a crate name in the rows: the serif of the sheet, ink, no underline at rest (the reference's .c9-row__link: grid blue and underlined on hover), over the shared S4-3 `always` */
+html[data-skin="cartographie"] .dz-grid .dz-rows a.link { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); color: var(--color-base-content); text-decoration-line: none; text-decoration-thickness: auto; }
 html[data-skin="cartographie"] .dz-grid .dz-rows a.link:hover { color: var(--color-primary); text-decoration: underline; }
 html[data-skin="cartographie"] .dz-rows .dz-num { font-size: var(--font-size-meta); }
 /* the version apart from the name (S3-6), right after it: mono 13 px muted, underlined (the reference's .c9-row__v) */
@@ -132,7 +131,7 @@ html[data-skin="cartographie"][data-theme="dark"] .dz-main .dz-readme .prose-md 
 /* the rail: Depends on / Used by on the page (no frame), the Earlier versions as a ruled panel */
 html[data-skin="cartographie"] .dz-crate-aside { gap: 1.25rem; }
 html[data-skin="cartographie"] .dz-crate-aside > div.dz-card:not([data-v]) { border: 0; background: transparent; padding: 0; }
-html[data-skin="cartographie"] .dz-crate-aside .dz-rows a.link { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); color: var(--color-base-content); text-decoration: none; text-decoration-line: none !important; text-decoration-thickness: auto; }
+html[data-skin="cartographie"] .dz-crate-aside .dz-rows a.link { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); color: var(--color-base-content); text-decoration: none; }
 html[data-skin="cartographie"] .dz-crate-aside .dz-rows a.link:hover { color: var(--color-primary); text-decoration: underline; }
 
 /* chips everywhere (facts, cards): the sheet's ruled box, mono, links in grid blue underlined */
@@ -186,8 +185,11 @@ html:root[data-skin="cartographie"] .dz-main .dz-readme :is(pre, pre.shiki) { ba
 html:root[data-skin="cartographie"] .dz-main .dz-readme [data-slot="code-frame"] :is(pre, pre.shiki) { background: transparent; }
 /* dark: the GitHub-dark comment grey #8b949e is 4.3:1 on the wash; the sheet's muted ink (6.6:1), as the reference's --code-token-comment */
 html:root[data-skin="cartographie"][data-theme="dark"] .dz-readme .shiki .sd-6a737d { color: var(--muted-foreground); }
-/* panel head links: the muted key of the head (the reference's "Browse all tags") */
-html[data-skin="cartographie"] .dz-card-head a.link { color: var(--muted-foreground); }
+/* panel head links ("Browse all tags"): the shared link colour (S4-3, as measured since S4; the muted key of the reference's head is
+   not applied) */
+html[data-skin="cartographie"] .dz-card-head a.link { color: var(--dz-link); }
+/* prose links outside the README (docs pages): the token thickness on hover too, over the socle's `.prose-md a:hover` */
+html[data-skin="cartographie"] .dz-main .prose-md a:hover { text-decoration-thickness: var(--dz-link-decoration-thickness); }
 
 /* ---- S4-3 links the shared tokens do not cover: tags page and explore tiles (the reference's `main a`: grid blue, underlined 1px, 0.18em;
    2px on hover) ---- */

@@ -88,9 +88,9 @@ and `--dz-link-hover` (as 02 and 10 already do for their own styles) changes not
 `--state-link-underline-hover`. The focus ring is untouched.
 
 Specificity (S5-3): the shared selectors are in `:where()` (0,0,0, no `!important`), so a family's plain `html[data-skin=…] a…` rule
-overrides them; README prose links are also written at (0,2,1) to beat the socle's prose rules (`global.css`). 02 Catalogue, 07 Rétro
-and 09 Cartographie are pinned to the old weight ((0,3,3), `!important` on the underline line) because some of their rules must keep
-losing to it (measured 2026-12-25, list in `layout.css` "S5-3 pins"); take a skin out of the pin list once its sheet is cleaned.
+overrides them; README prose links are also written at (0,2,1) to beat the socle's prose rules (`global.css`). No family is pinned
+to the old weight any more (F5-3: 02, 07 and 09 restate the shared hover colour / underline in their own rules, computed links
+unchanged): a family rule that sets a link's colour or underline at rest also sets its hover.
 
 ## Family components
 

@@ -77,6 +77,7 @@ html[data-skin="catalogue"] .dz-home .dz-card > .dz-card-head {
 html[data-skin="catalogue"] :is(.dz-c2-head, .dz-home .dz-card > .dz-card-head) h2 { font-size: 1.1875rem; font-weight: 700; color: var(--dz-band-ink); }
 html[data-skin="catalogue"] :is(.dz-c2-key, .dz-home .dz-card > .dz-card-head .dz-num) { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 500; color: var(--dz-band-muted); }
 html[data-skin="catalogue"] .dz-home .dz-card > .dz-card-head a { color: var(--dz-band-ink); font-size: 0.8125rem; }
+html[data-skin="catalogue"] .dz-home .dz-card > .dz-card-head a:hover { color: var(--dz-link-hover); }
 html[data-skin="catalogue"] .dz-c2-body { padding: 0 1rem 1rem; }
 html[data-skin="catalogue"] .dz-c2-note { margin: 0.75rem 0 0; font-size: 0.9375rem; color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-c2-note-top { margin: 0.75rem 0 0.25rem; }
@@ -93,14 +94,14 @@ html[data-skin="catalogue"] .dz-home .dz-card .dz-c2-tags { margin-top: 1rem; }
 html[data-skin="catalogue"] .dz-rows > li { padding: 0.625rem 0.25rem; border-top: 0; border-bottom: var(--border) solid var(--dz-line); align-items: baseline; }
 html[data-skin="catalogue"] .dz-rows > li:last-child { border-bottom: 0; }
 html[data-skin="catalogue"] .dz-rows > li:hover { background: var(--dz-wash); }
-html[data-skin="catalogue"] .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 600; color: var(--dz-link); text-decoration: none; }
-html[data-skin="catalogue"] .dz-rows > li > a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-rows > li > a { font-family: var(--dz-font-mono); font-weight: 600; color: var(--dz-link); text-decoration-line: none; }
+html[data-skin="catalogue"] .dz-rows > li > a:hover { color: var(--dz-link-hover); text-decoration: underline; text-decoration-thickness: 3px; }
 html[data-skin="catalogue"] .dz-rows > li > a .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; font-weight: 400; color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-rows .dz-num { font-size: 0.8125rem; color: var(--dz-muted); margin-left: auto; }
 /* the version apart from the name (S3-6 ListBlock `.dz-ver`): small, muted, mono, as the reference's .c2-row__v; the list's foot note */
 html[data-skin="catalogue"] .dz-rows > li { justify-content: flex-start; gap: 0.25rem 0.5rem; flex-wrap: wrap; }
-html[data-skin="catalogue"] .dz-rows .dz-ver { font-family: var(--dz-font-mono); font-size: 0.8125rem; font-weight: 400; color: var(--dz-link); text-decoration: none; }
-html[data-skin="catalogue"] .dz-rows a.dz-ver:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="catalogue"] .dz-rows .dz-ver { font-family: var(--dz-font-mono); font-size: 0.8125rem; font-weight: 400; color: var(--dz-link); text-decoration-line: none; }
+html[data-skin="catalogue"] .dz-rows a.dz-ver:hover { color: var(--dz-link-hover); text-decoration: underline; text-decoration-thickness: 3px; }
 html[data-skin="catalogue"] .dz-home .dz-list-note { margin-top: 0.75rem; padding-top: 0; border-top: 0; font-size: 0.9375rem; color: var(--dz-muted); }
 
 /* ---- home hero: the category title (48 px), the lead in the body ink, the search joined to its button, the facts line ruled above ---- */
@@ -186,6 +187,7 @@ html[data-skin="catalogue"] .dz-c2-vbox-type { font-size: 0.8125rem; font-weight
 html[data-skin="catalogue"] .dz-c2-vbox-lic { font-family: var(--dz-font-mono); font-size: 0.8125rem; }
 html[data-skin="catalogue"] .dz-c2-desc { font-size: 1.1875rem; line-height: 1.45; margin: 0.75rem 0 0; max-width: 68ch; }
 html[data-skin="catalogue"] .dz-crate-head nav a { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-crate-head nav a:hover { color: var(--dz-link-hover); }
 
 /* install (crate.install band, beside the title): the reference's order coupon frame, "INSTALL", labels over one-line command fields.
    The command field is the shared code field (layout.css S2-9: rule, square, mono) on the reference's coupon wash (--code-bg #FBE7A6 /
@@ -216,6 +218,7 @@ html[data-skin="catalogue"] .dz-facts-grid dl[data-slot="facts-grid"] > div { pa
 html[data-skin="catalogue"] .dz-facts-grid dt { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-facts-grid dd { font-size: 1rem; }
 html[data-skin="catalogue"] .dz-facts-grid dd a:not(.chip-login, [href*="%40"]) { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-facts-grid dd :is(a.link, a.underline):hover { color: var(--dz-link-hover); }
 
 /* chips (facts tags, logins, the list's tags, the people's role): square, framed by the rule, on the card ground, mono; wash on hover */
 html[data-skin="catalogue"] :is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a) {
@@ -263,6 +266,7 @@ html[data-skin="catalogue"] .dz-crate-aside .dz-card-head h2 { font-size: 1.1875
 html[data-skin="catalogue"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr) !important; }
 html[data-skin="catalogue"] .dz-crate-aside :is([data-slot="card"], .card-frame) { border: 0; background: transparent; box-shadow: none; --tw-ring-shadow: 0 0 #0000; padding-inline: 0; }
 html[data-skin="catalogue"] .dz-crate-aside a { color: var(--dz-link); }
+html[data-skin="catalogue"] .dz-crate-aside :is(a.link, .dz-rows a):hover { color: var(--dz-link-hover); }
 html[data-skin="catalogue"] .dz-crate-aside .demo-ext { font-family: var(--dz-font-sans); font-size: 0.8125rem; color: var(--dz-muted); }
 html[data-skin="catalogue"] .dz-crate-aside .dz-rows > li { padding-inline: 0; }
 html[data-skin="catalogue"] .dz-crate-aside .dz-c2-key { color: var(--dz-muted); }

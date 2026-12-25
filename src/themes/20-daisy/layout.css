@@ -489,32 +489,3 @@ html { container: dz-link / normal; }
   :where(html body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a)),
   :where(html body) .prose-md a:any-link { text-underline-offset: var(--dz-link-offset); }
 }
-/* S5-3 pins: 02 Catalogue, 07 Rétro and 09 Cartographie have rules that lose to the S4-3 weight today and must keep losing (measured
-   2026-12-25: e.g. 02-catalogue.css:96 `.dz-rows > li > a { text-decoration: none }` resets the thickness, the card-head link colour
-   of 02 over the hover colour, 09's "Browse all tags" colour and its rail hover underline, 07's home hover colour). For these three
-   skins only, the S4-3 rules at their old weight (0,3,3) and !important, unchanged: drop a skin from the list once its sheet no longer
-   needs it. `html:where([data-skin…]) body` = the old `html body` weight. */
-@container dz-link style(--dz-link-underline) and style(--dz-link) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { color: var(--dz-link); }
-}
-@container dz-link style(--dz-link-underline) and style(--dz-link-hover) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { color: var(--dz-link-hover); }
-}
-@container dz-link style(--dz-link-underline: none) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: none !important; }
-}
-@container dz-link style(--dz-link-underline: always) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a),
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-line: underline !important; }
-}
-@container dz-link style(--dz-link-underline: hover) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-line: none !important; }
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):is(:hover, :focus-visible) { text-decoration-line: underline !important; }
-}
-@container dz-link style(--dz-link-underline) and style(--dz-link-decoration-thickness) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-decoration-thickness: var(--dz-link-decoration-thickness); }
-}
-@container dz-link style(--dz-link-underline) and style(--dz-link-offset) {
-  html:where([data-skin="catalogue"], [data-skin="retro"], [data-skin="cartographie"]) body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a) { text-underline-offset: var(--dz-link-offset); }
-}

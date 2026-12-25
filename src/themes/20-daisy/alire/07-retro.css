@@ -11,12 +11,12 @@ html[data-skin="retro"] ::selection { background: var(--dz-sun); color: var(--dz
 html[data-skin="retro"] { --state-link-underline-hover: 3px; }
 html[data-skin="retro"] a.link:hover { text-decoration-thickness: var(--state-link-underline-hover); }
 /* the shared S4-3 thickness token would keep the hover at the rest thickness: the reference thickens to 3 px on hover */
-html[data-skin="retro"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="retro"] :where(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
 /* README prose links (review S5 P1-2, measured on the reference :4407): ink in light, yellow in dark (--dz-prose-link, per mode in
-   07-retro.ts), the same colour on hover, underline at auto thickness and 2 px offset, 3 px on hover. (0,4,3)/(0,5,3) beat the S5-3
-   pins (0,3,3) and their hover (0,4,3); the token is only read here, so the other 07 links keep --dz-link. */
-html[data-skin="retro"][data-skin] body .prose-md a:any-link { color: var(--dz-prose-link); text-decoration-thickness: auto; text-underline-offset: 2px; }
-html[data-skin="retro"][data-skin] body .prose-md a:any-link:hover { color: var(--dz-prose-link); text-decoration-thickness: var(--state-link-underline-hover); }
+   07-retro.ts), the same colour on hover, underline at auto thickness and 2 px offset, 3 px on hover. (0,3,3) beats the shared prose
+   rule (S5-3, 0,2,1 / hover 0,3,1); the token is only read here, so the other 07 links keep --dz-link. */
+html[data-skin="retro"] body .prose-md a:any-link { color: var(--dz-prose-link); text-decoration-thickness: auto; text-underline-offset: 2px; }
+html[data-skin="retro"] body .prose-md a:any-link:hover { color: var(--dz-prose-link); text-decoration-thickness: var(--state-link-underline-hover); }
 
 /* ---- header: the violet band, the wordmark, the menu on the right (search between them when the page has one), the yellow switch ---- */
 html[data-skin="retro"] body .dz-navbar { background: var(--dz-band); color: var(--dz-on-band); border-bottom: 0; }
@@ -80,8 +80,9 @@ html[data-skin="retro"] .dz-hero .dz-hero-lead code { color: var(--dz-on-band); 
 html[data-skin="retro"] .dz-hero .dz-search-label { margin: 2rem 0 0; font-size: 1.0625rem; font-weight: 500; color: var(--dz-on-band); }
 html[data-skin="retro"] .dz-hero .dz-hero-search { margin-top: 0.5rem; max-width: 34rem; }
 html[data-skin="retro"] .dz-hero .dz-hero-tags { margin-top: 0.75rem; font-size: 0.9375rem; color: var(--dz-band-muted); }
-/* on the band: yellow, not the page link colour (the shared S4-3 rule sets --dz-link on every a.link: beat it in specificity) */
+/* on the band: yellow, not the page link colour (the shared S4-3 rule sets --dz-link on every a.link); the shared hover colour on hover */
 html[data-skin="retro"] body .dz-hero .dz-hero-tags a { color: var(--dz-on-band); }
+html[data-skin="retro"] body .dz-hero .dz-hero-tags a.link:hover { color: var(--dz-link-hover); }
 html[data-skin="retro"] .dz-hero [data-slot="search-field"] { border: var(--border) solid var(--dz-sun); border-radius: 0; min-height: 2.75rem; font-weight: 500; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); font-weight: 700; border-radius: 0; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"]:hover { background: #FFE37A; border-color: #FFE37A; color: var(--dz-on-sun); }
@@ -156,17 +157,16 @@ html[data-skin="retro"] .dz-card-head {
 }
 html[data-skin="retro"] .dz-card-head h2 { color: var(--dz-on-band); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
 html[data-skin="retro"] .dz-card-head :is(.dz-num, .badge, small) { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--dz-band-muted); background: transparent; border: 0; }
-html[data-skin="retro"] body .dz-card-head a.link { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--dz-on-band); text-decoration: none !important; }
-html[data-skin="retro"] body .dz-card-head a.link:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
+html[data-skin="retro"] body .dz-card-head a.link { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--dz-on-band); text-decoration: none; }
+html[data-skin="retro"] body .dz-card-head a.link:hover { color: var(--dz-link-hover); text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="retro"] .dz-card > .dz-note { padding: 0.625rem 1rem 0.75rem; margin: 0; }
 /* ruled rows: the reference's hairlines, edge to edge, the name in bold violet (underlined on hover), the figure or date in mono */
 html[data-skin="retro"] .dz-rows > li { padding: 0.625rem 1rem; gap: 0.5rem 1rem; border-top: var(--border) solid var(--dz-line); }
 html[data-skin="retro"] .dz-rows > li:first-child { border-top: 0; }
 html[data-skin="retro"] .dz-rows > li:hover { background: var(--dz-row-hover); }
-/* the reference's list rows: link colour, no underline at rest, 3 px underline on hover (the shared S4-3 rule forces `always`) */
-/* specificity beats the shared :is(.dz-main a.underline:not(.link)) rule (its !important `always`) */
-html[data-skin="retro"] body .dz-main .dz-rows a { color: var(--dz-link); font-weight: 700; text-decoration: none !important; }
-html[data-skin="retro"] body .dz-main .dz-rows a:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
+/* the reference's list rows: link colour, no underline at rest, 3 px underline on hover (over the shared S4-3 `always`) */
+html[data-skin="retro"] body .dz-main .dz-rows a { color: var(--dz-link); font-weight: 700; text-decoration: none; }
+html[data-skin="retro"] body .dz-main .dz-rows a:hover { color: var(--dz-link-hover); text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="retro"] .dz-rows .dz-num { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--muted-foreground); white-space: nowrap; }
 /* the version beside the name (S3-6 .dz-ver): muted mono, as the reference's .r80-row__v */
 html[data-skin="retro"] .dz-rows .dz-ver { font-family: var(--dz-font-mono); font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
@@ -290,8 +290,8 @@ html[data-skin="retro"] .dz-people button[data-email-obf] { border: var(--border
 html[data-skin="retro"] .dz-crate-aside [data-relations] { grid-template-columns: minmax(0, 1fr); gap: 0; }
 html[data-skin="retro"] .dz-crate-aside [data-relations] h3 { font-size: 0.9375rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
 /* the reference's rail links: link colour, no underline at rest, 3 px on hover (the shared S4-3 rule forces `always`) */
-html[data-skin="retro"] .dz-crate-aside [data-relations] li > a { color: var(--dz-link); font-family: var(--dz-font-mono); text-decoration: none !important; }
-html[data-skin="retro"] .dz-crate-aside [data-relations] li > a:hover { text-decoration-line: underline !important; text-decoration-thickness: var(--state-link-underline-hover) !important; }
+html[data-skin="retro"] .dz-crate-aside [data-relations] li > a { color: var(--dz-link); font-family: var(--dz-font-mono); text-decoration: none; }
+html[data-skin="retro"] .dz-crate-aside [data-relations] li > a:hover { color: var(--dz-link-hover); text-decoration-line: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 
 /* ---- crates list: two columns of ruled cards; the A–Z rail of violet thumb tabs, the letter in bold Jost, its count in mono ---- */
 html[data-skin="retro"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); box-shadow: none; }

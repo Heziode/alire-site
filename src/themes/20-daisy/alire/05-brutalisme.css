@@ -50,19 +50,27 @@ html[data-skin="brutalisme"] ::selection { background: var(--color-primary); col
 html[data-skin="brutalisme"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance; }
 html[data-skin="brutalisme"] :is(code, kbd) { font-family: var(--dz-font-mono); letter-spacing: 0; }
 /* S4-3: the link language is the shared tokens (`alire/05-brutalisme.ts`: --dz-link, --dz-link-underline: hover (owner 2026-12-25: every
-   05 link underlines on hover and :focus-visible only), 2px / offset 3px, hover 4px via --state-link-underline-hover). The reference's site exceptions kept in this file: README prose links (ink in light,
-   primary in dark, underline auto / offset 2px, hover 4px), the bare `.underline` links of the tags, docs, status and release pages
-   (their own ink, browser-default thickness and offset; the ones with a hover:underline utility thicken to 4px), the rail's version
-   links (ink text, primary underline), and `summary.link` (not an `a.link`: the shared rule does not cover it). */
+   05 link underlines on hover and :focus-visible only), 2px / offset 3px, hover 4px via --state-link-underline-hover). As links rest
+   without an underline, they are told from the text by their colour (WCAG 1.4.1, owner 2026-12-25: link vs surrounding text >= 3:1, vs
+   ground >= 4.5:1): every running-text link wears --dz-link (README prose links and the bare `.underline` links of the tags, docs,
+   status and release pages included: no own colour any more), and muted text that holds links is ink (below). The site exceptions
+   kept in this file: README prose links' underline (auto / offset 2px, hover 4px), the bare `.underline` links' browser-default
+   thickness and offset (the ones with a hover:underline utility thicken to 4px), the rail's version links (ink text, primary
+   underline), and `summary.link` (not an `a.link`: the shared rule does not cover it). */
 html[data-skin="brutalisme"] body :is(a.link, .prose-md a, .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="brutalisme"] body .dz-main a.underline:not(.link)[class~="hover:underline"]:hover { text-decoration-thickness: var(--state-link-underline-hover); }
-html[data-skin="brutalisme"] body .dz-main .prose-md a { color: var(--color-base-content); text-decoration-thickness: auto; text-underline-offset: 2px; }
-html[data-skin="brutalisme"][data-theme="dark"] body .dz-main .prose-md a { color: var(--color-primary); }
-@media (prefers-color-scheme: dark) { html[data-skin="brutalisme"]:not([data-theme]) body .dz-main .prose-md a { color: var(--color-primary); } }
-html[data-skin="brutalisme"] body .dz-main .prose-md a:hover { color: var(--color-base-content); text-decoration-thickness: var(--state-link-underline-hover); }
-html[data-skin="brutalisme"][data-theme="dark"] body .dz-main .prose-md a:hover { color: var(--color-primary); }
-@media (prefers-color-scheme: dark) { html[data-skin="brutalisme"]:not([data-theme]) body .dz-main .prose-md a:hover { color: var(--color-primary); } }
-html[data-skin="brutalisme"] body .dz-main a.underline:not(.link) { color: revert-layer; text-decoration-thickness: revert-layer; text-underline-offset: revert-layer; }
+html[data-skin="brutalisme"] body .dz-main .prose-md a { color: var(--dz-link); text-decoration-thickness: auto; text-underline-offset: 2px; }
+html[data-skin="brutalisme"] body .dz-main .prose-md a:hover { color: var(--dz-link-hover); text-decoration-thickness: var(--state-link-underline-hover); }
+/* dark: the README's provenance panel ([data-provenance], base-300 #3D352B) admits no link colour that is >= 3:1 against its ink text
+   and >= 4.5:1 against its ground (luminance <= 0.250 and >= 0.342), so its links keep the light primary (#8DB1FF, 5.66:1 on the panel)
+   and are told from the text by their underline at rest */
+html[data-skin="brutalisme"][data-theme="dark"] body .dz-readme [data-provenance] a.link { color: var(--color-primary); text-decoration-line: underline; }
+@media (prefers-color-scheme: dark) { html[data-skin="brutalisme"]:not([data-theme]) body .dz-readme [data-provenance] a.link { color: var(--color-primary); text-decoration-line: underline; } }
+html[data-skin="brutalisme"] body .dz-main a.underline:not(.link) { text-decoration-thickness: revert-layer; text-underline-offset: revert-layer; }
+/* muted text that holds a text link is ink (the link's 3:1 is against ink: no blue passes 3:1 against the muted colour on these
+   grounds): the muted block itself, or the paragraph / item / cell inside it that holds the link; muted text without links stays muted */
+html[data-skin="brutalisme"] body :is(.text-muted-foreground, .dz-footer, .dz-hero-tags, [data-breadcrumb], .dz5-note, .dz5-sec-note, .dz-list-note, .dz5-muted):has(> :is(a.link, a.underline, a:not([class]))[href]),
+html[data-skin="brutalisme"] body :is(.text-muted-foreground, .dz-footer, .dz-hero-tags, [data-breadcrumb], .dz5-note, .dz5-sec-note, .dz-list-note, .dz5-muted) :is(p, li, dd, td, div, span):has(> :is(a.link, a.underline, a:not([class]))[href]) { color: var(--color-base-content); }
 html[data-skin="brutalisme"] summary.link { text-decoration-line: none; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
 html[data-skin="brutalisme"] summary.link:is(:hover, :focus-visible) { text-decoration-line: underline; }
 html[data-skin="brutalisme"] summary.link:hover { text-decoration-thickness: 4px; }

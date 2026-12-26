@@ -122,8 +122,8 @@ const themes: ThemeDef[] = [
       "--code-token-function": "#D2A8FF",
       "--code-token-parameter": "#FFA657",
       "--code-token-link": "#79C0FF",
-      "--dz-link": "#8DB1FF",
-      "--dz-link-hover": "#8DB1FF",
+      "--dz-link": "#5383FB",
+      "--dz-link-hover": "#5383FB",
       "--dz-link-underline": "hover",
       "--dz-link-decoration-thickness": "2px",
       "--dz-link-offset": "3px"

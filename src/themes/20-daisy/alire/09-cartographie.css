@@ -36,8 +36,9 @@ html[data-skin="cartographie"] .dz-navbar .menu { gap: 0.25rem; font-size: 1.062
 html[data-skin="cartographie"] .dz-navbar .menu li > a { min-height: 2.75rem; display: flex; align-items: center; padding: 0.25rem 1rem; border-radius: 0; font-weight: 600; font-size: 1.0625rem; line-height: 1.55; color: var(--color-base-content); }
 /* hover: the sheet's wash; current: no fill, the ink (the reference marks it for screen readers only: aria-current) and a 2 px ink foot */
 html[data-skin="cartographie"] .dz-navbar .menu li > a:hover { background-color: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-/* the header search: 44 px high, as the header's other items */
-html[data-skin="cartographie"] .dz-navbar :is(input[type="search"], input[name="q"]) { height: 2.75rem; border-radius: 0; font-size: var(--font-size-small); }
+/* the header search: the input fills its frame (R6-C: a 44 px input in the 36 px frame was clipped at rest, centred, and top-aligned once
+   the island took the focus, 5 px lower) */
+html[data-skin="cartographie"] .dz-navbar :is(input[type="search"], input[name="q"]) { height: 100%; border-radius: 0; font-size: var(--font-size-small); }
 html[data-skin="cartographie"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { background-color: transparent; color: var(--color-base-content); box-shadow: none; }
 html[data-skin="cartographie"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background-color: var(--dz-hover); }
 @media (min-width: 48rem) {

@@ -227,7 +227,9 @@ html[data-skin="retro"] .dz-install-band .dz-install-cmd button:hover { backgrou
 /* ---- facts grid: ruled cells on the card ground, a label in small capitals ---- */
 html[data-skin="retro"] .dz-facts-grid { border-radius: 0; }
 @media (min-width: 48rem) { html[data-skin="retro"] .dz-crate > .dz-facts-grid { margin-inline: 1rem; } }
-html[data-skin="retro"] .dz-facts-grid dl { border-top: var(--border) solid var(--dz-rule); border-left: var(--border) solid var(--dz-rule); background: var(--color-base-200); }
+/* one rule per edge (owner 2026-12-26): the frame (layout.css .dz-facts-grid) draws the outer edge, the cells the inner rules (right and
+   bottom, the last ones pulled under the frame by the shared -1px margin); the dl draws none (its top/left doubled the frame's) */
+html[data-skin="retro"] .dz-facts-grid dl { background: var(--color-base-200); }
 html[data-skin="retro"] .dz-facts-grid dl > * { padding: 0.75rem 0.875rem; border-right: var(--border) solid var(--dz-rule); border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="retro"] .dz-facts-grid dt { font-size: 0.8125rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-foreground); }
 html[data-skin="retro"] .dz-facts-grid dd { margin: 0.25rem 0 0; }

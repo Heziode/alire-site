@@ -37,6 +37,13 @@ Two kinds of theme build (owner decision 2026-12-14):
 A theme other than `00-base`, and the demo mode, each get their own Astro cache directory (`node_modules/.astro-theme-<id>`,
 `…-demo`; `scripts/lib/astro-cache-dir.mjs`): the incremental build never restores a page rendered with another theme.
 
+  **Incremental check, scenario (e)** (`npm run test:incremental`, `scripts/check-incremental.mjs`). It edits one component of the crate
+  page in a scratch clone and expects the edit on `crates/zzqa_alpha.html` after an incremental build, equal to the clean build. The
+  component is the template the selected theme renders its crate facts with: `probe.facts` in its `theme.ts` (path under `src/`, ending in
+  `.astro`, carrying the `data-facts` anchor), else the socle's `src/components/crate/FactsCard.astro` (`scripts/lib/theme-probe.mjs`). A
+  theme that renders its own facts (and never imports FactsCard) names that component there; the scenario then proves that its edit reaches
+  the pages, so a template no page renders still fails. Run it with `ALIRE_THEME=<id> npm run test:incremental` to check a theme.
+
 ## How it works
 
 `astro.config.mjs` reads `ALIRE_THEME` (`scripts/lib/theme-env.mjs`), checks that `src/themes/<id>/theme.ts` and `tokens.css` exist,
@@ -262,6 +269,8 @@ elements (header, search, install block, facts, licence, footer) have no key. Th
 - Optional elements (`optional`): add the key to `OPTIONAL_KEYS` (`src/lib/theme-schema.ts`) and read it in the component (done for
   `latestUpdates`, see "Optional elements" above).
 - `inlineOnReadme`: the README tab (`src/pages/crates/[name].astro`) and the sub-tab routes (`subTabPaths`, `src/lib/crate-view.ts`).
+- `probe` (optional, absent by default): `{ facts: 'src/themes/<id>/…/Facts.astro' }`, the crate facts template the incremental gate edits (scenario
+  (e), see "Incremental check" above). Only the path shape is validated here; `scripts/check-incremental.mjs` checks that the file exists.
 - Badge buttons: `src/components/crate/FactsCard.astro`. Sticky Sections menu: `CrateLayout.astro` / `ReadmeCard.astro`.
 - Builds page: a new route `src/pages/crates/[name]/builds.astro` built from `subTabPaths` (demo filtering included).
 - Dependencies summary: `src/pages/crates/[name]/dependencies.astro`. Latest updates (A15): `src/components/home/LatestUpdates.astro`.
@@ -890,8 +899,8 @@ Owner feedback on pilot 05b (2026-12-16, "Tous thèmes / socle"). Every theme ge
 stays the theme's.
 
 - **Header search (B7-1, CDC G4; lot H-A).** The kit's `HeaderSearch` (`$lib/components/ui/header-search`) is the header search of `layouts/Base.astro`
-  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame. The button is visible without JS only: with JS the
-  box marks itself `data-js-hides-button` and `global.css` hides the button from the first paint (no flash); Enter submits. Without JS a GET form
+  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame. Without JS the Search button is visible. With JS the
+  box marks itself `data-js-hides-button`, `global.css` hides the button from the first paint (no flash), and the mounted island has no button; Enter submits. Without JS a GET form
   to `crates.html?q=`; with JS the first focus, pointer press or key loads the suggestions (`public/assets/site.js` imports
   `src/lib/header-search.ts`, which mounts the `CrateSearch` island in its place: same frame and button, plus the listbox "Crate
   suggestions"). Enter or the button opens `crates.html?q=`. Nothing to copy by hand: a hand-written form loses the suggestions (fixture 92).
@@ -1109,9 +1118,9 @@ search" empties the query; the removable terms of the empty state and the `#tag`
   Lot G1: the typography of the search field has ONE source in CSS, the FRAME `[data-slot="search-field"]`: a theme sets the font
   (family, size, weight, style, features, spacing, `text-transform`, line-height) and `--query-px` / `--query-py` (the horizontal and
   vertical padding) ON THE FRAME. The input and the mirror inherit them (global.css, `.query-field > input, .query-mirror`: `font: inherit`
-  and the padding variables). Nothing is written in a `style` attribute (the contract checks it). A theme that styles the INPUT alone
-  (e.g. 05 today: `[data-slot="search-field"] input { font-weight: 500 }`) splits the two: C34 fails, as intended. The mirror follows the
-  input's horizontal scroll (`scrollLeft`, not a style). Contract "C34 (G1)" measures the caret as the input's box plus the width of its text in a hidden DOM span that takes the input's
+  and the padding variables). Nothing is written in a `style` attribute of the input or the mirror (the contract checks them); the frame alone carries the scroll as a custom property. A theme that styles the INPUT alone
+  (e.g. 05 today: `[data-slot="search-field"] input { font-weight: 500 }`) splits the two: C34 fails, as intended. The mirror's text moves by the
+  input's horizontal scroll: `CrateSearch.svelte` writes it as `--query-scroll` on the frame and `global.css` translates `.query-mirror > span` by it (not the mirror's own `scrollLeft`: the two scroll ranges differ, and a scrolled mirror stopped 13 px short in the header). Contract "C34 (G1)" measures the caret as the input's box plus the width of its text in a hidden DOM span that takes the input's
   computed text properties (a canvas cannot apply font-feature-settings: 2.7 px off on 05), at the end of a short query (`#spark`, the
   owner's per-glyph gap), of the real query, of a longer scrolled text and at the start; on the theme 05 build before the fix it fails
   at the short query (-11 px), after the fix it passes. Negative fixture `ALIRE_THEME=71-contract-broken-caret ALIRE_DEMO=1 npm run build`, then

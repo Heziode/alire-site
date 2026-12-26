@@ -41,6 +41,7 @@ import { writeCiFixture, writeResult } from '../tests/fixtures/crates-ci/make.mj
 import { FIXTURE_SITE_URL } from '../tests/fixtures/external/routes.mts';
 import { MANIFEST } from './astro-cache.mjs';
 import { astroCacheDir } from './lib/astro-cache-dir.mjs';
+import { factsProbe } from './lib/theme-probe.mjs';
 
 const log = (m) => console.log(`[incremental] ${m}`);
 const fail = (m) => { throw new OperationalError(m); };
@@ -345,7 +346,12 @@ export function main(argv = process.argv.slice(2)) {
     expect(g.keyed.length <= docsPages.length + 25, `(g) ${g.keyed.length} keyed pages re-rendered for a few crates and the docs`);
 
     // (e)
-    editClone(clone, ...EDITS.template);
+    // The template is the one the SELECTED theme renders its crate facts with (theme.ts `probe.facts`; the socle's FactsCard by default).
+    // The assertion below is what proves it: the edit must reach the built crate pages, so a template no page renders fails here.
+    const probe = factsProbe(clone, process.env.ALIRE_THEME || '00-base');
+    log(`  (e) probe template: ${probe}`);
+    const [, probeFrom, probeTo] = EDITS.template;
+    editClone(clone, probe, probeFrom, probeTo);
     const e = build('e-incremental', { clean: false, clock: 4 });
     const ec = build('e-clean', { clean: true, clock: 4 });
     same('(e) incremental vs clean', e.dist, ec.dist);

@@ -63,7 +63,9 @@ const asideName = LAB || asideParts.includes('facts') ? 'Crate facts' : asidePar
 const emitAside = LAB || asideParts.length > 0;
 // the props of the family slots Install and Facts (family-slots.ts), one set per place
 const install = (at: 'top' | 'aside' | 'header') => ({ name: c.name, variant: data.variant, executables: data.executables, at });
-const facts = (at: 'grid' | 'top' | 'bottom' | 'aside') => ({ crate: c, r, tagPages: data.tagPages, layout: at === 'aside' ? 'right' as const : 'top' as const, at });
+// H-B: on the README tab the rail holds the People panel (crate.people rail), so the facts do not repeat it (one count per page)
+const peopleInRail = !LAB && data.tab === 'readme' && cfgValue('crate.people') === 'rail'; // the lab renders every placement (CSS picks one)
+const facts = (at: 'grid' | 'top' | 'bottom' | 'aside') => ({ crate: c, r, tagPages: data.tagPages, layout: at === 'aside' ? 'right' as const : 'top' as const, at, showPeople: !peopleInRail });
 const bars = [
   { style: 'border', cls: 'tabs tabs-border', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },
   { style: 'lift', cls: 'tabs tabs-lift', item: (cur: boolean) => `tab ${cur ? 'tab-active' : ''}` },

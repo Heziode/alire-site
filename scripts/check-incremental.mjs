@@ -40,7 +40,7 @@ import { STATUS_PAGE, normalizeVolatile } from '../tests/support/volatile.mjs';
 import { writeCiFixture, writeResult } from '../tests/fixtures/crates-ci/make.mjs';
 import { FIXTURE_SITE_URL } from '../tests/fixtures/external/routes.mts';
 import { MANIFEST } from './astro-cache.mjs';
-import { PREVIEW_CACHE_SUFFIX } from './lib/astro-cache-dir.mjs';
+import { astroCacheDir } from './lib/astro-cache-dir.mjs';
 
 const log = (m) => console.log(`[incremental] ${m}`);
 const fail = (m) => { throw new OperationalError(m); };
@@ -176,13 +176,17 @@ export function main(argv = process.argv.slice(2)) {
     const table = [];
     const problems = [];
     // clean = a new empty cache directory; (a) is clean too but fills the shared cache that the incremental builds then use
+    // The environment of a build that uses cache directory `cacheDir`: the object the build gets, and the one its cache directory is computed from
+    const buildEnvOf = (cacheDir, extra = {}) => ({ ...process.env, PUBLIC_PALETTE_PREVIEW: undefined, ...env, ...extra, ALIRE_ASTRO_CACHE_DIR: cacheDir });
     const build = (label, { clean, clock, extraEnv = {}, seed = false, cacheOf = null }) => {
       const at = isoPlus(base + clock * ((25 * 60 + 1) * 60 + 1) * 1000);
       const synced = isoPlus(Date.parse(at) - ((2 * 60 + 2) * 60 + 2) * 1000);
       if (seed && existsSync(cache)) fail(`${cache} exists before the first build`);
       const cacheDir = cacheOf ?? (clean && !seed ? join(scratch, `astro-cache-clean-${++cleanCaches}`) : cache);
       log(`build ${label}: ${clean ? 'clean (empty cache)' : 'incremental'}, BUILT_AT=${at}`);
-      const out = execFileSync('npm', ['run', 'build'], { cwd: clone, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, PUBLIC_PALETTE_PREVIEW: undefined, ...env, ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced, ALIRE_ASTRO_CACHE_DIR: cacheDir }, stdio: ['ignore', 'pipe', 'inherit'] });
+      const buildEnv = buildEnvOf(cacheDir, { ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced });
+      const out = execFileSync('npm', ['run', 'build'], { cwd: clone, encoding: 'utf8', maxBuffer: 1 << 28, env: buildEnv, stdio: ['ignore', 'pipe', 'inherit'] });
+      const cacheResolved = astroCacheDir(clone, buildEnv); // the directory this build used: the helper astro.config.mjs and astro-cache.mjs use, never a hand-made path
       const pl = pageLog(out);
       const keyed = pl.rendered.filter((p) => KEYED.test(p));
       table.push({ build: label, restored: pl.restored.length, rendered: pl.rendered.length, 'rendered keyed': keyed.length });
@@ -194,7 +198,7 @@ export function main(argv = process.argv.slice(2)) {
       if (pl.rendered.length + pl.restored.length === 0) fail(`${label}: no page line in the astro log (log format changed?)`);
       const dist = join(scratch, `dist-${label}`);
       renameSync(join(clone, 'dist'), dist); // out of the clone: Tailwind must not scan a built tree in the next build
-      return { dist, at, synced, ...pl, keyed, discarded: Boolean(warning) };
+      return { dist, at, synced, cacheDir: cacheResolved, ...pl, keyed, discarded: Boolean(warning) };
     };
     const expect = (cond, msg) => { if (!cond) problems.push(msg); };
     const same = (label, a, b, opts) => { const d = compareDist(a, b, opts); for (const p of d.slice(0, 15)) problems.push(`${label}: ${p}`); if (d.length > 15) problems.push(`${label}: ... and ${d.length - 15} more`); return d.length === 0; };
@@ -233,12 +237,14 @@ export function main(argv = process.argv.slice(2)) {
       const kcache = join(scratch, 'astro-cache-upgrade');
       const kp = build('k-preview', { clean: true, clock: 13, cacheOf: kcache, extraEnv: preview });
       expect(withMark(kp.dist).length > 0, '(k) the flagged build carries no preview markup (the scenario proves nothing)');
-      const written = existsSync(join(kcache + PREVIEW_CACHE_SUFFIX, MANIFEST)) ? kcache + PREVIEW_CACHE_SUFFIX : kcache;
+      // the directory k-prod reads: astroCacheDir with k-prod's own environment (a theme or demo suffix included)
+      const kUnflagged = astroCacheDir(clone, buildEnvOf(kcache));
+      const written = kp.cacheDir; // where the flagged build sealed its cache
       if (!existsSync(join(written, MANIFEST))) fail(`(k) no sealed cache after the flagged build (${written})`);
-      if (written !== kcache) { if (existsSync(kcache)) fail(`(k) ${kcache} exists`); renameSync(written, kcache); }
-      const { files: sealed } = JSON.parse(readFileSync(join(kcache, MANIFEST), 'utf8'));
-      writeFileSync(join(kcache, MANIFEST), JSON.stringify({ version: 1, files: sealed }) + '\n');
-      if (withMark(join(kcache, 'dist')).length === 0) fail('(k) the simulated pre-fix cache holds no preview page');
+      if (written !== kUnflagged) { if (existsSync(kUnflagged)) fail(`(k) ${kUnflagged} exists`); renameSync(written, kUnflagged); }
+      const { files: sealed } = JSON.parse(readFileSync(join(kUnflagged, MANIFEST), 'utf8'));
+      writeFileSync(join(kUnflagged, MANIFEST), JSON.stringify({ version: 1, files: sealed }) + '\n');
+      if (withMark(join(kUnflagged, 'dist')).length === 0) fail('(k) the simulated pre-fix cache holds no preview page');
       const k1 = build('k-prod', { clean: false, clock: 14, cacheOf: kcache });
       noPreview('(k)', 'unflagged build on a pre-fix preview cache', k1);
       expect(k1.restored.length === 0, `(k) the unflagged build restored ${k1.restored.length} page(s) from a pre-fix preview cache`);
@@ -267,12 +273,12 @@ export function main(argv = process.argv.slice(2)) {
     for (const f of changed) expect(PER_RUN.includes(f), `(b) ${f} differs from (a) although no input changed (only ${PER_RUN.join(', ')} may)`);
     for (const f of PER_RUN) expect(changed.includes(f), `(b) ${f} does not differ from (a): it does not carry the build clock`);
     problems.push(...statusClocks(b.dist, b.at, b.synced).map((p) => `(b) ${p}`));
-    const hook = preHookCache(cache);
+    const hook = preHookCache(b.cacheDir);
     problems.push(...hook.problems.slice(0, 5));
     log(`  cache: ${hook.count} cached page(s), all pre-hook: ${hook.problems.length === 0}`);
 
     // (i) a corrupted cache entry is never published: truncate one cached page, rebuild the same input with the cache
-    const victim = join(cache, 'dist/crates/zzqa_alpha.html');
+    const victim = join(b.cacheDir, 'dist/crates/zzqa_alpha.html');
     if (!existsSync(victim)) fail(`(i) no cached copy ${victim}`);
     writeFileSync(victim, readFileSync(victim, 'utf8').slice(0, 200));
     const i = build('i-corrupted', { clean: false, clock: 6 });

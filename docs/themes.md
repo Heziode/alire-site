@@ -890,8 +890,8 @@ Owner feedback on pilot 05b (2026-12-16, "Tous thèmes / socle"). Every theme ge
 stays the theme's.
 
 - **Header search (B7-1, CDC G4; lot H-A).** The kit's `HeaderSearch` (`$lib/components/ui/header-search`) is the header search of `layouts/Base.astro`
-  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame. The button is visible without JS only: with JS the
-  box marks itself `data-js-hides-button` and `global.css` hides the button from the first paint (no flash); Enter submits. Without JS a GET form
+  and the one a theme's `Shell` places: a field and its "Search" button joined in one frame. Without JS the Search button is visible. With JS the
+  box marks itself `data-js-hides-button`, `global.css` hides the button from the first paint (no flash), and the mounted island has no button; Enter submits. Without JS a GET form
   to `crates.html?q=`; with JS the first focus, pointer press or key loads the suggestions (`public/assets/site.js` imports
   `src/lib/header-search.ts`, which mounts the `CrateSearch` island in its place: same frame and button, plus the listbox "Crate
   suggestions"). Enter or the button opens `crates.html?q=`. Nothing to copy by hand: a hand-written form loses the suggestions (fixture 92).

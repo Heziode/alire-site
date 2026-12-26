@@ -250,7 +250,8 @@ test.describe('header search (G4, G5)', () => {
   });
 
   // B7-1 (review of pilot 05: a theme lost the autocomplete when it wanted the button, and this contract did not see it). With JS: typing
-  // "gnat" in the header search shows suggestions (a listbox with options), and the submit button of the search stays visible at focus.
+  // "gnat" in the header search shows suggestions (a listbox with options). H-A: with JS the box has no submit button, at focus and while
+  // suggesting (the mounted island renders none); Enter submits the query to crates.html?q=.
   test('G4 with JS, the header search suggests crates as you type and has no submit button (H-A: owner decision, Enter submits)', async ({ page }) => {
     await page.goto(SUB + PAGES.tzif.path);
     const search = page.locator('header').getByRole('search');
@@ -265,7 +266,11 @@ test.describe('header search (G4, G5)', () => {
     await expect(options.first()).toBeVisible();
     expect(await options.count(), 'suggestions for "gnat"').toBeGreaterThan(0);
     await expect(options.first(), 'the first suggestion names a crate matching "gnat"').toContainText(/gnat/i);
-    await expect(page.locator('header').getByRole('search').getByRole('button', { name: /search/i }).first(), 'the button stays visible while suggesting').toBeVisible();
+    // H-A: while suggesting, the box still has no submit button (the island renders none)
+    await expect(page.locator('header').getByRole('search').getByRole('button', { name: /search/i }).first(), 'H-A: no submit button while suggesting').toBeHidden();
+    // H-A: Enter submits the query to the list page
+    await box.press('Enter');
+    await expect(page, 'H-A: Enter opens crates.html?q=gnat').toHaveURL(/crates\.html\?q=gnat$/);
   });
 
   // Lot F1-8 c (F1-5): the header search completes a `#tag` term: "#sp" opens a listbox of tag suggestions on an APG combobox (expanded,

@@ -120,6 +120,8 @@ html[data-skin="brutalisme"] .dz-navbar [data-slot="header-search"] [data-slot="
 /* (not the island's .relative box: a flex box puts its absolute suggestion list at its top, over the field; R6-C) */
 html[data-skin="brutalisme"] .dz-navbar [data-slot="header-search"] :is([role="search"] > div) { display: flex; flex: 1 1 auto; min-width: 0; }
 html[data-skin="brutalisme"] .dz-navbar [data-slot="header-search"] input { font-size: var(--font-size-small); }
+/* the coloured mirror (global.css, C34) takes the input's size, not the frame's: both glyph runs match */
+html[data-skin="brutalisme"] .dz-navbar [data-slot="header-search"] .query-mirror { font-size: var(--font-size-small); }
 html[data-skin="brutalisme"] .dz-navbar [data-slot="theme-toggle"],
 html[data-skin="brutalisme"] .dz-navbar [data-theme-note] { margin-left: auto; align-self: center; }
 html[data-skin="brutalisme"] .dz-navbar [data-slot="header-search"] ~ [data-slot="theme-toggle"] { margin-left: 0; }
@@ -385,7 +387,9 @@ html[data-skin="brutalisme"] .dz5-tabs-list > li:last-child > .dz5-tab { margin-
 html[data-skin="brutalisme"] .dz5-tab:hover { background: var(--dz-b5-code); }
 html[data-skin="brutalisme"] .dz5-tab[aria-current="page"],
 html[data-skin="brutalisme"] .dz5-tab[aria-current="page"]:hover { margin-bottom: calc(-1 * var(--border)); background: var(--color-base-content); color: var(--color-base-100); border-color: var(--color-base-content); box-shadow: none; }
-html[data-skin="brutalisme"] .dz5-tab:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 0; }
+/* the tab's ring sits INSIDE the tab (B6-5 h: outside, the 390 px tab bar's light surface gives the ring 2.26:1 in dark). The selector outranks the
+   global :is(a, button, [tabindex]…):not(…):focus-visible rule of this file (0,5,1), which would otherwise put the ring outside again. */
+html[data-skin="brutalisme"] .dz5-tabs-list > li > .dz5-tab[data-slot="tab"]:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="brutalisme"] .dz5-count { display: inline-block; padding: 0.1875rem 0.25rem; border: var(--dz-b5-rule) solid currentColor; font-family: var(--dz-font-mono); font-size: var(--font-size-meta); font-weight: 400; line-height: 1; }
 @container dz5-tabs (max-width: 51.99rem) { html[data-skin="brutalisme"] .dz5-tab { padding-inline: 0.5rem; font-size: var(--font-size-small); } }
 @container dz5-tabs (max-width: 44.99rem) {

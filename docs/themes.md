@@ -693,6 +693,24 @@ site. The LAYOUT stays free per theme (decision B5): the kit fixes no compositio
 3. **Free CSS last**, without hard-coded values: a theme's files other than `tokens.css` hold no literal colour and no px length but
    0/1px/2px (check g below). An exception is written `/* token-exempt: <reason> */` on the line or the line above, and is counted.
 
+### Declared token sources (lot R8b)
+
+A theme whose tokens are not one file (a daisyUI theme: the definitions of each family, the shared code tokens, the generated `baked.css`)
+declares them in its manifest, `src/themes/<id>/theme.ts`, key `lint` (validated by `src/lib/theme-schema.ts`, read by
+`tools/lint-theme-values.mjs`):
+
+```ts
+lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] },
+```
+
+- `tokenSources`: the files that ARE the token definitions. They may hold literals; they are not linted. A file name, or `dir/*.ext` = every
+  file of that extension directly in `dir`. A declared source that does not exist fails the lint.
+- `devOnly`: the folders that are not part of the look (the lab of theme 20). They are not walked.
+- Everything else in the theme (CSS, `.astro`, other `.ts`) keeps the strict rule: a literal there is a violation, and the value must come
+  from a token (`var(--…)`) that a token source defines.
+- No declaration (every theme but 20): only `tokens.css` is exempt, as before. The report line of `npm run lint:theme` names the declared
+  sources and dev-only folders.
+
 ### Tokens
 
 Reference file: `src/styles/tokens.css` (the names, their role and the derived defaults), imported by `src/styles/global.css` BEFORE the
@@ -800,7 +818,7 @@ They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on
 | (d) corners | a corner of a painted control that is not `--radius`; 0 is allowed only inside a joined group of the kit, declared `data-joined` (SearchField): the kit makes its frame take `--radius` and CLIP its children (global.css, "Joined group"; a child draws its focus ring inside, `focus-ring-inset`); when a theme removes the clip, the OUTER corners of the first and last child (visual order, painted or not) must be `--radius` when that child is a painted control (review r2, fixture 94; review r3, positive fixture 93: a transparent field then a painted button passes); a tag (`.pill`, `[data-slot=tag]`, `[data-slot=badge]`) whose corner is not `--radius-pill`, or not 0 when `--radius` is 0; with `--radius: 0`, any painted element with a rounded corner |
 | (e) hover fill | hovering the main (first) link or button of its own (not one of an item nested in it: a folder of a tree holds its files, lot SB r2) of a list item, a table row, a row with several links (the crate rows) or a tile (`[data-tile]`, `.card-link`): a fill that does not cover the whole item, row or tile (40 nav items, 40 multi-link rows, 40 others per page); lot SB (review r1 F1): an item whose only link or button is a boxed control or a tag (a chip, a "Show email" button) is measured against the box of that control, which its fill must cover whole |
 | (f) one header | the header (links and their URLs, navigations, the theme group, outside the search) differs between home, crate, list, release, tags, tag, docs and 404 |
-| (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside `tokens.css` and `fonts/`; exemptions counted |
+| (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside its token files and `fonts/`; exemptions counted. The token files are `tokens.css` and the sources the theme declares (`lint.tokenSources` in `theme.ts`); the folders it declares dev-only (`lint.devOnly`) are not walked (see "Declared token sources" below) |
 | (h) states (lot SB, CDC C38) | for up to 4 elements per family and page (controls: Button, CopyButton, the search button, `state-control`; tags; the ThemeToggle trigger (a control); the segments of ViewSwitch and the ThemeToggle menu items (cells); cells: nav items, tabs, table / panel / crate rows, tiles; text links): hovering a control, tag, segment or cell gives no fill, or a fill that does not cover its whole box (a nav item whose `--nav-hover-bg` is transparent may thicken its underline instead); hovering a link does not thicken its underline; the hovered controls and tags of a page do not share one shadow; hovered text below AA (4.5:1, 3:1 large); the keyboard focus draws no whole ring (an outline, or a spread box-shadow without offset: a border or an offset shadow on one side is "partial"), a ring whose width is not `--focus-ring-width` or whose colour is not `--focus-ring-color` (lot P0e: the token MAY BE REMAPPED BY ZONE, e.g. a header in another colour; check (h) reads `--focus-ring-width` and `--focus-ring-color` IN THE CONTEXT OF THE CHECKED ELEMENT, through a probe beside it, never at the body; the 3:1 threshold is unchanged), a ring that does not surround the element, a ring an ancestor cuts (overflow, paint containment, `content-visibility`), a ring below 3:1 against what is behind it; an element the pointer cannot reach |
 
 Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of

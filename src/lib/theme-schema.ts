@@ -115,13 +115,21 @@ export interface ThemeManifest {
   /** OPTIONAL (absent = the socle's probes). The template the incremental gate (scripts/check-incremental.mjs, scenario e) edits: a theme
    * that renders its own crate facts names that component here, and the gate proves the edit reaches the pages. Path under src/, `.astro`. */
   probe?: { facts: string };
+  /** OPTIONAL (absent = only tokens.css may hold values, as in every theme). The declaration tools/lint-theme-values.mjs reads (`npm run
+   * lint:theme`): `tokenSources` are the files of the theme that ARE its token definitions and may hold literals (`themes.ts`, `baked.css`,
+   * `alire/*.ts` = every .ts file of alire/); `devOnly` are the folders that are not part of the look (`lab`) and are not linted. */
+  lint?: { tokenSources: string[]; devOnly: string[] };
 }
 
 const TOP_KEYS = ['id', 'name', 'layout', 'search', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
 /** Top-level keys a manifest may leave out. */
-const TOP_OPTIONAL = ['probe'];
+const TOP_OPTIONAL = ['probe', 'lint'];
 /** The probe template a theme may name (the path shape only: the gate checks that the file exists and carries the anchor). */
 const PROBE_FACTS_RE = /^src\/[A-Za-z0-9_./-]+\.astro$/;
+/** A token source: a file of the theme (`themes.ts`, `alire/tokens.ts`) or every file of one extension in a folder (`alire/*.ts`). */
+const LINT_SOURCE_RE = /^(?:[\w-]+\/)*(?:[\w-]+\.\w+|\*\.\w+)$/;
+/** A dev-only folder of the theme (`lab`, `lab/sub`). */
+const LINT_DIR_RE = /^(?:[\w-]+\/)*[\w-]+$/;
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
 const HOME_KEYS = ['hero', 'sections', 'columns', 'title', 'latestUpdates', 'blockStyle'];
 const CRATE_KEYS = ['facts', 'install'];
@@ -161,6 +169,12 @@ export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly
         errors.push(`probe.facts: ${JSON.stringify(m.probe.facts)} must be a path under src/ ending in .astro`);
       }
     }
+  }
+  if ('lint' in m && keys('lint', m.lint, ['tokenSources', 'devOnly'], errors)) {
+    if (!Array.isArray(m.lint.tokenSources)) errors.push('lint.tokenSources: must be a list of file names (empty = none)');
+    else for (const s of m.lint.tokenSources) if (typeof s !== 'string' || !LINT_SOURCE_RE.test(s) || s.includes('..')) errors.push(`lint.tokenSources[]: ${JSON.stringify(s)} must be a file of the theme such as "themes.ts" or "alire/*.ts"`);
+    if (!Array.isArray(m.lint.devOnly)) errors.push('lint.devOnly: must be a list of folder names (empty = none)');
+    else for (const d of m.lint.devOnly) if (typeof d !== 'string' || !LINT_DIR_RE.test(d) || d.includes('..')) errors.push(`lint.devOnly[]: ${JSON.stringify(d)} must be a folder of the theme such as "lab"`);
   }
   if (typeof m.id !== 'string' || !ID_RE.test(m.id)) errors.push(`id: ${JSON.stringify(m.id)} must look like "NN-slug"`);
   else if (m.id !== dirId) errors.push(`id: "${m.id}" differs from the theme directory "${dirId}"`);

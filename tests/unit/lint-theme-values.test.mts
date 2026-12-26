@@ -2,7 +2,10 @@
 // exemption comment, the comments that are not scanned; and the real themes of this branch (00-base and 99-smoke are clean).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scanSource, lintTheme, scanStateOpacity, lintSocleStates } from '../../tools/lint-theme-values.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { scanSource, lintTheme, lintDir, formatLint, scanStateOpacity, lintSocleStates } from '../../tools/lint-theme-values.mjs';
 
 test('B6 r1 (R1-4): a state class with a fixed opacity is found; tokens and rest-state opacities are not', () => {
   const t = (s: string) => scanStateOpacity(s).map((v: { text: string }) => v.text);
@@ -43,9 +46,47 @@ test('token-exempt on the line or the line above exempts it, and is counted', ()
   assert.deepEqual(kinds('.a { top: 5px; } /* token-exempt: */'), ['px length:5px'], 'an exemption needs a reason');
 });
 
-test('the themes of this branch: 00-base and 99-smoke hold no value outside their tokens', () => {
+test('the themes of this branch: 00-base and 99-smoke hold no value outside their tokens', async () => {
   for (const id of ['00-base', '99-smoke']) {
-    const r = lintTheme(id);
+    const r = await lintTheme(id);
     assert.deepEqual(r.violations, [], id);
+  }
+});
+
+test('lot R8b: a declared token source may hold literals, a dev-only folder is not linted, every other file keeps the strict rule', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lint-decl-'));
+  try {
+    mkdirSync(join(dir, 'alire'));
+    mkdirSync(join(dir, 'lab'));
+    writeFileSync(join(dir, 'alire', '05.ts'), 'export const v = { "--x": "#FFFFFF", "--b": "3px" };');
+    writeFileSync(join(dir, 'alire', '05.css'), '.b { top: 9px; }');
+    writeFileSync(join(dir, 'themes.ts'), 'export const T = "#000000";');
+    writeFileSync(join(dir, 'baked.css'), ':root { --c: #111111; }');
+    writeFileSync(join(dir, 'lab', 'Lab.svelte'), '<div style="color:#abcdef"></div>');
+    writeFileSync(join(dir, 'layout.css'), '.a { color: #123456; padding: 12px; }');
+    const decl = { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] };
+    const r = lintDir(dir, decl);
+    assert.deepEqual(r.violations.map((v: { text: string }) => v.text).sort(), ['#123456', '12px', '9px']);
+    assert.equal(r.sources, 3, 'themes.ts, baked.css and the .ts files of alire/');
+    assert.equal(r.files, 2, 'alire/05.css and layout.css are linted; the lab is not walked');
+    assert.match(formatLint('fixture', r), /token sources declared: 3 file\(s\) \(literals allowed\), dev-only not linted: lab/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('lot R8b: without a declaration only tokens.css is exempt; a declared source or dev-only folder that does not exist fails loudly', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lint-nodecl-'));
+  try {
+    mkdirSync(join(dir, 'alire'));
+    writeFileSync(join(dir, 'alire', '05.ts'), 'export const v = "#FFFFFF";');
+    writeFileSync(join(dir, 'tokens.css'), ':root { --c: #111111; }');
+    const r = lintDir(dir);
+    assert.deepEqual(r.violations.map((v: { text: string }) => v.text), ['#FFFFFF']);
+    assert.throws(() => lintDir(dir, { tokenSources: ['themes.ts'], devOnly: [] }), /token source "themes.ts" does not exist/);
+    assert.throws(() => lintDir(dir, { tokenSources: ['beta/*.ts'], devOnly: [] }), /matches no file/);
+    assert.throws(() => lintDir(dir, { tokenSources: [], devOnly: ['lab'] }), /dev-only folder "lab" does not exist/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

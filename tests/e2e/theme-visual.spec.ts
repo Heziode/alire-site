@@ -617,8 +617,8 @@ test('(f) the header is the same on every page type: home, crate, list, release,
 
 // ---- (g) static lint of the theme's files ------------------------------------------------------------------------------------------------
 
-test('(g) the theme\'s files hold no literal colour and no px length but 0/1px/2px outside tokens.css', () => {
-  const r = lintTheme(THEME);
+test('(g) the theme\'s files hold no literal colour and no px length but 0/1px/2px outside its token files (tokens.css, or the sources it declares in theme.ts `lint`)', async () => {
+  const r = await lintTheme(THEME);
   console.log(formatLint(THEME, r).split('\n')[0]);
   expect(r.violations, `B6-5 (g) ${formatLint(THEME, r)}`).toEqual([]);
 });

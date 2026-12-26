@@ -23,6 +23,17 @@ test('every theme of src/themes/ has a valid manifest, tokens.css, and an id equ
   }
 });
 
+test('lint (optional, lot R8b): absent is valid; { tokenSources, devOnly } of files and folders is valid; anything else is refused with a message', async () => {
+  const m = await base();
+  assert.deepEqual(manifestErrors({ ...m, lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] } }, '00-base', []), [], 'a daisyUI theme');
+  assert.deepEqual(manifestErrors({ ...m, lint: { tokenSources: [], devOnly: [] } }, '00-base', []), [], 'empty lists');
+  for (const bad of [{ tokenSources: ['../x.ts'] }, { tokenSources: ['/abs.ts'] }, { tokenSources: 'themes.ts', devOnly: [] }, { tokenSources: [], devOnly: ['lab/../x'] }, { tokenSources: [], devOnly: 'lab' }, { tokenSources: [] }, { tokenSources: [], devOnly: [], extra: 1 }, 'themes.ts']) {
+    const errors = manifestErrors({ ...m, lint: bad }, '00-base', []);
+    assert.ok(errors.length > 0, JSON.stringify(bad));
+    assert.ok(errors.every((e) => e.startsWith('lint')), `${JSON.stringify(bad)}: ${errors.join(' | ')}`);
+  }
+});
+
 test('probe (optional): absent is valid; { facts } under src/ ending in .astro is valid; anything else is refused with a message', async () => {
   const m = await base();
   assert.deepEqual(manifestErrors(m, '00-base', []), [], 'absent');

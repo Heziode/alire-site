@@ -20,5 +20,8 @@ const manifest: ThemeManifest = {
   zones: { 'home.free': null, 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
   // the facts template a normal build renders (config.ts: family 05-brutalisme; CrateFrame → FamilySlot "Facts"), for check-incremental (e)
   probe: { facts: 'src/themes/20-daisy/alire/05-brutalisme/Facts.astro' },
+  // tools/lint-theme-values.mjs (lot R8b, owner D14): the daisyUI token definitions (the families' `vars`, the shared code tokens, the
+  // generated baked.css) may hold the literals they define; the lab is dev only. Everything else keeps the strict rule.
+  lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] },
 };
 export default manifest;

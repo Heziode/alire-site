@@ -2,6 +2,8 @@
 // 05 · Brutalisme, family slot HeroAside: "Start a project" as the reference's hero panel (site-theme-05 pages/Home.astro, .b5-start):
 // the kit's Panel markup (a head band flush with the 3 px frame), four ruled rows (the command large in mono, what it does under it, no
 // Copy: the reference has none here), then "Install alr" as a full-width primary button in a ruled foot. Styles: ../05-brutalisme.css (.dz5-*).
+// R6-E (owner 2026-12-26): each command a daisyUI code line (parts/Cmd.astro), bare on the panel as the reference's, its "$" the prefix.
+import Cmd from '../../parts/Cmd.astro';
 interface Props { base: string }
 const { base } = Astro.props;
 const steps = [
@@ -14,7 +16,7 @@ const steps = [
 <section aria-labelledby="dz5-start-h" data-slot="panel" class="dz5-panel dz5-start">
   <div data-slot="panel-head" class="dz5-head"><h2 id="dz5-start-h">Start a project</h2></div>
   <ol data-slot="panel-body" class="dz5-start-steps">
-    {steps.map((s) => <li><code class="dz5-cmd">{s.cmd}</code><span>{s.what}</span></li>)}
+    {steps.map((s) => <li><Cmd class="dz5-cmdline" cmd={s.cmd} copy={false} codeClass="dz5-cmd" /><span>{s.what}</span></li>)}
   </ol>
   <p class="dz5-start-cta"><a class="dz5-btn dz5-btn-primary" href={`${base}install.html`}>Install alr <span aria-hidden="true">→</span></a></p>
 </section>

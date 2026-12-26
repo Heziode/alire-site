@@ -7,6 +7,7 @@
 import CrateSearch from '../../../../components/search/CrateSearch.svelte';
 import { fmt, searchHref } from '../../../../lib/home-figures';
 import { LAB } from '../../lab-env';
+import Cmd from '../../parts/Cmd.astro'; // R6-E: the "Start a project" command, a daisyUI code line
 import type { HomeData } from '../../../../lib/theme-data';
 
 interface Props { data: HomeData; figures: { crates: number }; base: string; tagsSection?: boolean }
@@ -20,5 +21,5 @@ const hid = LAB ? 'hero-title-m10' : 'hero-title';
 <p class="dz-search-label">Search {fmt(f.crates)} crates</p>
 <div class="dz-hero-search" data-req="A2"><CrateSearch client:load compact indexUrl={data.search.indexUrl} base={r} action={data.search.action} {...demo} /></div>
 <p class="dz-m10-hint">Narrow with <code>#tag</code> or <code>@maintainer</code>, for example <a class="link" href={searchHref(r, '#embedded @godunko')}><code>#embedded @godunko</code></a>.</p>
-<p class="dz-m10-init"><span class="dz-m10-key">Start a project</span> <code class="dz-m10-cmd">alr init --bin my_project</code></p>
+<div class="dz-m10-init"><span class="dz-m10-key">Start a project</span> <Cmd class="dz-m10-cmd" cmd="alr init --bin my_project" copy={false} /></div>
 {(LAB || !tagsSection) && <p class="dz-hero-tags dz-a6-fallback text-sm"><a class="link" href={`${r}tags.html`} data-req="A6">All tags</a></p>}

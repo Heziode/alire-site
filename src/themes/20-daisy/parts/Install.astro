@@ -2,7 +2,10 @@
 // Theme 20 · the install block of a crate page (contract C3), in the style of `crate.install` (terminal, socle card, ruled band, alert),
 // at the place of `crate.installAt` (`at`: under the header, full width, or in the aside). CrateFrame renders it at both places; the
 // lab's CSS shows the chosen one (production renders only it). Copy buttons: the kit's CopyButton (revealed by assets/site.js).
-import InstallCard from '../../../components/crate/InstallCard.astro';
+// R6-E (owner 2026-12-26) every command is a daisyUI code line: the terminal's lines, and parts/Cmd.astro in the card (parts/InstallCard),
+// the band and the alert.
+import InstallCard from './InstallCard.astro';
+import Cmd from './Cmd.astro';
 import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
 import { LAB, show, variant } from '../lab-env';
 
@@ -38,7 +41,7 @@ const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
       {commands.map((x, i) => (
         <li data-install-command>
           <span class="dz-install-label">{x.label}</span>
-          <span class="dz-install-cmd"><code id={cid('b', i)} class="select-all font-mono [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('b', i)} status={false} /></span>
+          <Cmd class="dz-install-cmd" cmd={x.cmd} id={cid('b', i)} codeClass="font-mono" />
         </li>
       ))}
     </ul>
@@ -50,7 +53,7 @@ const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
   <section aria-labelledby={hid('alert')} data-install data-req="C3" class="dz-install alert alert-info alert-soft flex-col items-stretch" {...variant(K, 'alert')}>
     <h2 id={hid('alert')} class="font-semibold">Install</h2>
     {commands.map((x, i) => (
-      <div class="join w-full" data-install-command><code id={cid('a', i)} class="dz-code-field join-item flex-1 select-all px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('a', i)} status={false} class="join-item" /></div>
+      <div class="w-full" data-install-command><Cmd class="dz-code-field text-sm" cmd={x.cmd} id={cid('a', i)} codeClass="font-mono" /></div>
     ))}
   </section>
 )}

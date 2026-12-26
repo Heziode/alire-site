@@ -4,7 +4,7 @@
 // then per command its label and the command line on the wash ($ prompt in grid blue, the command in mono) with the kit's Copy button
 // (revealed by assets/site.js). One id set per place (`at`): the lab renders the block at every place.
 import Parts from '../../../../components/crate/Parts.astro';
-import { CopyButton } from '../../../../lib/components/ui/copy-button/index.ts';
+import Cmd from '../../parts/Cmd.astro'; // R6-E: each command a daisyUI code line, its "$" the prefix (primary 600, the default)
 
 interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at?: 'top' | 'aside' | 'header' }
 const { name, variant, executables, at = 'top' } = Astro.props;
@@ -21,10 +21,7 @@ const hid = `install09-${at}`;
     {commands.map((x, i) => (
       <div data-install-command class="dz-inst09-item">
         <p class="dz-inst09-label">{x.label}</p>
-        <div class="dz-inst09-line">
-          <code id={`${hid}-cmd-${i}`} class="dz-inst09-cmd select-all">{x.cmd}</code>
-          <CopyButton text={x.cmd} target={`${hid}-cmd-${i}`} status={false} />
-        </div>
+        <Cmd class="dz-inst09-line" cmd={x.cmd} id={`${hid}-cmd-${i}`} codeClass="dz-inst09-cmd" />
       </div>
     ))}
     <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
@@ -39,11 +36,13 @@ const hid = `install09-${at}`;
   .dz-inst09-h { margin: 0; font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: 0.9375rem; line-height: 1.15; letter-spacing: -0.01em; text-transform: uppercase; }
   .dz-inst09-item { min-width: 0; }
   .dz-inst09-label { margin: 0 0 0.25rem; font-size: 0.9375rem; line-height: 1.43; color: var(--muted-foreground); }
-  .dz-inst09-line { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.375rem 0.375rem 0.375rem 0.75rem; border: 1px solid var(--dz-rule); background: var(--color-base-300); }
-  .dz-inst09-cmd { flex: 1 1 0%; min-width: 0; font-family: var(--dz-font-mono); font-size: 1.125rem; line-height: 1.43; white-space: nowrap; overflow-x: auto; }
-  .dz-inst09-cmd::before { content: "$ "; color: var(--color-primary); font-weight: 600; }
+  /* the code line (parts/Cmd.astro, rendered by that component: :global under this block); the pre takes the command's type, so its "$"
+     prefix matches it */
+  .dz-inst09 :global(.dz-inst09-line) { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.375rem 0.375rem 0.375rem 0.75rem; border: 1px solid var(--dz-rule); border-radius: 0; background: var(--color-base-300); }
+  .dz-inst09 :global(.dz-inst09-line > pre) { font-family: var(--dz-font-mono); font-size: 1.125rem; line-height: 1.43; }
+  .dz-inst09 :global(.dz-inst09-cmd) { flex: 1 1 0%; min-width: 0; font-family: var(--dz-font-mono); white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }
   @media (max-width: 40rem) {
-    .dz-inst09-line { flex-wrap: wrap; }
-    .dz-inst09-cmd { flex: 1 1 100%; font-size: 0.9375rem; }
+    .dz-inst09 :global(.dz-inst09-line > pre) { flex-wrap: wrap; font-size: 0.9375rem; }
+    .dz-inst09 :global(.dz-inst09-cmd) { flex: 1 1 12rem; }
   }
 </style>

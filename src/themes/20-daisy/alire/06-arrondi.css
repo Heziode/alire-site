@@ -213,7 +213,7 @@ html[data-skin="arrondi"] .steps .step::before,
 html[data-skin="arrondi"] .steps .step::after { display: none; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .steps .step > span { padding: 0; gap: 0.25rem; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .dz-code-field { background: transparent; border: 0; padding: 0; }
-html[data-skin="arrondi"] [data-sec="quickstart"] .dz-code-field code { font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
+html[data-skin="arrondi"] [data-sec="quickstart"] .dz-code-field :is(pre, code) { font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .step .text-sm { font-size: var(--font-size-small); }
 html[data-skin="arrondi"] [data-sec="quickstart"] .dz-card > div:last-child { margin: 0; padding: var(--a6-pad-x); border-top: var(--border) solid var(--dz-rule); }
 /* beside "Most used crates" (owner 2026-12-26 #3, the preset's quickstart half width): one row of equal height as the reference's .a6-pair,
@@ -271,7 +271,8 @@ html[data-skin="arrondi"] .dz-install-at [data-install] [data-slot="card-content
 html[data-skin="arrondi"] .dz-install-at [data-install] h2 { font-size: var(--font-size-lead); font-weight: 800; letter-spacing: -0.01em; text-transform: none; }
 html[data-skin="arrondi"] .dz-install-at [data-install-command] > p { font-size: var(--font-size-small); font-weight: 600; color: var(--muted-foreground); }
 html[data-skin="arrondi"] .dz-install-at [data-install-command] > div { border: 0; background: var(--color-base-300); padding: 0.5rem 0.5rem 0.5rem 0.875rem; border-radius: var(--radius-selector); }
-html[data-skin="arrondi"] .dz-install-at [data-install-command] code { font-size: var(--font-size-lead); font-weight: 600; white-space: nowrap; overflow-x: auto; }
+html[data-skin="arrondi"] .dz-install-at [data-install-command] :is(pre, code) { font-size: var(--font-size-lead); font-weight: 600; }
+html[data-skin="arrondi"] .dz-install-at [data-install-command] code { white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }
 
 /* Facts (`crate.facts: grid`): ONE 15 px frame on the card with a 1 rem inset; its cells divided by the line colour only; the label in mono
    13 px, the value 17 px 600. */

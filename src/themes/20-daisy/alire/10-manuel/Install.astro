@@ -3,7 +3,7 @@
 // command, the command on a wash strip with Copy JOINED on its right behind a hairline. No card. Same commands and hooks as the socle's
 // InstallCard (data-install, data-req="C3", data-install-command, code.prompt, the kit's CopyButton, one [data-copy-status] region). The
 // command wraps only at its spaces and after an underscore of a crate name (<wbr>), never inside `--select` nor a name segment.
-import { CopyButton } from '../../../../lib/components/ui/copy-button/index.ts';
+import Cmd from '../../parts/Cmd.astro'; // R6-E: each command a daisyUI code line, its "$" the prefix (was the socle's .prompt)
 import Parts from '../../../../components/crate/Parts.astro';
 
 interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
@@ -21,10 +21,7 @@ const words = (cmd: string) => cmd.split(' ').map((w) => w.split(/(?<=_)/));
     {commands.map((c, i) => (
       <div data-install-command>
         <p class="dz-m10-install-label">{c.label}</p>
-        <div class="dz-m10-install-row">
-          <code id={`install-cmd-${at}-${i}`} class="prompt select-all">{words(c.cmd).map((w, k) => <>{k > 0 && ' '}{w.map((s, j) => <>{j > 0 && <wbr />}<span class="whitespace-nowrap">{s}</span></>)}</>)}</code>
-          <CopyButton text={c.cmd} target={`install-cmd-${at}-${i}`} status={false} />
-        </div>
+        <Cmd class="dz-m10-install-row" cmd={c.cmd} id={`install-cmd-${at}-${i}`}>{words(c.cmd).map((w, k) => <>{k > 0 && ' '}{w.map((s, j) => <>{j > 0 && <wbr />}<span class="whitespace-nowrap">{s}</span></>)}</>)}</Cmd>
       </div>
     ))}
     <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>

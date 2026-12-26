@@ -1,7 +1,8 @@
 ---
 // Theme 20 · "Start a project": the first commands of the Alire workflow (the 05 hero panel), as daisyUI vertical steps. Each command is a
-// code field with a Copy button (the kit's CopyButton, revealed and driven by assets/site.js; one status region for the block).
-import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
+// code field with a Copy button (the kit's CopyButton, revealed and driven by assets/site.js; one status region for the block): a daisyUI
+// code line (parts/Cmd.astro, R6-E owner 2026-12-26).
+import Cmd from './Cmd.astro';
 interface Props { base: string; idPrefix: string }
 const { base, idPrefix } = Astro.props;
 const steps = [
@@ -17,7 +18,7 @@ const steps = [
     {steps.map((s, i) => (
       <li class="step step-primary items-start text-left" data-content="›">
         <span class="flex w-full min-w-0 flex-col items-start gap-1 py-1">
-          <span class="dz-cmd dz-code-field w-full py-1 pl-3 pr-1"><code id={`${idPrefix}-qs-${i}`} class="select-all font-semibold">{s.cmd}</code><CopyButton text={s.cmd} target={`${idPrefix}-qs-${i}`} status={false} size="xs" class="shrink-0" /></span>
+          <Cmd class="dz-code-field w-full" cmd={s.cmd} id={`${idPrefix}-qs-${i}`} codeClass="font-semibold" size="xs" />
           <span class="text-sm text-[var(--muted-foreground)]">{s.what}</span>
         </span>
       </li>

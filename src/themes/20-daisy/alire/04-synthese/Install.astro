@@ -2,7 +2,9 @@
 // 04 · Synthèse, family slot Install: the reference's install block (../site-theme-04 parts/CrateFrame.astro, the socle InstallCard under
 // synthese.css): ONE ruled frame on the card, "Install" in the sub-heading face, each command a wash strip without a frame of its own, the
 // command larger and heavier with its amber prompt, the ruled Copy button at its end. Contract C3 and the copy hooks are the InstallCard's.
-import InstallCard from '../../../../components/crate/InstallCard.astro';
+// R6-E (owner 2026-12-26): the theme's InstallCard (parts/InstallCard.astro), each command a daisyUI code line; the amber prompt is the
+// line's "$" prefix (--dz-cmd-prefix).
+import InstallCard from '../../parts/InstallCard.astro';
 
 interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
 const { name, variant, executables, at } = Astro.props;
@@ -15,7 +17,7 @@ const { name, variant, executables, at } = Astro.props;
   .dz-s4-install :global([data-install-command] > p) { margin-bottom: 0.375rem; font-size: 0.9375rem; font-weight: 600; color: var(--muted-foreground); }
   .dz-s4-install :global([data-install-command] > div) { flex-wrap: wrap; overflow-x: auto; border: 0; border-radius: 0; background: var(--color-base-300); padding: 0.5rem 0.5rem 0.5rem 0.875rem; }
   .dz-s4-install :global([data-install-command] code) { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; font-size: 1.25rem; font-weight: 600; }
-  .dz-s4-install :global([data-install-command] code.prompt::before) { color: var(--color-accent); }
+  .dz-s4-install :global([data-install-command] pre) { flex-wrap: wrap; font-size: 1.25rem; font-weight: 600; }
   .dz-s4-install :global([data-slot="copy-button"]) { border: 1px solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); color: var(--color-base-content); box-shadow: none; font-weight: 600; }
   .dz-s4-install :global([data-slot="copy-button"]:hover) { background: var(--color-base-100); text-decoration: underline; }
 </style>

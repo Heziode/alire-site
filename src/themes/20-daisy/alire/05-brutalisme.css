@@ -267,6 +267,9 @@ html[data-skin="brutalisme"] .dz5-start-steps { margin: 0; padding: 0; list-styl
 html[data-skin="brutalisme"] .dz5-start-steps > li { display: grid; gap: 0.25rem; padding: 0.875rem 1rem; }
 html[data-skin="brutalisme"] .dz5-start-steps > li + li { border-top: var(--dz-b5-rule) solid var(--dz-rule); }
 html[data-skin="brutalisme"] .dz5-start-steps > li > span { font-size: var(--font-size-small); color: var(--muted-foreground); }
+/* (the code line, R6-E: no ground nor frame of its own on the panel, as the reference's bare command; its "$" in the ink's muted tone) */
+html[data-skin="brutalisme"] .dz-main .dz5-cmdline { background: transparent; border: 0; border-radius: 0; padding: 0; --dz-cmd-prefix: var(--muted-foreground); }
+html[data-skin="brutalisme"] .dz5-cmdline > pre { align-items: baseline; font-size: calc(1.375rem * var(--dz-font-scale, 1)); font-weight: 700; line-height: 1.3; }
 html[data-skin="brutalisme"] .dz5-cmd { font-family: var(--dz-font-mono); font-size: calc(1.375rem * var(--dz-font-scale, 1)); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 html[data-skin="brutalisme"] .dz5-start-cta { margin: 0; padding: 1rem; border-top: var(--dz-b5-rule) solid var(--dz-rule); }
 html[data-skin="brutalisme"] .dz5-btn {
@@ -344,7 +347,7 @@ html[data-skin="brutalisme"] [data-install] [data-slot="card-content"] { display
 html[data-skin="brutalisme"] [data-install] [data-slot="card-content"] > p:not(.sr-only) { grid-column: 1 / -1; }
 html[data-skin="brutalisme"] [data-install-command] > p { margin-bottom: 0.25rem; font-size: var(--font-size-small); font-weight: 600; color: var(--muted-foreground); }
 html[data-skin="brutalisme"] [data-install] [data-install-command] > div { border: 0; border-radius: 0; background: var(--dz-b5-code); padding: 0.5rem 0.5rem 0.5rem 0.875rem; }
-html[data-skin="brutalisme"] [data-install] [data-install-command] code { font-size: var(--font-size-lead); font-weight: 600; }
+html[data-skin="brutalisme"] [data-install] [data-install-command] :is(pre, code) { font-size: var(--font-size-lead); font-weight: 600; }
 html[data-skin="brutalisme"] [data-install] [data-slot="copy-button"] { min-height: 1.75rem; padding: 0 0.625rem; font-size: var(--font-size-meta); }
 
 /* Facts (Facts.astro in crate.facts: grid): the kit's FactsGrid as the reference draws it: the cells on the card, the 3 px rules are the
@@ -531,7 +534,7 @@ html[data-skin="brutalisme"] [data-slot="view-switch-group"] > label:has(:checke
   html[data-skin="brutalisme"] .dz-crate-head .dz5-title h1 { font-size: 2.5rem; }
   html[data-skin="brutalisme"] .dz-stats-title { font-size: 1.625rem; }
   html[data-skin="brutalisme"] .dz5-tile-fig { font-size: 2.25rem; }
-  html[data-skin="brutalisme"] .dz5-cmd { font-size: 1.125rem; }
+  html[data-skin="brutalisme"] :is(.dz5-cmd, .dz5-cmdline > pre) { font-size: 1.125rem; }
   html[data-skin="brutalisme"] .dz-hero-search [data-slot="search-field"] { box-shadow: 4px 4px 0 var(--dz-b5-shadow); --tw-shadow: 4px 4px 0 var(--dz-b5-shadow); }
 }
 

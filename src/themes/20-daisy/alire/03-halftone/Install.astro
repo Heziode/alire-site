@@ -4,7 +4,7 @@
 // build or try", …; review F2 r1, F03-4), the command on the code ground and its Copy button (the kit's CopyButton, revealed by
 // assets/site.js). One look at every place (`at`); ids are unique per place. Hooks kept: data-install, data-req="C3", data-install-command.
 // Styles: .dz-install-band rules of ../03-halftone.css.
-import { CopyButton } from '../../../../lib/components/ui/copy-button/index.ts';
+import Cmd from '../../parts/Cmd.astro'; // R6-E: each command a daisyUI code line, its "$" the prefix
 
 interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
 const { name, variant: kind, executables, at } = Astro.props;
@@ -22,7 +22,7 @@ const hid = `dz-ht-install-${at}`;
       {commands.map((x, i) => (
         <li data-install-command>
           <span class="dz-install-label">{x.label}</span>
-          <span class="dz-install-cmd"><code id={`${hid}-${i}`} class="select-all font-mono [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={`${hid}-${i}`} status={false} /></span>
+          <Cmd class="dz-install-cmd" cmd={x.cmd} id={`${hid}-${i}`} codeClass="font-mono" />
         </li>
       ))}
     </ul>

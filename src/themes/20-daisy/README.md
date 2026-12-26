@@ -98,6 +98,20 @@ overrides them; README prose links are also written at (0,2,1) to beat the socle
 to the old weight any more (F5-3: 02, 07 and 09 restate the shared hover colour / underline in their own rules, computed links
 unchanged): a family rule that sets a link's colour or underline at rest also sets its hover.
 
+### Command lines (R6-E)
+
+Every shell command of the pages (the install block's, the home's "Start a project") is one daisyUI `mockup-code` line rendered by
+`parts/Cmd.astro`: `<div class="mockup-code dz-cmdline [family class]"><pre data-prefix="$"><code id>…</code>[Copy]</pre></div>`
+(the install card is `parts/InstallCard.astro`, the socle's card with these lines). The `$` is the prefix, never part of the copied
+text; layout.css drops the window's dots and lays the pre out as a row. A family keeps its look with its own class on the line (ground,
+frame, padding, gap: they win over the shared `:where()` rule), the command's type on `:is(pre, code)` (so the prefix matches it) and
+two tokens, set on the line, its block or the theme vars:
+
+| Token | Value | Default |
+|---|---|---|
+| `--dz-cmd-prefix` | colour (text ≥ 4.5:1 on the line's ground) | `var(--color-primary)` (the socle's `.prompt`) |
+| `--dz-cmd-prefix-weight` | font weight | `600` |
+
 ## Family components
 
 A family may replace a generic part of the pages with its own component: `alire/<NN-slug>/<Slot>.astro` (e.g.

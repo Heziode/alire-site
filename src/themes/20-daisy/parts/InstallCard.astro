@@ -1,0 +1,34 @@
+---
+// Theme 20 · the install card (`crate.install: card`, and 04's Install slot): the socle's src/components/crate/InstallCard.astro (same card,
+// heading, ids, labels and notes, so the families' rules on it hold) with each command a daisyUI code line (parts/Cmd.astro, R6-E owner
+// 2026-12-26) in place of the socle's flex row and its `.prompt` "$". C3 (data-install, data-req), one status region for the copies.
+import { Card, CardContent, CardHeader, CardTitle } from '../../../lib/components/ui/card/index.ts';
+import Parts from '../../../components/crate/Parts.astro';
+import Cmd from './Cmd.astro';
+
+interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[] }
+const { name, variant, executables } = Astro.props;
+const commands: { label: string; cmd: string }[] =
+  variant === 'toolchain' ? [{ label: 'Select this toolchain', cmd: `alr toolchain --select ${name}` }]
+  : variant === 'system' ? []
+  : executables.length > 0 ? [{ label: 'Install the executables', cmd: `alr install ${name}` }, { label: 'Get the sources to build or try', cmd: `alr get ${name}` }]
+  : [{ label: 'Add to your project', cmd: `alr with ${name}` }, { label: 'Get a standalone copy to build or try', cmd: `alr get ${name}` }];
+---
+{commands.length > 0 && (
+  <section aria-labelledby="install" data-install data-req="C3">
+    <Card class="gap-3">
+      <CardHeader><CardTitle><h2 id="install" class="text-sm font-semibold uppercase tracking-wider">Install</h2></CardTitle></CardHeader>
+      <CardContent class="flex flex-col gap-3">
+        {commands.map((c, i) => (
+          <div data-install-command>
+            <p class="mb-1 text-sm text-muted-foreground">{c.label}</p>
+            <Cmd cmd={c.cmd} id={`install-cmd-${i}`} codeClass="font-mono text-sm" />
+          </div>
+        ))}
+        <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+        {variant === 'toolchain' && <p class="text-sm text-muted-foreground">Toolchains are chosen with <code class="font-mono">alr toolchain --select</code>, not added to a crate with <code class="font-mono">alr with</code>.</p>}
+        {executables.length > 0 && <p class="text-sm text-muted-foreground">Executables: <span class="font-mono [overflow-wrap:anywhere]"><Parts text={executables.join(', ')} /></span></p>}
+      </CardContent>
+    </Card>
+  </section>
+)}

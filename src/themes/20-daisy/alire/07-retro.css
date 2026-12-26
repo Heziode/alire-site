@@ -8,7 +8,6 @@ html[data-skin="retro"][data-l-width="default"] { --dz-width: 75rem; }
 @media (min-width: 48rem) { html[data-skin="retro"] { --dz-gutter: 2rem; } }
 html[data-skin="retro"] body { font-size: 1.0625rem; line-height: 1.55; }
 html[data-skin="retro"] ::selection { background: var(--dz-sun); color: var(--dz-on-sun); }
-html[data-skin="retro"] { --state-link-underline-hover: 3px; }
 html[data-skin="retro"] a.link:hover { text-decoration-thickness: var(--state-link-underline-hover); }
 /* the shared S4-3 thickness token would keep the hover at the rest thickness: the reference thickens to 3 px on hover */
 html[data-skin="retro"] :where(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
@@ -35,11 +34,11 @@ html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href
   display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 0; color: var(--dz-band-muted); background: transparent; box-shadow: none; font-weight: 500;
 }
 html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:is(.menu-active, [aria-current="page"]) {
-  color: var(--dz-on-band); background: transparent; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.4em;
+  color: var(--dz-on-band); background: transparent; text-decoration: underline; text-decoration-thickness: var(--dz-nav-underline); text-underline-offset: 0.4em;
 }
 /* hover (reference): the wash under the link, page ink, the thick underline; never yellow on a light wash */
 html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:hover {
-  background: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.4em;
+  background: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: var(--dz-nav-underline); text-underline-offset: 0.4em;
 }
 html[data-skin="retro"] .dz-navbar [data-theme-trigger] { background: var(--dz-sun); color: var(--dz-on-sun); border: var(--border) solid var(--dz-sun); min-height: 2.75rem; min-width: 2.75rem; border-radius: 0; }
 html[data-skin="retro"] .dz-navbar [data-theme-trigger]:hover { background: var(--dz-hover); border-color: var(--dz-hover); color: var(--color-base-content); }
@@ -50,7 +49,7 @@ html[data-skin="retro"] .dz-navbar input::placeholder { color: var(--dz-plate-mu
 /* focus in the band zones: the yellow ring (9:1 on the band) */
 html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) :focus-visible { outline-color: var(--dz-sun); }
 /* the menu links: daisy's .menu drops the outline; the reference's 3 px yellow ring, kept off the link (review F2 F07-2) */
-html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:focus-visible { outline: 3px solid var(--dz-sun); outline-offset: 2px; }
+html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:focus-visible { outline: var(--focus-ring-width) solid var(--dz-sun); outline-offset: 2px; }
 html[data-skin="retro"] :is(.dz-r80-start, .dz-r80-vbox) :focus-visible { outline-color: var(--dz-on-sun); }
 
 /* the wordmark (alire/07-retro/Brand.astro): the yellow tab and its violet "a", "alire" in the band's yellow; on a navbar that is not a
@@ -59,7 +58,7 @@ html[data-skin="retro"] .dz-wm07 { display: block; width: 8rem; height: 2.5rem; 
 html[data-skin="retro"] .dz-wm07-tab { fill: var(--dz-sun); }
 html[data-skin="retro"] .dz-wm07-bowl { fill: none; stroke: var(--dz-on-sun); }
 html[data-skin="retro"] .dz-wm07-stem { fill: var(--dz-on-sun); }
-html[data-skin="retro"] .dz-wm07-word { fill: var(--dz-on-band); font-family: var(--dz-font-sans); font-weight: 700; font-size: 30px; letter-spacing: -0.02em; }
+html[data-skin="retro"] .dz-wm07-word { fill: var(--dz-on-band); font-family: var(--dz-font-sans); font-weight: 700; font-size: var(--dz-wm-size); letter-spacing: -0.02em; }
 html[data-skin="retro"]:not([data-l-navbar="primary"], [data-l-navbar="neutral"]) .dz-wm07-word { fill: var(--color-base-content); }
 html[data-skin="retro"][data-l-navbar="neutral"] .dz-wm07-word { fill: var(--color-neutral-content); }
 @media (max-width: 40rem) { html[data-skin="retro"] .dz-wm07 { width: 6.8rem; height: 2.125rem; } }
@@ -86,7 +85,7 @@ html[data-skin="retro"] body .dz-hero .dz-hero-tags a { color: var(--dz-on-band)
 html[data-skin="retro"] body .dz-hero .dz-hero-tags a.link:hover { color: var(--dz-on-band); text-decoration-color: var(--dz-on-band); }
 html[data-skin="retro"] .dz-hero [data-slot="search-field"] { border: var(--border) solid var(--dz-sun); border-radius: 0; min-height: 2.75rem; font-weight: 500; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); font-weight: 700; border-radius: 0; }
-html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"]:hover { background: #FFE37A; border-color: #FFE37A; color: var(--dz-on-sun); }
+html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"]:hover { background: var(--dz-sun-hover); border-color: var(--dz-sun-hover); color: var(--dz-on-sun); }
 
 /* "Start a project" (alire/07-retro/HeroAside.astro): a light plate on the violet, its head the ink band, ruled steps */
 html[data-skin="retro"] .dz-r80-start { background: var(--dz-plate); color: var(--dz-on-plate); border: var(--border) solid var(--dz-on-plate); }
@@ -118,7 +117,7 @@ html[data-skin="retro"] .dz-r80-numnote code { font-family: var(--dz-font-mono);
   html[data-skin="retro"] [data-sec="stats"] .dz-stats-head { min-height: 3.6rem; margin-bottom: 1.25rem; }
   html[data-skin="retro"] .dz-r80-numnote { position: absolute; top: 0.6rem; right: 0; width: 57%; margin: 0; }
 }
-html[data-skin="retro"] .dz-r80-tiles { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; border-top: 3px solid var(--dz-mark); }
+html[data-skin="retro"] .dz-r80-tiles { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; border-top: var(--dz-rule-w) solid var(--dz-mark); }
 html[data-skin="retro"] .dz-r80-tiles > li { flex: 1 1 11rem; border-bottom: var(--border) solid var(--dz-line); }
 html[data-skin="retro"] .dz-r80-tile { display: flex; flex-direction: column; gap: 0.25rem; height: 100%; padding: 1rem 1.125rem 1.125rem 0; color: var(--color-base-content); text-decoration: none; }
 html[data-skin="retro"] .dz-r80-tile:hover { background: var(--dz-hover); }
@@ -139,13 +138,13 @@ html[data-skin="retro"] .dz-r80-index { width: 100%; max-width: 46rem; }
 html[data-skin="retro"] .dz-r80-index-bars { display: block; width: 100%; height: auto; }
 html[data-skin="retro"] .dz-r80-bar { fill: var(--dz-mark); }
 html[data-skin="retro"] .dz-r80-bar-zero { fill: var(--dz-wash); }
-html[data-skin="retro"] .dz-r80-index-n { fill: var(--color-base-content); font-family: var(--dz-font-mono); font-size: 9px; }
+html[data-skin="retro"] .dz-r80-index-n { fill: var(--color-base-content); font-family: var(--dz-font-mono); font-size: var(--dz-index-size); }
 html[data-skin="retro"] .dz-r80-index-tabs { display: grid; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 0.25rem 0 0; padding: 0; }
 html[data-skin="retro"] .dz-r80-index-tabs > li { display: flex; align-items: center; justify-content: center; min-height: 1.75rem; background: var(--dz-sun); color: var(--dz-on-sun); font-weight: 700; font-size: 0.9375rem; line-height: 1; }
 /* each tab is the link to the list at its letter: it fills the tab; hover = the wash, focus = an ink ring inside the tab */
 html[data-skin="retro"] .dz-r80-index-tabs > li > :is(a, span) { display: flex; align-items: center; justify-content: center; align-self: stretch; flex: 1; color: inherit; text-decoration: none; }
 html[data-skin="retro"] .dz-r80-index-tabs > li > a:hover { background: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: 2px; }
-html[data-skin="retro"] .dz-r80-index-tabs > li > a:focus-visible { outline: 3px solid var(--dz-on-sun); outline-offset: -3px; }
+html[data-skin="retro"] .dz-r80-index-tabs > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--dz-on-sun); outline-offset: -3px; }
 html[data-skin="retro"] .dz-r80-index-tabs > li:has(> span) { background: var(--dz-wash); color: var(--muted-foreground); }
 @media (max-width: 40rem) {
   html[data-skin="retro"] .dz-r80-index-tabs { gap: 1px; }
@@ -210,7 +209,7 @@ html[data-skin="retro"] .dz-r80-vbox { display: grid; gap: 0.25rem; justify-item
 html[data-skin="retro"] body .dz-crate .dz-r80-vbox :is(a, time, abbr, span) { color: var(--dz-on-sun); }
 html[data-skin="retro"] .dz-r80-vbox-key { font-size: 0.8125rem; }
 html[data-skin="retro"] .dz-r80-vbox-v { font-family: var(--dz-font-mono); font-weight: 700; font-size: 1.75rem; line-height: 1.2; text-decoration: none; }
-html[data-skin="retro"] a.dz-r80-vbox-v:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="retro"] a.dz-r80-vbox-v:hover { text-decoration: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="retro"] .dz-r80-vbox-type { font-family: var(--dz-font-mono); font-size: 0.8125rem; }
 @media (max-width: 68.75rem) { html[data-skin="retro"] .dz-r80-title { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 40rem) { html[data-skin="retro"] .dz-crate-head .dz-r80-title h1 { font-size: 2.25rem; } }
@@ -261,7 +260,7 @@ html[data-skin="retro"] .dz-tabbar.tabs-border .tab {
 html[data-skin="retro"] .dz-tabbar.tabs-border .tab::before { display: none; }
 html[data-skin="retro"] .dz-tabbar.tabs-border .tab:hover { background: var(--dz-hover); }
 html[data-skin="retro"][data-l-crate-tabs-join] .dz-tabbar.tabs-border .tab[aria-current="page"] {
-  background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-rule); border-top: 3px solid var(--dz-mark); margin-bottom: calc(var(--border) * -1);
+  background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-rule); border-top: var(--dz-rule-w) solid var(--dz-mark); margin-bottom: calc(var(--border) * -1);
 }
 html[data-skin="retro"] .dz-tabbar .tab [data-tab-count] { background: transparent; border: 0; padding: 0; margin: 0; height: auto; font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--muted-foreground); }
 html[data-skin="retro"] .dz-tabbar .tab[aria-current="page"] [data-tab-count] { color: var(--dz-on-sun); }
@@ -310,13 +309,13 @@ html[data-skin="retro"] .dz-crate-aside [data-relations] li > a:hover { color: v
 html[data-skin="retro"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li { border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); box-shadow: none; }
 html[data-skin="retro"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:hover { background: var(--dz-row-hover); border-color: var(--color-primary); }
 html[data-skin="retro"] .crate-rows .crate-name { color: var(--color-base-content); font-weight: 700; font-size: 1.375rem; text-decoration: none; }
-html[data-skin="retro"] .crate-rows .crate-name:hover { color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 3px; }
-html[data-skin="retro"] .crate-results:has(input[value="table"]:checked) .crate-rows { border-top: 3px solid var(--dz-band); background: var(--color-base-200); }
+html[data-skin="retro"] .crate-rows .crate-name:hover { color: var(--color-primary); text-decoration: underline; text-decoration-thickness: var(--state-link-underline-hover); }
+html[data-skin="retro"] .crate-results:has(input[value="table"]:checked) .crate-rows { border-top: var(--dz-rule-w) solid var(--dz-band); background: var(--color-base-200); }
 html[data-skin="retro"] .crate-results:has(input[value="table"]:checked) .crate-rows > li { border-top: var(--border) solid var(--dz-line); padding-inline: 1rem; }
 html[data-skin="retro"] .crate-results:has(input[value="table"]:checked) .crate-table-head { padding-inline: 1rem; }
 /* the version of a row (cards and table): bold violet mono, underlined on hover only; its date in small mono */
 html[data-skin="retro"] .crate-rows > li > div:nth-child(2) a { color: var(--color-primary); font-family: var(--dz-font-mono); font-weight: 700; text-decoration: none; }
-html[data-skin="retro"] .crate-rows > li > div:nth-child(2) a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="retro"] .crate-rows > li > div:nth-child(2) a:hover { text-decoration: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="retro"] .crate-rows > li > div:nth-child(2) time { font-family: var(--dz-font-mono); font-size: 0.8125rem; color: var(--muted-foreground); }
 html[data-skin="retro"] .crate-results:has(input[value="table"]:checked) .crate-rows > li:hover { background: var(--dz-row-hover); }
 html[data-skin="retro"] .dz-az { background: var(--color-base-100); }

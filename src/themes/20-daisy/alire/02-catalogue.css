@@ -285,19 +285,26 @@ html[data-skin="catalogue"] .dz-c2-jump { display: flex; gap: 1rem; margin-top: 
 
 /* ---- crates list: the reference's entries (framed, square, the wash on hover; the name in mono, the second ink) ---- */
 html[data-skin="catalogue"] .crate-results .crate-rows > li { border-radius: 0; box-shadow: none; background: var(--color-base-200); border-color: var(--dz-rule); }
-/* the cards view is the reference's: one entry per line on the table's grid (name | version | description, tags, people | dependents),
-   the entries joined, a rule between them (list.cardCols 1) */
-html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { display: block; gap: 0; border: 0; }
+/* the cards view (owner D4, 2026-12-26): a grid of separate cards (list.cardCols 2: two columns from 48rem, one on a phone), each one the
+   catalogue's entry box: the 1 px rule frame, square, the paper sheet, 1rem inside. In a card: the name (mono, the second ink) with the
+   version and its date stacked on the right, the description and the chips under them, the direct dependents at the foot under a hairline.
+   The whole card opens the crate: the name's ::after covers the card (the name stays static so the li is its box), the card's own
+   controls (version, chips, the "+" disclosure) sit above it. No `li:has(…)` here: hover stays a plain :hover (no list-wide restyle). */
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows { gap: 1rem; border: 0; }
 html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li {
-  display: grid; grid-template-columns: minmax(0, 2fr) minmax(6rem, 1fr) minmax(0, 3fr) minmax(3.5rem, auto); grid-template-rows: none;
-  gap: 0.25rem 1rem; padding: 1rem; border: 0; border-bottom: var(--border) solid var(--dz-rule);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; align-items: start;
+  gap: 0.5rem 0.75rem; padding: 1rem; border: var(--border) solid var(--dz-rule);
 }
-html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:last-child { border-bottom: 0; }
-html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { margin: 0; padding: 0; border: 0; align-self: start; text-align: right; }
-@media (max-width: 40rem) {
-  html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li { grid-template-columns: minmax(0, 1fr); }
-  html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] { text-align: left; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > div:nth-child(2) { display: grid; justify-items: end; gap: 0.125rem; padding-top: 0.25rem; text-align: right; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > div:nth-child(2) > time { margin: 0; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > div:nth-child(3) { grid-column: 1 / -1; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > [data-meta="dependents"] {
+  grid-column: 1 / -1; align-self: end; margin: 0; padding: 0.5rem 0 0; border: 0; border-top: var(--border) solid var(--dz-line); text-align: left;
 }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name { position: static; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li :is(.chips a, .chips summary),
+html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > div:nth-child(2) a { position: relative; z-index: 1; }
 /* a login chip of the list is FILLED (the socle's rule, kept): the ink with the yellow of the order slip, as the reference */
 html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"] { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
 html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"]:hover { background: color-mix(in oklab, var(--color-primary) 85%, var(--color-base-100)); color: var(--color-primary-content); }

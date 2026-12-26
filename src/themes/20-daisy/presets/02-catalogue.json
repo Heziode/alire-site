@@ -33,7 +33,7 @@
       "navPhone": "scroll",
       "crate.tabsJoin": "on",
       "crate.headBleed": "off",
-      "list.cardCols": "1",
+      "list.cardCols": "2",
       "list.azIndex": "top",
       "crate.cols": "2",
       "crate.facts": "grid",

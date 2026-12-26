@@ -89,7 +89,8 @@ html[data-skin="arrondi"]:is([data-l-navbar="bordered"], [data-l-navbar="plain"]
   html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a { display: flex; height: 100%; align-items: center; }
   html[data-skin="arrondi"] .dz-navbar > .dz-wrap > div:last-child { align-self: center; }
 }
-html[data-skin="arrondi"] .dz-navbar [data-slot="search-field"] { height: 2.75rem; }
+/* (--query-px: the header field's text inset, the server box's 12 px, kept once the island takes the focus: layout.css R6-C) */
+html[data-skin="arrondi"] .dz-navbar [data-slot="search-field"] { height: 2.75rem; --query-px: 0.75rem; }
 /* phone (the reference under 40 rem): the wordmark and the theme switch on the first row, the menu a full-width ruled band of equal cells
    in the small size, the search under it */
 @media (max-width: 47.99rem) {

@@ -40,23 +40,6 @@ const skinLight = themeByName(config.theme.light)?.skin ?? '';
 const skinDark = themeByName(config.theme.dark)?.skin ?? '';
 const htmlAttrs: Record<string, string> = { ...attrs, 'data-skin-light': skinLight, 'data-skin-dark': skinDark };
 if (skinLight) htmlAttrs['data-skin'] = skinLight;
-// --dz-sticky-h (inlined after the header, below): the height the header really covers at the top of the viewport once the page
-// scrolls: its height while it is sticky or fixed, 0 when the family lets it scroll away (05, 09: position relative / static).
-// layout.css gives it to the socle's --site-header-h (assets/site.js writes the header's height there whatever its position), so the
-// README's Sections bar sticks flush under a sticky header or at 0, and its anchors clear it. Re-read on resize and on any attribute
-// change of <html> (the lab's skin and layout switches; its own `style` writes ignored).
-const stickyJs = `(function () {
-  var d = document.documentElement, h = document.querySelector('.dz-navbar');
-  if (!h) return;
-  var set = function () {
-    var p = getComputedStyle(h).position;
-    d.style.setProperty('--dz-sticky-h', (p === 'sticky' || p === 'fixed') ? h.offsetHeight + 'px' : '0px');
-  };
-  set();
-  if (window.ResizeObserver) new ResizeObserver(set).observe(h);
-  new MutationObserver(function (ms) { if (ms.some(function (m) { return m.attributeName !== 'style'; })) set(); }).observe(d, { attributes: true });
-  window.addEventListener('load', set);
-})();`;
 ---
 <!doctype html>
 <html lang="en" {...htmlAttrs}>
@@ -100,7 +83,6 @@ const stickyJs = `(function () {
         </div>
       </div>
     </header>
-    <script is:inline set:html={stickyJs}></script>
     {/* S3-8 family slot Dateline: a line under the header (03's "Registry data comes from …"); nothing by default */}
     <FamilySlot name="Dateline" props={{ base: r }} />
     <main id="main" tabindex="-1" class="dz-wrap dz-main">

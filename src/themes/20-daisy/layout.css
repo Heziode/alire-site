@@ -220,6 +220,27 @@ html[data-l-home-figure-arrows="off"] .dz-arrow { display: none; }
 @media (min-width: 40rem) { .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 @media (min-width: 64rem) { .dz-facts-grid dl[data-slot="facts-grid"] { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
 .dz-facts-grid dl[data-slot="facts-grid"] > div:last-child { grid-column-end: -1; }
+/* R6-D (owner 2026-12-26) the last fact spans what is left of its row, at every width with more than one column: the socle's spans
+   (global.css FactsGrid) count the columns by the width of the grid's host, these columns are the viewport's (above), and on the README
+   tab with People in the rail (S3-7) its hidden cell was counted too: "Data" alone in its row with three empty columns (02, 04, 06). Here
+   the count is these 2 / 4 columns, without the wide cells (the tags: a row of their own) and, in that case, without People. A family with
+   its own columns spans its own (05). */
+@media (min-width: 40rem) {
+  .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(2n+1 of :not([data-fact-wide])),
+  html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 2; }
+  .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(2n of :not([data-fact-wide])),
+  html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n of :not([data-fact-wide], [data-people])) { grid-column: span 1; }
+}
+@media (min-width: 64rem) {
+  .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+1 of :not([data-fact-wide])),
+  html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 4; }
+  .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+2 of :not([data-fact-wide])),
+  html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+2 of :not([data-fact-wide], [data-people])) { grid-column: span 3; }
+  .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n+3 of :not([data-fact-wide])),
+  html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+3 of :not([data-fact-wide], [data-people])) { grid-column: span 2; }
+  .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide]):nth-last-child(1 of :not([data-fact-wide])):nth-child(4n of :not([data-fact-wide])),
+  html[data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n of :not([data-fact-wide], [data-people])) { grid-column: span 1; }
+}
 /* the tags index keeps two columns on a phone */
 .dz-tag-index { columns: 4 8.5rem; }
 

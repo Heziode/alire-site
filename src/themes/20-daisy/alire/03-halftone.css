@@ -169,18 +169,7 @@ html[data-skin="halftone"] .dz-people > .dz-people-list { margin-top: 0.75rem; }
 html[data-skin="halftone"] .dz-people > :last-child { margin-bottom: 0.75rem; }
 html[data-skin="halftone"] .dz-people .dz-card-head .dz-num { font-family: var(--dz-font-sans); }
 html[data-skin="halftone"] .dz-people [data-email-obf] { min-height: 1.75rem; height: 1.75rem; padding: 0 0.625rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-200); color: var(--color-base-content); font-size: 0.75rem; font-weight: 500; }
-/* with People in the rail (README tab) the facts hide their People cell; the socle's "last fact fills its row" (global.css) still counts
-   it, so the last visible fact is spanned here, counted without People, for the lab's 2 (40 rem) and 4 (64 rem) columns (layout.css) */
-@media (min-width: 40rem) {
-  html[data-skin="halftone"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 2; }
-  html[data-skin="halftone"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(2n of :not([data-fact-wide], [data-people])) { grid-column: span 1; }
-}
-@media (min-width: 64rem) {
-  html[data-skin="halftone"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+1 of :not([data-fact-wide], [data-people])) { grid-column: span 4; }
-  html[data-skin="halftone"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+2 of :not([data-fact-wide], [data-people])) { grid-column: span 3; }
-  html[data-skin="halftone"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n+3 of :not([data-fact-wide], [data-people])) { grid-column: span 2; }
-  html[data-skin="halftone"][data-l-crate-people="rail"] .dz-crate[data-tab="readme"] .dz-facts-grid dl[data-slot="facts-grid"] > :not([data-fact-wide], [data-people]):nth-last-child(1 of :not([data-fact-wide], [data-people])):nth-child(4n of :not([data-fact-wide], [data-people])) { grid-column: span 1; }
-}
+/* (the last visible fact spans the rest of its row, counted without the People cell hidden on the README tab: layout.css R6-D) */
 
 /* ---- page titles: light, as every heading of the reference ---- */
 html[data-skin="halftone"] .dz-main h1 { font-weight: 400; }

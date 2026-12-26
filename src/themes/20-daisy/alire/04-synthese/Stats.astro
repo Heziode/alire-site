@@ -21,7 +21,7 @@ const { tiles, figures: f } = Astro.props;
   .dz-s4-tile { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem 1.125rem 1.25rem; color: var(--color-base-content); text-decoration: none; }
   .dz-s4-tile:hover { background: var(--color-base-300); }
   .dz-s4-tile:hover .dz-s4-tile-lbl { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-  .dz-s4-tile:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: -6px; }
+  .dz-s4-tile:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: calc(-2 * var(--focus-ring-width)); }
   .dz-s4-tile-lbl { font-size: 0.9375rem; font-weight: 600; color: var(--muted-foreground); }
   .dz-s4-tile-fig { margin-top: auto; font-size: 2.25rem; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
   /* the reference's steps: two columns up to 68.75rem (the odd last cell spans), one on a phone; the left rule of every cell but the first */

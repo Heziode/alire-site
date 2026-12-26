@@ -121,7 +121,7 @@ html[data-skin="retro"] .dz-r80-tiles { display: flex; flex-wrap: wrap; list-sty
 html[data-skin="retro"] .dz-r80-tiles > li { flex: 1 1 11rem; border-bottom: var(--border) solid var(--dz-line); }
 html[data-skin="retro"] .dz-r80-tile { display: flex; flex-direction: column; gap: 0.25rem; height: 100%; padding: 1rem 1.125rem 1.125rem 0; color: var(--color-base-content); text-decoration: none; }
 html[data-skin="retro"] .dz-r80-tile:hover { background: var(--dz-hover); }
-html[data-skin="retro"] .dz-r80-tile:focus-visible { outline-offset: -3px; }
+html[data-skin="retro"] .dz-r80-tile:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="retro"] .dz-r80-tile-lbl { color: var(--muted-foreground); font-size: 0.9375rem; }
 html[data-skin="retro"] .dz-r80-tile-fig { font-weight: 700; font-size: 2.5rem; line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 @media (max-width: 40rem) {
@@ -144,7 +144,7 @@ html[data-skin="retro"] .dz-r80-index-tabs > li { display: flex; align-items: ce
 /* each tab is the link to the list at its letter: it fills the tab; hover = the wash, focus = an ink ring inside the tab */
 html[data-skin="retro"] .dz-r80-index-tabs > li > :is(a, span) { display: flex; align-items: center; justify-content: center; align-self: stretch; flex: 1; color: inherit; text-decoration: none; }
 html[data-skin="retro"] .dz-r80-index-tabs > li > a:hover { background: var(--dz-hover); color: var(--color-base-content); text-decoration: underline; text-decoration-thickness: 2px; }
-html[data-skin="retro"] .dz-r80-index-tabs > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--dz-on-sun); outline-offset: -3px; }
+html[data-skin="retro"] .dz-r80-index-tabs > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--dz-on-sun); outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="retro"] .dz-r80-index-tabs > li:has(> span) { background: var(--dz-wash); color: var(--muted-foreground); }
 @media (max-width: 40rem) {
   html[data-skin="retro"] .dz-r80-index-tabs { gap: 1px; }

@@ -26,6 +26,12 @@ test('literal colours are violations: hex, rgb(), hsl(), oklch()', () => {
   assert.deepEqual(kinds('<div class="bg-[#ff0000]">'), ['colour:#ff0000']);
 });
 
+test('lot R8b review P2: negative lengths count with their magnitude: -3px and -6px are violations, -1px and -2px are the rule\'s 1px and 2px', () => {
+  assert.deepEqual(kinds('.a { outline-offset: -3px; inset: 0 -6px; }'), ['px length:-3px', 'px length:-6px']);
+  assert.deepEqual(kinds('.a { outline-offset: -2px; box-shadow: inset 0 -1px 0 red; margin: 0 -1px; }'), []);
+  assert.deepEqual(kinds('.a { outline-offset: calc(-1 * var(--focus-ring-width)); width: calc(100% - 4px); }'), ['px length:4px']);
+});
+
 test('px lengths are violations except 0, 1px and 2px', () => {
   assert.deepEqual(kinds('.a { padding: 12px; border: 1px solid; outline: 2px solid; margin: 0px; }'), ['px length:12px']);
   assert.deepEqual(kinds('<div class="w-[3px] h-[0.5px]">'), ['px length:3px', 'px length:0.5px']);

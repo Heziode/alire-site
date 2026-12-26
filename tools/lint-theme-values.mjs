@@ -55,7 +55,9 @@ function sourceFiles(dir, entries) {
 
 const HEX = /(?<![\w&/#-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g;
 const FN = /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/g;
-const PX = /(?<![\w.#-])(\d*\.?\d+)px\b/g;
+// A negative length counts too (lot R8b review P2: `outline-offset: -3px` was not seen). The sign is not part of the rule: -1px and -2px
+// are the 1px and 2px of the rule (borders and hairline offsets); any other magnitude is a token.
+const PX = /(?<![\w.#-])(-?\d*\.?\d+)px\b/g;
 const ALLOWED_PX = new Set([0, 1, 2]);
 
 /** Blanks the comments of a source (CSS/JS block comments, HTML comments, JS line comments), keeping the line breaks. */
@@ -79,7 +81,7 @@ export function scanSource(src) {
     const found = [];
     for (const m of text.matchAll(HEX)) found.push({ kind: 'colour', text: m[0] });
     for (const m of text.matchAll(FN)) found.push({ kind: 'colour', text: m[0] });
-    for (const m of text.matchAll(PX)) if (!ALLOWED_PX.has(Number(m[1]))) found.push({ kind: 'px length', text: m[0] });
+    for (const m of text.matchAll(PX)) if (!ALLOWED_PX.has(Math.abs(Number(m[1])))) found.push({ kind: 'px length', text: m[0] });
     if (found.length === 0) return;
     if (/token-exempt:\s*\w/.test(lines[i]) || (i > 0 && /token-exempt:\s*\w/.test(lines[i - 1]))) { exempt += found.length; return; }
     for (const f of found) violations.push({ line: i + 1, ...f });

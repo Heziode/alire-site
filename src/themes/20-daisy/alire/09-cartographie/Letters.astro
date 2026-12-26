@@ -73,5 +73,5 @@ const labels = peaks.map((n, i) => {
   .dz-az09-frame { margin-top: 0.75rem; overflow-x: auto; border: 1px solid var(--dz-rule); background: var(--color-base-200); padding: 0.75rem; color: var(--color-base-content); }
   .dz-az09-frame svg { display: block; font-family: var(--dz-font-mono); }
   .dz-az09-contour { color: var(--muted-foreground); }
-  .dz-az09-frame:focus-visible { outline-offset: -3px; }
+  .dz-az09-frame:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
 </style>

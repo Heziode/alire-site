@@ -54,7 +54,7 @@ html[data-skin="synthese"]:is([data-l-navbar="bordered"], [data-l-navbar="plain"
   background: var(--color-base-content); color: var(--color-base-100); box-shadow: none;
 }
 /* F04-1: the reference's keyboard ring (3px, --ring = the link tone, inside the cell); daisy's .menu removes the outline */
-html[data-skin="synthese"] .dz-navbar nav[aria-label="Main"] .menu > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: -6px; }
+html[data-skin="synthese"] .dz-navbar nav[aria-label="Main"] .menu > li > a:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: calc(-2 * var(--focus-ring-width)); }
 html[data-skin="synthese"]:is([data-l-navbar="neutral"], [data-l-navbar="primary"]) .dz-navbar nav[aria-label="Main"] .menu > li > a:focus-visible { outline-color: currentColor; }
 html[data-skin="synthese"]:is([data-l-navbar="bordered"], [data-l-navbar="plain"]) .dz-navbar nav[aria-label="Main"] .menu > li > a[aria-current="page"]:focus-visible { outline-color: var(--color-base-100); }
 html[data-skin="synthese"] .dz-navbar .ml-auto { margin-left: 0; gap: 1.5rem; align-self: center; }
@@ -234,7 +234,7 @@ html[data-skin="synthese"] .dz-crate .dz-tabbar .tab {
 html[data-skin="synthese"] .dz-crate .dz-tabbar .tab:hover { background: var(--color-base-300); }
 html[data-skin="synthese"] .dz-crate .dz-tabbar .tab:is([aria-current="page"], .tab-active),
 html[data-skin="synthese"] .dz-crate .dz-tabbar .tab:is([aria-current="page"], .tab-active):hover { background: var(--color-base-content); color: var(--color-base-100); border-color: var(--color-base-content); }
-html[data-skin="synthese"] .dz-crate .dz-tabbar .tab:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: -6px; }
+html[data-skin="synthese"] .dz-crate .dz-tabbar .tab:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: calc(-2 * var(--focus-ring-width)); }
 html[data-skin="synthese"] .dz-crate .dz-tabbar .tab[aria-current="page"]:focus-visible { outline-color: var(--color-base-100); }
 html[data-skin="synthese"] .dz-crate [data-tab-count] {
   display: inline-block; height: auto; margin-left: 0.375rem; padding: 0.1875rem 0.25rem; border: 1px solid currentColor; border-radius: 0;

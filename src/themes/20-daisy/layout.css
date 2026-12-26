@@ -26,7 +26,7 @@ html[data-l-navbar="neutral"] .dz-navbar { background: var(--color-neutral); col
 html[data-l-navbar="primary"] .dz-navbar { background: var(--color-primary); color: var(--color-primary-content); }
 html[data-l-navbar="neutral"] .dz-navbar, html[data-l-navbar="primary"] .dz-navbar { --foreground: currentColor; --muted-foreground: currentColor; }
 html[data-l-navbar="floating"] .dz-navbar { background: transparent; padding-top: 0.75rem; }
-html[data-l-navbar="floating"] .dz-navbar > .dz-wrap { background: var(--color-base-200); border-radius: var(--radius-box); box-shadow: 0 6px 24px -12px rgb(0 0 0 / 0.35); border: var(--border) solid var(--dz-rule); }
+html[data-l-navbar="floating"] .dz-navbar > .dz-wrap { background: var(--color-base-200); border-radius: var(--radius-box); box-shadow: var(--dz-shadow-float); border: var(--border) solid var(--dz-rule); }
 
 /* footer */
 .dz-footer { margin-top: calc(var(--dz-gap) * 2); padding-block: var(--dz-gap); font-size: var(--font-size-small); border-top: var(--border) solid var(--dz-rule); }
@@ -36,7 +36,7 @@ html[data-l-footer="neutral"] .dz-footer .link { color: inherit; }
 /* cards and panels (.dz-card): the frame follows data-l-cards */
 .dz-card { background: var(--color-base-200); border-radius: var(--radius-box); border: var(--border) solid var(--dz-rule); box-shadow: var(--dz-shadow); }
 html[data-l-cards="dash"] .dz-card { border-style: dashed; }
-html[data-l-cards="shadow"] .dz-card { border-color: transparent; box-shadow: var(--dz-shadow-soft, 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px -12px rgb(0 0 0 / .25)); }
+html[data-l-cards="shadow"] .dz-card { border-color: transparent; box-shadow: var(--dz-shadow-soft, var(--dz-shadow-card-default)); }
 html[data-l-cards="fill"] .dz-card { border-color: transparent; background: var(--color-base-300); }
 html[data-l-cards="flat"] .dz-card { border-color: transparent; background: transparent; box-shadow: none; border-radius: 0; }
 html[data-l-cards="flat"] .dz-card > .dz-card-body { padding-inline: 0; }
@@ -79,7 +79,7 @@ html[data-l-home-hero-bg="primary"] .dz-hero { background: var(--color-primary);
 html[data-l-home-hero-bg="neutral"] .dz-hero .dz-hero-lead, html[data-l-home-hero-bg="primary"] .dz-hero .dz-hero-lead { color: inherit; opacity: .9; }
 html[data-l-home-hero-bg="neutral"] .dz-hero a.link, html[data-l-home-hero-bg="primary"] .dz-hero a.link { color: inherit; }
 html[data-l-home-hero-bg="gradient"] .dz-hero { background: linear-gradient(135deg, color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100)), color-mix(in oklab, var(--color-secondary) 18%, var(--color-base-100)) 60%, color-mix(in oklab, var(--color-accent) 22%, var(--color-base-100))); }
-html[data-l-home-hero-bg="pattern"] .dz-hero { background-color: var(--color-base-200); background-image: radial-gradient(color-mix(in oklab, var(--color-base-content) 22%, transparent) 1px, transparent 1.4px); background-size: 14px 14px; }
+html[data-l-home-hero-bg="pattern"] .dz-hero { background-color: var(--color-base-200); background-image: radial-gradient(color-mix(in oklab, var(--color-base-content) 22%, transparent) 1px, transparent var(--dz-dot-edge)); background-size: var(--dz-dot-cell) var(--dz-dot-cell); }
 /* the hero component inherits the hero's colours on a coloured band but keeps its own surface */
 .dz-hero-aside .dz-card { color: var(--color-base-content); }
 
@@ -140,7 +140,7 @@ html[data-l-crate-tabs="menu"][data-l-crate-cols="1-end"] .dz-crate-body { grid-
 
 /* README in a card (the socle's ReadmeCard) or bare: the card frame is removed, the text sits on the page */
 html[data-l-crate-readme="bare"] .dz-readme [data-slot="card"],
-html[data-l-crate-readme="bare"] .dz-readme .card-frame { border: 0 !important; box-shadow: none !important; background: transparent !important; padding-inline: 0 !important; --tw-ring-shadow: 0 0 #0000 !important; }
+html[data-l-crate-readme="bare"] .dz-readme .card-frame { border: 0 !important; box-shadow: none !important; background: transparent !important; padding-inline: 0 !important; --tw-ring-shadow: 0 0 transparent !important; }
 /* the socle's cards inside the theme follow the daisy box radius */
 .dz-crate [data-slot="card"], .dz-crate .card-frame { border-radius: var(--radius-box); }
 
@@ -167,12 +167,12 @@ html[data-l-home-stats-head="hidden"] .dz-stats-title { position: absolute; widt
 .dz-letter.is-empty { opacity: 0.45; }
 .dz-letter-l { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: 1.15rem; }
 .dz-bar { color: var(--dz-bar, var(--color-primary)); }
-.dz-monthly-grid { width: 100%; border-collapse: collapse; font-size: 11px; }
+.dz-monthly-grid { width: 100%; border-collapse: collapse; font-size: var(--dz-grid-font-size); }
 .dz-monthly-grid th { font-weight: 600; color: var(--muted-foreground); padding: 0 0 0.25rem; text-align: center; }
 .dz-monthly-grid th[scope="row"] { text-align: left; padding-right: 0.4rem; }
 .dz-monthly-grid td { text-align: center; height: 1.35rem; padding: 0; }
-.dz-dot { display: inline-block; width: calc(1.15rem * var(--s, 0)); height: calc(1.15rem * var(--s, 0)); min-width: 3px; min-height: 3px; border-radius: 50%; background: var(--dz-bar, var(--color-primary)); vertical-align: middle; }
-.dz-dot.is-empty { width: 3px; height: 3px; background: color-mix(in oklab, var(--color-base-content) 28%, transparent); }
+.dz-dot { display: inline-block; width: calc(1.15rem * var(--s, 0)); height: calc(1.15rem * var(--s, 0)); min-width: var(--dz-dot-size); min-height: var(--dz-dot-size); border-radius: 50%; background: var(--dz-bar, var(--color-primary)); vertical-align: middle; }
+.dz-dot.is-empty { width: var(--dz-dot-size); height: var(--dz-dot-size); background: color-mix(in oklab, var(--color-base-content) 28%, transparent); }
 
 /* crate: install block (parts/Install.astro), ruled band style, ruled facts grid, phone order */
 .dz-install-h { margin-bottom: 0.5rem; font-size: var(--font-size-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -273,7 +273,7 @@ html[data-l-list-card-cols="1"] .crate-results:not(:has(input[value="table"]:che
 /* S3-1 a visible keyboard focus on the main menu's links: daisy's `.menu` removes the outline. The socle's ring width, in the link's own
    ink (it contrasts with the navbar's ground on every variant, where --focus-ring-color, the primary, vanishes on a primary band). A
    family that draws its own ring (html[data-skin] …:focus-visible) keeps it: this rule is (0,1,1), unlayered so it beats daisy's layer. */
-:where(.dz-navbar .menu li) > a:focus-visible { outline: var(--focus-ring-width, 3px) solid currentColor; outline-offset: 2px; }
+:where(.dz-navbar .menu li) > a:focus-visible { outline: var(--focus-ring-width) solid currentColor; outline-offset: 2px; }
 /* the coloured bands (navbar primary / neutral) are the option's, even over a family's own navbar ground: primary = the theme's band
    (--dz-band and its ink --dz-on-band / --dz-band-ink, when the family defines one) or primary; the menu's hover and current take the band's
    ink, so a family colour meant for a light navbar (03, 10: the links in primary) cannot vanish on it */
@@ -348,7 +348,7 @@ html[data-l-crate-tabs-join="on"][data-l-crate-tabs="box"] .dz-tabbar [aria-curr
    `:root:not([data-theme]) .prose-md pre.shiki` (0,4,1), all loaded after this file; `html:root … pre.shiki` (0,4,2) outranks the three. */
 /* light: the page's ground lifted toward white (GitHub-light token colours need a near-white ground: #d73a49 is 4.5:1 on #fff only); dark:
    the page's ground with 6 % of its ink (GitHub-dark tokens keep ≥ 4.6:1 on it) */
-:root { --dz-code-bg: color-mix(in oklab, var(--color-base-100) 30%, #fff); --dz-code-fg: var(--color-base-content); }
+:root { --dz-code-bg: color-mix(in oklab, var(--color-base-100) 30%, var(--dz-paper)); --dz-code-fg: var(--color-base-content); }
 :root[data-theme="dark"] { --dz-code-bg: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --dz-code-bg: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100)); } }
 .dz-main :is(.dz-readme pre, .mockup-code, .dz-install-cmd, .dz-code-field) {
@@ -358,11 +358,11 @@ html[data-l-crate-tabs-join="on"][data-l-crate-tabs="box"] .dz-tabbar [aria-curr
 html:root .dz-main .dz-readme pre.shiki { background: var(--dz-code-bg); color: var(--dz-code-fg); }
 /* the two GitHub-light token colours that only reach 4.5:1 on pure white (keyword red, comment grey), one step darker on the tinted ground
    (light mode only: the dark tokens are the .sd-* classes) */
-:root[data-theme="light"] .dz-readme .shiki .sl-d73a49 { color: #cb2431; }
-:root[data-theme="light"] .dz-readme .shiki .sl-6a737d { color: #5f6873; }
+:root[data-theme="light"] .dz-readme .shiki .sl-d73a49 { color: var(--dz-shiki-keyword-light); }
+:root[data-theme="light"] .dz-readme .shiki .sl-6a737d { color: var(--dz-shiki-comment-light); }
 @media not (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .dz-readme .shiki .sl-d73a49 { color: #cb2431; }
-  :root:not([data-theme]) .dz-readme .shiki .sl-6a737d { color: #5f6873; }
+  :root:not([data-theme]) .dz-readme .shiki .sl-d73a49 { color: var(--dz-shiki-keyword-light); }
+  :root:not([data-theme]) .dz-readme .shiki .sl-6a737d { color: var(--dz-shiki-comment-light); }
 }
 /* the prefix ("$", ">") at full strength (daisy's is 50 % opacity: 2 to 3:1 on the code ground), in --dz-cmd-prefix, a family's token */
 .dz-main .mockup-code pre[data-prefix]::before { color: var(--dz-cmd-prefix, var(--muted-foreground)); opacity: 1; }

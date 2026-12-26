@@ -21,6 +21,18 @@
 @import "./alire/09-cartographie.css";
 @import "./alire/10-manuel.css";
 :root {
+  /* lot R8b: the shared CSS (layout.css) reads its literals from here: the floating navbar and card shadows, the dot grid of the hero, the
+     monthly grid's text, the dot markers, white (the code ground's mix), the two light-mode token inks of the README code. Family values
+     are the families' (alire/NN-*.ts), not these. */
+  --dz-shadow-float: 0 6px 24px -12px rgb(0 0 0 / 0.35);
+  --dz-shadow-card-default: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px -12px rgb(0 0 0 / .25);
+  --dz-dot-cell: 14px;
+  --dz-dot-edge: 1.4px;
+  --dz-dot-size: 3px;
+  --dz-grid-font-size: 11px;
+  --dz-paper: #fff;
+  --dz-shiki-keyword-light: #cb2431;
+  --dz-shiki-comment-light: #5f6873;
   /* colours: the daisy theme in force */
   --background: var(--color-base-100);
   --card: var(--color-base-200);

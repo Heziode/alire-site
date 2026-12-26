@@ -53,6 +53,14 @@ test('the themes of this branch: 00-base and 99-smoke hold no value outside thei
   }
 });
 
+test('lot R8b: theme 20 (daisyUI) holds no value outside its declared token sources, tokens.css and the lab', async () => {
+  const r = await lintTheme('20-daisy');
+  assert.deepEqual(r.violations, [], formatLint('20-daisy', r));
+  assert.equal(r.exempt, 0, 'no token-exempt in theme 20');
+  assert.deepEqual(r.devOnly, ['lab']);
+  assert.ok(r.sources >= 10, 'the daisyUI definitions, themes.ts and baked.css are declared token sources');
+});
+
 test('lot R8b: a declared token source may hold literals, a dev-only folder is not linted, every other file keeps the strict rule', () => {
   const dir = mkdtempSync(join(tmpdir(), 'lint-decl-'));
   try {

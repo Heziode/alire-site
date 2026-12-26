@@ -51,8 +51,8 @@ if (skinLight) htmlAttrs['data-skin'] = skinLight;
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="color-scheme" content="light dark" />
     <script is:inline src={`${r}assets/theme-init.js`}></script>
-    {LAB && <script is:inline set:html={bootJs}></script>}
-    {LAB && <style is:inline set:html={`${labVariantCss()}\n${familySlotCss()}`}></style>}
+    {LAB && <script is:inline set:html={bootJs /* lint-sinks-allow: lab/boot.js, this theme's file read at build time (?raw): a constant */}></script>}
+    {LAB && <style is:inline set:html={`${labVariantCss()}\n${familySlotCss()}` /* lint-sinks-allow: CSS built at build time from config.ts and the family table: constants, no page data */}></style>}
     <link rel="icon" href={`${r}favicon.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${r}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${r}apple-touch-icon.png`} />

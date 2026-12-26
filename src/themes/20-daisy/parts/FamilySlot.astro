@@ -23,10 +23,10 @@ const generic = Astro.slots.has('default') ? await Astro.slots.render('default')
 const Light = light?.component as any;
 ---
 {LAB ? (
-  all.length === 0 ? <Fragment set:html={generic} /> : (
+  all.length === 0 ? <Fragment set:html={generic /* lint-sinks-allow: rendered slot markup (the generic markup of this theme, Astro escapes it), not a raw string */} /> : (
     <>
       {all.map((f) => { const C = f.component as any; return <Tag class="contents" data-fam={f.skin}><C {...props} /></Tag>; })}
-      <Tag class="contents" data-fam-default={all.map((f) => f.skin).join(' ')}><Fragment set:html={generic} /></Tag>
+      <Tag class="contents" data-fam-default={all.map((f) => f.skin).join(' ')}><Fragment set:html={generic /* lint-sinks-allow: rendered slot markup (the generic markup of this theme, Astro escapes it), not a raw string */} /></Tag>
     </>
   )
-) : Light ? <Light {...props} /> : <Fragment set:html={generic} />}
+) : Light ? <Light {...props} /> : <Fragment set:html={generic /* lint-sinks-allow: rendered slot markup (the generic markup of this theme, Astro escapes it), not a raw string */} />}

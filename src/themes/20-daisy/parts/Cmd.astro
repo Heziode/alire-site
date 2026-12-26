@@ -16,4 +16,4 @@ const { cmd, id, copy = true, size = 'sm', class: cls, codeClass, codeAttrs = {}
 if (copy && !id) throw new Error(`[theme 20] Cmd "${cmd}": a Copy button needs the code's id`);
 const text = Astro.slots.has('default') ? await Astro.slots.render('default') : null;
 ---
-<div class:list={['mockup-code dz-cmdline', cls]}><pre><span class="dz-prompt" aria-hidden="true">$</span><code id={id} class:list={['select-all', codeClass]} {...codeAttrs}>{text ? <Fragment set:html={text} /> : cmd}</code>{copy && <CopyButton text={cmd} target={id} status={false} size={size} class={buttonClass} />}</pre></div>
+<div class:list={['mockup-code dz-cmdline', cls]}><pre><span class="dz-prompt" aria-hidden="true">$</span><code id={id} class:list={['select-all', codeClass]} {...codeAttrs}>{text ? <Fragment set:html={text /* lint-sinks-allow: rendered slot markup of this theme (Astro escapes the template's text), not a raw string */} /> : cmd}</code>{copy && <CopyButton text={cmd} target={id} status={false} size={size} class={buttonClass} />}</pre></div>

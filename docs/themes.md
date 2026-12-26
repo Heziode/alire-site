@@ -37,6 +37,13 @@ Two kinds of theme build (owner decision 2026-12-14):
 A theme other than `00-base`, and the demo mode, each get their own Astro cache directory (`node_modules/.astro-theme-<id>`,
 `…-demo`; `scripts/lib/astro-cache-dir.mjs`): the incremental build never restores a page rendered with another theme.
 
+  **Incremental check, scenario (e)** (`npm run test:incremental`, `scripts/check-incremental.mjs`). It edits one component of the crate
+  page in a scratch clone and expects the edit on `crates/zzqa_alpha.html` after an incremental build, equal to the clean build. The
+  component is the template the selected theme renders its crate facts with: `probe.facts` in its `theme.ts` (path under `src/`, ending in
+  `.astro`, carrying the `data-facts` anchor), else the socle's `src/components/crate/FactsCard.astro` (`scripts/lib/theme-probe.mjs`). A
+  theme that renders its own facts (and never imports FactsCard) names that component there; the scenario then proves that its edit reaches
+  the pages, so a template no page renders still fails. Run it with `ALIRE_THEME=<id> npm run test:incremental` to check a theme.
+
 ## How it works
 
 `astro.config.mjs` reads `ALIRE_THEME` (`scripts/lib/theme-env.mjs`), checks that `src/themes/<id>/theme.ts` and `tokens.css` exist,
@@ -262,6 +269,8 @@ elements (header, search, install block, facts, licence, footer) have no key. Th
 - Optional elements (`optional`): add the key to `OPTIONAL_KEYS` (`src/lib/theme-schema.ts`) and read it in the component (done for
   `latestUpdates`, see "Optional elements" above).
 - `inlineOnReadme`: the README tab (`src/pages/crates/[name].astro`) and the sub-tab routes (`subTabPaths`, `src/lib/crate-view.ts`).
+- `probe` (optional, absent by default): `{ facts: 'src/themes/<id>/…/Facts.astro' }`, the crate facts template the incremental gate edits (scenario
+  (e), see "Incremental check" above). Only the path shape is validated here; `scripts/check-incremental.mjs` checks that the file exists.
 - Badge buttons: `src/components/crate/FactsCard.astro`. Sticky Sections menu: `CrateLayout.astro` / `ReadmeCard.astro`.
 - Builds page: a new route `src/pages/crates/[name]/builds.astro` built from `subTabPaths` (demo filtering included).
 - Dependencies summary: `src/pages/crates/[name]/dependencies.astro`. Latest updates (A15): `src/components/home/LatestUpdates.astro`.

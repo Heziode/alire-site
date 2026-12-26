@@ -23,6 +23,39 @@ test('every theme of src/themes/ has a valid manifest, tokens.css, and an id equ
   }
 });
 
+test('probe (optional): absent is valid; { facts } under src/ ending in .astro is valid; anything else is refused with a message', async () => {
+  const m = await base();
+  assert.deepEqual(manifestErrors(m, '00-base', []), [], 'absent');
+  assert.deepEqual(manifestErrors({ ...m, probe: { facts: 'src/themes/20-daisy/alire/05-brutalisme/Facts.astro' } }, '00-base', []), [], 'a theme facts template');
+  for (const bad of [{ facts: '../x.astro' }, { facts: 'src/x.svelte' }, { facts: 'src/a/../b.astro' }, { facts: 3 }, {}, { facts: 'src/x.astro', extra: 1 }, 'src/x.astro']) {
+    const errors = manifestErrors({ ...m, probe: bad }, '00-base', []);
+    assert.ok(errors.length > 0, JSON.stringify(bad));
+    assert.ok(errors.every((e) => e.startsWith('probe')), `${JSON.stringify(bad)}: ${errors.join(' | ')}`);
+  }
+});
+
+test('the incremental gate reads a theme\'s probe.facts from its theme.ts (scenario e), the socle FactsCard otherwise', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { factsProbe, DEFAULT_FACTS_PROBE } = await import('../../scripts/lib/theme-probe.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'probe-test-'));
+  try {
+    mkdirSync(join(root, 'src/themes/99-probe'), { recursive: true });
+    mkdirSync(join(root, 'src/themes/98-plain'), { recursive: true });
+    mkdirSync(join(root, 'src/mine'), { recursive: true });
+    writeFileSync(join(root, 'src/mine/Facts.astro'), '<dl data-facts></dl>\n');
+    writeFileSync(join(root, 'src/themes/99-probe/theme.ts'), "export default { id: '99-probe', probe: { facts: 'src/mine/Facts.astro' } };\n");
+    writeFileSync(join(root, 'src/themes/98-plain/theme.ts'), "export default { id: '98-plain' };\n");
+    assert.equal(factsProbe(root, '99-probe'), 'src/mine/Facts.astro');
+    assert.equal(factsProbe(root, '98-plain'), DEFAULT_FACTS_PROBE);
+    assert.equal(factsProbe(root, '97-missing'), DEFAULT_FACTS_PROBE);
+    writeFileSync(join(root, 'src/themes/99-probe/theme.ts'), "export default { id: '99-probe', probe: { facts: 'src/gone/Facts.astro' } };\n");
+    assert.throws(() => factsProbe(root, '99-probe'), /is not a file of the tree/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('inlineOnReadme: true is accepted for each of the three lists (CDC C23-C25)', async () => {
   for (const k of ['versions', 'dependencies', 'dependents']) {
     const m = await base();

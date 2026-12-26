@@ -112,9 +112,16 @@ export interface ThemeManifest {
   optional: { latestUpdates: boolean };
   /** Exactly the four keys; null = empty zone. */
   zones: Record<ZoneKey, ZoneRef>;
+  /** OPTIONAL (absent = the socle's probes). The template the incremental gate (scripts/check-incremental.mjs, scenario e) edits: a theme
+   * that renders its own crate facts names that component here, and the gate proves the edit reaches the pages. Path under src/, `.astro`. */
+  probe?: { facts: string };
 }
 
 const TOP_KEYS = ['id', 'name', 'layout', 'search', 'hero', 'crateName', 'readme', 'inlineOnReadme', 'optional', 'zones'];
+/** Top-level keys a manifest may leave out. */
+const TOP_OPTIONAL = ['probe'];
+/** The probe template a theme may name (the path shape only: the gate checks that the file exists and carries the anchor). */
+const PROBE_FACTS_RE = /^src\/[A-Za-z0-9_./-]+\.astro$/;
 const LAYOUT_KEYS = ['home', 'crate', 'searchDefault'];
 const HOME_KEYS = ['hero', 'sections', 'columns', 'title', 'latestUpdates', 'blockStyle'];
 const CRATE_KEYS = ['facts', 'install'];
@@ -128,13 +135,13 @@ const ZONE_RE = /^[A-Z][A-Za-z0-9]*$/;
 
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function keys(where: string, v: unknown, expected: readonly string[], errors: string[]): v is Record<string, any> {
+function keys(where: string, v: unknown, expected: readonly string[], errors: string[], optional: readonly string[] = []): v is Record<string, any> {
   if (!isObj(v)) {
     errors.push(`${where}: must be an object`);
     return false;
   }
   for (const k of Object.keys(v)) if (!expected.includes(k)) errors.push(`${where}: unknown key "${k}" (allowed: ${expected.join(', ')})`);
-  for (const k of expected) if (!(k in v)) errors.push(`${where}: missing key "${k}"`);
+  for (const k of expected) if (!optional.includes(k) && !(k in v)) errors.push(`${where}: missing key "${k}"`);
   return true;
 }
 
@@ -146,8 +153,15 @@ function oneOf(where: string, v: unknown, allowed: readonly unknown[], errors: s
  * present in the theme's zones/ directory, when the caller can list them (a zone naming a missing file is then an error). */
 export function manifestErrors(raw: unknown, dirId: string, zoneFiles?: readonly string[]): string[] {
   const errors: string[] = [];
-  if (!keys('manifest', raw, TOP_KEYS, errors)) return errors;
+  if (!keys('manifest', raw, [...TOP_KEYS, ...TOP_OPTIONAL], errors, TOP_OPTIONAL)) return errors;
   const m = raw;
+  if ('probe' in m) {
+    if (keys('probe', m.probe, ['facts'], errors)) {
+      if (typeof m.probe.facts !== 'string' || !PROBE_FACTS_RE.test(m.probe.facts) || m.probe.facts.includes('..')) {
+        errors.push(`probe.facts: ${JSON.stringify(m.probe.facts)} must be a path under src/ ending in .astro`);
+      }
+    }
+  }
   if (typeof m.id !== 'string' || !ID_RE.test(m.id)) errors.push(`id: ${JSON.stringify(m.id)} must look like "NN-slug"`);
   else if (m.id !== dirId) errors.push(`id: "${m.id}" differs from the theme directory "${dirId}"`);
   if (typeof m.name !== 'string' || m.name.trim() === '') errors.push('name: must be a non-empty string');

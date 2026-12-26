@@ -28,6 +28,8 @@
     initialQuery = '',
     autofocus = false,
     initialSelection = undefined,
+    rootClass = '',
+    placeholder = 'Search crates, #tag, @maintainer',
   }: {
     indexUrl: string;
     base?: string;
@@ -39,6 +41,8 @@
     initialQuery?: string;
     autofocus?: boolean;
     initialSelection?: [number, number];
+    rootClass?: string;
+    placeholder?: string;
   } = $props();
   // The page variant (neither compact nor header) is THE crates page (/crates.html, which replaced the search page): the box is a plain
   // search field (role searchbox, no suggestion dropdown, the results are listed right below it), every match is on ONE page (no
@@ -253,6 +257,8 @@
         if (lite) openSearch();
       }
     } else if (e.key === 'Escape') {
+      // The header box is type=search: the browser would clear the text on Escape. Here Escape only closes the list.
+      if (header) e.preventDefault();
       open = false;
       active = -1;
     }
@@ -404,72 +410,18 @@
 
 <!-- Page and home variants: the server renders a plain GET form that works without JS, and hydration ADOPTS that form and its input (the
      same nodes, never a replacement), so focus, caret and text typed before the island mounts stay; onMount makes typed text the query.
-     Only what needs JS appears once mounted (`live`). The header variant is mounted client-side (src/lib/header-search.ts), always live. -->
-<svelte:element
-  this={header ? 'div' : 'form'}
-  method={header ? undefined : 'get'}
-  action={header ? undefined : action}
-  onsubmit={header ? undefined : onSubmit}
-  data-needs-js={lite ? undefined : ''}
-  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? '' : 'contents'}
-  role={lite ? 'search' : undefined}
-  onfocusout={onFocusOut}
->
-  <div class={compact ? 'flex gap-2' : header ? '' : 'col-span-full flex gap-2'}>
-  <!-- Header box below sm: not positioned, so the listbox is placed against the (sticky, full-width) site header and spans the viewport. -->
-  <div class="relative min-w-0 flex-1 {header ? 'max-sm:static' : ''}">
-    <div
-      class="border-border focus-within:ring-ring flex items-center rounded-md border shadow-xs focus-within:ring-2 {compact
-        ? 'bg-card'
-        : header
-          ? 'bg-background h-9 w-full sm:w-64'
-          : 'bg-background h-10'}"
-    >
-    <Input
-      bind:ref={inputEl}
-      bind:value={query}
-      name="q"
-      type="text"
-      role={lite ? (live ? 'combobox' : undefined) : 'searchbox'}
-      aria-label={header ? 'Search crates (header)' : 'Search crates'}
-      data-site-search={header ? '' : undefined}
-      aria-expanded={lite && live ? showPanel : undefined}
-      aria-controls={lite && live ? listId : undefined}
-      aria-autocomplete={lite && live ? 'list' : undefined}
-      aria-activedescendant={lite && showPanel && active >= 0 ? optId(active) : undefined}
-      autocomplete="off"
-      spellcheck="false"
-      placeholder="Search crates, #tag, @maintainer"
-      class="h-full flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 {compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : header ? 'px-3 py-1.5 text-sm md:text-sm' : ''}"
-      oninput={onInput}
-      onkeydown={onKeydown}
-      onfocus={() => (open = true)}
-      onblur={commit}
-    />
-    <!-- Shown only while this is the last child (no clear button): the hint gives way to the x as soon as there is text. -->
-    {#if !header && live}
-    <span class="text-muted-foreground mr-3 hidden text-xs md:last:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
-    {/if}
-    {#if query !== ''}
-      <button
-        type="button"
-        aria-label="Clear search"
-        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
-        onmousedown={(e) => e.preventDefault()}
-        onclick={clearQuery}
-      >
-        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
-      </button>
-    {/if}
-    </div>
-    {#if lite && live}
+     Only what needs JS appears once mounted (`live`). The header variant is mounted client-side (src/lib/header-search.ts), always live,
+     IN THE SERVER FORM'S PLACE: its root is the form itself (no wrapper), with the server form's classes (rootClass) and the server input's
+     classes, so the header row sees the same boxes before and after the swap. -->
+{#snippet suggestions()}
+  {#if lite && live}
     <ul
       id={listId}
       role="listbox"
       aria-label="Crate suggestions"
       tabindex="-1"
       hidden={!showPanel}
-      class="bg-card border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
+      class="bg-card border-border absolute left-0 z-20 mt-1 {header ? 'w-full max-sm:inset-x-2 max-sm:w-auto sm:top-full sm:w-[22rem]' : 'right-0'} max-h-80 overflow-auto rounded-md border shadow-md"
     >
       {#each dropdown as c, i (c.name)}
         <li
@@ -494,7 +446,87 @@
         </li>
       {/each}
     </ul>
+  {/if}
+{/snippet}
+
+<svelte:element
+  this="form"
+  method="get"
+  action={action}
+  onsubmit={onSubmit}
+  data-needs-js={lite ? undefined : ''}
+  class={header ? `${rootClass} relative max-sm:static max-sm:block` : compact ? 'mx-auto mt-8 max-w-xl text-left' : 'contents'}
+  role={lite ? 'search' : undefined}
+  onfocusout={onFocusOut}
+>
+  {#if header}
+    <!-- Header variant: the server input's classes and placeholder. Below sm the form is not positioned, so the listbox is placed against
+         the (sticky, full-width) site header and spans the viewport. No clear button: the search type shows the browser's own. -->
+    <input
+      bind:this={inputEl}
+      bind:value={query}
+      name="q"
+      type="search"
+      role="combobox"
+      aria-label="Search crates (header)"
+      data-site-search=""
+      aria-expanded={showPanel}
+      aria-controls={listId}
+      aria-autocomplete="list"
+      aria-activedescendant={showPanel && active >= 0 ? optId(active) : undefined}
+      autocomplete="off"
+      spellcheck="false"
+      {placeholder}
+      class="block h-9 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground sm:w-64"
+      oninput={onInput}
+      onkeydown={onKeydown}
+      onfocus={() => (open = true)}
+      onblur={commit}
+    />
+    {@render suggestions()}
+  {:else}
+  <div class={compact ? 'flex gap-2' : 'col-span-full flex gap-2'}>
+  <div class="relative min-w-0 flex-1">
+    <div
+      class="border-border focus-within:ring-ring flex items-center rounded-md border shadow-xs focus-within:ring-2 {compact ? 'bg-card' : 'bg-background h-10'}"
+    >
+    <Input
+      bind:ref={inputEl}
+      bind:value={query}
+      name="q"
+      type="text"
+      role={lite ? (live ? 'combobox' : undefined) : 'searchbox'}
+      aria-label="Search crates"
+      aria-expanded={lite && live ? showPanel : undefined}
+      aria-controls={lite && live ? listId : undefined}
+      aria-autocomplete={lite && live ? 'list' : undefined}
+      aria-activedescendant={lite && showPanel && active >= 0 ? optId(active) : undefined}
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={placeholder}
+      class="h-full flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 {compact ? 'h-auto px-4 py-2.5 text-base md:text-base' : ''}"
+      oninput={onInput}
+      onkeydown={onKeydown}
+      onfocus={() => (open = true)}
+      onblur={commit}
+    />
+    <!-- Shown only while this is the last child (no clear button): the hint gives way to the x as soon as there is text. -->
+    {#if live}
+    <span class="text-muted-foreground mr-3 hidden text-xs md:last:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
     {/if}
+    {#if query !== ''}
+      <button
+        type="button"
+        aria-label="Clear search"
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring mr-2 inline-flex size-7 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+        onmousedown={(e) => e.preventDefault()}
+        onclick={clearQuery}
+      >
+        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+      </button>
+    {/if}
+    </div>
+    {@render suggestions()}
   </div>
   {#if compact}
     <button
@@ -502,11 +534,12 @@
       class="bg-foreground text-background dark:bg-primary dark:text-primary-foreground focus-visible:ring-ring rounded-md px-4 py-2.5 font-semibold outline-none hover:opacity-90 focus-visible:ring-2"
       >Search</button
     >
-  {:else if !header && !live}
+  {:else if !live}
     <!-- no-JS submit; once mounted the list follows the box as you type -->
     <button type="submit" class="border-border bg-card text-foreground focus-visible:ring-ring h-10 rounded-md border px-4 outline-none focus-visible:ring-2">Search</button>
   {/if}
   </div>
+  {/if}
 
   <div class="sr-only" role="status" aria-live="polite">{liveText}</div>
 

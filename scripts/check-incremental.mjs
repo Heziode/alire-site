@@ -170,13 +170,15 @@ export function main(argv = process.argv.slice(2)) {
     const table = [];
     const problems = [];
     // clean = a new empty cache directory; (a) is clean too but fills the shared cache that the incremental builds then use
+    // The environment of a build that uses cache directory `cacheDir`: the object the build gets, and the one its cache directory is computed from
+    const buildEnvOf = (cacheDir, extra = {}) => ({ ...process.env, PUBLIC_PALETTE_PREVIEW: undefined, ...env, ...extra, ALIRE_ASTRO_CACHE_DIR: cacheDir });
     const build = (label, { clean, clock, extraEnv = {}, seed = false, cacheOf = null }) => {
       const at = isoPlus(base + clock * ((25 * 60 + 1) * 60 + 1) * 1000);
       const synced = isoPlus(Date.parse(at) - ((2 * 60 + 2) * 60 + 2) * 1000);
       if (seed && existsSync(cache)) fail(`${cache} exists before the first build`);
       const cacheDir = cacheOf ?? (clean && !seed ? join(scratch, `astro-cache-clean-${++cleanCaches}`) : cache);
       log(`build ${label}: ${clean ? 'clean (empty cache)' : 'incremental'}, BUILT_AT=${at}`);
-      const buildEnv = { ...process.env, PUBLIC_PALETTE_PREVIEW: undefined, ...env, ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced, ALIRE_ASTRO_CACHE_DIR: cacheDir };
+      const buildEnv = buildEnvOf(cacheDir, { ...extraEnv, BUILT_AT: at, INDEX_SYNCED_AT: synced });
       const out = execFileSync('npm', ['run', 'build'], { cwd: clone, encoding: 'utf8', maxBuffer: 1 << 28, env: buildEnv, stdio: ['ignore', 'pipe', 'inherit'] });
       const cacheResolved = astroCacheDir(clone, buildEnv); // the directory this build used: the helper astro.config.mjs and astro-cache.mjs use, never a hand-made path
       const pl = pageLog(out);
@@ -229,12 +231,14 @@ export function main(argv = process.argv.slice(2)) {
       const kcache = join(scratch, 'astro-cache-upgrade');
       const kp = build('k-preview', { clean: true, clock: 13, cacheOf: kcache, extraEnv: preview });
       expect(withMark(kp.dist).length > 0, '(k) the flagged build carries no preview markup (the scenario proves nothing)');
-      const written = kp.cacheDir; // where the flagged build sealed its cache (astroCacheDir with the flag)
+      // the directory k-prod reads: astroCacheDir with k-prod's own environment (a theme or demo suffix included)
+      const kUnflagged = astroCacheDir(clone, buildEnvOf(kcache));
+      const written = kp.cacheDir; // where the flagged build sealed its cache
       if (!existsSync(join(written, MANIFEST))) fail(`(k) no sealed cache after the flagged build (${written})`);
-      if (written !== kcache) { if (existsSync(kcache)) fail(`(k) ${kcache} exists`); renameSync(written, kcache); }
-      const { files: sealed } = JSON.parse(readFileSync(join(kcache, MANIFEST), 'utf8'));
-      writeFileSync(join(kcache, MANIFEST), JSON.stringify({ version: 1, files: sealed }) + '\n');
-      if (withMark(join(kcache, 'dist')).length === 0) fail('(k) the simulated pre-fix cache holds no preview page');
+      if (written !== kUnflagged) { if (existsSync(kUnflagged)) fail(`(k) ${kUnflagged} exists`); renameSync(written, kUnflagged); }
+      const { files: sealed } = JSON.parse(readFileSync(join(kUnflagged, MANIFEST), 'utf8'));
+      writeFileSync(join(kUnflagged, MANIFEST), JSON.stringify({ version: 1, files: sealed }) + '\n');
+      if (withMark(join(kUnflagged, 'dist')).length === 0) fail('(k) the simulated pre-fix cache holds no preview page');
       const k1 = build('k-prod', { clean: false, clock: 14, cacheOf: kcache });
       noPreview('(k)', 'unflagged build on a pre-fix preview cache', k1);
       expect(k1.restored.length === 0, `(k) the unflagged build restored ${k1.restored.length} page(s) from a pre-fix preview cache`);

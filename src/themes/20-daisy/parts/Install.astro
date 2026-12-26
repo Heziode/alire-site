@@ -26,7 +26,7 @@ const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
     <h2 id={hid('mockup')} class="dz-install-h">Install</h2>
     <div class="mockup-code text-sm">
       {commands.map((x, i) => (
-        <pre data-prefix="$" class="flex items-center pr-2" data-install-command><code id={cid('m', i)} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('m', i)} status={false} class="shrink-0" /></pre>
+        <pre class="flex items-center pr-2" data-install-command><span class="dz-prompt" aria-hidden="true">$</span><code id={cid('m', i)} class="min-w-0 flex-1 select-all whitespace-pre-wrap [overflow-wrap:anywhere]">{x.cmd}</code><CopyButton text={x.cmd} target={cid('m', i)} status={false} class="shrink-0" /></pre>
       ))}
     </div>
     <ul class="mt-2 grid gap-0.5 text-xs text-[var(--muted-foreground)]">{commands.map((x) => <li><code class="font-mono">{x.cmd.split(' ').slice(0, 2).join(' ')}</code>: {x.label.toLowerCase()}</li>)}</ul>

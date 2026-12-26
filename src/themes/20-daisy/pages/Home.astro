@@ -126,7 +126,7 @@ const pairOf = (() => {
         {show(H, 'terminal') && (
           <div class="mockup-code w-full" {...variant(H, 'terminal')} aria-label="A first project with alr" data-copy-scope>
             {TERMINAL.map(([p, line, cls], i) => p === '$'
-              ? <pre data-prefix="$" class="flex items-center pr-2"><code id={`hero-term-${i}`} class="min-w-0 flex-1 select-all whitespace-pre-wrap">{line}</code><CopyButton text={line} target={`hero-term-${i}`} status={false} class="shrink-0" /></pre>
+              ? <pre class="flex items-center pr-2"><span class="dz-prompt" aria-hidden="true">$</span><code id={`hero-term-${i}`} class="min-w-0 flex-1 select-all whitespace-pre-wrap">{line}</code><CopyButton text={line} target={`hero-term-${i}`} status={false} class="shrink-0" /></pre>
               : <pre data-prefix=">" class={cls}><code>{line}</code></pre>)}
             <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
           </div>

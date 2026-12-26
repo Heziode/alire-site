@@ -372,6 +372,13 @@ html:root .dz-main .dz-readme pre.shiki { background: var(--dz-code-bg); color: 
 }
 /* the prefix ("$", ">") at full strength (daisy's is 50 % opacity: 2 to 3:1 on the code ground), in --dz-cmd-prefix, a family's token */
 .dz-main .mockup-code pre[data-prefix]::before { color: var(--dz-cmd-prefix, var(--muted-foreground)); opacity: 1; }
+/* R7-2: a "$" prompt is a span in the line (`<span class="dz-prompt" aria-hidden="true">$</span>`), never a CSS alternative text: it keeps
+   daisy's box that its ::before had (2rem, right, 50 %; full strength and the prefix colour in .dz-main); a command line sets its own (below) */
+.mockup-code pre > .dz-prompt { display: inline-block; width: 2rem; text-align: right; opacity: 0.5; margin-right: 2ch; }
+.dz-main .mockup-code pre > .dz-prompt { opacity: 1; color: var(--dz-cmd-prefix, var(--muted-foreground)); }
+/* daisy gives every mockup-code pre an empty ::before (margin-right 2ch: the gap of a line without a prompt); a pre with a prompt span has
+   no such box, the span is its prompt (the ::before was the prompt's box before R7-2) */
+.mockup-code pre:has(> .dz-prompt)::before { content: none; }
 /* R6-E (owner 2026-12-26) a command line (parts/Cmd.astro): daisy's code component without the window's dots, one row (the "$" prefix,
    the code, the Copy button), the frame and padding of the theme's code fields (S2-9 above). In :where(): a family's own line class
    (.dz-install-cmd, .dz-inst09-line, …), on the same element, sets its ground, frame, padding and type over these. */
@@ -379,11 +386,10 @@ html:root .dz-main .dz-readme pre.shiki { background: var(--dz-code-bg); color: 
 :where(.dz-main .mockup-code.dz-cmdline)::before { content: none; display: none; }
 /* (the pre takes the line's font and gap: a family sizing its command sets the pre too, `:is(pre, code)`, so the "$" matches it) */
 :where(.dz-main .mockup-code.dz-cmdline) > pre { display: flex; flex: 1 1 auto; align-items: baseline; gap: inherit; width: auto; min-width: 0; padding: 0; font: inherit; white-space: normal; }
-:where(.dz-main .mockup-code.dz-cmdline) > pre::before { flex: none; width: auto; margin: 0; text-align: left; }
-/* its "$": the prompt every family drew before (the socle's .prompt, primary 600), as tokens a family sets on the line or its block */
-/* R7-2: the prompt is the line's decoration, not its text: the alternative text is empty (CSS content alt syntax), so it is not spoken
-   (every family, every command line). Where the syntax is not supported the declaration is dropped and the "$" stays visible, as before. */
-.dz-main .mockup-code.dz-cmdline > pre[data-prefix]::before { content: attr(data-prefix) / ""; color: var(--dz-cmd-prefix, var(--color-primary)); font-weight: var(--dz-cmd-prefix-weight, 600); user-select: none; }
+/* its "$": the prompt every family drew before (the socle's .prompt, primary 600), as tokens a family sets on the line or its block.
+   R7-2: the prompt is a span (parts/Cmd.astro, aria-hidden: never spoken), not CSS alternative text, which a browser or AT without the syntax
+   would speak. Not :where(): this rule outranks the box of the generic prompt above. */
+.dz-main .mockup-code.dz-cmdline > pre > .dz-prompt { flex: none; width: auto; margin: 0; text-align: left; opacity: 1; color: var(--dz-cmd-prefix, var(--color-primary)); font-weight: var(--dz-cmd-prefix-weight, 600); user-select: none; }
 :where(.dz-main .mockup-code.dz-cmdline) > pre > code { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 :where(.dz-main .mockup-code.dz-cmdline) > pre > [data-slot="copy-button"] { flex: none; align-self: center; }
 /* (the "$" on the first line of a wrapped command, the Copy button centred) */

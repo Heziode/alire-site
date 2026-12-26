@@ -1,7 +1,7 @@
 ---
 // Theme 20 · one shell command in daisyUI's code component (R6-E, owner 2026-12-26: every command snippet of the theme, the install block's
-// and the home's "Start a project" ones, is a `mockup-code` line): <div class="mockup-code dz-cmdline"><pre data-prefix="$"><code>…</code>
-// [Copy]</pre></div>. The "$" is the line's prefix (daisy's pre[data-prefix]::before; colour: layout.css, a family's own on top), never
+// and the home's "Start a project" ones, is a `mockup-code` line): <div class="mockup-code dz-cmdline"><pre><span class="dz-prompt" aria-hidden="true">$</span><code>…</code>
+// [Copy]</pre></div>. The "$" is the line's prefix, a span hidden from AT (R7-2: not CSS alt text; colour: layout.css, a family's own on top), never
 // part of the text; the Copy button (the kit's CopyButton, revealed and driven by assets/site.js) copies `cmd` and selects the code by its
 // id when the clipboard refuses; its status region is the enclosing [data-install] / [data-copy-scope]'s (status={false}).
 // `class`: the family's own class of the line (its frame, ground, padding: e.g. dz-install-cmd); `codeClass` / `codeAttrs`: on the <code>;
@@ -16,4 +16,4 @@ const { cmd, id, copy = true, size = 'sm', class: cls, codeClass, codeAttrs = {}
 if (copy && !id) throw new Error(`[theme 20] Cmd "${cmd}": a Copy button needs the code's id`);
 const text = Astro.slots.has('default') ? await Astro.slots.render('default') : null;
 ---
-<div class:list={['mockup-code dz-cmdline', cls]}><pre data-prefix="$"><code id={id} class:list={['select-all', codeClass]} {...codeAttrs}>{text ? <Fragment set:html={text} /> : cmd}</code>{copy && <CopyButton text={cmd} target={id} status={false} size={size} class={buttonClass} />}</pre></div>
+<div class:list={['mockup-code dz-cmdline', cls]}><pre><span class="dz-prompt" aria-hidden="true">$</span><code id={id} class:list={['select-all', codeClass]} {...codeAttrs}>{text ? <Fragment set:html={text} /> : cmd}</code>{copy && <CopyButton text={cmd} target={id} status={false} size={size} class={buttonClass} />}</pre></div>

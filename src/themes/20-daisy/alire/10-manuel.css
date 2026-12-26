@@ -273,7 +273,7 @@ html[data-skin="manuel"] .dz-m10-install-row { display: flex; align-items: stret
 /* (R6-E: the row is a daisyUI code line, the pre the joined strip; its "$" prefix (the socle prompt's primary 600) leads the code) */
 html[data-skin="manuel"] .dz-main .dz-m10-install-row { padding: 0; border: 0; }
 html[data-skin="manuel"] .dz-m10-install-row > pre { align-items: stretch; gap: 0; font-family: var(--dz-font-mono); font-size: 1rem; line-height: 1.5; }
-html[data-skin="manuel"] .dz-m10-install-row > pre::before { align-self: flex-start; padding: 0.5rem 0 0 0.75rem; }
+html[data-skin="manuel"] .dz-m10-install-row > pre > .dz-prompt { align-self: flex-start; padding: 0.5rem 0 0 0.75rem; }
 html[data-skin="manuel"] .dz-m10-install-row code { flex: 1 1 auto; min-width: 0; padding: 0.5rem 0.75rem 0.5rem 0.5rem; font-family: var(--dz-font-mono); font-size: 1rem; line-height: 1.5; background: transparent; }
 html[data-skin="manuel"] .dz-m10-install-row [data-slot="copy-button"] {
   flex: none; align-self: stretch; height: auto; min-width: 4.5rem; border: 0; border-left: 1px solid var(--dz-hair);

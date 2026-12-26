@@ -101,9 +101,10 @@ unchanged): a family rule that sets a link's colour or underline at rest also se
 ### Command lines (R6-E)
 
 Every shell command of the pages (the install block's, the home's "Start a project") is one daisyUI `mockup-code` line rendered by
-`parts/Cmd.astro`: `<div class="mockup-code dz-cmdline [family class]"><pre data-prefix="$"><code id>…</code>[Copy]</pre></div>`
-(the install card is `parts/InstallCard.astro`, the socle's card with these lines). The `$` is the prefix, never part of the copied
-text; layout.css drops the window's dots and lays the pre out as a row. A family keeps its look with its own class on the line (ground,
+`parts/Cmd.astro`: `<div class="mockup-code dz-cmdline [family class]"><pre><span class="dz-prompt" aria-hidden="true">$</span><code id>…</code>[Copy]</pre></div>`
+(the install card is `parts/InstallCard.astro`, the socle's card with these lines). The `$` is the prefix, a span hidden from assistive
+technology (R7-2: never CSS alternative text, which some browsers and AT would speak), never part of the copied text; layout.css drops the
+window's dots and lays the pre out as a row. A family keeps its look with its own class on the line (ground,
 frame, padding, gap: they win over the shared `:where()` rule), the command's type on `:is(pre, code)` (so the prefix matches it) and
 two tokens, set on the line, its block or the theme vars:
 

@@ -61,6 +61,7 @@ const themes: ThemeDef[] = [
       "--code-token-link": "#1C4C77",
       "--dz-link": "#1C4C77",
       "--dz-link-hover": "#1C4C77",
+      "--dz-rule-heavy": "3px",
       "--dz-link-underline": "always",
       "--dz-link-decoration-thickness": "1px",
       "--dz-link-offset": "0.18em"
@@ -124,6 +125,7 @@ const themes: ThemeDef[] = [
       "--code-token-link": "#93C1EA",
       "--dz-link": "#93C1EA",
       "--dz-link-hover": "#93C1EA",
+      "--dz-rule-heavy": "3px",
       "--dz-link-underline": "always",
       "--dz-link-decoration-thickness": "1px",
       "--dz-link-offset": "0.18em"

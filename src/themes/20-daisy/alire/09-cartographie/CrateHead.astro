@@ -33,7 +33,7 @@ const published = data.latest ? releaseDate(data.latest.added_on ?? null) : null
   .dz-title09 { display: flex; flex: 1 1 100%; justify-content: space-between; align-items: flex-start; gap: 2rem; flex-wrap: wrap; padding-top: 1rem; min-width: 0; }
   .dz-title09 h1 { font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); letter-spacing: var(--dz-heading-tracking); font-size: 3rem; line-height: 1.15; margin: 0; }
   .dz-title09-desc { font-size: 1.1875rem; max-width: 60ch; margin: 0.5rem 0 0; }
-  .dz-vbox09 { display: grid; gap: 0.25rem; min-width: 12rem; padding: 0.625rem 1rem; background: var(--color-base-200); box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule); margin: 4px; }
+  .dz-vbox09 { display: grid; gap: 0.25rem; min-width: 12rem; padding: 0.625rem 1rem; background: var(--color-base-200); box-shadow: 0 0 0 var(--dz-rule-heavy) var(--color-base-100), 0 0 0 calc(var(--dz-rule-heavy) + 1px) var(--dz-rule); margin: calc(var(--dz-rule-heavy) + 1px); }
   .dz-vbox09-key { font-size: var(--font-size-meta); color: var(--muted-foreground); }
   .dz-vbox09-v { font-family: var(--dz-font-mono); font-size: 1.0625rem; color: var(--color-primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; justify-self: start; }
   .dz-vbox09-v:hover { text-decoration-thickness: 2px; }

@@ -31,8 +31,8 @@ const hid = `install09-${at}`;
 )}
 <style>
   /* one frame: the sheet's neatline (a 1 px rule 3 px outside the box), no border of its own */
-  .dz-inst09 { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; margin: 4px; min-width: 0; background: var(--color-base-200); color: var(--color-base-content);
-    box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule); }
+  .dz-inst09 { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; margin: calc(var(--dz-rule-heavy) + 1px); min-width: 0; background: var(--color-base-200); color: var(--color-base-content);
+    box-shadow: 0 0 0 var(--dz-rule-heavy) var(--color-base-100), 0 0 0 calc(var(--dz-rule-heavy) + 1px) var(--dz-rule); }
   .dz-inst09-h { margin: 0; font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: 0.9375rem; line-height: 1.15; letter-spacing: -0.01em; text-transform: uppercase; }
   .dz-inst09-item { min-width: 0; }
   .dz-inst09-label { margin: 0 0 0.25rem; font-size: 0.9375rem; line-height: 1.43; color: var(--muted-foreground); }

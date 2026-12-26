@@ -13,10 +13,11 @@ const steps = [
   { cmd: 'alr run', what: 'builds it and runs it' },
 ];
 ---
-<section aria-labelledby="r80-start-h" class="dz-r80-start">
+<section aria-labelledby="r80-start-h" class="dz-r80-start" data-copy-scope>
   <div class="dz-r80-start-head"><h2 id="r80-start-h">Start a project</h2></div>
   <ol class="dz-r80-start-steps">
-    {steps.map((s) => <li><Cmd class="dz-r80-cmdline" cmd={s.cmd} copy={false} codeClass="dz-r80-cmd" /><span>{s.what}</span></li>)}
+    {steps.map((s, i) => <li><Cmd class="dz-r80-cmdline" cmd={s.cmd} id={`dz-r80-start-cmd-${i}`} codeClass="dz-r80-cmd" /><span>{s.what}</span></li>)}
   </ol>
+  <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
   <p class="dz-r80-start-cta"><a class="btn dz-r80-btn" href={`${base}install.html`}>Install alr <span aria-hidden="true">→</span></a></p>
 </section>

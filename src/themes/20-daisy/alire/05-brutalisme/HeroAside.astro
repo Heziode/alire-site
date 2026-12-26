@@ -13,10 +13,11 @@ const steps = [
   { cmd: 'alr run', what: 'builds it and runs it' },
 ];
 ---
-<section aria-labelledby="dz5-start-h" data-slot="panel" class="dz5-panel dz5-start">
+<section aria-labelledby="dz5-start-h" data-slot="panel" class="dz5-panel dz5-start" data-copy-scope>
   <div data-slot="panel-head" class="dz5-head"><h2 id="dz5-start-h">Start a project</h2></div>
   <ol data-slot="panel-body" class="dz5-start-steps">
-    {steps.map((s) => <li><Cmd class="dz5-cmdline" cmd={s.cmd} copy={false} codeClass="dz5-cmd" /><span>{s.what}</span></li>)}
+    {steps.map((s, i) => <li><Cmd class="dz5-cmdline" cmd={s.cmd} id={`dz5-start-cmd-${i}`} codeClass="dz5-cmd" /><span>{s.what}</span></li>)}
   </ol>
+  <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
   <p class="dz5-start-cta"><a class="dz5-btn dz5-btn-primary" href={`${base}install.html`}>Install alr <span aria-hidden="true">→</span></a></p>
 </section>

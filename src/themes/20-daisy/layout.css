@@ -381,7 +381,9 @@ html:root .dz-main .dz-readme pre.shiki { background: var(--dz-code-bg); color: 
 :where(.dz-main .mockup-code.dz-cmdline) > pre { display: flex; flex: 1 1 auto; align-items: baseline; gap: inherit; width: auto; min-width: 0; padding: 0; font: inherit; white-space: normal; }
 :where(.dz-main .mockup-code.dz-cmdline) > pre::before { flex: none; width: auto; margin: 0; text-align: left; }
 /* its "$": the prompt every family drew before (the socle's .prompt, primary 600), as tokens a family sets on the line or its block */
-.dz-main .mockup-code.dz-cmdline > pre[data-prefix]::before { color: var(--dz-cmd-prefix, var(--color-primary)); font-weight: var(--dz-cmd-prefix-weight, 600); user-select: none; }
+/* R7-2: the prompt is the line's decoration, not its text: the alternative text is empty (CSS content alt syntax), so it is not spoken
+   (every family, every command line). Where the syntax is not supported the declaration is dropped and the "$" stays visible, as before. */
+.dz-main .mockup-code.dz-cmdline > pre[data-prefix]::before { content: attr(data-prefix) / ""; color: var(--dz-cmd-prefix, var(--color-primary)); font-weight: var(--dz-cmd-prefix-weight, 600); user-select: none; }
 :where(.dz-main .mockup-code.dz-cmdline) > pre > code { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 :where(.dz-main .mockup-code.dz-cmdline) > pre > [data-slot="copy-button"] { flex: none; align-self: center; }
 /* (the "$" on the first line of a wrapped command, the Copy button centred) */

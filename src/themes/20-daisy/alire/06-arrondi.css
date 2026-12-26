@@ -193,8 +193,8 @@ html[data-skin="arrondi"] .dz-rows .dz-num { font-size: var(--font-size-meta); c
 html[data-skin="arrondi"] [data-sec="mostUsedCrates"] .dz-rows .dz-num { font-family: var(--dz-font-sans); font-size: var(--font-size-body); font-weight: 800; color: var(--color-base-content); }
 /* The reference has NO side-by-side pair on the row of "Most used crates": its pair grid is 7fr / 5fr (pages/Home.astro .a6-pair) with an
    empty free zone, so the panel takes 7/12 of the row and nothing stands beside it; "New crates" and "Latest updates" are the next row, an
-   even pair (.a6-pair--even). The preset's `home.pairRatio: 7-5` gives "Most used crates" its 7 tracks (it is pair a), and "New crates"
-   (pair b, which the S3 rule would set beside it on 5) starts a new row on half the 12 tracks; with an equal ratio it only starts a row.
+   even pair (.a6-pair--even). The preset's `home.pairRatio: 7-5` pairs "Start a project" (pair a, 7 tracks) with "Most used crates" (pair b,
+   5 tracks; owner 2026-12-26 #3), and "New crates" starts a new row on half the 12 tracks whatever the pair; with an equal ratio it only starts a row.
    A block's placement, not the grid's columns (S2-10). */
 @media (min-width: 48rem) {
   html[data-skin="arrondi"][data-l-home-columns="2"]:not([data-l-full~="newCrates"]) .dz-grid > [data-sec="newCrates"] { grid-column-start: 1; }
@@ -215,6 +215,10 @@ html[data-skin="arrondi"] [data-sec="quickstart"] .dz-code-field { background: t
 html[data-skin="arrondi"] [data-sec="quickstart"] .dz-code-field code { font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .step .text-sm { font-size: var(--font-size-small); }
 html[data-skin="arrondi"] [data-sec="quickstart"] .dz-card > div:last-child { margin: 0; padding: var(--a6-pad-x); border-top: var(--border) solid var(--dz-rule); }
+/* beside "Most used crates" (owner 2026-12-26 #3, the preset's quickstart half width): one row of equal height as the reference's .a6-pair,
+   the card fills its cell and the "Install alr" strip stays at its foot */
+html[data-skin="arrondi"] [data-sec="quickstart"] > .dz-card { height: 100%; }
+html[data-skin="arrondi"] [data-sec="quickstart"] .dz-card > div:last-child { margin-top: auto; }
 html[data-skin="arrondi"] [data-sec="quickstart"] .dz-card > div:last-child .btn {
   width: 100%; min-height: 2.75rem; height: auto; border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); font-size: var(--font-size-lead); font-weight: 700;
 }

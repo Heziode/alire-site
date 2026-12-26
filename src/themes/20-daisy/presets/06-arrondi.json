@@ -50,7 +50,7 @@
       "list.azIndex": "off"
     },
     "sections": [
-      { "id": "quickstart", "on": true, "full": true },
+      { "id": "quickstart", "on": true, "full": false },
       { "id": "mostUsedCrates", "on": true, "full": false },
       { "id": "newCrates", "on": true, "full": false },
       { "id": "latestUpdates", "on": true, "full": false },

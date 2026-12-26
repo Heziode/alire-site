@@ -18,5 +18,7 @@ const manifest: ThemeManifest = {
   inlineOnReadme: { versions: false, dependencies: false, dependents: false },
   optional: { latestUpdates: true },
   zones: { 'home.free': null, 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
+  // the facts template a normal build renders (config.ts: family 05-brutalisme; CrateFrame → FamilySlot "Facts"), for check-incremental (e)
+  probe: { facts: 'src/themes/20-daisy/alire/05-brutalisme/Facts.astro' },
 };
 export default manifest;

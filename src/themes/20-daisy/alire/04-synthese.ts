@@ -61,6 +61,9 @@ const themes: ThemeDef[] = [
       "--dz-cmd-prefix": "#7E4A00",
       "--dz-link": "#7E4A00",
       "--dz-link-hover": "#7E4A00",
+      "--state-link-underline-hover": "4px",
+      "--dz-wm04-w": "85px",
+      "--dz-wm04-h": "24px",
       "--dz-link-underline": "always",
       "--dz-link-decoration-thickness": "2px",
       "--dz-link-offset": "3px"
@@ -124,6 +127,9 @@ const themes: ThemeDef[] = [
       "--dz-cmd-prefix": "var(--color-accent)",
       "--dz-link": "#F2B640",
       "--dz-link-hover": "#F2B640",
+      "--state-link-underline-hover": "4px",
+      "--dz-wm04-w": "85px",
+      "--dz-wm04-h": "24px",
       "--dz-link-underline": "always",
       "--dz-link-decoration-thickness": "2px",
       "--dz-link-offset": "3px"

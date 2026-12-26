@@ -28,7 +28,7 @@ const max = Math.max(1, ...rows.map((x) => x.n));
   .dz-s4-gauge { display: grid; grid-template-columns: 3ch minmax(0, 1fr) 4ch; align-items: center; gap: 0.75rem; padding: 0.125rem 0.25rem; color: var(--color-base-content); text-decoration: none; }
   .dz-s4-gauge:hover { background: var(--color-base-300); }
   .dz-s4-gauge:hover .dz-s4-gauge-k { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
-  .dz-s4-gauge:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 0; }
+  .dz-s4-gauge:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: 0; }
   .dz-s4-gauge-k { font-family: var(--dz-font-mono); font-size: 0.9375rem; }
   .dz-s4-gauge-n { text-align: right; font-weight: 600; }
   .dz-s4-bar { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 1.125rem; border: 1px solid var(--dz-rule); border-radius: 0; background: var(--color-base-100); }

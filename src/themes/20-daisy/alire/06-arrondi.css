@@ -21,8 +21,6 @@ html[data-skin="arrondi"] {
   --font-size-h3: 1.3125rem;
   --font-size-h2: 1.625rem;
   --font-size-h1: 2.125rem;
-  --focus-ring-width: 3px;
-  --state-link-underline-hover: 3px;
   --a6-pad-x: 0.875rem;
   --a6-pad-y: 0.625rem;
 }
@@ -415,7 +413,7 @@ html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked))
 }
 html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name { color: var(--color-base-content); font-size: var(--font-size-h3); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; text-decoration: none; overflow-wrap: break-word; }
 html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name:hover { text-decoration: underline; text-decoration-thickness: var(--state-link-underline-hover); }
 html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li :is(.chips a, .chips summary, details) { position: relative; z-index: 1; }
 html[data-skin="arrondi"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:has(.crate-name:focus-visible) { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: 2px; }
 html[data-skin="arrondi"] .crate-rows > li > div:nth-child(3) > p { font-size: var(--font-size-body); }

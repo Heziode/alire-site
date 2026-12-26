@@ -422,7 +422,7 @@ html[data-skin="manuel"] .dz-readme [data-readme] > [data-content-end] {
 html[data-skin="manuel"] .dz-readme [data-readme] > [data-content-end] > span:first-child::before { content: "∎"; color: var(--color-base-content); margin-inline-end: 0.5rem; font-size: 1.3125rem; vertical-align: -0.1em; }
 
 /* the other tabs: hairline tables, no card */
-html[data-skin="manuel"] .dz-crate-main :is([data-slot="card"], .card-frame) { background: transparent; box-shadow: none; --tw-ring-shadow: 0 0 #0000; border-radius: 0; }
+html[data-skin="manuel"] .dz-crate-main :is([data-slot="card"], .card-frame) { background: transparent; box-shadow: none; --tw-ring-shadow: 0 0 transparent; border-radius: 0; }
 html[data-skin="manuel"] .dz-crate-main table :is(th, td) { border-color: var(--dz-hair); }
 html[data-skin="manuel"] .dz-readme :is(h2, h3) { font-weight: 400; }
 html[data-skin="manuel"] .dz-readme section > h2 { font-size: var(--dz-m10-h2); }

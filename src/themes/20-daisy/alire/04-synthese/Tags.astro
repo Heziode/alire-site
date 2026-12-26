@@ -17,6 +17,6 @@ const { tags } = Astro.props;
   .dz-s4-tag b { font-family: var(--dz-font-sans); font-weight: 600; }
   /* the reference's hover (synthese.css 475): the wash, the ink, no underline */
   .dz-s4-tag:hover { background: var(--color-base-300); color: var(--color-base-content); }
-  .dz-s4-tag:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 0; }
+  .dz-s4-tag:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: 0; }
   .dz-s4-tags-note { padding-top: 0.75rem; font-size: 0.9375rem; color: var(--muted-foreground); }
 </style>

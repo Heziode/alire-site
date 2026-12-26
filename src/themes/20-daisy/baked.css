@@ -54,6 +54,10 @@
   --dz-b5-solid-hover: #1A4BAB;
   --dz-link: #1F5ACC;
   --dz-link-hover: #1F5ACC;
+  --state-link-underline-hover: 4px;
+  --dz-b5-offset-s: 3px;
+  --dz-b5-offset-m: 4px;
+  --dz-b5-offset-l: 6px;
   --dz-link-underline: hover;
   --dz-link-decoration-thickness: 2px;
   --dz-link-offset: 3px;
@@ -112,6 +116,10 @@
   --dz-b5-solid-hover: #7A9FFC;
   --dz-link: #5383FB;
   --dz-link-hover: #5383FB;
+  --state-link-underline-hover: 4px;
+  --dz-b5-offset-s: 3px;
+  --dz-b5-offset-m: 4px;
+  --dz-b5-offset-l: 6px;
   --dz-link-underline: hover;
   --dz-link-decoration-thickness: 2px;
   --dz-link-offset: 3px;
@@ -171,6 +179,10 @@
     --dz-b5-solid-hover: #7A9FFC;
     --dz-link: #5383FB;
     --dz-link-hover: #5383FB;
+    --state-link-underline-hover: 4px;
+    --dz-b5-offset-s: 3px;
+    --dz-b5-offset-m: 4px;
+    --dz-b5-offset-l: 6px;
     --dz-link-underline: hover;
     --dz-link-decoration-thickness: 2px;
     --dz-link-offset: 3px;

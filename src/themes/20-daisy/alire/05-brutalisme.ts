@@ -77,7 +77,7 @@ const themes: ThemeDef[] = [
       "--color-base-100": "#16130F",
       "--color-base-200": "#201C17",
       "--color-base-300": "#26211B",
-      "--color-base-content": "#F3EDE2",
+      "--color-base-content": "#FDFBF7",
       "--color-primary": "#5383FB",
       "--color-primary-content": "#12100C",
       "--color-secondary": "#F3EDE2",

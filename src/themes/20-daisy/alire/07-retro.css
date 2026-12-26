@@ -266,6 +266,10 @@ html[data-skin="retro"] .dz-tabbar .tab[aria-current="page"] [data-tab-count] { 
 /* the panel under the tabs: one frame, no top rule (the tab bar draws it) */
 html[data-skin="retro"][data-l-crate-tabs-join="on"]:not([data-l-crate-tabs="menu"]) .dz-readme { border: var(--border) solid var(--dz-rule); border-top: 0; background: var(--color-base-200); padding: 1.25rem 1.375rem; }
 @media (max-width: 40rem) { html[data-skin="retro"][data-l-crate-tabs-join="on"] .dz-readme { padding: 1rem; } }
+/* R5-3 (owner 2026-12-26) the README tab: the README card IS the panel. No panel padding, no margin under the card: the About rule and the
+   End-of-description bar span the panel. The Code and Versions tabs keep the padding. */
+html[data-skin="retro"][data-l-crate-tabs-join="on"] .dz-readme:has(> section > [data-slot="card"]) { padding: 0; }
+html[data-skin="retro"] .dz-readme > section:has(> [data-slot="card"]) { margin-bottom: 0; }
 
 /* ---- the rail: relations stacked, their headings in small capitals, the names in violet mono ---- */
 html[data-skin="retro"] .dz-crate-body { column-gap: 2rem; }

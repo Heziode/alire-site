@@ -263,6 +263,11 @@ html[data-skin="halftone"] .dz-readme [data-slot="card"] { border: 0; box-shadow
   html[data-skin="halftone"] .dz-ht-tabs [data-slot="tabs-list"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html[data-skin="halftone"]:not([data-l-crate-tabs="menu"]) .dz-readme { padding: 1rem; }
 }
+/* R5-3 (owner 2026-12-26) the README tab: the README card IS the panel. No panel padding, no ring on the card, no margin under it: one
+   frame (the panel's rule), the About bar and the End-of-description bar span the panel. The Code and Versions tabs keep the padding. */
+html[data-skin="halftone"] .dz-readme:has(> section > [data-slot="card"]) { padding: 0; }
+html[data-skin="halftone"] .dz-readme > section:has(> [data-slot="card"]) { margin-bottom: 0; }
+html[data-skin="halftone"] .dz-readme > section > [data-slot="card"] { box-shadow: none; }
 
 /* Aside (the README tab's rail): the relations unframed under an ink rule, one column; the other panels framed with a ruled head and rows. */
 @media (min-width: 64rem) { html[data-skin="halftone"] .dz-crate-body { column-gap: 2.5rem; } }

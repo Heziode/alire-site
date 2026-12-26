@@ -118,6 +118,12 @@ html[data-skin="cartographie"][data-l-crate-tabs-join="on"] .dz-crate-main > .dz
 /* the README card in the panel: under the sheet's neatline, its head and foot bands ruled */
 html[data-skin="cartographie"] .dz-readme [data-slot="card"],
 html[data-skin="cartographie"] .dz-readme .card-frame { border: 0; border-radius: 0; background: var(--color-base-200); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 10%, transparent), 0 0 0 3px var(--color-base-100), 0 0 0 4px var(--dz-rule); margin: 4px; }
+/* R5-3 (owner 2026-12-26) the README tab: the README card IS the panel. No panel padding, no neatline rings or margin on the card, no
+   margin under it: one frame (the panel's 1 px rule), the About bar and the End-of-description bar span the panel. The Code and Versions
+   tabs keep the padding and their own frames. */
+html[data-skin="cartographie"] .dz-readme:has(> section > [data-slot="card"]) { padding: 0; }
+html[data-skin="cartographie"] .dz-readme > section:has(> [data-slot="card"]) { margin-bottom: 0; }
+html[data-skin="cartographie"] .dz-readme > section > [data-slot="card"] { box-shadow: none; margin: 0; }
 
 /* README headings: ruled under, as the reference's prose (the socle's rule colour is --border, a width in this theme) */
 html[data-skin="cartographie"] .dz-readme .prose-md :is(h1, h2, h3) { border-bottom: 1px solid var(--dz-rule); }

@@ -250,6 +250,9 @@ html[data-skin="catalogue"] .dz-crate-main > .dz-readme { border: var(--border) 
 html[data-skin="catalogue"] .dz-readme > section:first-child { margin-bottom: 0; }
 html[data-skin="catalogue"] .dz-readme :is([data-slot="card"], .card-frame) { border: 0; border-radius: 0; box-shadow: none; --tw-ring-shadow: 0 0 #0000; background: transparent; }
 html[data-skin="catalogue"] .dz-readme :is([data-slot="card"], .card-frame) > :is(.border-b, .border-t) { border-color: var(--dz-rule); }
+/* R5-3 (owner 2026-12-26) the README tab: the README card IS the panel. No panel padding: the About rule and the End-of-description bar
+   span the panel, no gap under the bar. The Code and Versions tabs keep the padding. */
+html[data-skin="catalogue"] .dz-crate-main > .dz-readme:has(> section > [data-slot="card"]) { padding: 0; }
 /* the socle's version rows: ruled in the rule colour (their own rule reads --border, a width in this theme), the "latest" mark framed */
 html[data-skin="catalogue"] .dz-readme .versions-list { border-top: var(--border) solid var(--dz-rule); }
 html[data-skin="catalogue"] .dz-readme .versions-list > li { border-bottom: var(--border) solid var(--dz-rule); padding-block: 0.6rem; }

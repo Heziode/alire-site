@@ -394,8 +394,6 @@ html:root .dz-main .dz-readme pre.shiki { background: var(--dz-code-bg); color: 
 .dz-code-copy svg { width: 0.875rem; height: 0.875rem; }
 .dz-code-copy [data-icon="check"], .dz-code-copy[data-copied] [data-icon="copy"] { display: none; }
 .dz-code-copy[data-copied] [data-icon="check"] { display: inline; }
-.dz-cmd { display: flex; align-items: center; gap: 0.5rem; }
-.dz-cmd > code { flex: 1; min-width: 0; }
 
 /* S2-11 the A–Z index of the crates list (`list.azIndex`, pages/CratesIndex.astro, parts/ListIndex.astro): a sticky strip above the
    results under the sticky header (top; on a phone one row that scrolls sideways), or a sticky rail on their right (right, from md; below,

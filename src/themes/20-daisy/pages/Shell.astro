@@ -70,8 +70,8 @@ if (skinLight) htmlAttrs['data-skin'] = skinLight;
             {show('brand', 'mark') && <span class="dz-brand-lockup" aria-hidden="true" {...variant('brand', 'mark')}><span class="dz-brand-mark">a</span><span class="dz-brand-text">alire</span></span>}
           </FamilySlot>
         </a>
-        <nav aria-label="Main" data-req="G3" class="order-last w-full md:order-none md:w-auto">
-          <ul class="menu menu-horizontal flex-wrap gap-1 p-0 text-sm font-medium">
+        <nav aria-label="Main" data-req="G3" class="order-last w-full min-w-0 max-w-full md:order-none md:w-auto">
+          <ul class="menu menu-horizontal max-w-full flex-wrap gap-1 p-0 text-sm font-medium">
             {nav.map((n) => (
               <li><a href={n.href} aria-current={n.current ? 'page' : undefined} class:list={['rounded-field', n.current && 'menu-active']}>{n.label}</a></li>
             ))}

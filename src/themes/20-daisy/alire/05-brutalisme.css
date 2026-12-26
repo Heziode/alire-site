@@ -92,8 +92,10 @@ html[data-skin="brutalisme"] body .dz-navbar { position: relative; background: v
 html[data-skin="brutalisme"] .dz-body { --site-header-h: 0px; }
 html[data-skin="brutalisme"] .dz-navbar > .dz-wrap { min-height: 4.5rem; padding-block: 0; align-items: stretch; column-gap: 1.5rem; row-gap: 0; flex-wrap: wrap; }
 html[data-skin="brutalisme"] .dz-navbar .dz-brand { align-self: stretch; display: flex; align-items: center; }
-html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] { display: flex; order: 0; width: auto; }
-html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0; border-left: var(--border) solid var(--dz-rule); font-size: var(--font-size-body); }
+html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] { display: flex; order: 0; width: 100%; min-width: 0; max-width: 100%; }
+/* phone (navPhone wrap): the menu wraps inside the viewport; one row from md (the items' widths add up to more than a phone) */
+html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu { display: flex; flex-wrap: wrap; max-width: 100%; align-items: stretch; gap: 0; padding: 0; border-left: var(--border) solid var(--dz-rule); font-size: var(--font-size-body); }
+@media (min-width: 48rem) { html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] { width: auto; } html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu { flex-wrap: nowrap; } }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li { display: flex; flex-direction: row; align-items: stretch; }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] .menu > li > a {
   display: flex; align-self: stretch; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border: 0; border-right: var(--border) solid var(--dz-rule); border-radius: 0;

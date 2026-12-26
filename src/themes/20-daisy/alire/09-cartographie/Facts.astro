@@ -112,13 +112,16 @@ const lastSpan = `--span4: ${span(nFacts, 4)}; --span2: ${span(nFacts, 2)}; --sp
   </dl>
 </section>
 <style>
-  .dz-legend09 { border: 2px solid var(--color-base-content); background: var(--color-base-200); color: var(--color-base-content); min-width: 0; }
+  /* overflow: clip cuts the cells' rules that fall on the frame (owner 2026-12-26: one rule per edge, no stacked hairlines) */
+  .dz-legend09 { border: 2px solid var(--color-base-content); background: var(--color-base-200); color: var(--color-base-content); min-width: 0; overflow: clip; }
   .dz-legend09-title { margin: 0; padding: 0.6rem 1rem; background: var(--color-base-300); border-bottom: 1px solid var(--color-base-content);
     font-family: var(--dz-font-heading); font-weight: var(--dz-heading-weight); font-size: var(--font-size-meta); letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.15; }
   .dz-legend09-grid { display: grid; grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; line-height: 1.43; }
   @media (min-width: 40rem) { .dz-legend09-grid:not(.is-one) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 64rem) { .dz-legend09-grid:not(.is-one) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .dz-legend09-grid > div { min-width: 0; padding: 0.75rem; box-shadow: inset 0 0 0 1px var(--dz-line); }
+  /* a cell draws ONE hairline on its right and one under it (outside its box, on the next cell's edge): two cells share a single 1 px
+     line, never two (the former inset ring doubled every join); the rules of the last column and row fall on the frame and are clipped */
+  .dz-legend09-grid > div { min-width: 0; padding: 0.75rem; box-shadow: 1px 0 0 var(--dz-line), 0 1px 0 var(--dz-line); }
   /* the last fact fills its row (its span from the fact count: --span2, --span4); the tags are a full row */
   @media (min-width: 40rem) { .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span2, 1); } }
   @media (min-width: 64rem) { .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span4, 1); } }

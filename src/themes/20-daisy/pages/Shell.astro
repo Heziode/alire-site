@@ -57,30 +57,6 @@ const stickyJs = `(function () {
   new MutationObserver(function (ms) { if (ms.some(function (m) { return m.attributeName !== 'style'; })) set(); }).observe(d, { attributes: true });
   window.addEventListener('load', set);
 })();`;
-// R6-C (owner 2026-12-26) the header search keeps its box when it takes the focus. The first focus swaps the server form for the
-// CrateSearch island (src/lib/header-search.ts): a <div> with the form's classes holding the island's own <form data-slot="header-search">.
-// The extra level broke every family rule written on the form's place (02 `div:has(> form) > form`, 05 and 10 `[data-slot="header-search"]`
-// as a flex item of the row): the box changed width, and on a phone moved to another row. The swap is undone at once: the island's form
-// takes the server form's place (same parent, same classes) and its placeholder; a focus and selection already inside it are kept. The
-// frame's own sizes are layout.css (R6-C).
-const searchJs = `(function () {
-  var f = document.querySelector('.dz-navbar form[data-slot="header-search"]');
-  if (!f || !window.MutationObserver) return;
-  var row = f.parentElement, cls = f.className, input = f.querySelector('input[name="q"]');
-  new MutationObserver(function (ms, o) {
-    ms.forEach(function (m) { m.addedNodes.forEach(function (n) {
-      var g = n.nodeType === 1 && n !== f && n.querySelector(':scope > form[data-slot="header-search"]');
-      if (!g) return;
-      o.disconnect();
-      var a = document.activeElement, keep = g.contains(a), s = keep && a.selectionStart, e = keep && a.selectionEnd;
-      g.className = cls;
-      n.replaceWith(g);
-      var q = g.querySelector('input[name="q"]');
-      if (q && input) q.placeholder = input.placeholder;
-      if (keep) { a.focus({ preventScroll: true }); try { a.setSelectionRange(s, e); } catch (x) {} }
-    }); });
-  }).observe(row, { childList: true });
-})();`;
 ---
 <!doctype html>
 <html lang="en" {...htmlAttrs}>
@@ -125,7 +101,6 @@ const searchJs = `(function () {
       </div>
     </header>
     <script is:inline set:html={stickyJs}></script>
-    {showHeaderSearch && <script is:inline set:html={searchJs}></script>}
     {/* S3-8 family slot Dateline: a line under the header (03's "Registry data comes from …"); nothing by default */}
     <FamilySlot name="Dateline" props={{ base: r }} />
     <main id="main" tabindex="-1" class="dz-wrap dz-main">

@@ -11,7 +11,8 @@ html[data-skin="brutalisme"] {
   --nav-hover-bg: var(--dz-b5-code);
   --row-hover-bg: var(--dz-b5-code);
   --state-hover-wash: var(--dz-b5-code);
-  --state-hover-wash-strong: var(--dz-b5-code);
+  /* the hovered tag: a tag rests on --code-bg, so its hover wash is the ink mixed into it (the socle's default), not the same colour */
+  --state-hover-wash-strong: color-mix(in srgb, var(--color-base-content) 10%, var(--dz-b5-code));
   --control-hover-bg: var(--dz-b5-code);
   --panel-head-bg: var(--color-base-300);
   --control-bg: var(--color-base-200);

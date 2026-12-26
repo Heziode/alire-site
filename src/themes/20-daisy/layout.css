@@ -16,6 +16,8 @@ html[data-l-density="comfy"] { --dz-gap: 2.25rem; }
 
 /* navbar */
 .dz-navbar { position: sticky; top: 0; z-index: 40; background: var(--color-base-100); }
+/* the body paints the page's own background (the same as html's): a computed body colour, not a transparent one (theme-transversal) */
+.dz-body { background: var(--background); color: var(--foreground); }
 /* the socle's sticky offset (ReadmeCard's Sections bar top, its list height, the README headings' scroll margin) reads --site-header-h,
    which assets/site.js sets to the header's height whatever its position; a family whose header scrolls away sets it to 0 on .dz-body
    (05, 06, 09 css). No script: the header's position is a CSS rule, so the offset follows it without JavaScript */

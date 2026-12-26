@@ -15,7 +15,7 @@
 //   - devOnly: the folders that are not part of the look (the lab, `lab`). They are not linted.
 // Without a declaration only tokens.css may hold values (the default of every theme, 00-base included).
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
-import { join, relative, extname, sep } from 'node:path';
+import { join, relative, extname, sep, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -31,27 +31,29 @@ export async function themeDeclaration(id) {
   const f = join(THEMES, id, 'theme.ts');
   if (!existsSync(f)) return NO_DECLARATION;
   const manifest = (await import(pathToFileURL(f).href)).default;
-  return { ...NO_DECLARATION, ...(manifest?.lint ?? {}) };
+  if (manifest?.lint === undefined) return NO_DECLARATION;
+  // The declaration is validated here too, not only by the astro build (review R8b): an over-broad one stops the lint.
+  const { lintDeclarationErrors } = await import(pathToFileURL(join(ROOT, 'src/lib/theme-schema.ts')).href);
+  const errors = lintDeclarationErrors(manifest.lint);
+  if (errors.length > 0) throw new Error(`[lint:theme] ${id}: invalid lint declaration in theme.ts:\n  - ${errors.join('\n  - ')}`);
+  return manifest.lint;
 }
 
-/** The files a token-source entry names: `alire/*.ts` = the .ts files of alire/, anything else = one file. Throws when one is missing. */
+/** The files a token-source entry names. Explicit files only (review R8b P1: a glob exempted every helper of a folder): throws when one
+ * is missing or is not a file. The schema (theme-schema.ts, lintDeclarationErrors) refuses globs, folders and paths outside the theme. */
 function sourceFiles(dir, entries) {
-  const out = [];
-  for (const e of entries) {
-    const star = e.match(/^(.*\/)?\*(\.\w+)$/);
-    if (star) {
-      const d = join(dir, star[1] ?? '');
-      const names = existsSync(d) ? readdirSync(d).filter((n) => n.endsWith(star[2]) && statSync(join(d, n)).isFile()) : [];
-      if (names.length === 0) throw new Error(`[lint:theme] token source "${e}" matches no file in ${relative(ROOT, dir)}`);
-      out.push(...names.map((n) => join(d, n)));
-    } else {
-      const p = join(dir, e);
-      if (!existsSync(p)) throw new Error(`[lint:theme] token source "${e}" does not exist in ${relative(ROOT, dir)}`);
-      out.push(p);
-    }
-  }
-  return out;
+  return entries.map((e) => {
+    const p = join(dir, e);
+    if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`[lint:theme] token source "${e}" is not a file of ${relative(ROOT, dir)}`);
+    return p;
+  });
 }
+
+/** A line that defines a custom property: `"--name": …` (a ts object key) or `--name: …;` (css). The only place a token source may hold a
+ * literal (review R8b P1): a helper or a component written into a declared file is not exempt for the literals it adds. */
+const TOKEN_DEF = /^\s*(?:['"]--[\w-]+['"]\s*:|--[\w-]+\s*:)/;
+/** A module specifier of a file that reaches into a dev-only folder (`../lab/boot.js?raw`, `../lab/LabMount.astro`). */
+const IMPORT_SPEC = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
 const HEX = /(?<![\w&/#-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g;
 const FN = /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/g;
@@ -119,9 +121,29 @@ export function lintDir(dir, decl = NO_DECLARATION) {
   const violations = [];
   let exempt = 0;
   for (const f of list) {
-    const r = scanSource(readFileSync(f, 'utf8'));
+    const src = readFileSync(f, 'utf8');
+    const r = scanSource(src);
     exempt += r.exempt;
     for (const v of r.violations) violations.push({ file: relative(ROOT, f), ...v });
+    // A file outside the dev-only folders that imports one must be gated by the opt-in flag (LAB): production then never renders it.
+    for (const m of src.matchAll(IMPORT_SPEC)) {
+      const spec = m[1].split('?')[0];
+      if (!spec.startsWith('.')) continue;
+      const target = resolve(dirname(f), spec);
+      if (!devDirs.some((d) => target.startsWith(d)) || /\bLAB\b/.test(src)) continue;
+      const line = src.slice(0, m.index).split('\n').length;
+      violations.push({ file: relative(ROOT, f), line, kind: 'dev-only import without the LAB guard', text: m[1] });
+    }
+  }
+  // The token sources: literals only on the definition lines of a custom property (see TOKEN_DEF).
+  for (const f of sources) {
+    const src = readFileSync(f, 'utf8');
+    const lines = src.split('\n');
+    const r = scanSource(src);
+    exempt += r.exempt;
+    for (const v of r.violations) {
+      if (!TOKEN_DEF.test(lines[v.line - 1])) violations.push({ file: relative(ROOT, f), ...v, kind: `${v.kind} outside a token definition` });
+    }
   }
   return { violations, exempt, files: list.length, sources: sources.size, devOnly: decl.devOnly };
 }

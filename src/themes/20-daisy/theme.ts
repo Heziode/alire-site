@@ -20,8 +20,18 @@ const manifest: ThemeManifest = {
   zones: { 'home.free': null, 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
   // the facts template a normal build renders (config.ts: family 05-brutalisme; CrateFrame → FamilySlot "Facts"), for check-incremental (e)
   probe: { facts: 'src/themes/20-daisy/alire/05-brutalisme/Facts.astro' },
-  // tools/lint-theme-values.mjs (lot R8b, owner D14): the daisyUI token definitions (the families' `vars`, the shared code tokens, the
-  // generated baked.css) may hold the literals they define; the lab is dev only. Everything else keeps the strict rule.
-  lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] },
+  // tools/lint-theme-values.mjs (lot R8b, owner D14, review P1): exactly the files that DEFINE tokens may hold literals, and only on their
+  // `--custom-property` definition lines: the shared registry (themes.ts), the generated colours (baked.css) and the eight family
+  // definitions (alire/NN-*.ts). Named one by one: a helper or a component added later is linted like any other file.
+  // devOnly `lab`: the lab panel and its boot script. Production imports them only behind the LAB opt-in (pages/Shell.astro); the lint
+  // checks that every such import sits in a LAB-gated file, and the production HTML carries no lab markup.
+  lint: {
+    tokenSources: [
+      'themes.ts', 'baked.css',
+      'alire/02-catalogue.ts', 'alire/03-halftone.ts', 'alire/04-synthese.ts', 'alire/05-brutalisme.ts',
+      'alire/06-arrondi.ts', 'alire/07-retro.ts', 'alire/09-cartographie.ts', 'alire/10-manuel.ts',
+    ],
+    devOnly: ['lab'],
+  },
 };
 export default manifest;

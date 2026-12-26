@@ -64,43 +64,79 @@ test('lot R8b: theme 20 (daisyUI) holds no value outside its declared token sour
   assert.deepEqual(r.violations, [], formatLint('20-daisy', r));
   assert.equal(r.exempt, 0, 'no token-exempt in theme 20');
   assert.deepEqual(r.devOnly, ['lab']);
-  assert.ok(r.sources >= 10, 'the daisyUI definitions, themes.ts and baked.css are declared token sources');
+  assert.equal(r.sources, 10, 'themes.ts, baked.css and the eight family definitions, named one by one');
 });
 
-test('lot R8b: a declared token source may hold literals, a dev-only folder is not linted, every other file keeps the strict rule', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lint-decl-'));
+/** A synthetic theme directory: `files` maps a relative path to its text. Removed after `fn`. */
+function withTheme(files: Record<string, string>, fn: (dir: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), 'lint-theme-'));
   try {
-    mkdirSync(join(dir, 'alire'));
-    mkdirSync(join(dir, 'lab'));
-    writeFileSync(join(dir, 'alire', '05.ts'), 'export const v = { "--x": "#FFFFFF", "--b": "3px" };');
-    writeFileSync(join(dir, 'alire', '05.css'), '.b { top: 9px; }');
-    writeFileSync(join(dir, 'themes.ts'), 'export const T = "#000000";');
-    writeFileSync(join(dir, 'baked.css'), ':root { --c: #111111; }');
-    writeFileSync(join(dir, 'lab', 'Lab.svelte'), '<div style="color:#abcdef"></div>');
-    writeFileSync(join(dir, 'layout.css'), '.a { color: #123456; padding: 12px; }');
-    const decl = { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] };
+    for (const [rel, text] of Object.entries(files)) {
+      const p = join(dir, rel);
+      mkdirSync(join(p, '..'), { recursive: true });
+      writeFileSync(p, text);
+    }
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('lot R8b review P1: a declared token source may hold literals on its definition lines only; a dev-only folder is not linted', () => {
+  withTheme({
+    'alire/05.ts': 'export default [\n  {\n    "vars": {\n      "--x": "#FFFFFF",\n      "--b": "3px"\n    }\n  }\n];\n',
+    'alire/05.css': '.b { top: 9px; }',
+    'themes.ts': "export const T = {\n  '--t': '#000000',\n};\n",
+    'baked.css': ':root {\n  --c: #111111;\n}\n',
+    'lab/Lab.svelte': '<div style="color:#abcdef"></div>',
+    'layout.css': '.a { color: #123456; padding: 12px; }',
+  }, (dir) => {
+    const decl = { tokenSources: ['themes.ts', 'baked.css', 'alire/05.ts'], devOnly: ['lab'] };
     const r = lintDir(dir, decl);
     assert.deepEqual(r.violations.map((v: { text: string }) => v.text).sort(), ['#123456', '12px', '9px']);
-    assert.equal(r.sources, 3, 'themes.ts, baked.css and the .ts files of alire/');
+    assert.equal(r.sources, 3);
     assert.equal(r.files, 2, 'alire/05.css and layout.css are linted; the lab is not walked');
     assert.match(formatLint('fixture', r), /token sources declared: 3 file\(s\) \(literals allowed\), dev-only not linted: lab/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
-test('lot R8b: without a declaration only tokens.css is exempt; a declared source or dev-only folder that does not exist fails loudly', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lint-nodecl-'));
-  try {
-    mkdirSync(join(dir, 'alire'));
-    writeFileSync(join(dir, 'alire', '05.ts'), 'export const v = "#FFFFFF";');
-    writeFileSync(join(dir, 'tokens.css'), ':root { --c: #111111; }');
+test('lot R8b review P1: a literal in a declared token source that is NOT a custom-property definition is a violation (no helper rides on the declaration)', () => {
+  withTheme({
+    'alire/05.ts': "export const helper = () => '#FFFFFF';\nconst pad = '3px';\n  '--ok': '#000000',\n",
+  }, (dir) => {
+    const r = lintDir(dir, { tokenSources: ['alire/05.ts'], devOnly: [] });
+    assert.deepEqual(r.violations.map((v: { kind: string; text: string }) => `${v.kind}|${v.text}`), [
+      'colour outside a token definition|#FFFFFF',
+      'px length outside a token definition|3px',
+    ]);
+  });
+});
+
+test('lot R8b review P1: a declared token source that does not exist, or is a folder, fails loudly', () => {
+  withTheme({ 'alire/05.ts': 'x', 'alire/05.css': 'x' }, (dir) => {
+    assert.throws(() => lintDir(dir, { tokenSources: ['themes.ts'], devOnly: [] }), /token source "themes.ts" is not a file/);
+    assert.throws(() => lintDir(dir, { tokenSources: ['alire'], devOnly: [] }), /token source "alire" is not a file/);
+    assert.throws(() => lintDir(dir, { tokenSources: [], devOnly: ['lab'] }), /dev-only folder "lab" does not exist/);
+  });
+});
+
+test('lot R8b review P1: a production file that imports a dev-only folder must be LAB-gated (the opt-in flag); a gated one passes', () => {
+  withTheme({
+    'pages/Shell.astro': "import LabMount from '../lab/LabMount.astro';\nimport bootJs from '../lab/boot.js?raw';\n{LAB && <LabMount />}\n",
+    'pages/Home.astro': "import LabMount from '../lab/LabMount.astro';\n<LabMount />\n",
+    'lab/LabMount.astro': "import x from './boot.js?raw';\n",
+  }, (dir) => {
+    const r = lintDir(dir, { tokenSources: [], devOnly: ['lab'] });
+    assert.deepEqual(r.violations.map((v: { file: string; kind: string }) => `${v.file.split('/').pop()}|${v.kind}`), ['Home.astro|dev-only import without the LAB guard']);
+  });
+});
+
+test('lot R8b: without a declaration only tokens.css is exempt; literals in any other file stay violations', () => {
+  withTheme({
+    'alire/05.ts': 'export const v = "#FFFFFF";',
+    'tokens.css': ':root { --c: #111111; }',
+  }, (dir) => {
     const r = lintDir(dir);
     assert.deepEqual(r.violations.map((v: { text: string }) => v.text), ['#FFFFFF']);
-    assert.throws(() => lintDir(dir, { tokenSources: ['themes.ts'], devOnly: [] }), /token source "themes.ts" does not exist/);
-    assert.throws(() => lintDir(dir, { tokenSources: ['beta/*.ts'], devOnly: [] }), /matches no file/);
-    assert.throws(() => lintDir(dir, { tokenSources: [], devOnly: ['lab'] }), /dev-only folder "lab" does not exist/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });

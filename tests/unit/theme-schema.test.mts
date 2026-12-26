@@ -25,7 +25,21 @@ test('every theme of src/themes/ has a valid manifest, tokens.css, and an id equ
 
 test('lint (optional, lot R8b): absent is valid; { tokenSources, devOnly } of files and folders is valid; anything else is refused with a message', async () => {
   const m = await base();
-  assert.deepEqual(manifestErrors({ ...m, lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] } }, '00-base', []), [], 'a daisyUI theme');
+  assert.deepEqual(manifestErrors({ ...m, lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/02-catalogue.ts', 'alire/10-manuel.ts'], devOnly: ['lab'] } }, '00-base', []), [], 'a daisyUI theme, named files');
+  for (const over of [
+    { tokenSources: ['alire/*.ts'], devOnly: [] }, { tokenSources: ['**'], devOnly: [] }, { tokenSources: ['*.ts'], devOnly: [] },
+    { tokenSources: ['alire'], devOnly: [] }, { tokenSources: ['.'], devOnly: [] }, { tokenSources: [''], devOnly: [] },
+    { tokenSources: ['../x.ts'], devOnly: [] }, { tokenSources: ['/abs.ts'], devOnly: [] }, { tokenSources: ['alire/../x.ts'], devOnly: [] },
+    { tokenSources: ['../../x.css'], devOnly: [] }, { tokenSources: ['theme.ts'], devOnly: [] }, { tokenSources: ['tokens.css'], devOnly: [] },
+    { tokenSources: ['themes.ts', 'themes.ts'], devOnly: [] }, { tokenSources: ['a/b/c/d.ts'], devOnly: [] }, { tokenSources: ['x.html'], devOnly: [] },
+    { tokenSources: ['lab/x.ts'], devOnly: ['lab'] },
+    { tokenSources: [], devOnly: ['.'] }, { tokenSources: [], devOnly: ['..'] }, { tokenSources: [], devOnly: [''] }, { tokenSources: [], devOnly: ['*'] },
+    { tokenSources: [], devOnly: ['lab/*'] }, { tokenSources: [], devOnly: ['lab.css'] }, { tokenSources: [], devOnly: ['/lab'] },
+  ]) {
+    const errors = manifestErrors({ ...m, lint: over }, '00-base', []);
+    assert.ok(errors.length > 0, `over-broad, refused: ${JSON.stringify(over)}`);
+    assert.ok(errors.every((e) => e.startsWith('lint')), `${JSON.stringify(over)}: ${errors.join(' | ')}`);
+  }
   assert.deepEqual(manifestErrors({ ...m, lint: { tokenSources: [], devOnly: [] } }, '00-base', []), [], 'empty lists');
   for (const bad of [{ tokenSources: ['../x.ts'] }, { tokenSources: ['/abs.ts'] }, { tokenSources: 'themes.ts', devOnly: [] }, { tokenSources: [], devOnly: ['lab/../x'] }, { tokenSources: [], devOnly: 'lab' }, { tokenSources: [] }, { tokenSources: [], devOnly: [], extra: 1 }, 'themes.ts']) {
     const errors = manifestErrors({ ...m, lint: bad }, '00-base', []);

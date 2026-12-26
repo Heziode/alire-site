@@ -700,16 +700,28 @@ declares them in its manifest, `src/themes/<id>/theme.ts`, key `lint` (validated
 `tools/lint-theme-values.mjs`):
 
 ```ts
-lint: { tokenSources: ['themes.ts', 'baked.css', 'alire/*.ts'], devOnly: ['lab'] },
+lint: {
+  tokenSources: ['themes.ts', 'baked.css', 'alire/02-catalogue.ts', /* … the eight family definitions, named one by one … */],
+  devOnly: ['lab'],
+},
 ```
 
-- `tokenSources`: the files that ARE the token definitions. They may hold literals; they are not linted. A file name, or `dir/*.ext` = every
-  file of that extension directly in `dir`. A declared source that does not exist fails the lint.
-- `devOnly`: the folders that are not part of the look (the lab of theme 20). They are not walked.
+- `tokenSources`: EXACTLY the files that define tokens, named one by one: a file of the theme, at most two folders deep, `.ts` or `.css`.
+  No glob (`*`, `**`, `alire/*.ts`), no folder, no `..`, no absolute path, no `theme.ts` or `tokens.css`, no duplicate. A source that does not
+  exist, or is not a file, fails the lint (review R8b P1: a glob exempted every helper of a folder).
+- A literal in a token source is allowed ONLY on a custom-property definition line (`"--name": "value"` in a TS object, `--name: value;` in
+  CSS). A literal on any other line of a token source is a violation, so code added to a declared file is still linted.
+- `devOnly`: the folders that are not part of the look, named as folders (never `.`, `..`, a glob or a file, and not holding a token source).
+  The lab of theme 20 is kept because production imports it only behind the opt-in flag: the lint requires every import of a dev-only folder
+  from a theme file to sit in a file that uses `LAB` (`pages/Shell.astro`), and the production HTML carries no lab markup (checked by the
+  render proof of lot R8b).
 - Everything else in the theme (CSS, `.astro`, other `.ts`) keeps the strict rule: a literal there is a violation, and the value must come
   from a token (`var(--…)`) that a token source defines.
+- Negative lengths count with their magnitude: `-1px` and `-2px` are the 1px and 2px of the rule; `-3px`, `-6px` are violations and become
+  `calc()` of a token (`calc(-1 * var(--focus-ring-width))`).
 - No declaration (every theme but 20): only `tokens.css` is exempt, as before. The report line of `npm run lint:theme` names the declared
-  sources and dev-only folders.
+  sources and dev-only folders. The declaration is validated by `lintDeclarationErrors` (`src/lib/theme-schema.ts`), by the astro build and
+  by the lint itself.
 
 ### Tokens
 

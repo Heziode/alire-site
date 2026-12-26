@@ -460,8 +460,6 @@ html[data-skin="brutalisme"] .crate-rows .chips { gap: 0.5rem; padding-top: 0.5r
 html[data-skin="brutalisme"] .crate-rows .chips > details { flex-basis: 100%; }
 html[data-skin="brutalisme"] .crate-rows .chips > details > summary { display: block; width: fit-content; padding-block: 0.25rem; list-style: none; color: var(--dz-link); font-size: var(--font-size-small); font-weight: 700; text-decoration: none; text-decoration-thickness: 2px; text-underline-offset: 0.1875rem; }
 html[data-skin="brutalisme"] .crate-rows .chips > details > summary:is(:hover, :focus-visible) { text-decoration-line: underline; }
-/* the revealed tags keep the row's spacing: the chips' 0.5 rem gap between them and between their rows, as the first ones (owner 2026-12-25) */
-html[data-skin="brutalisme"] .crate-rows .chips > details > a { margin: 0.5rem 0.5rem 0 0; vertical-align: top; }
 html[data-skin="brutalisme"] .crate-rows .chips > details > summary::-webkit-details-marker { display: none; }
 html[data-skin="brutalisme"] .crate-rows .chips > details > summary::before { content: "+"; display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-right: 0.375rem; vertical-align: -0.125em; font-family: var(--dz-font-mono); line-height: 1; border: var(--dz-b5-rule) solid currentColor; }
 html[data-skin="brutalisme"] .crate-rows .chips > details[open] > summary::before { content: "−"; }

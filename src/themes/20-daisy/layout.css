@@ -302,6 +302,15 @@ html[data-l-crate-tabs-join="on"][data-l-crate-tabs="box"] .dz-tabbar [aria-curr
 :is(.chip-tag, .chip-login, .tag-chip, .crate-rows .chips a) {
   border: var(--border) solid color-mix(in oklab, var(--dz-rule) 50%, currentColor); border-radius: var(--radius-selector); padding: 0.125rem 0.5rem;
 }
+/* R5-1 (owner 2026-12-26) the tags revealed by a card's "Show N more" disclosure keep the spacing of the first chips: the open details lays
+   its summary over its content with the chips' row gap, and its content (::details-content) wraps the revealed chips with the chips'
+   column and row gaps. Both gaps are inherited from `.chips`, so a family's own gap (02's 6 px, 10's 4 / 8 px) holds for every row; a
+   family adds no margin to `.chips > details > a` (it would add to the gap). */
+.crate-rows .chips > details[open] { display: flex; flex-direction: column; align-items: flex-start; column-gap: inherit; row-gap: inherit; }
+.crate-rows .chips > details[open]::details-content { display: flex; flex-wrap: wrap; align-self: stretch; column-gap: inherit; row-gap: inherit; }
+/* where the summary sits on the chips' line (03, 09 at desktop width) the open details is taller than a chip: the first chips keep their
+   own height instead of stretching to it */
+.crate-rows .chips:has(> details[open]) > a { align-self: flex-start; }
 
 /* S2-9 one look for every code field of the theme's pages (README blocks, install commands, the home terminal and quickstart): a light
    tint of the page in light mode, a dark one in dark (the socle's syntax colours, shiki.css, are GitHub light/dark: they need that), the

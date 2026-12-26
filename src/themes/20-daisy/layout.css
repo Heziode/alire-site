@@ -94,6 +94,12 @@ html[data-l-full~="mostUsedCrates"] [data-sec="mostUsedCrates"], html[data-l-ful
 html[data-l-full~="latestUpdates"] [data-sec="latestUpdates"], html[data-l-full~="mostUsedTags"] [data-sec="mostUsedTags"],
 html[data-l-full~="perYear"] [data-sec="perYear"], html[data-l-full~="collections"] [data-sec="collections"],
 html[data-l-full~="letters"] [data-sec="letters"] { grid-column: 1 / -1; }
+/* R5-2 (owner 2026-12-26) "Start a project" once per page: where the hero already shows it, the quickstart block is not shown. The hero
+   shows it with the skins whose family hero holds it, as their reference does (05 and 07 HeroAside, 10 HeroMain: the list is
+   HERO_START_SKINS, pages/Home.astro), and, without a family skin, with home.heroAside = quickstart. The lab can pair any layout with any
+   theme (e.g. 06's layout, whose block is on, with the 05 theme); production drops the block from the page (Home.astro). */
+html:is([data-skin="brutalisme"], [data-skin="retro"], [data-skin="manuel"]) .dz-grid > [data-sec="quickstart"],
+html:not([data-skin])[data-l-home-hero-aside="quickstart"] .dz-grid > [data-sec="quickstart"] { display: none; }
 
 /* ruled rows (home lists) */
 .dz-rows > li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: 0.45rem; border-top: 1px solid color-mix(in oklab, var(--dz-rule) 45%, transparent); }

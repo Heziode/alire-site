@@ -71,7 +71,8 @@
     var at = function (e) { var v = d.style.getPropertyValue('--o-' + e.getAttribute('data-sec')); return v === '' ? +e.getAttribute('data-i') : +v; };
     items.sort(function (a, b) { return at(a) - at(b); }).forEach(function (e) { g.appendChild(e); });
     var hide = ' ' + (d.getAttribute('data-l-hide') || '') + ' ', full = ' ' + (d.getAttribute('data-l-full') || '') + ' ';
-    var vis = items.filter(function (e) { return hide.indexOf(' ' + e.getAttribute('data-sec') + ' ') < 0; });
+    // a block on but hidden by the theme's CSS (R5-2: the quickstart block where the hero holds "Start a project") is not visible either
+    var vis = items.filter(function (e) { return hide.indexOf(' ' + e.getAttribute('data-sec') + ' ') < 0 && getComputedStyle(e).display !== 'none'; });
     var half = function (e) { return e && full.indexOf(' ' + e.getAttribute('data-sec') + ' ') < 0; };
     items.forEach(function (e) { e.removeAttribute('data-pair'); });
     for (var i = 0; i < vis.length - 1; i++) if (half(vis[i]) && half(vis[i + 1])) { vis[i].setAttribute('data-pair', 'a'); vis[i + 1].setAttribute('data-pair', 'b'); break; }

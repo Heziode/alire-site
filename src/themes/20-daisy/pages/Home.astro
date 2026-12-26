@@ -85,11 +85,15 @@ const digits = { l: '0–9', n: crateNames.filter((c) => /^[0-9]/.test(c)).lengt
 const cfgSections = config.layout.sections;
 const known = new Set(cfgSections.map((s) => s.id));
 const all = [...cfgSections, ...HOME_SECTIONS.filter((s) => !known.has(s.id)).map((s) => ({ id: s.id, on: false, full: false }))];
-const sections = LAB ? all : all.filter((s) => s.on);
+// R5-2 "Start a project" once per page: production drops the quickstart block when the hero holds it (the skins whose family hero
+// shows it, as their reference; without a family skin, home.heroAside = quickstart). The lab hides it by CSS (layout.css R5-2).
+const HERO_START_SKINS = ['brutalisme', 'retro', 'manuel'];
+const heroStart = cfgSkin ? HERO_START_SKINS.includes(cfgSkin) : cfgValue(H) === 'quickstart';
+const sections = LAB ? all : all.filter((s) => s.on && !(s.id === 'quickstart' && heroStart));
 const orderStyle = (id: string, i: number) => (LAB ? `order: var(--o-${id}, ${i})` : undefined);
 // S3-9: the first pair of blocks of the grid = the first two consecutive visible half-width blocks (data-pair a / b; the lab recomputes them)
 const pairOf = (() => {
-  const vis = all.filter((s) => s.on);
+  const vis = all.filter((s) => s.on && !(s.id === 'quickstart' && heroStart));
   const i = vis.findIndex((s, j) => !s.full && vis[j + 1] && !vis[j + 1].full);
   return i < 0 ? {} : { [vis[i].id]: 'a', [vis[i + 1].id]: 'b' } as Record<string, string>;
 })();

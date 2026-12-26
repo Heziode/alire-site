@@ -59,6 +59,8 @@ html[data-skin="arrondi"][data-l-navbar="plain"] .dz-navbar { background: var(--
 /* not sticky: the reference's header scrolls away with the page (owner 2026-12-26 #1); --dz-sticky-h (pages/Shell.astro) then reads 0 and
    the README Sections bar sticks at the top of the viewport. No layout option exists for the navbar's stickiness (crate.sticky is the aside) */
 html[data-skin="arrondi"] body .dz-navbar { position: relative; }
+/* R7-4: the header scrolls away, so the no-JS Sections offset is 0 (pages/Shell.astro sets --dz-sticky-h from the header with JS on) */
+html[data-skin="arrondi"] { --dz-sticky-h: 0px; }
 html[data-skin="arrondi"] .dz-navbar .dz-brand { border: 0; background: transparent; box-shadow: none; padding-inline: 0; height: auto; min-height: 2.75rem; }
 html[data-skin="arrondi"] .dz-navbar .dz-brand:hover { background: transparent; }
 html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu { font-size: var(--font-size-body); font-weight: 700; gap: 0; }

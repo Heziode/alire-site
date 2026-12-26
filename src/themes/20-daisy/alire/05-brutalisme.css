@@ -88,6 +88,8 @@ html[data-skin="brutalisme"] .dz-main { padding-top: 2rem; padding-bottom: 0; }
 /* ---- Header: one ruled row on the card: the wordmark (Brand.astro), the nav as ruled cells the bar's height (the current one inverted),
    the joined search in the gap, the theme switch on the right. Not sticky (the reference's header scrolls away). --------------------------- */
 html[data-skin="brutalisme"] body .dz-navbar { position: relative; background: var(--color-base-200); color: var(--color-base-content); border-bottom: var(--border) solid var(--dz-rule); }
+/* R7-4: the header scrolls away, so the no-JS Sections offset is 0 (pages/Shell.astro sets --dz-sticky-h from the header with JS on) */
+html[data-skin="brutalisme"] { --dz-sticky-h: 0px; }
 html[data-skin="brutalisme"] .dz-navbar > .dz-wrap { min-height: 4.5rem; padding-block: 0; align-items: stretch; column-gap: 1.5rem; row-gap: 0; flex-wrap: wrap; }
 html[data-skin="brutalisme"] .dz-navbar .dz-brand { align-self: stretch; display: flex; align-items: center; }
 html[data-skin="brutalisme"] .dz-navbar nav[aria-label="Main"] { display: flex; order: 0; width: auto; }

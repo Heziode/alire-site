@@ -29,6 +29,8 @@ html[data-skin="cartographie"] .dz-footer a.link:hover { text-decoration-thickne
 
 /* ---- header: one row in a 75rem sheet (wordmark, menu, search, theme switch), a 3 px double rule under it; not sticky ---- */
 html[data-skin="cartographie"] .dz-navbar { position: static; background: var(--color-base-100); border-bottom: 3px double var(--dz-rule); }
+/* R7-4: the header is static, so the no-JS Sections offset is 0 (pages/Shell.astro sets --dz-sticky-h from the header with JS on) */
+html[data-skin="cartographie"] { --dz-sticky-h: 0px; }
 html[data-skin="cartographie"] .dz-navbar > .dz-wrap { max-width: 75rem; min-height: 4.5rem; padding-block: 0.375rem; column-gap: 1.5rem; }
 html[data-skin="cartographie"] .dz-navbar .dz-brand { height: 2.75rem; min-height: 2.75rem; padding-inline: 0; background: transparent; border-color: transparent; box-shadow: none; color: var(--color-base-content); }
 html[data-skin="cartographie"] .dz-navbar .dz-brand:hover { background: transparent; }

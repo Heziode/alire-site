@@ -41,6 +41,9 @@
     cardMeta = [],
     dependents = {},
     initialFacets = '',
+    // header variant only: the server form's root classes and placeholder, so the island keeps the server box (header-search.ts)
+    rootClass = '',
+    placeholder = 'Search crates, #tag, @maintainer',
   }: {
     indexUrl: string;
     /** Lot F1-7: the Filters for the empty query, computed at build (CratesIndexData.facetsProp, encodeFacets): rendered in the first
@@ -58,6 +61,8 @@
     initialQuery?: string;
     autofocus?: boolean;
     initialSelection?: [number, number];
+    rootClass?: string;
+    placeholder?: string;
     /** Demo mode only (src/lib/demo.ts): the crates this build renders and the current site's URL, where every other crate opens. */
     demo?: { names: string[]; site: string };
   } = $props();
@@ -437,6 +442,8 @@
         if (lite) openSearch();
       }
     } else if (e.key === 'Escape') {
+      // The header box is type=search: the browser would clear the text on Escape. Here Escape only closes the list.
+      if (header) e.preventDefault();
       open = false;
       active = -1;
     }
@@ -635,7 +642,7 @@
   onsubmit={onSubmit}
   data-needs-js={lite ? undefined : ''}
   data-slot={header ? 'header-search' : undefined}
-  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? 'flex min-w-0 flex-1' : 'contents'}
+  class={compact ? 'mx-auto mt-8 max-w-xl text-left' : header ? (rootClass || 'flex min-w-0 flex-1') : 'contents'}
   role={lite ? 'search' : undefined}
   onfocusout={onFocusOut}
 >
@@ -648,7 +655,7 @@
          data-js-hides-button (global.css), and the live box never renders it. Without JS (the SSR form) it is the GET submit. The home's
          compact box keeps its button (not in this lot). -->
     <SearchField
-      class={`${compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center sm:w-72' : 'bg-background h-10 items-center'} ${fieldClass}`}
+      class={`${compact ? 'bg-card' : header ? 'bg-background h-9 w-full items-center' : 'bg-background h-10 items-center'} ${fieldClass}`}
       button={compact || !live ? 'Search' : ''}
       data-js-hides-button={compact ? undefined : ''}
       buttonClass={compact ? 'bg-solid text-solid-foreground [--state-fill:var(--solid-hover)] border-0 py-2.5' : header ? 'h-full px-3 text-sm' : ''}
@@ -662,7 +669,7 @@
       bind:ref={inputEl}
       bind:value={query}
       name="q"
-      type="text"
+      type={header ? 'search' : 'text'}
       role={live ? 'combobox' : lite ? undefined : 'searchbox'}
       aria-label={header ? 'Search crates (header)' : 'Search crates'}
       data-site-search={header ? '' : undefined}
@@ -674,7 +681,7 @@
       aria-invalid={live && problems.length > 0 ? 'true' : undefined}
       autocomplete="off"
       spellcheck="false"
-      placeholder="Search crates, #tag, @maintainer"
+      {placeholder}
       class={compact ? 'h-auto' : ''}
       oninput={onInput}
       onkeydown={onKeydown}
@@ -705,7 +712,7 @@
     {#if !header && live && query === ''}
     <span class="text-muted-foreground mr-3 hidden self-center text-xs md:inline-flex" data-testid="shortcut-hint"><kbd class="font-mono">{mod}</kbd></span>
     {/if}
-    {#if query !== ''}
+    {#if query !== '' && !header}
       <button
         type="button"
         aria-label="Clear search"

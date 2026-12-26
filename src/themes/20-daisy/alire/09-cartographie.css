@@ -43,6 +43,11 @@ html[data-skin="cartographie"] .dz-navbar .menu li > a:hover { background-color:
 html[data-skin="cartographie"] .dz-navbar :is(input[type="search"], input[name="q"]) { height: 100%; border-radius: 0; font-size: var(--font-size-small); }
 html[data-skin="cartographie"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]) { background-color: transparent; color: var(--color-base-content); box-shadow: none; }
 html[data-skin="cartographie"] .dz-navbar .menu li > a:is(.menu-active, [aria-current="page"]):hover { background-color: var(--dz-hover); }
+/* R7-9: the header's suggestions (22rem wide) hang from the field's right edge from sm, so they stay inside the viewport at 1024 (the field is
+   narrower than the list there); on a phone they keep their inset (CrateSearch: max-sm:inset-x-2) */
+@media (min-width: 40rem) {
+  html[data-skin="cartographie"] .dz-navbar :is([role="listbox"], .query-problem) { left: auto; right: 0; }
+}
 @media (min-width: 48rem) {
   html[data-skin="cartographie"] .dz-navbar .site-search, html[data-skin="cartographie"] .dz-navbar form { max-width: 24rem; }
 }

@@ -80,9 +80,9 @@
   --dz-rule: #D8CFBF;
   --color-base-100: #16130F;
   --color-base-200: #201C17;
-  --color-base-300: #3D352B;
+  --color-base-300: #26211B;
   --color-base-content: #F3EDE2;
-  --color-primary: #8DB1FF;
+  --color-primary: #5383FB;
   --color-primary-content: #12100C;
   --color-secondary: #F3EDE2;
   --color-secondary-content: #16130F;
@@ -90,7 +90,7 @@
   --color-accent-content: #16130F;
   --color-neutral: #3D352B;
   --color-neutral-content: #F3EDE2;
-  --color-info: #8DB1FF;
+  --color-info: #5383FB;
   --color-info-content: #12100C;
   --color-success: #7FD69A;
   --color-success-content: #12100C;
@@ -107,9 +107,9 @@
   --depth: 0;
   --noise: 0;
   --dz-b5-muted: #BCB2A2;
-  --dz-b5-code: #2B2620;
+  --dz-b5-code: #26211B;
   --dz-b5-shadow: #7D7466;
-  --dz-b5-solid-hover: #B3CBFF;
+  --dz-b5-solid-hover: #7A9FFC;
   --dz-link: #5383FB;
   --dz-link-hover: #5383FB;
   --dz-link-underline: hover;
@@ -139,9 +139,9 @@
     --dz-rule: #D8CFBF;
     --color-base-100: #16130F;
     --color-base-200: #201C17;
-    --color-base-300: #3D352B;
+    --color-base-300: #26211B;
     --color-base-content: #F3EDE2;
-    --color-primary: #8DB1FF;
+    --color-primary: #5383FB;
     --color-primary-content: #12100C;
     --color-secondary: #F3EDE2;
     --color-secondary-content: #16130F;
@@ -149,7 +149,7 @@
     --color-accent-content: #16130F;
     --color-neutral: #3D352B;
     --color-neutral-content: #F3EDE2;
-    --color-info: #8DB1FF;
+    --color-info: #5383FB;
     --color-info-content: #12100C;
     --color-success: #7FD69A;
     --color-success-content: #12100C;
@@ -166,9 +166,9 @@
     --depth: 0;
     --noise: 0;
     --dz-b5-muted: #BCB2A2;
-    --dz-b5-code: #2B2620;
+    --dz-b5-code: #26211B;
     --dz-b5-shadow: #7D7466;
-    --dz-b5-solid-hover: #B3CBFF;
+    --dz-b5-solid-hover: #7A9FFC;
     --dz-link: #5383FB;
     --dz-link-hover: #5383FB;
     --dz-link-underline: hover;

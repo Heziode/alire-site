@@ -5,6 +5,7 @@
 // assets/site.js). One look at every place (`at`); ids are unique per place. Hooks kept: data-install, data-req="C3", data-install-command.
 // Styles: .dz-install-band rules of ../03-halftone.css.
 import Cmd from '../../parts/Cmd.astro'; // R6-E: each command a daisyUI code line, its "$" the prefix
+import Parts from '../../../../components/crate/Parts.astro';
 
 interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
 const { name, variant: kind, executables, at } = Astro.props;
@@ -27,7 +28,7 @@ const hid = `dz-ht-install-${at}`;
       ))}
     </ul>
     {kind === 'toolchain' && <p class="dz-note">Toolchains are chosen with <code class="font-mono">alr toolchain --select</code>, not added to a crate with <code class="font-mono">alr with</code>.</p>}
-    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono"><Parts text={executables.join(', ')} /></span></p>}
     <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
   </section>
 )}

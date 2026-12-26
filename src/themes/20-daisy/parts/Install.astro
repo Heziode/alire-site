@@ -6,6 +6,7 @@
 // the band and the alert.
 import InstallCard from './InstallCard.astro';
 import Cmd from './Cmd.astro';
+import Parts from '../../../components/crate/Parts.astro';
 import { CopyButton } from '../../../lib/components/ui/copy-button/index.ts';
 import { LAB, show, variant } from '../lab-env';
 
@@ -45,7 +46,7 @@ const cid = (s: string, i: number) => `dz-cmd-${at}-${s}-${i}`;
         </li>
       ))}
     </ul>
-    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono"><Parts text={executables.join(', ')} /></span></p>}
     <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
   </section>
 )}

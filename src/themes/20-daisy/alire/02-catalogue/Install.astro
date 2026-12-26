@@ -5,6 +5,7 @@
 // (parts/Install.astro, .dz-install-band), so the family CSS draws it at every place (`at`: top, aside, header). Contract C3 kept
 // (data-install, data-req, data-install-command, the copy status region).
 import Cmd from '../../parts/Cmd.astro'; // R6-E: each command a daisyUI code line, its "$" the prefix
+import Parts from '../../../../components/crate/Parts.astro';
 import { LAB } from '../../lab-env';
 
 interface Props { name: string; variant: 'source' | 'system' | 'toolchain'; executables: string[]; at: 'top' | 'aside' | 'header' }
@@ -30,7 +31,7 @@ const cid = (i: number) => `dz-cmd-${at}-c2-${i}`;
       ))}
     </ul>
     {kind === 'toolchain' && <p class="dz-note">Toolchains are chosen with <code class="font-mono">alr toolchain --select</code>, not added to a crate with <code class="font-mono">alr with</code>.</p>}
-    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono">{executables.join(', ')}</span></p>}
+    {executables.length > 0 && <p class="dz-note">Executables: <span class="font-mono"><Parts text={executables.join(', ')} /></span></p>}
     <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
   </section>
 )}

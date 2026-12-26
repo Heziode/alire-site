@@ -174,13 +174,13 @@ html[data-skin="manuel"] .dz-home [data-sec="mostUsedTags"] .dz-card-head { disp
 html[data-skin="manuel"] .dz-home [data-sec="mostUsedTags"] .dz-card-head > a { font-size: var(--font-size-meta); }
 html[data-skin="manuel"] .dz-home [data-sec="mostUsedTags"] .dz-card-head > a > span[aria-hidden="true"] { display: none; }
 
-/* Latest releases / New crates / Most used crates: name · leader · value; a hairline between lines (none in the margin's leaders) */
+/* Latest releases / New crates / Most used crates: name · leader · value; no rule between lines, the dotted leaders carry the row
+   (owner 2026-12-26: the hairline under each row removed) */
 html[data-skin="manuel"] .dz-home .dz-rows { margin-top: 0.75rem; }
 html[data-skin="manuel"] .dz-home .dz-rows > li {
   display: flex; align-items: baseline; justify-content: flex-start; gap: 0.5rem 0.75rem; padding-block: 0.25rem;
-  border-top: 0; border-bottom: 1px solid var(--dz-hair);
+  border-top: 0; border-bottom: 0;
 }
-html[data-skin="manuel"] .dz-home .dz-rows > li:last-child { border-bottom: 0; }
 html[data-skin="manuel"] .dz-home .dz-rows > li > a { order: 0; min-width: 0; font-family: var(--dz-font-heading); font-size: 1.125rem; font-weight: 400; color: var(--color-primary); text-decoration-line: none; }
 html[data-skin="manuel"] .dz-home .dz-rows > li > a:hover { color: var(--dz-link-hover); text-decoration-line: underline; }
 /* S4-3: the shared token rule underlines a.link always; the reference's home lists are not underlined at rest, underlined on hover */

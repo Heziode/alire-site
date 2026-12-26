@@ -71,13 +71,12 @@ html[data-skin="manuel"] .dz-navbar :is(.menu li > a, .dz-brand, [data-slot="the
 }
 html[data-skin="manuel"]:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) .dz-navbar :is(.menu li > a, .dz-brand, [data-slot="theme-toggle"] button):focus-visible { outline-color: currentColor; }
 
-/* phone (F10-2, the reference's masthead): the wordmark and the theme switch on the first row, the menu, then the search full width.
-   The switch moves before the menu visually as in the reference (its DOM order is the reference's too: menu, search, switch). */
+/* phone (F10-2): the wordmark on the first row, the menu on the second, then the search and the theme switch on the third, the switch
+   ending that row. No CSS order: the DOM order is the focus order (menu, search, switch). The Shell's order-last on the menu is undone here,
+   and the search group takes a row of its own (basis 100%) so it never shares a row with the wordmark. */
 @media (max-width: 39.99rem) {
-  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto { display: contents; }
-  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto > [data-slot="theme-toggle"] { order: 1; margin-inline-start: auto; }
-  html[data-skin="manuel"] .dz-navbar > .dz-wrap > nav[aria-label="Main"] { order: 2; }
-  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto > [data-slot="header-search"] { order: 3; flex: 1 1 100%; max-width: none; }
+  html[data-skin="manuel"] .dz-navbar > .dz-wrap > nav[aria-label="Main"] { order: 0; }
+  html[data-skin="manuel"] .dz-navbar > .dz-wrap > div.ml-auto { flex: 1 1 100%; }
 }
 
 /* the wordmark (Brand) is in the link colour on the light navbars; on a coloured band it takes the band's ink (never primary on primary) */

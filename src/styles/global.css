@@ -251,6 +251,8 @@ html:not(.js) .group\/crates .crate-results { grid-column-start: auto !important
      font, spacing and padding come from the frame through the shared rule below (`.query-field > input, .query-mirror`), so every glyph
      sits where the input's own would in any theme. */
   .query-mirror { @apply pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre; color: var(--foreground); border: 0 solid transparent; }
+  /* The text moves by the input's scroll (--query-scroll, set on the frame by CrateSearch.svelte syncScroll), not by the mirror's scrollLeft. */
+  .query-mirror > span { transform: translateX(calc(var(--query-scroll, 0px) * -1)); }
   .query-mirror [data-term="tag"], [role="option"] [data-term="tag"] { color: var(--query-token-tag); }
   .query-mirror [data-term="not-tag"], [role="option"] [data-term="not-tag"] { color: var(--query-token-not-tag); }
   .query-mirror [data-term="login"], [role="option"] [data-term="login"] { color: var(--query-token-login); }

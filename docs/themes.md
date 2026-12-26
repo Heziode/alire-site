@@ -1109,9 +1109,9 @@ search" empties the query; the removable terms of the empty state and the `#tag`
   Lot G1: the typography of the search field has ONE source in CSS, the FRAME `[data-slot="search-field"]`: a theme sets the font
   (family, size, weight, style, features, spacing, `text-transform`, line-height) and `--query-px` / `--query-py` (the horizontal and
   vertical padding) ON THE FRAME. The input and the mirror inherit them (global.css, `.query-field > input, .query-mirror`: `font: inherit`
-  and the padding variables). Nothing is written in a `style` attribute (the contract checks it). A theme that styles the INPUT alone
-  (e.g. 05 today: `[data-slot="search-field"] input { font-weight: 500 }`) splits the two: C34 fails, as intended. The mirror follows the
-  input's horizontal scroll (`scrollLeft`, not a style). Contract "C34 (G1)" measures the caret as the input's box plus the width of its text in a hidden DOM span that takes the input's
+  and the padding variables). Nothing is written in a `style` attribute of the input or the mirror (the contract checks them); the frame alone carries the scroll as a custom property. A theme that styles the INPUT alone
+  (e.g. 05 today: `[data-slot="search-field"] input { font-weight: 500 }`) splits the two: C34 fails, as intended. The mirror's text moves by the
+  input's horizontal scroll: `CrateSearch.svelte` writes it as `--query-scroll` on the frame and `global.css` translates `.query-mirror > span` by it (not the mirror's own `scrollLeft`: the two scroll ranges differ, and a scrolled mirror stopped 13 px short in the header). Contract "C34 (G1)" measures the caret as the input's box plus the width of its text in a hidden DOM span that takes the input's
   computed text properties (a canvas cannot apply font-feature-settings: 2.7 px off on 05), at the end of a short query (`#spark`, the
   owner's per-glyph gap), of the real query, of a longer scrolled text and at the start; on the theme 05 build before the fix it fails
   at the short query (-11 px), after the fix it passes. Negative fixture `ALIRE_THEME=71-contract-broken-caret ALIRE_DEMO=1 npm run build`, then

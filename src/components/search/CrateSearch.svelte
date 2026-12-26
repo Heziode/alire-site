@@ -159,10 +159,14 @@
   // `--query-py`); the input and the mirror inherit them (global.css, `.query-field > input, .query-mirror`). A theme styles the FRAME,
   // never the input alone: a rule on the input (05 today) would split the two and C34 fails.
   let mirrorEl = $state<HTMLElement | null>(null);
-  // The mirror follows the input's horizontal scroll (the input scrolls with the caret; a scroll position is not a style).
+  // The mirror's text moves by the input's horizontal scroll: the amount goes on the FRAME as --query-scroll (global.css, `.query-mirror > span`
+  // translates the text by it). Not the mirror's own scrollLeft: the input's scroll range (its inner overflow) is not the mirror's, so a
+  // scrolled mirror stopped short of the input's text (C34: 13 px at the end of a long query in the header). A custom property on the frame,
+  // not a style on the input or the mirror (no style attribute on either: review r1 F1).
   function syncScroll() {
     if (!mirrorEl || !inputEl) return;
-    mirrorEl.scrollLeft = inputEl.scrollLeft;
+    const frame = inputEl.closest<HTMLElement>('[data-slot="search-field"]');
+    frame?.style.setProperty('--query-scroll', `${inputEl.scrollLeft}px`);
   }
   // the frame's size and padding by variant (the input inherits them); literal class names, so Tailwind sees them
   const fieldClass = $derived(

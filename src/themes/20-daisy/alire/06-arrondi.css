@@ -335,6 +335,10 @@ html[data-skin="arrondi"] .dz-readme [data-sections] { background-color: var(--c
 html[data-skin="arrondi"] .dz-readme [data-provenance] { padding: var(--a6-pad-y) var(--a6-pad-x); background: var(--color-base-300); border-bottom: var(--border) solid var(--dz-rule); }
 html[data-skin="arrondi"] .dz-readme [data-provenance] h2 { font-size: var(--font-size-lead); font-weight: 800; }
 html[data-skin="arrondi"] .dz-readme [data-provenance] p { color: var(--color-base-content); }
+/* the bars' outer corners follow the frame's (owner 2026-12-26 #2): the socle rounds them at 20 px, wider than the 15 px card, so the card
+   ground showed in a sliver between the frame and the band; the card's inner radius (box radius minus the border), square inner edges */
+html[data-skin="arrondi"] .dz-readme [data-slot="card"] [data-provenance] { border-radius: calc(var(--radius-box) - var(--border)) calc(var(--radius-box) - var(--border)) 0 0; }
+html[data-skin="arrondi"] .dz-readme [data-slot="card"] [data-content-end] { border-radius: 0 0 calc(var(--radius-box) - var(--border)) calc(var(--radius-box) - var(--border)); }
 html[data-skin="arrondi"] .dz-readme [data-content-end] { padding: 0.75rem var(--a6-pad-x); border-top: var(--border) solid var(--dz-rule); background: var(--color-base-300); color: var(--color-base-content); font-size: var(--font-size-body); font-weight: 700; }
 
 /* The other tabs (Versions, Dependencies, Dependents, Builds, Licenses, Code): their content sits in the tabs panel of the reference, a

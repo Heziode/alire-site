@@ -7,6 +7,7 @@ import RelationsSummary from '../../../components/crate/RelationsSummary.astro';
 import SystemPackages from '../../../components/crate/SystemPackages.astro';
 import Toolchain from '../../../components/crate/Toolchain.astro';
 import Zone from '../../../components/theme/Zone.astro';
+import { withCodeCopy } from '../parts/code-copy.ts';
 import Time from '../../../components/Time.astro';
 import { releaseDate } from '../../../lib/dates';
 import { releaseHref } from '../../../lib/demo';
@@ -18,6 +19,9 @@ const { data } = Astro.props;
 const c = data.crate;
 const r = data.base;
 const readme = data.readme!;
+// the Copy buttons of the README's code blocks are in its HTML (parts/code-copy.ts), not a script of the page
+const readmeEntry = readme.entry ? { ...readme.entry, html: withCodeCopy(readme.entry.html) } : readme.entry;
+const longHtml = readme.longHtml ? withCodeCopy(readme.longHtml) : readme.longHtml;
 const SHOWN = 6;
 const versions: { version: string; added_on: string | null }[] = c.versions ?? [];
 const earlier = versions.slice(1);
@@ -25,7 +29,7 @@ const earlier = versions.slice(1);
 <CrateFrame data={data}>
   {data.variant === 'toolchain' && <Toolchain name={c.name} toolchain={c.toolchain} hasReleases={c.versions.length > 0} r={r} />}
   {data.variant === 'system' && <SystemPackages name={c.name} packages={c.system_packages} />}
-  <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
+  <ReadmeCard view={readme.view} entry={readmeEntry} longHtml={longHtml} rawHref={readme.rawHref}
     readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
   {data.variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}
   <Zone name="crate.readme.after" class="mt-8" data={{ crate: c, base: r }} />

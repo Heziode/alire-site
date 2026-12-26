@@ -18,7 +18,8 @@ html[data-skin="halftone"] {
    underline 1 px at 0.2em (2.8 px at 14 px, 3.2 px at 16 px, 3.8 px at 19 px, as the reference computes), hover 2 px
    (--state-link-underline-hover). The shared S4-3 rule sets the rest thickness on the same elements, which outranks the socle's
    `:hover` rules: this hover rule restores the reference's thickening on every site. */
-html[data-skin="halftone"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); }
+/* R7-7: the hover underline of a link is the reference's (light: #311F2B, S4 table (c)); the dark theme sets no token, so its underline stays the link colour */
+html[data-skin="halftone"] body :is(a.link, .prose-md a, .dz-main a.underline:not(.link), .dz-rows a, .dz-footer a):hover { text-decoration-thickness: var(--state-link-underline-hover); text-decoration-color: var(--dz-link-underline-hover, currentcolor); }
 /* List rows and the rail rows: no underline at rest, 2 px on hover (table (c): 03 list row and rail). The shared S4-3 rule forces
    `always` on every `.dz-rows a` and the socle underlines a `.link`; `text-decoration-line` only, so the hover thickness applies. */
 html[data-skin="halftone"] .dz-rows > li > a:not(.dz-ver) { text-decoration-line: none !important; }

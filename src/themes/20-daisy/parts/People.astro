@@ -21,7 +21,7 @@ const used = data.tabs.find((t) => t.id === 'dependents');
   <div class="dz-card-head"><h2 id="rail-people">People</h2></div>
   {people.length > 0 ? (
     <ul class="dz-people-list">{people.map((p) => (
-      <li class="[overflow-wrap:anywhere]">
+      <li class="[overflow-wrap:anywhere]" data-person>
         {p.name != null ? <Parts text={p.name} /> : <span class="text-[var(--muted-foreground)]">Anonymous</span>}
         {p.roles.map((role) => <span class="tag-chip pill ml-1 text-xs" data-role={role}>{role}</span>)}
         {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="btn btn-xs ml-2">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}

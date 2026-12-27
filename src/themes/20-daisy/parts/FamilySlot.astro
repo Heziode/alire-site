@@ -19,7 +19,10 @@ const dark = componentFor(name, themeByName(config.theme.dark)?.skin);
 if (!LAB && light !== dark) {
   throw new Error(`[theme 20] config.ts: light "${config.theme.light}" and dark "${config.theme.dark}" are of two families and slot ${name} has a family component: not supported in production (parts/FamilySlot.astro)`);
 }
-const generic = Astro.slots.has('default') ? await Astro.slots.render('default') : '';
+// R10 item 6: the generic markup is rendered only where it is shown (the lab, or a slot with no family component in production). Rendering it
+// beside a family component put the default slot's island (the home's search) into the page twice and left the family's island without
+// its runtime (02, 03, 09, 10 homes: the search never went live, C34 waited for it).
+const generic = Astro.slots.has('default') && (LAB || !light) ? await Astro.slots.render('default') : '';
 const Light = light?.component as any;
 ---
 {LAB ? (

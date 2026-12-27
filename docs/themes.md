@@ -71,16 +71,19 @@ npm run build:families                                       # all eight, one af
   09-cartographie 10-manuel`. Unset or empty: `05-brutalisme`. Any other value stops the build before anything is rendered, with the list of
   families. With another `ALIRE_THEME` it is ignored (the test runs build other themes in the same environment).
 - **What it selects.** Its preset's layout keys (`presets/NN-slug.json`, over the base layout of `config.ts`) and its daisyUI light and
-  dark themes (`theme`). The family's colours are baked into `src/themes/20-daisy/baked.css` when the build's configuration loads
-  (`bake.mjs`, `bakedCss(family)`): the file is the selected family's, so **a family build leaves that family's colours in `baked.css`**.
-  A default build writes back the committed content byte for byte, and `git checkout -- src/themes/20-daisy/baked.css` restores it too.
+  dark themes (`theme`). The family's colours are generated for its build (`bakedCss(family)`) into `node_modules/.alire-theme-20/`
+  (git-ignored, one file per build process, removed when the process exits or is interrupted with SIGINT/SIGTERM), and `./baked.css`, which
+  `tokens.css` imports, resolves to that file (a `resolve.alias` entry for a family build). **No build writes the committed
+  `src/themes/20-daisy/baked.css`**: the default family's build checks that it is current and stops with the command to rewrite it
+  (`node src/themes/20-daisy/bake.mjs`, default family only, after an edit of `config.ts` or `presets/`).
 - **Cache.** A family other than the default has its own incremental-cache identity (`-family-<NN-slug>`, `scripts/lib/astro-cache-dir.mjs`);
   the default family keeps the name it always had.
 - **No lab.** The lab is compiled in only with `ALIRE_LAB=1` (astro.config.mjs: `labGate` replaces `lab/LabMount.astro` with an empty
   module, `__ALIRE_LAB__` is a constant). A production build has no file with a lab marker: `LabMount`, `Lab.svelte`, `dz-lab`, `dzlab`,
   `ALIRE_LAB`.
 - **All families.** `npm run build:families [-- --out <dir>] [--cache <dir>] [--only <NN-slug,…>] [--keep]` (`scripts/build-families.mjs`)
-  builds each family with `npm run build` (under the heavy-job lock, `/tmp/alire-heavy.lockdir`), moves its `dist/` to `<out>/<NN-slug>/`
+  builds each family with `npm run build` (the whole run under the heavy-job lock, `lockf -k /tmp/alire-heavy.lock`: build, move and checks
+  of a family finish before the next build starts), moves its `dist/` to `<out>/<NN-slug>/`
   (default `/tmp/alire-family-dist`), checks it and deletes it unless `--keep`. Per family: the exit code; the page and file count
   (Cloudflare Pages takes at most **20 000 files** per deployment: FAIL above it, WARN above 19 000); the family's skin on `index.html`
   (`data-skin`, `data-skin-light`); no lab marker in any file name or file; no plaintext e-mail (`emailHits`); no duplicate `id` on

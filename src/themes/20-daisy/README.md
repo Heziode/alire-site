@@ -186,6 +186,7 @@ build:families` builds the eight, one after another, and checks each (`scripts/b
 - `config.ts` holds the base layout and the default family's choice; `presets/<NN-slug>.json` (theme and layout keys) is each family's.
   `configFor(family)` merges them; the family is the constant `__ALIRE_FAMILY__` (astro.config.mjs), so the lab's browser bundle does not read
   the environment.
-- `baked.css` is the selected family's colours: `bake.mjs` (`bakedCss(family)`) writes it when the configuration loads. Its committed
-  content is the default family's; a family build leaves its own in the worktree until the next build (or `git checkout`).
+- `baked.css` is the committed default family's colours; no build writes it. The default build checks it is current. A family build generates its
+  colours (`bakedCss(family)`) into `node_modules/.alire-theme-20/` and `./baked.css` resolves there for that build (a `resolve.alias`).
+  `node src/themes/20-daisy/bake.mjs` rewrites the committed file (default family only).
 - The lab is compiled in only with `ALIRE_LAB=1`: without it, `lab/LabMount.astro` is an empty module and nothing of `lab/` reaches `dist/`.

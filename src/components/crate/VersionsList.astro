@@ -12,8 +12,10 @@ import DemoMark from '../theme/DemoMark.astro';
 import { Disclosure } from '../../lib/components/ui/disclosure/index.ts';
 import { offDemo } from '../../lib/demo';
 import { versionsPart, type VersionsPart, type VersionEntry } from '../../lib/theme-data';
-interface Props { crate: any; r: string; versions?: VersionsPart | null; headingId?: string; sectionId?: string }
-const { crate: c, r, headingId = 'versions-h', sectionId } = Astro.props;
+/** countDeps (R10 item 5): false where the page's tab bar already shows the dependency count (the README page, C16): the disclosure then
+ *  says "Dependencies" alone, so the count is printed once per page. */
+interface Props { crate: any; r: string; versions?: VersionsPart | null; headingId?: string; sectionId?: string; countDeps?: boolean }
+const { crate: c, r, headingId = 'versions-h', sectionId, countDeps = true } = Astro.props;
 const v: VersionsPart = Astro.props.versions ?? versionsPart(c, r);
 const groups = v.groups ?? [{ major: '', label: '', versions: v.list }];
 const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -43,7 +45,7 @@ const hid = (major: string) => `${headingId}-${major}`.replace(/[^A-Za-z0-9_-]/g
                 </div>
                 <div class="versions-meta">
                   {x.dependencies.length === 0 ? <span class="text-muted-foreground">No dependencies</span> : (
-                    <Disclosure summary={`Dependencies (${x.dependencies.length})`}>
+                    <Disclosure summary={countDeps ? `Dependencies (${x.dependencies.length})` : 'Dependencies'}>
                       <ul class="versions-deps">
                         {x.dependencies.map((d) => (
                           <li>

@@ -29,7 +29,7 @@ const readme = data.readme!;
   <ReadmeCard view={readme.view} entry={readme.entry} longHtml={readme.longHtml} rawHref={readme.rawHref}
     readmeHref={readme.readmeHref} readmeLinkable={readme.readmeLinkable} sections={readme.sections} repoHref={readme.repoHref} repoText={readme.repoText} />
   {/* The full lists, when the theme shows them on this page (manifest inlineOnReadme, CDC C23-C25): then their tabs do not exist. */}
-  {data.inline.versions && <div class="mb-8"><VersionsList crate={c} r={r} sectionId="versions" headingId="versions-h" /></div>}
+  {data.inline.versions && <div class="mb-8"><VersionsList crate={c} r={r} sectionId="versions" headingId="versions-h" countDeps={false} /></div>}
   {data.inline.dependencies && <div class="mb-8"><DependencyList crate={c} r={r} sectionId="deps" /></div>}
   {data.inline.dependents && <div class="mb-8"><UsedBy name={c.name} direct={data.usedBy.direct} transitive={data.usedBy.transitive} method={data.usedBy.method} rel={r} /><ViaProvides name={c.name} via={data.usedBy.viaProvides} method={data.usedBy.viaProvidesMethod} rel={r} /></div>}
   {data.variant !== 'system' && c.system_packages.length > 0 && <SystemPackages name={c.name} packages={c.system_packages} alsoSource />}

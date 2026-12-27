@@ -68,8 +68,8 @@ npm run build:families                                       # all eight, one af
 ```
 
 - **`ALIRE_FAMILY=<NN-slug>`** (theme 20-daisy only): one of `02-catalogue 03-halftone 04-synthese 05-brutalisme 06-arrondi 07-retro
-  09-cartographie 10-manuel`. Unset or empty: `05-brutalisme`. Any other value, or `ALIRE_FAMILY` with another `ALIRE_THEME`, stops the build
-  before anything is rendered, with the list of families.
+  09-cartographie 10-manuel`. Unset or empty: `05-brutalisme`. Any other value stops the build before anything is rendered, with the list of
+  families. With another `ALIRE_THEME` it is ignored (the test runs build other themes in the same environment).
 - **What it selects.** Its preset's layout keys (`presets/NN-slug.json`, over the base layout of `config.ts`) and its daisyUI light and
   dark themes (`theme`). The family's colours are baked into `src/themes/20-daisy/baked.css` when the build's configuration loads
   (`bake.mjs`, `bakedCss(family)`): the file is the selected family's, so **a family build leaves that family's colours in `baked.css`**.

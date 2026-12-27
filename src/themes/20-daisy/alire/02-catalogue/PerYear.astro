@@ -18,7 +18,7 @@ const hid = LAB ? 'sec-year-c2' : 'sec-year';
       {shown.map((y) => (
         <li>
           <span class="dz-c2-year">{y.year}</span>
-          <span class="dz-c2-bar" role="img" aria-label={`${y.n} releases dated ${y.year}`}><span style={`width:${Math.round((y.n / Math.max(1, max)) * 1000) / 10}%`}></span></span>
+          <span class="dz-c2-bar" role="img" aria-label={`${y.n} releases dated ${y.year}`}><span class={`dz-c2-w-${Math.round((y.n / Math.max(1, max)) * 100)}`}></span></span>
           <span class="dz-c2-year-n">{y.n}</span>
         </li>
       ))}

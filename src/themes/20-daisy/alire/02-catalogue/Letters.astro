@@ -22,7 +22,7 @@ const hid = LAB ? 'sec-letters-c2' : 'sec-letters';
   </div>
   <ul class="dz-c2-thumbs">
     {keys.map((x) => {
-      const inner = <><span class="dz-c2-thumb-col" aria-hidden="true"><span style={`height:${step(x.n)}%`}></span></span><span class="dz-c2-thumb-tab">{label(x)}</span> <span class="dz-c2-thumb-n">{x.n}</span><span class="sr-only"> crates</span></>;
+      const inner = <><span class="dz-c2-thumb-col" aria-hidden="true"><span class={`dz-c2-h-${step(x.n)}`}></span></span><span class="dz-c2-thumb-tab">{label(x)}</span> <span class="dz-c2-thumb-n">{x.n}</span><span class="sr-only"> crates</span></>;
       return <li>{x.n > 0 ? <a class="dz-c2-thumb" href={x.href}>{inner}</a> : <span class="dz-c2-thumb is-empty">{inner}</span>}</li>;
     })}
   </ul>

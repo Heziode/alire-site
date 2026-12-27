@@ -23,7 +23,7 @@ const parts = (n: string) => n.split(/(?<=_)/);
         {crates.map((c) => (
           <li>
             <a class="dz-c2-tally-name" href={crateHref(r, c.name)}>{parts(c.name).map((p, i) => <>{i > 0 && <wbr />}{p}</>)}{offDemo(c.name) && <DemoMark />}</a>
-            <span class="dz-c2-tally-bar" aria-hidden="true"><span style={`width:${step(c.dependents)}%`}></span></span>
+            <span class="dz-c2-tally-bar" aria-hidden="true"><span class={`dz-c2-w-${step(c.dependents)}`}></span></span>
             <span class="dz-c2-tally-n">{fmt(c.dependents)}</span>
           </li>
         ))}

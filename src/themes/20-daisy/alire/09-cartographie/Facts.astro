@@ -39,7 +39,9 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const nFacts = [licenses.length > 0, !!indexedSince && c.versions.length > 0, variant !== 'system' && !!origin, showWebsite, true, true, true, true, !!badges].filter(Boolean).length;
 // (-np: without the People cell, which the shared rule hides on the README tab with crate.people: rail; layout.css S3-7)
 const span = (n: number, cols: number) => cols - ((n - 1) % cols);
-const lastSpan = `--span4: ${span(nFacts, 4)}; --span2: ${span(nFacts, 2)}; --span4-np: ${span(nFacts - 1, 4)}; --span2-np: ${span(nFacts - 1, 2)}`;
+// The spans of the last fact as classes (CSP: no style attribute): s2-N / s4-N set --span2 / --span4, s2n-N / s4n-N the "-np" pair (the
+// rail layout, where the readme column has no people column), N in 1..5 (the style block sets them).
+const spanClasses = `s2-${span(nFacts, 2)} s4-${span(nFacts, 4)} s2n-${span(nFacts - 1, 2)} s4n-${span(nFacts - 1, 4)}`;
 ---
 <section aria-labelledby={hid} data-facts data-req="C6" class="dz-legend09">
   <h2 id={hid} class="dz-legend09-title">Legend</h2>
@@ -87,10 +89,10 @@ const lastSpan = `--span4: ${span(nFacts, 4)}; --span2: ${span(nFacts, 2)}; --sp
       </dd>
     </div>
     <div data-builds-link><dt>CI</dt><dd><a class="link" href={tabHref(r, c.name, 'builds')}>Builds</a> (latest release)</dd></div>
-    <div class:list={[!badges && 'is-last']} style={!badges ? lastSpan : undefined}><dt>Data</dt>
+    <div class:list={[!badges && 'is-last', !badges && spanClasses]}><dt>Data</dt>
       <dd><a class="link" href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>
     {badges && (
-      <div data-badges class="is-last" style={lastSpan}><dt>Badges</dt>
+      <div data-badges class:list={['is-last', spanClasses]}><dt>Badges</dt>
         <dd class="grid min-w-0 gap-3">
           {badges.map((b) => (
             <div class="grid min-w-0 gap-1" data-copy-scope data-badge={b.kind}>
@@ -122,6 +124,11 @@ const lastSpan = `--span4: ${span(nFacts, 4)}; --span2: ${span(nFacts, 2)}; --sp
   /* a cell draws ONE hairline on its right and one under it (outside its box, on the next cell's edge): two cells share a single 1 px
      line, never two (the former inset ring doubled every join); the rules of the last column and row fall on the frame and are clipped */
   .dz-legend09-grid > div { min-width: 0; padding: 0.75rem; box-shadow: 1px 0 0 var(--dz-line), 0 1px 0 var(--dz-line); }
+  /* the spans of the last fact, by class (see spanClasses): the values of the custom properties the rules below read */
+  .s2-1 { --span2: 1 } .s2-2 { --span2: 2 } .s2-3 { --span2: 3 } .s2-4 { --span2: 4 } .s2-5 { --span2: 5 }
+  .s4-1 { --span4: 1 } .s4-2 { --span4: 2 } .s4-3 { --span4: 3 } .s4-4 { --span4: 4 } .s4-5 { --span4: 5 }
+  .s2n-1 { --span2-np: 1 } .s2n-2 { --span2-np: 2 } .s2n-3 { --span2-np: 3 } .s2n-4 { --span2-np: 4 } .s2n-5 { --span2-np: 5 }
+  .s4n-1 { --span4-np: 1 } .s4n-2 { --span4-np: 2 } .s4n-3 { --span4-np: 3 } .s4n-4 { --span4-np: 4 } .s4n-5 { --span4-np: 5 }
   /* the last fact fills its row (its span from the fact count: --span2, --span4); the tags are a full row */
   @media (min-width: 40rem) { .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span2, 1); } }
   @media (min-width: 64rem) { .dz-legend09-grid:not(.is-one) > .is-last { grid-column: span var(--span4, 1); } }

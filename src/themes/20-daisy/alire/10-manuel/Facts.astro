@@ -16,8 +16,9 @@ import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
 import { tabHref } from '../../../../lib/crate-view';
 import { peopleOf } from '../../../../lib/people';
 
-interface Props { crate: any; r: string; tagPages: Set<string>; at?: string }
-const { crate: c, r, tagPages, at = 'aside' } = Astro.props;
+/** showPeople (R10 item 5): false on the README tab, whose rail holds the People panel (CrateFrame); the block is not rendered then. */
+interface Props { crate: any; r: string; tagPages: Set<string>; at?: string; showPeople?: boolean }
+const { crate: c, r, tagPages, at = 'aside', showPeople = true } = Astro.props;
 const id = `facts-${at}`;
 const licenses = licenseList(c.licenses);
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
@@ -73,7 +74,7 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
             : <a class="tag-chip pill pill-link" href={chipHref(r, t, tagPages)}>#{t}</a>}</li>
         ))}</ul></dd></div>
     )}
-    <div data-people data-people-count={people.length} data-wide><dt>People</dt>
+    {showPeople && <div data-people data-people-count={people.length} data-wide><dt>People</dt>
       <dd>
         {people.length > 0 ? (
           <ul class="dz-m10-people">{people.map((p) => (
@@ -94,6 +95,6 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
           ))}</ul>
         ) : <span class="dz-m10-sub dz-m10-inline">No GitHub login listed</span>}
       </dd>
-    </div>
+    </div>}
   </dl>
 </section>

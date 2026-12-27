@@ -18,8 +18,9 @@ import { hasEmail, maskAttr } from '../../../../../scripts/lib/diff-view.mts';
 import { tabHref } from '../../../../lib/crate-view';
 import { peopleOf } from '../../../../lib/people';
 
-interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top'; at?: string }
-const { crate: c, r, tagPages, layout = 'top', at = 'grid' } = Astro.props;
+/** showPeople (R10 item 5): false on the README tab, whose rail holds the People panel (CrateFrame); the block is not rendered then. */
+interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top'; at?: string; showPeople?: boolean }
+const { crate: c, r, tagPages, layout = 'top', at = 'grid', showPeople = true } = Astro.props;
 const one = layout === 'right';
 const hid = `facts09-${at}`;
 const linkable = (h: string | null | undefined): h is string => !!h && !hasEmail(h);
@@ -69,7 +70,7 @@ const spanClasses = `s2-${span(nFacts, 2)} s4-${span(nFacts, 4)} s2n-${span(nFac
       ? <ExternalLink ugc class="link [overflow-wrap:anywhere]" data-user-link href={c.website_href}>{bare(c.website)}</ExternalLink>
       : <span class="[overflow-wrap:anywhere]"><Parts text={c.website} /></span>}</dd></div>}
     <div><dt>API documentation</dt><dd><ExternalLink class="link [overflow-wrap:anywhere]" href={c.docs_url}>docs.ada.dev/{c.name}</ExternalLink></dd></div>
-    <div data-people data-people-count={people.length}><dt>People</dt>
+    {showPeople && <div data-people data-people-count={people.length}><dt>People</dt>
       {people.length > 0 ? (
         <dd><ul class="grid gap-1">{people.map((p) => (
           <li data-person class="[overflow-wrap:anywhere]">
@@ -87,7 +88,7 @@ const spanClasses = `s2-${span(nFacts, 2)} s4-${span(nFacts, 4)} s2n-${span(nFac
           ))}</ul>
         ) : <span class="dz-legend09-muted">No GitHub login listed</span>}
       </dd>
-    </div>
+    </div>}
     <div data-builds-link><dt>CI</dt><dd><a class="link" href={tabHref(r, c.name, 'builds')}>Builds</a> (latest release)</dd></div>
     <div class:list={[!badges && 'is-last', !badges && spanClasses]}><dt>Data</dt>
       <dd><a class="link" href={`${r}api/v1/crates/${encodeURIComponent(c.name)}.json`}>JSON</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}.json`}>badge</a>{' · '}<a class="link" href={`${r}badges/${encodeURIComponent(c.name)}/state.json`}>state badge</a></dd></div>

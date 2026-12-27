@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Theme 20 · the production site of every family, one after the other (docs/themes.md, "Building one family site"). For each family:
-// `npm run build` with ALIRE_THEME=20-daisy and ALIRE_FAMILY=<NN-slug> (its own incremental cache), under the heavy-job lock; the output is
-// moved to <out>/<NN-slug>/, checked (below), then deleted unless --keep. The summary goes to stdout and to <out>/summary.txt.
+// `npm run build` with ALIRE_THEME=20-daisy and ALIRE_FAMILY=<NN-slug> (its own incremental cache); the output is moved to <out>/<NN-slug>/
+// and checked (below), then deleted unless --keep. The whole run holds the heavy-job lock (lockf -k /tmp/alire-heavy.lock): build, move and
+// checks of one family finish before the next build starts, and no other heavy job runs meanwhile. The summary goes to stdout and <out>/summary.txt.
 //
 // node scripts/build-families.mjs [--out <dir>] [--cache <dir>] [--only <NN-slug,...>] [--keep]
 //   --out    where the summary and the kept outputs go (default /tmp/alire-family-dist)
@@ -11,18 +12,17 @@
 // Checks per family: the build's exit code; the page count and the file count (Cloudflare Pages takes at most 20 000 files per deployment:
 // FAIL above it, WARN above 19 000); the family's skin on index.html (data-skin, data-skin-light); no lab marker in any file name or file;
 // no plaintext e-mail address in any page (emailHits, scripts/lib/emails.mts); no duplicate id on index.html, crates.html and crates/hal.html.
-// Exit 0 only when every family built and passed. The worktree's baked.css is left as the default family's (the committed one).
+// Exit 0 only when every family built and passed. No build writes a committed file: each family's colours are generated under node_modules.
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
-import { DEFAULT_FAMILY, familyIds } from './lib/theme-env.mjs';
+import { familyIds } from './lib/theme-env.mjs';
 import { emailHits } from './lib/emails.mts';
-import { bakedCss } from '../src/themes/20-daisy/bake.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const LOCK = '/tmp/alire-heavy.lockdir';
+const LOCK = '/tmp/alire-heavy.lock'; // the heavy-job lock (lockf -k), held by the whole run
 const FILE_WARN = 19000;
 const FILE_LIMIT = 20000;
 const LAB_MARKERS = ['LabMount', 'Lab.svelte', 'dz-lab', 'dzlab', 'ALIRE_LAB'];
@@ -43,23 +43,6 @@ function args(argv) {
   return o;
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** The heavy-job lock: a directory, created by mkdir (the repo's protocol for builds that must not overlap). */
-async function acquireLock() {
-  for (;;) {
-    try {
-      mkdirSync(LOCK);
-      return;
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      await sleep(20000);
-    }
-  }
-}
-const releaseLock = () => { try { rmdirSync(LOCK); } catch { /* not held */ } };
-process.on('SIGINT', () => { releaseLock(); process.exit(130); });
-process.on('SIGTERM', () => { releaseLock(); process.exit(143); });
 
 function walk(dir, base = dir, out = []) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -144,47 +127,45 @@ function table(rows) {
 }
 
 async function main() {
+  // The heavy-job lock for the whole run: the run re-executes itself under lockf unless its parent already holds it (ALIRE_HEAVY_LOCKED).
+  if (process.env.ALIRE_HEAVY_LOCKED !== '1') {
+    const r = spawnSync('lockf', ['-k', LOCK, process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
+      stdio: 'inherit',
+      env: { ...process.env, ALIRE_HEAVY_LOCKED: '1' },
+    });
+    process.exitCode = r.status ?? 1;
+    return;
+  }
   const o = args(process.argv.slice(2));
   const known = familyIds();
   const families = o.only ?? known;
   for (const f of families) if (!known.includes(f)) throw new Error(`--only: ${f} is not a family (${known.join(', ')})`);
   mkdirSync(o.out, { recursive: true });
   const rows = [];
-  try {
-    for (const family of families) {
-      const outDir = join(o.out, family);
-      const log = join(o.out, `${family}.build.log`);
-      rmSync(outDir, { recursive: true, force: true });
-      await acquireLock();
-      const started = Date.now();
-      let exit = 1;
-      try {
-        rmSync(join(ROOT, 'dist'), { recursive: true, force: true });
-        const fd = openSync(log, 'w');
-        const env = { ...process.env, ALIRE_THEME: '20-daisy', ALIRE_FAMILY: family, ALIRE_ASTRO_CACHE_DIR: o.cache };
-        delete env.ALIRE_LAB;
-        const r = spawnSync('npm', ['run', 'build'], { cwd: ROOT, env, stdio: ['ignore', fd, fd] });
-        closeSync(fd);
-        exit = r.status ?? 1;
-      } finally {
-        releaseLock();
-      }
-      const secs = Math.round((Date.now() - started) / 1000);
-      const built = join(ROOT, 'dist');
-      if (!existsSync(built)) {
-        rows.push({ family, exit, secs, verdict: 'FAIL' });
-        console.error(`[${family}] no dist (log: ${log})`);
-        continue;
-      }
-      renameSync(built, outDir);
-      const c = check(family, outDir, exit);
-      rows.push({ family, exit, secs, ...c, verdict: c.problems.length === 0 ? 'OK' : 'FAIL' });
-      if (c.problems.length) console.error(`[${family}] FAIL: ${c.problems.join('; ')}`);
-      if (!o.keep) rmSync(outDir, { recursive: true, force: true });
+  for (const family of families) {
+    const outDir = join(o.out, family);
+    const log = join(o.out, `${family}.build.log`);
+    rmSync(outDir, { recursive: true, force: true });
+    const started = Date.now();
+    rmSync(join(ROOT, 'dist'), { recursive: true, force: true });
+    const fd = openSync(log, 'w');
+    const env = { ...process.env, ALIRE_THEME: '20-daisy', ALIRE_FAMILY: family, ALIRE_ASTRO_CACHE_DIR: o.cache };
+    delete env.ALIRE_LAB;
+    const r = spawnSync('npm', ['run', 'build'], { cwd: ROOT, env, stdio: ['ignore', fd, fd] });
+    closeSync(fd);
+    const exit = r.status ?? 1;
+    const secs = Math.round((Date.now() - started) / 1000);
+    const built = join(ROOT, 'dist');
+    if (!existsSync(built)) {
+      rows.push({ family, exit, secs, verdict: 'FAIL' });
+      console.error(`[${family}] no dist (log: ${log})`);
+      continue;
     }
-  } finally {
-    // The worktree's baked.css is the default family's again (the committed content), whatever the last family was.
-    writeFileSync(join(ROOT, 'src/themes/20-daisy/baked.css'), bakedCss(DEFAULT_FAMILY));
+    renameSync(built, outDir);
+    const c = check(family, outDir, exit);
+    rows.push({ family, exit, secs, ...c, verdict: c.problems.length === 0 ? 'OK' : 'FAIL' });
+    if (c.problems.length) console.error(`[${family}] FAIL: ${c.problems.join('; ')}`);
+    if (!o.keep) rmSync(outDir, { recursive: true, force: true });
   }
   const okCount = rows.filter((r) => r.verdict === 'OK').length;
   const summary = `${table(rows)}\n\n${okCount}/${rows.length} families OK (ALIRE_THEME=20-daisy, production, no lab)${o.keep ? `; outputs kept in ${o.out}` : ''}`;
@@ -194,7 +175,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  releaseLock();
   console.error(e.message ?? e);
   process.exitCode = 1;
 });

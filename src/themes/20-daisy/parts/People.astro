@@ -17,8 +17,8 @@ const q = (s: string) => `${r}crates.html?q=${encodeURIComponent(s)}`;
 const deps = data.tabs.find((t) => t.id === 'dependencies');
 const used = data.tabs.find((t) => t.id === 'dependents');
 ---
-<section class="dz-card dz-card-body dz-people" aria-labelledby="rail-people">
-  <div class="dz-card-head"><h2 id="rail-people">People <span class="dz-num">({people.length})</span></h2></div>
+<section class="dz-card dz-card-body dz-people" aria-labelledby="rail-people" data-people-count={people.length}>
+  <div class="dz-card-head"><h2 id="rail-people">People</h2></div>
   {people.length > 0 ? (
     <ul class="dz-people-list">{people.map((p) => (
       <li class="[overflow-wrap:anywhere]">

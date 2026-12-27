@@ -104,7 +104,9 @@ export default defineConfig({
     // The family is the constant config.ts reads (its preset and its colours).
     define: { __ALIRE_LAB__: JSON.stringify(LAB_ON), __ALIRE_FAMILY__: JSON.stringify(FAMILY) },
     // A family build: the `./baked.css` that tokens.css imports is its own file (alias: Tailwind's @import resolver honours the alias table).
-    resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)), $theme: themeDir.replace(/\/$/, ''), ...(FAMILY_BAKED ? { './baked.css': FAMILY_BAKED } : {}) } },
+    resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)), $theme: themeDir.replace(/\/$/, ''), ...(FAMILY_BAKED ? { './baked.css': FAMILY_BAKED } : {}),
+      // the family's signature CSS (tokens.css imports ./alire-family.css): the build's own family, every family in the lab
+      ...(THEME === '20-daisy' ? { './alire-family.css': join(themeDirPath, LAB_ON ? 'alire/all-families.css' : `alire/${FAMILY}.css`) } : {}) } },
     // Invariant (b): JS chunk imports between assets are relative (HTML/CSS are handled by the integration).
     experimental: {
       renderBuiltUrl(_filename, { hostType }) {

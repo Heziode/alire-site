@@ -11,15 +11,9 @@
 }
 @import "./baked.css";
 @import "./layout.css";
-/* the signature effects of each Alire family (html[data-skin]) */
-@import "./alire/02-catalogue.css";
-@import "./alire/03-halftone.css";
-@import "./alire/04-synthese.css";
-@import "./alire/05-brutalisme.css";
-@import "./alire/06-arrondi.css";
-@import "./alire/07-retro.css";
-@import "./alire/09-cartographie.css";
-@import "./alire/10-manuel.css";
+/* the signature effects of the family (html[data-skin]): ONLY the build's family. astro.config.mjs aliases ./alire-family.css to
+   alire/<NN-slug>.css (a family build) or to alire/all-families.css (the lab, ALIRE_LAB=1, which switches between the families). */
+@import "./alire-family.css";
 :root {
   /* lot R8b: the shared CSS (layout.css) reads its literals from here: the floating navbar and card shadows, the dot grid of the hero, the
      monthly grid's text, the dot markers, white (the code ground's mix), the two light-mode token inks of the README code. Family values

@@ -1,0 +1,10 @@
+/* The lab only (ALIRE_LAB=1): every family's signature effects, so the lab can switch between them. A production build imports only its
+   own family (tokens.css imports ./alire-family.css, which astro.config.mjs aliases to alire/<NN-slug>.css). */
+@import "./02-catalogue.css";
+@import "./03-halftone.css";
+@import "./04-synthese.css";
+@import "./05-brutalisme.css";
+@import "./06-arrondi.css";
+@import "./07-retro.css";
+@import "./09-cartographie.css";
+@import "./10-manuel.css";

@@ -399,7 +399,8 @@ test('system package page: SYSTEM PACKAGE text + distro names, never an alr with
 test('source page: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
   const hal = readFileSync(join(dist, 'crates/hal.html'), 'utf8');
   assert.ok(hal.includes('alr with hal') && !hal.includes('alr install hal'));
-  assert.match(hal, /data-spdx><a href="https:\/\/choosealicense\.com\/licenses\/bsd-3-clause" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">BSD-3-Clause<span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a><\/span>/); // SPDX unsplit, one linked id (new tab: owner feedback #2)
+  // a family may label the licence in its own header (theme 20 family 06: "licence" before the link, in a font-mono span): the link is still one
+  assert.match(hal, /data-spdx>(?:[^<]*<span class="font-mono">)?<a href="https:\/\/choosealicense\.com\/licenses\/bsd-3-clause" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">BSD-3-Clause<span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a><\/span>/); // SPDX unsplit, one linked id (new tab: owner feedback #2)
   assert.match(hal, /<a href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗<\/span><span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a>/);
   // Used-by and the dated release list are tabs of their own (D-UX1)
   assert.ok(readFileSync(join(dist, 'crates/hal/dependents.html'), 'utf8').includes('Direct dependents of the latest release'));

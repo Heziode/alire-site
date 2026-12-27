@@ -33,8 +33,9 @@ const used = data.tabs.find((t) => t.id === 'dependents');
   </p>
   {(deps || used) && (
     <nav class="dz-relations-jump mt-3 border-t border-[var(--dz-rule)] pt-3" aria-label="Relations">
-      {deps && <a class="link" href={deps.href}>Dependencies{deps.count !== undefined && ` (${deps.count})`}</a>}
-      {used && <a class="link" href={used.href}>Used by{used.count !== undefined && ` (${used.count})`}</a>}
+      {/* R10 item 5: the counts are the tab bar's (C16, printed once per page): the jump links carry the labels */}
+      {deps && <a class="link" href={deps.href}>Dependencies</a>}
+      {used && <a class="link" href={used.href}>Used by</a>}
     </nav>
   )}
 </section>

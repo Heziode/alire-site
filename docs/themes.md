@@ -709,12 +709,26 @@ lint: {
 - `tokenSources`: EXACTLY the files that define tokens, named one by one: a file of the theme, at most two folders deep, `.ts` or `.css`.
   No glob (`*`, `**`, `alire/*.ts`), no folder, no `..`, no absolute path, no `theme.ts` or `tokens.css`, no duplicate. A source that does not
   exist, or is not a file, fails the lint (review R8b P1: a glob exempted every helper of a folder).
-- A literal in a token source is allowed ONLY on a custom-property definition line (`"--name": "value"` in a TS object, `--name: value;` in
-  CSS). A literal on any other line of a token source is a violation, so code added to a declared file is still linted.
+- A literal in a token source is allowed ONLY inside the VALUE of a custom-property declaration (review R8b r2 P1: the boundary is the
+  declaration, not the line). The lint parses the declarations, it does not match lines:
+  - CSS (a `.css` source, and the CSS held by a string or template literal of a `.ts` source): the value of `--name: <value>` up to the
+    `;` or `}` that ends it, brackets, strings, escapes, `url()` and comments taken into account, multi-line values included. A selector, an
+    at-rule prelude (`@media (min-width: 600px)`), or a second declaration on the same line (`--a: 0; color: #fff;`) is not a value.
+  - TS: the string literal that is the whole value of an object entry `{ …, "--name": "<value>", … }`: a quoted `--name` key after `{` or
+    `,`, a single string (or template without `${…}`) followed by `,` or `}`, and a value that, written out as `--name: <value>;`, does
+    not end its declaration (`"0; } .x { color: #fff"` is not a value). A ternary, a computed key, a concatenation, an interpolation, any
+    other key (`"--a": "0", helper: "#fff"`) is linted.
+  Any other literal of a token source is a violation, so code added to a declared file is still linted. The report counts the literals
+  allowed as custom-property values.
+- Comments are found by a lexer of the file's language (CSS: `/* */`, string- and `url()`-aware, `//` and `<!--` are not comments; JS/TS:
+  strings, templates and regex literals; markup: `<!-- -->`, the frontmatter and `<script>` as JS, `{…}` expressions, `<style>` and
+  `style=""` as CSS). `token-exempt:` counts only in a comment.
+- A `url()` argument is a resource: no px length is read in it, and a colour only in an inline `data:` image. A CSS named colour (`red`,
+  `white`…) in a declaration value is a literal colour; `transparent` and `currentColor` are not (they carry no colour of their own).
 - `devOnly`: the folders that are not part of the look, named as folders (never `.`, `..`, a glob or a file, and not holding a token source).
-  The lab of theme 20 is kept because production imports it only behind the opt-in flag: the lint requires every import of a dev-only folder
-  from a theme file to sit in a file that uses `LAB` (`pages/Shell.astro`), and the production HTML carries no lab markup (checked by the
-  render proof of lot R8b).
+  The lab of theme 20 is kept because production imports it only behind the opt-in flag: the lint requires every file that imports a
+  dev-only folder (a token source included) to import `LAB` from `lab-env`, to bind the import (no side-effect or dynamic import), to use
+  it, and to use every binding inside a `{LAB && …}` expression (`pages/Shell.astro`); the production HTML carries no lab markup.
 - Everything else in the theme (CSS, `.astro`, other `.ts`) keeps the strict rule: a literal there is a violation, and the value must come
   from a token (`var(--…)`) that a token source defines.
 - Negative lengths count with their magnitude: `-1px` and `-2px` are the 1px and 2px of the rule; `-3px`, `-6px` are violations and become
@@ -830,7 +844,7 @@ They run on every build (scope row `[]`), light and dark, at 1440 and 390 px, on
 | (d) corners | a corner of a painted control that is not `--radius`; 0 is allowed only inside a joined group of the kit, declared `data-joined` (SearchField): the kit makes its frame take `--radius` and CLIP its children (global.css, "Joined group"; a child draws its focus ring inside, `focus-ring-inset`); when a theme removes the clip, the OUTER corners of the first and last child (visual order, painted or not) must be `--radius` when that child is a painted control (review r2, fixture 94; review r3, positive fixture 93: a transparent field then a painted button passes); a tag (`.pill`, `[data-slot=tag]`, `[data-slot=badge]`) whose corner is not `--radius-pill`, or not 0 when `--radius` is 0; with `--radius: 0`, any painted element with a rounded corner |
 | (e) hover fill | hovering the main (first) link or button of its own (not one of an item nested in it: a folder of a tree holds its files, lot SB r2) of a list item, a table row, a row with several links (the crate rows) or a tile (`[data-tile]`, `.card-link`): a fill that does not cover the whole item, row or tile (40 nav items, 40 multi-link rows, 40 others per page); lot SB (review r1 F1): an item whose only link or button is a boxed control or a tag (a chip, a "Show email" button) is measured against the box of that control, which its fill must cover whole |
 | (f) one header | the header (links and their URLs, navigations, the theme group, outside the search) differs between home, crate, list, release, tags, tag, docs and 404 |
-| (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…) or a px length other than 0/1px/2px in `src/themes/<id>/` outside its token files and `fonts/`; exemptions counted. The token files are `tokens.css` and the sources the theme declares (`lint.tokenSources` in `theme.ts`); the folders it declares dev-only (`lint.devOnly`) are not walked (see "Declared token sources" below) |
+| (g) no hard-coded value | `node tools/lint-theme-values.mjs <id>` (`npm run lint:theme`): a literal colour (`#…`, `rgb(`, `hsl(`, `oklch(`…, a named colour in a CSS value) or a px length other than 0/1px/2px in `src/themes/<id>/` outside its token files and `fonts/`; exemptions counted. The token files are `tokens.css` and the sources the theme declares (`lint.tokenSources` in `theme.ts`: there, a literal only inside a custom-property value); the folders it declares dev-only (`lint.devOnly`) are not walked (see "Declared token sources" below) |
 | (h) states (lot SB, CDC C38) | for up to 4 elements per family and page (controls: Button, CopyButton, the search button, `state-control`; tags; the ThemeToggle trigger (a control); the segments of ViewSwitch and the ThemeToggle menu items (cells); cells: nav items, tabs, table / panel / crate rows, tiles; text links): hovering a control, tag, segment or cell gives no fill, or a fill that does not cover its whole box (a nav item whose `--nav-hover-bg` is transparent may thicken its underline instead); hovering a link does not thicken its underline; the hovered controls and tags of a page do not share one shadow; hovered text below AA (4.5:1, 3:1 large); the keyboard focus draws no whole ring (an outline, or a spread box-shadow without offset: a border or an offset shadow on one side is "partial"), a ring whose width is not `--focus-ring-width` or whose colour is not `--focus-ring-color` (lot P0e: the token MAY BE REMAPPED BY ZONE, e.g. a header in another colour; check (h) reads `--focus-ring-width` and `--focus-ring-color` IN THE CONTEXT OF THE CHECKED ELEMENT, through a probe beside it, never at the body; the 3:1 threshold is unchanged), a ring that does not surround the element, a ring an ancestor cuts (overflow, paint containment, `content-visibility`), a ring below 3:1 against what is behind it; an element the pointer cannot reach |
 
 Negative fixture: `ALIRE_THEME=95-visual-broken ALIRE_DEMO=1 npm run build`, then the spec: (a) to (e) fail, each on the deliberate defect of

@@ -116,8 +116,9 @@ export interface ThemeManifest {
    * that renders its own crate facts names that component here, and the gate proves the edit reaches the pages. Path under src/, `.astro`. */
   probe?: { facts: string };
   /** OPTIONAL (absent = only tokens.css may hold values, as in every theme). The declaration tools/lint-theme-values.mjs reads (`npm run
-   * lint:theme`): `tokenSources` are the files of the theme that ARE its token definitions and may hold literals (`themes.ts`, `baked.css`,
-   * `alire/*.ts` = every .ts file of alire/); `devOnly` are the folders that are not part of the look (`lab`) and are not linted. */
+   * lint:theme`): `tokenSources` are the files of the theme that ARE its token definitions, named one by one (`themes.ts`, `baked.css`,
+   * `alire/02-catalogue.ts`), where a literal may sit inside the value of a custom-property declaration only; `devOnly` are the folders
+   * that are not part of the look (`lab`) and are not linted. */
   lint?: { tokenSources: string[]; devOnly: string[] };
 }
 

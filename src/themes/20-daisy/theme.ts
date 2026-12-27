@@ -20,11 +20,11 @@ const manifest: ThemeManifest = {
   zones: { 'home.free': null, 'search.filters.free': null, 'crate.versions.free': null, 'crate.readme.after': null },
   // the facts template a normal build renders (config.ts: family 05-brutalisme; CrateFrame → FamilySlot "Facts"), for check-incremental (e)
   probe: { facts: 'src/themes/20-daisy/alire/05-brutalisme/Facts.astro' },
-  // tools/lint-theme-values.mjs (lot R8b, owner D14, review P1): exactly the files that DEFINE tokens may hold literals, and only on their
-  // `--custom-property` definition lines: the shared registry (themes.ts), the generated colours (baked.css) and the eight family
-  // definitions (alire/NN-*.ts). Named one by one: a helper or a component added later is linted like any other file.
+  // tools/lint-theme-values.mjs (lot R8b, owner D14, review P1): exactly the files that DEFINE tokens may hold literals, and only inside the
+  // VALUE of a custom-property declaration (parsed, not per line; review R8b r2): the shared registry (themes.ts), the generated colours
+  // (baked.css) and the eight family definitions (alire/NN-*.ts). Named one by one: a helper or a component added later is linted like any other file.
   // devOnly `lab`: the lab panel and its boot script. Production imports them only behind the LAB opt-in (pages/Shell.astro); the lint
-  // checks that every such import sits in a LAB-gated file, and the production HTML carries no lab markup.
+  // checks that every use of such an import sits in a `{LAB && …}` expression, and the production HTML carries no lab markup.
   lint: {
     tokenSources: [
       'themes.ts', 'baked.css',

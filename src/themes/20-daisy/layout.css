@@ -274,6 +274,8 @@ html[data-l-list-card-cols="1"] .crate-results:not(:has(input[value="table"]:che
    ink (it contrasts with the navbar's ground on every variant, where --focus-ring-color, the primary, vanishes on a primary band). A
    family that draws its own ring (html[data-skin] …:focus-visible) keeps it: this rule is (0,1,1), unlayered so it beats daisy's layer. */
 :where(.dz-navbar .menu li) > a:focus-visible { outline: var(--focus-ring-width) solid currentColor; outline-offset: 2px; }
+/* daisyUI's `.link` draws its own focus (2 px, currentColor, in its layer): every link gets the socle's ring, --focus-ring-width in --focus-ring-color */
+.link:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 /* the coloured bands (navbar primary / neutral) are the option's, even over a family's own navbar ground: primary = the theme's band
    (--dz-band and its ink --dz-on-band / --dz-band-ink, when the family defines one) or primary; the menu's hover and current take the band's
    ink, so a family colour meant for a light navbar (03, 10: the links in primary) cannot vanish on it */

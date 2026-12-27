@@ -4,7 +4,10 @@
 import config from './config.ts';
 import { valueOf, variantAttr } from './layout.ts';
 
-export const LAB: boolean = process.env.ALIRE_LAB === '1';
+// astro.config.mjs defines __ALIRE_LAB__ from ALIRE_LAB: a constant the build folds, so the lab's modules (imported under LAB only) leave a
+// production bundle. A process without that definition (a dev server started before it existed) reads ALIRE_LAB itself.
+declare const __ALIRE_LAB__: boolean | undefined;
+export const LAB: boolean = typeof __ALIRE_LAB__ === 'boolean' ? __ALIRE_LAB__ : process.env.ALIRE_LAB === '1';
 
 /** The production value of a layout option. */
 export const cfgValue = (key: string) => valueOf(config.layout, key);

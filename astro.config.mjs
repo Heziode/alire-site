@@ -8,7 +8,8 @@ import headerSearch from './src/integrations/header-search.mjs';
 import incrementalData from './src/integrations/incremental-data.mjs';
 import palettePreview, { PALETTE_PREVIEW } from './src/integrations/palette-preview.mjs';
 import { astroCacheDir, variantSuffix } from './scripts/lib/astro-cache-dir.mjs';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { themeId, demoEnabled, familyId, DEFAULT_FAMILY } from './scripts/lib/theme-env.mjs';
 import { validateManifest, wordmarkErrors } from './src/lib/theme-schema.ts';
 import themeDemo from './src/integrations/theme-demo.mjs';
@@ -47,16 +48,28 @@ writeFileSync(
 const LAB_ON = process.env.ALIRE_LAB === '1';
 // The production family of theme 20 (ALIRE_FAMILY, docs/themes.md, "Building one family site"): validated here, before anything is built.
 const FAMILY = familyId();
-// The colours of the selected family: src/themes/20-daisy/baked.css is the family's stylesheet (bake.mjs) while the build runs. Tailwind
-// reads the @import of tokens.css from disk, so the build reads the file, and the file is written here. The committed file is the default
-// family's, byte for byte: a default build writes nothing, and a family build restores it when its process exits (the worktree stays clean;
-// a process killed before that leaves the family's file until the next build of any family, which restores it).
+// The colours of theme 20 (src/themes/20-daisy/tokens.css imports ./baked.css). The committed baked.css is the DEFAULT family's and no build
+// writes it: the default build checks that it is current (bakedCss, from config.ts and the presets) and stops when it is not. A family build
+// writes its own stylesheet to a file of its process under node_modules (git-ignored, removed when the process exits or is interrupted), and
+// resolveId below makes tokens.css import that file. Tailwind resolves the @import through Vite's resolver, so the redirect holds for the build.
+let FAMILY_BAKED = null;
+const themeDirPath = fileURLToPath(new URL('./src/themes/20-daisy', import.meta.url));
 if (THEME === '20-daisy') {
   const { bakedCss } = await import('./src/themes/20-daisy/bake.mjs');
-  const bakedFile = fileURLToPath(new URL('./src/themes/20-daisy/baked.css', import.meta.url));
-  const css = bakedCss(FAMILY);
-  if (!existsSync(bakedFile) || readFileSync(bakedFile, 'utf8') !== css) writeFileSync(bakedFile, css);
-  if (FAMILY !== DEFAULT_FAMILY) process.on('exit', () => writeFileSync(bakedFile, bakedCss(DEFAULT_FAMILY)));
+  if (FAMILY === DEFAULT_FAMILY) {
+    const committed = join(themeDirPath, 'baked.css');
+    if (!existsSync(committed) || readFileSync(committed, 'utf8') !== bakedCss(FAMILY)) {
+      throw new Error('[theme 20] src/themes/20-daisy/baked.css is out of date with config.ts and presets/: run `node src/themes/20-daisy/bake.mjs` and commit it');
+    }
+  } else {
+    const dir = fileURLToPath(new URL('./node_modules/.alire-theme-20/', import.meta.url));
+    mkdirSync(dir, { recursive: true });
+    FAMILY_BAKED = join(dir, `baked-${FAMILY}-${process.pid}.css`);
+    writeFileSync(FAMILY_BAKED, bakedCss(FAMILY));
+    const removeBaked = () => rmSync(FAMILY_BAKED, { force: true });
+    process.on('exit', removeBaked);
+    for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(sig, () => { removeBaked(); process.exit(code); });
+  }
 }
 
 const labGate = () => ({
@@ -90,7 +103,8 @@ export default defineConfig({
     // The lab (D1) is compiled in only with ALIRE_LAB=1: lab-env.ts reads this constant, so the build folds every `LAB &&` branch.
     // The family is the constant config.ts reads (its preset and its colours).
     define: { __ALIRE_LAB__: JSON.stringify(LAB_ON), __ALIRE_FAMILY__: JSON.stringify(FAMILY) },
-    resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)), $theme: themeDir.replace(/\/$/, '') } },
+    // A family build: the `./baked.css` that tokens.css imports is its own file (alias: Tailwind's @import resolver honours the alias table).
+    resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)), $theme: themeDir.replace(/\/$/, ''), ...(FAMILY_BAKED ? { './baked.css': FAMILY_BAKED } : {}) } },
     // Invariant (b): JS chunk imports between assets are relative (HTML/CSS are handled by the integration).
     experimental: {
       renderBuiltUrl(_filename, { hostType }) {

@@ -1,8 +1,8 @@
 // Theme 20 · daisyUI lab: the colours of the production build, baked from the family's choice (configFor, config.ts: the themes of its
 // preset, light and dark). The lab overrides these values live (a <style> it injects).
-// - bakedCss(family): the stylesheet of a family (its colours). astro.config.mjs writes it to baked.css for the selected family at every
-//   configuration load (ALIRE_FAMILY, default 05-brutalisme: the committed file's content).
-// - CLI: `node src/themes/20-daisy/bake.mjs` writes baked.css for the selected family (the same write as the build's).
+// - bakedCss(family): the stylesheet of a family (its colours). A build never writes the committed baked.css: the default family's build checks
+//   it is current (astro.config.mjs); a family build bakes its own file under node_modules.
+// - CLI: `node src/themes/20-daisy/bake.mjs` rewrites the committed baked.css, for the default family only (after an edit of config.ts or presets/).
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { configFor } from './config.ts';
@@ -17,6 +17,10 @@ export function bakedCss(family = DEFAULT_FAMILY) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const family = familyId();
+  if (family !== DEFAULT_FAMILY) {
+    console.error(`bake.mjs: ALIRE_FAMILY=${family}: the committed baked.css is ${DEFAULT_FAMILY}'s; a family's stylesheet is baked by its build`);
+    process.exit(2);
+  }
   const css = bakedCss(family);
   writeFileSync(fileURLToPath(new URL('./baked.css', import.meta.url)), css);
   console.log(`baked.css: ${family}, ${css.length} bytes`);

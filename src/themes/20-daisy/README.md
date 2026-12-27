@@ -176,3 +176,16 @@ its signature effects under `html[data-skin]`) · `presets/NN-family.json` (the 
 · `theme-css.ts` (theme → CSS) · `layout.ts` (options) · `config.ts` (production) · `tokens.css` (daisyUI plugin, socle tokens mapped on
 daisy variables) · `layout.css` · `pages/` (Shell, Home, crate tabs) · `parts/` · `lab/` (panel, boot script) · `check-themes.mts`
 (keys, pairs and AA contrast of the Alire themes).
+
+## One family site
+
+`ALIRE_THEME=20-daisy ALIRE_FAMILY=<NN-slug> npm run build` builds the production site of one family (default `05-brutalisme`); `npm run
+build:families` builds the eight, one after another, and checks each (`scripts/build-families.mjs`). The details, and the checks, are in
+`docs/themes.md`, "Building one family site (theme 20-daisy)". In short:
+
+- `config.ts` holds the base layout and the default family's choice; `presets/<NN-slug>.json` (theme and layout keys) is each family's.
+  `configFor(family)` merges them; the family is the constant `__ALIRE_FAMILY__` (astro.config.mjs), so the lab's browser bundle does not read
+  the environment.
+- `baked.css` is the selected family's colours: `bake.mjs` (`bakedCss(family)`) writes it when the configuration loads. Its committed
+  content is the default family's; a family build leaves its own in the worktree until the next build (or `git checkout`).
+- The lab is compiled in only with `ALIRE_LAB=1`: without it, `lab/LabMount.astro` is an empty module and nothing of `lab/` reaches `dist/`.

@@ -56,6 +56,39 @@ validates the manifest (`src/lib/theme-schema.ts`), then points the Vite alias `
 Do not add a `$theme` entry to `tsconfig.json` `paths`: the CSS resolver follows it, and every theme would then get the tokens of
 the theme named there.
 
+## Building one family site (theme 20-daisy)
+
+Theme 20 is the daisyUI base; each of its eight families (`presets/NN-slug.json`, `alire/NN-slug.ts`) is one production site, deployed
+as its own Cloudflare Pages project (the deploy is not part of the build).
+
+```sh
+ALIRE_THEME=20-daisy ALIRE_FAMILY=06-arrondi npm run build   # the production site of 06-arrondi (dist/)
+ALIRE_THEME=20-daisy npm run build                           # default family 05-brutalisme: the look the build has always had
+npm run build:families                                       # all eight, one after another (see below)
+```
+
+- **`ALIRE_FAMILY=<NN-slug>`** (theme 20-daisy only): one of `02-catalogue 03-halftone 04-synthese 05-brutalisme 06-arrondi 07-retro
+  09-cartographie 10-manuel`. Unset or empty: `05-brutalisme`. Any other value, or `ALIRE_FAMILY` with another `ALIRE_THEME`, stops the build
+  before anything is rendered, with the list of families.
+- **What it selects.** Its preset's layout keys (`presets/NN-slug.json`, over the base layout of `config.ts`) and its daisyUI light and
+  dark themes (`theme`). The family's colours are baked into `src/themes/20-daisy/baked.css` when the build's configuration loads
+  (`bake.mjs`, `bakedCss(family)`): the file is the selected family's, so **a family build leaves that family's colours in `baked.css`**.
+  A default build writes back the committed content byte for byte, and `git checkout -- src/themes/20-daisy/baked.css` restores it too.
+- **Cache.** A family other than the default has its own incremental-cache identity (`-family-<NN-slug>`, `scripts/lib/astro-cache-dir.mjs`);
+  the default family keeps the name it always had.
+- **No lab.** The lab is compiled in only with `ALIRE_LAB=1` (astro.config.mjs: `labGate` replaces `lab/LabMount.astro` with an empty
+  module, `__ALIRE_LAB__` is a constant). A production build has no file with a lab marker: `LabMount`, `Lab.svelte`, `dz-lab`, `dzlab`,
+  `ALIRE_LAB`.
+- **All families.** `npm run build:families [-- --out <dir>] [--cache <dir>] [--only <NN-slug,…>] [--keep]` (`scripts/build-families.mjs`)
+  builds each family with `npm run build` (under the heavy-job lock, `/tmp/alire-heavy.lockdir`), moves its `dist/` to `<out>/<NN-slug>/`
+  (default `/tmp/alire-family-dist`), checks it and deletes it unless `--keep`. Per family: the exit code; the page and file count
+  (Cloudflare Pages takes at most **20 000 files** per deployment: FAIL above it, WARN above 19 000); the family's skin on `index.html`
+  (`data-skin`, `data-skin-light`); no lab marker in any file name or file; no plaintext e-mail (`emailHits`); no duplicate `id` on
+  `index.html`, `crates.html` and `crates/hal.html`. The summary table is printed and written to `<out>/summary.txt`; the exit code is 0
+  only when every family passes.
+- **A family's markup must carry no `style` attribute**: `write-headers` (the CSP) refuses it (no `unsafe-inline`). Family components use
+  classes (`dz-c2-w-N`, `s2-N`…), not inline styles.
+
 ## Creating a theme
 
 A theme writes ONLY in `src/themes/<id>/` (on its branch `themes/NN-slug`, worktree `site-theme-NN`, from `themes/base`). Review guard:

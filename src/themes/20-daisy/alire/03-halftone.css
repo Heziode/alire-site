@@ -257,7 +257,7 @@ html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"] {
 }
 html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"]:hover { background: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
 html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"][aria-current="page"] { color: var(--color-primary); background: var(--color-base-200); border-color: var(--dz-rule); border-bottom: 2px solid var(--color-primary); }
-html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+html[data-skin="halftone"] .dz-ht-tabs [data-slot="tab"]:focus-visible { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="halftone"] .dz-ht-count { margin-left: 0.25rem; font-size: 0.75rem; font-weight: 700; color: var(--muted-foreground); }
 html[data-skin="halftone"]:not([data-l-crate-tabs="menu"]) .dz-readme { background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-top: 0; padding: 1.5rem; }
 /* the cards inside the panel. The README card (About … End of description) is ONE card with the panel: the reference rings it with the

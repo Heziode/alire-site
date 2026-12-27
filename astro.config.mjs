@@ -47,15 +47,16 @@ writeFileSync(
 const LAB_ON = process.env.ALIRE_LAB === '1';
 // The production family of theme 20 (ALIRE_FAMILY, docs/themes.md, "Building one family site"): validated here, before anything is built.
 const FAMILY = familyId();
-// The colours of the selected family: src/themes/20-daisy/baked.css is the family's stylesheet (bake.mjs) when the configuration loads. Tailwind
-// reads the @import of tokens.css from disk, so the build reads the file, and the file is written here. The default family's content is the
-// committed file's, byte for byte: a default build leaves the worktree as it is. A family build leaves that family's colours in baked.css
-// until the next build (`git checkout -- src/themes/20-daisy/baked.css` restores the committed one).
+// The colours of the selected family: src/themes/20-daisy/baked.css is the family's stylesheet (bake.mjs) while the build runs. Tailwind
+// reads the @import of tokens.css from disk, so the build reads the file, and the file is written here. The committed file is the default
+// family's, byte for byte: a default build writes nothing, and a family build restores it when its process exits (the worktree stays clean;
+// a process killed before that leaves the family's file until the next build of any family, which restores it).
 if (THEME === '20-daisy') {
   const { bakedCss } = await import('./src/themes/20-daisy/bake.mjs');
   const bakedFile = fileURLToPath(new URL('./src/themes/20-daisy/baked.css', import.meta.url));
   const css = bakedCss(FAMILY);
   if (!existsSync(bakedFile) || readFileSync(bakedFile, 'utf8') !== css) writeFileSync(bakedFile, css);
+  if (FAMILY !== DEFAULT_FAMILY) process.on('exit', () => writeFileSync(bakedFile, bakedCss(DEFAULT_FAMILY)));
 }
 
 const labGate = () => ({

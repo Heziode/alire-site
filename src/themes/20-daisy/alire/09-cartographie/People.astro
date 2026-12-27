@@ -22,7 +22,7 @@ const used = data.tabs.find((t) => t.id === 'dependents');
   <div class="dz-people09-head"><h2 id="rail-people09">People</h2><span>author · maintainer</span></div>
   {people.length > 0 ? (
     <ul>{people.map((p) => (
-      <li class="dz-people09-person">
+      <li class="dz-people09-person" data-person>
         <span class="[overflow-wrap:anywhere]">{p.name != null ? <Parts text={p.name} /> : <span class="dz-people09-muted">Anonymous</span>}</span>
         {p.roles.map((role) => <span class="dz-people09-chip" data-role={role}>{role}</span>)}
         {p.email_obf && <button type="button" hidden data-email-obf={p.email_obf} class="dz-people09-btn">Show email{p.name != null ? <span class="sr-only"> of {maskAttr(p.name)}</span> : null}</button>}
@@ -34,8 +34,9 @@ const used = data.tabs.find((t) => t.id === 'dependents');
   </p>
   {(deps || used) && (
     <nav class="dz-people09-jump" aria-label="Relations">
-      {deps && <a class="link" href={deps.href}>Dependencies{deps.count !== undefined && ` (${deps.count})`}</a>}
-      {used && <a class="link" href={used.href}>Used by{used.count !== undefined && ` (${used.count})`}</a>}
+      {/* R10 item 5: the counts are the tab bar's (C16, printed once per page): the jump links carry the labels */}
+      {deps && <a class="link" href={deps.href}>Dependencies</a>}
+      {used && <a class="link" href={used.href}>Used by</a>}
     </nav>
   )}
 </section>

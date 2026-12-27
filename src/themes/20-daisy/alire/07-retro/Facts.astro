@@ -23,8 +23,9 @@ import License from '../../../../components/crate/License.astro';
 import { licenseList } from '../../../../lib/license';
 /** B3-9 (layout.crate.facts): 'top' = the facts as a bordered grid in a band above the README (no card, cells of 16 rem or more, 2 to 4
  * columns on a wide page); 'right' = the card of the aside, one column (the site as it was). The reading order is the same. */
-interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top' }
-const { crate: c, r, tagPages, layout = 'right' } = Astro.props;
+/** showPeople (R10 item 5): false on the README tab, whose rail holds the People panel (CrateFrame); the block is not rendered then. */
+interface Props { crate: any; r: string; tagPages: Set<string>; layout?: 'right' | 'top'; showPeople?: boolean }
+const { crate: c, r, tagPages, layout = 'right', showPeople = true } = Astro.props;
 const top = layout === 'top';
 const licenses = licenseList(c.licenses);
 const LINK = 'link';
@@ -78,7 +79,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
         <div><dt class={DT}>API documentation</dt><dd><ExternalLink class={`[overflow-wrap:anywhere] ${LINK}`} href={c.docs_url}>docs.ada.dev/{c.name}</ExternalLink></dd></div>
         <!-- H-B: one People block (maintainers and authors merged, lib/people.ts): each person once, with role words (never colour alone),
              the contact revealed on demand, and the forge logins apart (the manifest does not pair them with names). -->
-        <div data-people><dt class={DT}>People (<span data-people-count>{people.length}</span>)</dt>
+        {showPeople && <div data-people><dt class={DT}>People (<span data-people-count>{people.length}</span>)</dt>
           {people.length > 0 ? (
             <dd><ul class="grid gap-1">{people.map((p) => (
               <li data-person class="[overflow-wrap:anywhere]">
@@ -98,7 +99,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
               ))}</ul>
             ) : <span class="text-muted-foreground">No GitHub login listed</span>}
           </dd>
-        </div>
+        </div>}
         {!top && c.tags.length > 0 && (
           <div><dt class={DT}>Tags</dt>
             <dd><ul class="flex flex-wrap gap-2">{c.tags.map((t: string) => (

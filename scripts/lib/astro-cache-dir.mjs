@@ -9,7 +9,7 @@
 // Themes (docs/themes.md) follow the same rule: a theme other than the default (ALIRE_THEME) and the demo mode (ALIRE_DEMO=1) render
 // other HTML from the same page keys, so each adds its own suffix ("-theme-<id>", "-demo"). The default theme 00-base adds nothing.
 import { resolve } from 'node:path';
-import { DEFAULT_THEME, demoEnabled, themeId, votePreviewEnabled } from './theme-env.mjs';
+import { DEFAULT_FAMILY, DEFAULT_THEME, demoEnabled, familyId, themeId, votePreviewEnabled } from './theme-env.mjs';
 
 export const PREVIEW_CACHE_SUFFIX = '-palette-preview';
 export const previewEnabled = (env = process.env) => env.PUBLIC_PALETTE_PREVIEW === '1';
@@ -18,7 +18,9 @@ export const previewEnabled = (env = process.env) => env.PUBLIC_PALETTE_PREVIEW 
 /** Suffix of the cache identity for the theme, demo and vote preview flags; '' for a default build. */
 export function variantSuffix(env = process.env) {
   const id = themeId(env);
-  return (id === DEFAULT_THEME ? '' : `-theme-${id}`) + (demoEnabled(env) ? '-demo' : '') + (votePreviewEnabled(env) ? '-vote-preview' : '');
+  // A production family of theme 20 (ALIRE_FAMILY, docs/themes.md) renders other pages from the same keys: its own suffix; the default family none.
+  const family = familyId(env);
+  return (id === DEFAULT_THEME ? '' : `-theme-${id}`) + (family === DEFAULT_FAMILY ? '' : `-family-${family}`) + (demoEnabled(env) ? '-demo' : '') + (votePreviewEnabled(env) ? '-vote-preview' : '');
 }
 
 /** ALIRE_ASTRO_CACHE_DIR (relative to `root`), else <root>/node_modules/.astro; plus the theme / demo suffix (variantSuffix), plus

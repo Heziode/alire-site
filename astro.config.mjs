@@ -9,7 +9,7 @@ import incrementalData from './src/integrations/incremental-data.mjs';
 import palettePreview, { PALETTE_PREVIEW } from './src/integrations/palette-preview.mjs';
 import { astroCacheDir, variantSuffix } from './scripts/lib/astro-cache-dir.mjs';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { themeId, demoEnabled } from './scripts/lib/theme-env.mjs';
+import { themeId, demoEnabled, familyId, DEFAULT_FAMILY } from './scripts/lib/theme-env.mjs';
 import { validateManifest, wordmarkErrors } from './src/lib/theme-schema.ts';
 import themeDemo from './src/integrations/theme-demo.mjs';
 
@@ -45,6 +45,19 @@ writeFileSync(
 // (lab/LabMount.astro, which carries the lab's client script) resolves to an empty module: Astro emits a component's script wherever the
 // component is in the module graph, so the static import in pages/Shell.astro would otherwise leave an orphan bundle in every production build.
 const LAB_ON = process.env.ALIRE_LAB === '1';
+// The production family of theme 20 (ALIRE_FAMILY, docs/themes.md, "Building one family site"): validated here, before anything is built.
+const FAMILY = familyId();
+// The colours of the selected family: src/themes/20-daisy/baked.css is the family's stylesheet (bake.mjs) when the configuration loads. Tailwind
+// reads the @import of tokens.css from disk, so the build reads the file, and the file is written here. The default family's content is the
+// committed file's, byte for byte: a default build leaves the worktree as it is. A family build leaves that family's colours in baked.css
+// until the next build (`git checkout -- src/themes/20-daisy/baked.css` restores the committed one).
+if (THEME === '20-daisy') {
+  const { bakedCss } = await import('./src/themes/20-daisy/bake.mjs');
+  const bakedFile = fileURLToPath(new URL('./src/themes/20-daisy/baked.css', import.meta.url));
+  const css = bakedCss(FAMILY);
+  if (!existsSync(bakedFile) || readFileSync(bakedFile, 'utf8') !== css) writeFileSync(bakedFile, css);
+}
+
 const labGate = () => ({
   name: 'alire-lab-gate',
   enforce: 'pre',
@@ -74,7 +87,8 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss(), ...(LAB_ON ? [] : [labGate()])],
     // The lab (D1) is compiled in only with ALIRE_LAB=1: lab-env.ts reads this constant, so the build folds every `LAB &&` branch.
-    define: { __ALIRE_LAB__: JSON.stringify(LAB_ON) },
+    // The family is the constant config.ts reads (its preset and its colours).
+    define: { __ALIRE_LAB__: JSON.stringify(LAB_ON), __ALIRE_FAMILY__: JSON.stringify(FAMILY) },
     resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)), $theme: themeDir.replace(/\/$/, '') } },
     // Invariant (b): JS chunk imports between assets are relative (HTML/CSS are handled by the integration).
     experimental: {

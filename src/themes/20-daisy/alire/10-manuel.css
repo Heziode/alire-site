@@ -67,7 +67,7 @@ html[data-skin="manuel"]:is([data-l-navbar="plain"], [data-l-navbar="bordered"])
 /* keyboard focus (F2 review F10-1): daisy's .menu drops the outline; the reference's 2 px ring, 2 px off, in the link colour (the band's
    ink on a coloured navbar), on the menu, the home link and the theme switch */
 html[data-skin="manuel"] .dz-navbar :is(.menu li > a, .dz-brand, [data-slot="theme-toggle"] button):focus-visible {
-  outline: 2px solid var(--color-primary); outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: 2px;
 }
 html[data-skin="manuel"]:is([data-l-navbar="primary"], [data-l-navbar="neutral"]) .dz-navbar :is(.menu li > a, .dz-brand, [data-slot="theme-toggle"] button):focus-visible { outline-color: currentColor; }
 
@@ -500,7 +500,7 @@ html[data-skin="manuel"] .crate-rows .chips details[open] > summary::before { co
 html[data-skin="manuel"] .crate-rows .chips summary:hover { text-decoration-line: underline; }
 html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows .crate-name::after { content: ""; position: absolute; inset: 0; }
 html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li :is(a:not(.crate-name), summary) { position: relative; z-index: 1; }
-html[data-skin="manuel"] .crate-rows > li:has(.crate-name:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+html[data-skin="manuel"] .crate-rows > li:has(.crate-name:focus-visible) { outline: var(--focus-ring-width) solid var(--color-primary); outline-offset: calc(-1 * var(--focus-ring-width)); }
 html[data-skin="manuel"] .crate-rows .crate-name:focus-visible { outline: none; }
 /* table view: one line per crate, crate | version | description, tags and maintainers */
 html[data-skin="manuel"] .crate-results:has(input[value="table"]:checked) .crate-rows > li { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--dz-hair); }

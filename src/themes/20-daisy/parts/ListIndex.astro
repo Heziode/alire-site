@@ -12,7 +12,7 @@ const srSuffix = (x: { key: string; label: string }) => ` crates starting with $
 <nav class="dz-az" aria-label="Crates by first letter" data-az-index data-needs-js>
   <ul class="dz-az-list">
     {letters.map((x) => (
-      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.key === '0-9' ? 'a digit' : x.label} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l">{x.label}</span><span class="dz-az-n" data-az-count>{x.n}</span><span class="sr-only">{srSuffix(x)}</span></button></li>
+      <li><button type="button" class="dz-az-btn" data-az={x.key} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l">{x.label}</span><span class="dz-az-n" data-az-count>{x.n}</span><span class="sr-only">{srSuffix(x)}</span></button></li>
     ))}
   </ul>
 </nav>

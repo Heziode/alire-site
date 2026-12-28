@@ -255,6 +255,7 @@ excel_writer
 exsytrawo
 fastpbkdf2_ada
 felix
+field_spans
 file_formats_java_class
 florist
 florist_blady
@@ -636,6 +637,7 @@ parallelize
 parse_args
 partord
 password_gen
+paymos
 pbkdf2
 phcpack
 pico_ada_c01_blink
@@ -678,6 +680,8 @@ proven_components
 ptf
 pygamer_bsp
 pygamer_simulator
+q30_ahrs
+q_elementary
 qmc5883
 qoi
 qplt
@@ -712,6 +716,7 @@ rxada
 saatana
 samd51_hal
 scatcdsk_lib
+schild_genet_core
 sciada
 scripted_testing
 sdlada

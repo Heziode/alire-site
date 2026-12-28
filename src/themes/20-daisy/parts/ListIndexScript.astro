@@ -26,7 +26,6 @@
       for (const b of document.querySelectorAll<HTMLButtonElement>('[data-az-index] [data-az]')) {
         const n = count.get(b.dataset.az ?? '') ?? 0;
         b.setAttribute('aria-disabled', n === 0 ? 'true' : 'false');
-        b.setAttribute('aria-label', `Crates starting with ${b.dataset.azLabel ?? b.dataset.az}, ${n}`);
         const c = b.querySelector('[data-az-count]');
         if (c) c.textContent = String(n);
       }

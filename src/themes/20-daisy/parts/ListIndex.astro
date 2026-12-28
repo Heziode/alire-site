@@ -6,12 +6,13 @@
 // hidden ([data-needs-js]): there is no target to jump to in the static list.
 interface Props { letters: { key: string; label: string; n: number }[] }
 const { letters } = Astro.props;
-const name = (x: { key: string; label: string }, n: number) => `Crates starting with ${x.key === '0-9' ? 'a digit' : x.label}, ${n}`;
+// The accessible name is the visible letter and count, then this suffix (WCAG 2.5.3): the count is never repeated here, so the script need not rewrite it.
+const srSuffix = (x: { key: string; label: string }) => ` crates starting with ${x.key === '0-9' ? 'a digit' : x.label}`;
 ---
 <nav class="dz-az" aria-label="Crates by first letter" data-az-index data-needs-js>
   <ul class="dz-az-list">
     {letters.map((x) => (
-      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.key === '0-9' ? 'a digit' : x.label} aria-label={name(x, x.n)} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l" aria-hidden="true">{x.label}</span><span class="dz-az-n" aria-hidden="true" data-az-count>{x.n}</span></button></li>
+      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.key === '0-9' ? 'a digit' : x.label} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l">{x.label}</span><span class="dz-az-n" data-az-count>{x.n}</span><span class="sr-only">{srSuffix(x)}</span></button></li>
     ))}
   </ul>
 </nav>

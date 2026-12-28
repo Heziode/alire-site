@@ -469,6 +469,7 @@ html[data-skin="manuel"] [data-facets] [data-facet-more] { color: var(--muted-fo
 /* count + sort, view switch (a joined pair, the pressed one filled with the ink) */
 html[data-skin="manuel"] [data-testid="result-count"] { font: 400 1.3125rem/1.3 var(--dz-font-heading); color: var(--color-base-content); }
 html[data-skin="manuel"] .group\/crates select { border-color: var(--dz-field-line); border-radius: var(--radius-field); background-color: var(--dz-field); }
+html[data-skin="manuel"] .group\/crates select:hover { background-color: var(--dz-wash); }
 html[data-skin="manuel"] [data-slot="view-switch-group"] { border-color: var(--dz-field-line); border-radius: var(--radius-field); overflow: visible; }
 html[data-skin="manuel"] [data-slot="view-switch-group"] > label:has(input:checked) { background: var(--color-base-content); color: var(--color-base-100); }
 

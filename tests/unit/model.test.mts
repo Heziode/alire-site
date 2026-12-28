@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { normalizeDependencies, normalizeOrigin } from '../../scripts/lib/deps.mts';
 import { parseManifest, readIndex } from '../../scripts/lib/manifest.mts';
 import { buildCrates } from '../../scripts/lib/model.mts';
-import { classifyFreshness } from '../../scripts/lib/git.mts';
+import { classifyFreshness, readIndexGit } from '../../scripts/lib/git.mts';
+import { execFileSync } from 'node:child_process';
 import { real, cloneDir } from './helpers.mts';
 
 const crate = (n: string) => real().crates.find((c) => c.name === n)!;
@@ -113,6 +114,19 @@ test('missing fields do not crash; unknown fields preserved raw', () => {
   assert.deepEqual(c!.versions[0]!.extra, { 'future-key': { a: [1, 2] } });
   assert.equal(c!.docs_url, 'https://docs.ada.dev/z/');
 });
+test('readIndexGit: the head commit date is UTC "…Z" even when the commit carries a local offset (the status page validates Z only)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'gitdate-'));
+  try {
+    const date = '2026-12-24T10:21:56+01:00';
+    const env = { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.org', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.org' };
+    execFileSync('git', ['init', '-q', '-b', 'stable-1.4.0', d]);
+    writeFileSync(join(d, 'f'), 'x');
+    execFileSync('git', ['-C', d, 'add', 'f']);
+    execFileSync('git', ['-C', d, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'c'], { env });
+    assert.equal(readIndexGit(d).committed_at, '2026-12-24T09:21:56Z');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
 test('freshness: boundary commit => outside-window, null date', () => {
   const sh = new Set(['aaa']);
   assert.deepEqual(classifyFreshness('aaa 2026-01-01T00:00:00Z', sh), { last_modified: null, freshness: 'outside-window' });

@@ -18,7 +18,9 @@ export interface IndexGitInfo {
 }
 
 export function readIndexGit(cloneDir: string): IndexGitInfo {
-  const [commit, committed_at] = git(cloneDir, ['log', '-1', '--format=%H %cI']).split(' ') as [string, string];
+  const [commit, committedLocal] = git(cloneDir, ['log', '-1', '--format=%H %cI']).split(' ') as [string, string];
+  // The site shows and validates dates as UTC "…Z" (status page, isIsoSeconds): %cI keeps the committer's offset.
+  const committed_at = new Date(committedLocal).toISOString().replace('.000Z', 'Z');
   const branch = git(cloneDir, ['rev-parse', '--abbrev-ref', 'HEAD']);
   let gitPath = git(cloneDir, ['rev-parse', '--git-path', 'shallow']);
   if (!isAbsolute(gitPath)) gitPath = join(cloneDir, gitPath);

@@ -111,7 +111,7 @@ html[data-skin="arrondi"] .dz-navbar [data-slot="search-field"] { height: 2.75re
 }
 /* Below 48 rem the six items do not fit the phone band in one row (320 px: the page 41 px wide; 390 and 414 px: items 51 and 27 px past the
    band): a ledger of three columns whose gaps are the rules, as the reference's .a6-nav on the narrowest phones (site-theme-06 arrondi.css) */
-@media (max-width: 23.75rem) {
+@media (max-width: 47.99rem) {
   html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--border); background: var(--dz-rule); }
   html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li { min-width: 0; background: var(--color-base-200); }
   html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a { padding-inline: 0.25rem; }

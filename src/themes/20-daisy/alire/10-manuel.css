@@ -461,6 +461,8 @@ html[data-skin="manuel"] :is(.facet-chip, [data-facets] a[data-slot="tag"]) {
 }
 html[data-skin="manuel"] :is(.facet-chip, [data-facets] a[data-slot="tag"]) > span { color: var(--muted-foreground); font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; }
 html[data-skin="manuel"] :is(.facet-chip, [data-facets] a[data-slot="tag"]):hover { background: var(--dz-wash); color: var(--dz-link-hover); }
+/* a tag of a page rests on the code ground (bg-code = base-300 = the wash here), so its hover fill is the hairline colour, not the wash */
+html[data-skin="manuel"] body a[data-slot="tag"]:hover { background: var(--dz-hair); }
 html[data-skin="manuel"] .facet-chip[aria-pressed="true"] { background: var(--dz-select); color: var(--color-base-content); font-weight: 700; }
 html[data-skin="manuel"] [data-facets] input[type="search"] { width: 100%; border: 1px solid var(--dz-field-line); border-radius: var(--radius-field); background: var(--dz-field); }
 html[data-skin="manuel"] [data-facets] [data-facet-more] { color: var(--muted-foreground); font-size: var(--font-size-meta); }

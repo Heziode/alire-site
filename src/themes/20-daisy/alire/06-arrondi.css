@@ -390,6 +390,8 @@ html[data-skin="arrondi"] .dz-people .dz-people-list > li > button[data-email-ob
   margin-left: auto; height: auto; min-height: 1.75rem; padding: 0.125rem 0.625rem; border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field);
   background: var(--color-base-200); color: var(--color-base-content); font-size: var(--font-size-meta); font-weight: 600;
 }
+/* the person row is the hover unit: its wash covers the whole row (the button's own wash alone left the row's name uncovered, check e) */
+html[data-skin="arrondi"] .dz-people .dz-people-list > li:hover { background: var(--state-hover-wash); }
 html[data-skin="arrondi"] .dz-people .dz-people-list > li > button[data-email-obf]:hover { background: var(--color-base-300); }
 /* the reference's head has no count (the rows list the people) */
 html[data-skin="arrondi"] .dz-people .dz-card-head h2 .dz-num { display: none; }

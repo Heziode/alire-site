@@ -185,7 +185,7 @@ test('sort: name / name-desc / new / relevance, query beats the argument', () =>
   assert.deepEqual(names('gnat sort:name'), [...names('gnat')].sort());
 });
 
-test('sort:new on synthetic docs: dated newest first, then the undated ones (A-Z)', () => {
+test('sort:new on synthetic docs: dated newest first, then the undated ones', () => {
   const set = [{ ...syn('old', []), updated: '2020-01-01T00:00:00Z' }, { ...syn('undated_b', []), updated: null }, { ...syn('new', []), updated: '2026-01-01T00:00:00Z' }, { ...syn('undated_a', []), updated: null }] as CrateDoc[];
   const got = search(createIndex(set), set, 'sort:new').map((d) => d.name);
   assert.deepEqual(got.slice(0, 2), ['new', 'old']);

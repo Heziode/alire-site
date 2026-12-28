@@ -17,8 +17,30 @@ test('system package: curl (external-only) has distro package names and no relea
   assert.equal(c.toolchain, null);
 });
 
+// Synthetic copy of the libgmp external's shape: the live index edits its distro keys (upstream 12f7439 changed
+// "fedora|rhel|suse" to "fedora|rhel|suse|centos"), so the per-distro mapping is pinned here, not on the real index.
+const LIBGMP_EXTERNAL = `name = "libgmp"
+version = "6.3.0"
+
+[[external]]
+kind = "system"
+[external.origin."case(distribution)"]
+"debian|ubuntu" = ["libgmp-dev"]
+arch = ["gmp"]
+"homebrew|macports" = ["gmp"]
+"fedora|rhel|suse" = ["gmp-devel"]
+gentoo = ["dev-libs/gmp"]
+
+[[external]]
+kind = "version-output"
+version-command = [ "pkg-config", "--modversion", "gmp" ]
+version-regexp = "([\\\\d\\\\.]+)"
+available = false
+`;
+
 test('system package: per-distro names kept verbatim (libgmp), version-output externals contribute none', () => {
-  const sp = crate('libgmp').system_packages;
+  const [gmp] = buildCrates([parseManifest('libgmp-external.toml', 'libgmp', null, LIBGMP_EXTERNAL)]);
+  const sp = gmp!.system_packages;
   assert.deepEqual(sp.find((p) => p.branch === 'debian|ubuntu'), { on: 'distribution', branch: 'debian|ubuntu', packages: ['libgmp-dev'] });
   assert.deepEqual(sp.find((p) => p.branch === 'fedora|rhel|suse')!.packages, ['gmp-devel']);
   assert.deepEqual(systemPackages([{ kind: 'version-output', provides: 'gnat' }, { kind: 'hint' }, null, 7]), []);

@@ -27,6 +27,7 @@ import { TERM_SUGGESTIONS_MAX, acceptTerm, loginVocabulary, suggestValues, termA
 import { LIST_FACET_GROUPS, computeFacets, decodeFacets, encodeFacets, facetLabel, facetTerm, loginFacets, type FirstFacets } from '../../src/lib/search/facets.ts';
 import { querySyntax } from '../../src/lib/search/syntax.ts';
 import { real, root } from './helpers.mts';
+import { rawCrates } from '../support/live-index.mts';
 
 const ms = loadIndex(readFileSync(resolve(root, 'public/api/v1/search-minisearch.json'), 'utf8'));
 const docs = allDocs(ms);
@@ -175,12 +176,17 @@ test('F1-5 suggestValues: prefix matches first, then substring matches, each in 
   const many = Array.from({ length: 30 }, (_, i) => ({ value: `t${i}`, count: 30 - i }));
   assert.equal(suggestValues(many, 't').length, TERM_SUGGESTIONS_MAX);
   assert.equal(TERM_SUGGESTIONS_MAX, 8);
-  // real data: the first suggestion for "#sp" is the most used tag starting with "sp" (oracle from the records)
+  // real data: for the most common tag of the index FILES (no tag pinned), "#" + its first two letters suggests first the most used
+  // tag of the files starting with them (oracle from the files, not from the docs under test); an index without tags suggests nothing
   const tagCount = new Map<string, number>();
-  for (const c of crates) for (const t of new Set(c.tags.map((x) => x.toLowerCase()))) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
-  const best = [...tagCount].filter(([t]) => t.startsWith('sp')).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]!;
-  const got = suggestValues(computeFacets(docs).tags, 'sp')[0]!;
-  assert.deepEqual([got.value, got.count], best);
+  for (const r of rawCrates(real().manifests)) for (const t of r.tags) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
+  const ranked = [...tagCount].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const facetTags = computeFacets(docs).tags;
+  if (ranked.length === 0) { assert.deepEqual(suggestValues(facetTags, ''), [], 'no tag in the files: no suggestion'); return; }
+  const prefix = ranked[0]![0].slice(0, 2);
+  const best = ranked.filter(([t]) => t.startsWith(prefix))[0]!;
+  const got = suggestValues(facetTags, prefix)[0];
+  assert.deepEqual(got && [got.value, got.count], best, `#${prefix}`);
 });
 
 test('F1-5 acceptTerm: replaces the whole term, one space after, caret after the space', () => {

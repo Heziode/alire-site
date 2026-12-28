@@ -43,6 +43,21 @@ export function rawCrates(manifests: RawManifest[]): RawCrate[] {
   });
 }
 
+/** `depends-on` of a manifest as written in the index files: every [name, constraint] pair, case() branches walked (any branch). */
+export function depsOf(data: Record<string, unknown>): [string, string][] {
+  const out: [string, string][] = [];
+  const walk = (o: unknown): void => {
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (!o || typeof o !== 'object') return;
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      if (k.startsWith('case(')) { for (const b of Object.values((v ?? {}) as Record<string, unknown>)) walk(b); continue; }
+      out.push([k, typeof v === 'string' ? v : typeof (v as { version?: unknown })?.version === 'string' ? (v as { version: string }).version : '*']);
+    }
+  };
+  walk(data['depends-on']);
+  return out;
+}
+
 /** Query-safe values only: a tag or login a query can name as ONE term (manifest text may hold spaces, '#', '@', ...). */
 const QUERY_SAFE = /^[A-Za-z0-9][A-Za-z0-9_.+-]*$/;
 

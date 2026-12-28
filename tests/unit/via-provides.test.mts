@@ -11,6 +11,8 @@ import { buildOutputs } from '../../scripts/lib/emit.mts';
 import { homeFacts } from '../../scripts/lib/home.mts';
 import { viaProvidesFrom } from '../../src/lib/providers.ts';
 import { real } from './helpers.mts';
+import { depsOf, rawCrates } from '../support/live-index.mts';
+import { sortVersionsDesc } from '../../scripts/lib/semver.mts';
 
 test('satisfies: the operators of the index, & | and parentheses, semantic comparison', () => {
   const t = (v: string, c: string) => satisfies(v, c);
@@ -132,46 +134,51 @@ test('viaProvidesFrom (crate-view viaProvidesOf): entry, no provides, own name o
   });
 });
 
-// Real index (a690a2d, 2026-12-04): exact values. A newer index may change them: update the numbers, never the rule.
+// The live index: every provider of the index FILES, checked against an oracle read from the files themselves (the provided names
+// and versions of every release, the consumers' depends-on constraints of their latest manifest, checked with satisfies). No crate,
+// count or version of the live index is pinned (the old tests froze a690a2d's gnat_native / gnat_external / ppag / a0b figures),
+// and which crates must have an entry comes from the files, so a lost entry or group fails.
 const realVia = () => buildViaProvides(real().crates, buildDependents(real().crates));
+const files = rawCrates(real().manifests);
+const latestDeps = new Map(files.map((r) => [r.name, r.versions.length > 0 ? depsOf(r.data) : []] as const));
+/** name -> versions it is provided at, per provider, from every manifest of the files (release provides + external provides). */
+const providedFromFiles = () => {
+  const out = new Map<string, Map<string, Set<string>>>();
+  for (const m of real().manifests) {
+    const raw = m.external ? (Array.isArray(m.data.external) ? m.data.external : []).flatMap((e: any) => providedPairs(e?.provides)) : providedPairs(m.data.provides);
+    for (const [name, version] of raw) {
+      const p = out.get(m.crate) ?? new Map<string, Set<string>>();
+      const s = p.get(name) ?? new Set<string>();
+      if (version) s.add(version);
+      p.set(name, s);
+      out.set(m.crate, p);
+    }
+  }
+  return out;
+};
 
-test('real: gnat_native provides gnat; 115 via provides, asis (=2019) apart, nothing dropped', () => {
-  const v = realVia().get('gnat_native')!;
-  assert.equal(v.groups.length, 1);
-  const g = v.groups[0]!;
-  assert.equal(g.name, 'gnat');
-  assert.equal(g.versions.length, 18);
-  assert.deepEqual([g.versions[0], g.versions.at(-1)], ['16.2.0-pre0', '10.3.1']);
-  assert.equal(g.dependents.length, 115);
-  assert.equal(v.total, 115);
-  assert.deepEqual(g.unchecked, []);
-  assert.deepEqual(g.unmet, [{ name: 'asis', constraint: '=2019' }]);
-  assert.ok(g.dependents.includes('vss'), 'vss: gnat = ">=12 & <=2000"');
-  // coap_spark depends on gnat_native by name (Direct) and not on gnat: absent here. No real crate is both (the synthetic test
-  // 'already direct' covers the rule).
-  assert.deepEqual(buildDependents(real().crates).get('gnat_native')!.direct, ['coap_spark']);
-  assert.ok(!g.dependents.includes('coap_spark'));
-  // every consumer of gnat (latest release) is either listed or apart (unmet): nothing is dropped
-  const gnatUsers = real().crates.filter((c) => c.name !== 'gnat_native' && c.dependencies.some((d) => d.name === 'gnat')).map((c) => c.name).sort();
-  assert.deepEqual([...g.dependents, ...g.unmet.map((u) => u.name)].sort(), gnatUsers);
-});
-
-test('real: gnat_external declares no gnat version: every consumer listed and unchecked', () => {
-  const g = realVia().get('gnat_external')!.groups[0]!;
-  assert.deepEqual([g.name, g.versions, g.unmet], ['gnat', [], []]);
-  assert.equal(g.dependents.length, 116);
-  assert.deepEqual(g.unchecked, g.dependents);
-});
-
-test('real: ppag provides gnoga_ppag that nobody uses; a0b timer: a crate per provided name; tzif and hal provide nothing', () => {
+test('real: the via-provides entries are exactly the providers of the index files, each group the oracle of the files', () => {
   const via = realVia();
-  assert.deepEqual(via.get('ppag'), { groups: [{ name: 'gnoga_ppag', versions: ['2.2.3'], dependents: [], unchecked: [], unmet: [] }], total: 0 });
-  assert.deepEqual(via.get('a0b_armv7m_systick_clock_timer')!.groups.map((g) => [g.name, g.versions, g.dependents.length]), [
-    ['a0b_time_platform', ['0.1.0'], 1], ['a0b_timer_platform', ['0.1.0'], 1],
-  ]);
-  assert.equal(via.has('tzif'), false);
-  assert.equal(via.has('hal'), false);
-  assert.deepEqual([...via.keys()].length, 17);
+  const provided = providedFromFiles();
+  assert.deepEqual([...via.keys()].sort(), [...provided.keys()].sort(), 'an entry per crate whose manifests provide a name');
+  for (const [p, names] of provided) {
+    const v = via.get(p)!;
+    const own = [...names.keys()].filter((n) => n !== p).sort();
+    assert.deepEqual(v.groups.map((g) => g.name).sort(), own, `${p}: a group per provided name other than its own`);
+    const directOfP = new Set(files.filter((r) => r.name !== p && latestDeps.get(r.name)!.some(([n]) => n === p)).map((r) => r.name));
+    for (const g of v.groups) {
+      assert.deepEqual(g.versions, sortVersionsDesc([...names.get(g.name)!]), `${p}/${g.name}: provided versions, newest first`);
+      const consumers = files.filter((r) => r.name !== p && !directOfP.has(r.name) && latestDeps.get(r.name)!.some(([n]) => n === g.name)).map((r) => r.name).sort();
+      assert.deepEqual([...g.dependents, ...g.unmet.map((u) => u.name)].sort(), consumers, `${p}/${g.name}: every consumer listed or apart, nothing dropped`);
+      assert.equal(g.dependents.length + g.unmet.length, consumers.length, `${p}/${g.name}: listed and apart are disjoint`);
+      assert.ok(g.unchecked.every((n) => g.dependents.includes(n)), `${p}/${g.name}: unchecked are listed`);
+      if (g.versions.length === 0) assert.deepEqual([g.unchecked, g.unmet], [g.dependents, []], `${p}/${g.name}: no version declared, so every consumer is listed unchecked`);
+      const cons = (n: string) => latestDeps.get(n)!.filter(([d]) => d === g.name).map(([, c]) => c);
+      for (const u of g.unmet) for (const c of cons(u.name)) assert.ok(g.versions.every((ver) => satisfies(ver, c) === false), `${p}/${g.name}: ${u.name} "${c}" is met by no provided version`);
+      for (const d of g.dependents.filter((n) => !g.unchecked.includes(n))) assert.ok(cons(d).some((c) => g.versions.some((ver) => satisfies(ver, c) === true)), `${p}/${g.name}: ${d} is met`);
+    }
+    assert.equal(v.total, new Set(v.groups.flatMap((g) => g.dependents)).size, `${p}: total = distinct listed dependents`);
+  }
 });
 
 const git = { commit: 'a'.repeat(40), committed_at: '2026-12-04T01:13:55Z', branch: 'stable-1.4.0' };
@@ -184,19 +191,24 @@ test('dependents.json: via_provides keys are additive, deterministic and equal b
   assert.deepEqual(j.via_provides, Object.fromEntries(realVia()));
 });
 
-// F6-3 non-regression: the existing counts stay the DIRECT dependents. Values recorded on themes/base (f4a0617) with the same index.
-test('non-regression: Used by (tzif, hal), search `used`, home Most used are the direct counts of themes/base', () => {
+// F6-3 non-regression: the existing counts stay the DIRECT dependents (by name, latest release), for EVERY crate, the oracle read
+// from the index files (the old test pinned tzif / hal / gnat_native and the home list of one index).
+test('non-regression: Used by, search `used` and home Most used are the direct counts, for every crate of the index files', () => {
   const out = buildOutputs(real().crates, git);
-  const dep = JSON.parse(out.api.get('dependents.json')!).crates;
-  assert.equal(dep.tzif.direct.length, 1);
-  assert.equal(dep.hal.direct.length, 30);
-  assert.equal(dep.gnat_native.direct.length, 1, 'gnat_native: Used by stays 1, the 115 via gnat are apart');
-  const home = homeFacts(real().crates, git, []);
-  assert.deepEqual(home.most_used_crates.map((c) => [c.name, c.dependents]), [
-    ['gnat_arm_elf', 38], ['gnatcoll', 31], ['hal', 30], ['matreshka_league', 27], ['utilada', 24], ['rp2040_hal', 19], ['a0b_base', 17], ['pico_bsp', 17],
-  ]);
+  const dep = JSON.parse(out.api.get('dependents.json')!).crates as Record<string, { direct: string[] }>;
+  const directFiles = (x: string) => files.filter((r) => r.name !== x && latestDeps.get(r.name)!.some(([n]) => n === x)).map((r) => r.name).sort();
+  assert.deepEqual(Object.keys(dep).sort(), files.map((r) => r.name));
+  for (const r of files) assert.deepEqual([...dep[r.name]!.direct].sort(), directFiles(r.name), `${r.name}: Used by = direct dependents (via provides apart)`);
   const ms = JSON.parse(out.api.get('search-minisearch.json')!);
-  const stored = ms.storedFields as Record<string, { used?: number; name?: string }>;
-  const usedOf = (n: string) => Object.values(stored).find((s) => s.name === n)?.used;
-  assert.deepEqual([usedOf('tzif'), usedOf('hal'), usedOf('gnat_native')], [1, 30, 1]);
+  const stored = Object.values(ms.storedFields as Record<string, { used?: number; name?: string }>);
+  assert.equal(stored.length, files.length);
+  for (const s of stored) assert.equal(s.used, directFiles(s.name!).length, `${s.name}: search used`);
+  const home = homeFacts(real().crates, git, []);
+  const most = home.most_used_crates.map((c) => [c.name, c.dependents] as const);
+  for (const [n, d] of most) assert.equal(d, directFiles(n).length, `home: ${n}`);
+  for (let i = 1; i < most.length; i++) assert.ok(most[i - 1]![1] >= most[i]![1], 'home: most used first');
+  const shown = new Set(most.map(([n]) => n));
+  const floor = most.at(-1)?.[1] ?? 0;
+  for (const r of files) if (!shown.has(r.name)) assert.ok(directFiles(r.name).length <= floor || most.length === 0, `home: ${r.name} is not more used than the list`);
+  if (files.some((r) => directFiles(r.name).length > 0)) assert.ok(most.length > 0, 'home: a crate of the files has dependents, so the list is not empty');
 });

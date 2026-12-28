@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { parseManifest, type Manifest } from '../../scripts/lib/manifest.mts';
 import { analyseLicense, buildLicenseGraph, dependencyLicenses, licenseTree, ownLicenseTerms, parseConstraint, satisfies, NO_LICENSE, type LicenseNode } from '../../scripts/lib/license-tree.mts';
 import { real } from './helpers.mts';
+import { rawCrates } from '../support/live-index.mts';
 
 const sat = (c: string, v: string) => satisfies(parseConstraint(c)!, v);
 
@@ -225,10 +226,28 @@ test('no compatibility verdict: the tree has no assessment', () => {
   assert.equal('assessment' in licenseTree(g, 'o', '1.0.0'), false);
 });
 
-// ---- the three manual computations of the study, on the frozen index
-
+// ---- the three manual computations of the study, on SYNTHETIC copies of the crates they studied
+// The study (etude-licences-2026-12-17.md) was computed on the index of that day; frozen() used to read the LIVE index, so a valid
+// upstream change (a crate removed, a release added, a licence corrected) broke these tests without any regression. The manifests
+// below reproduce the shapes the study walked (licences, constraints, the virtual gnat, a case() branch, a crate without licence),
+// and they run through the same production path (parseManifest -> buildLicenseGraph -> licenseTree). The live index is checked by
+// the properties at the end (every latest release of the index files has a tree rooted at it; the graph is deterministic).
+const STUDY: Manifest[] = [
+  M('mathpaqs', '20260205.0.0', 'name = "mathpaqs"\nversion = "20260205.0.0"\nlicenses = "MIT"\n[[depends-on]]\napdf = ">=9.0.0"\n'),
+  M('apdf', '8.0.0', 'name = "apdf"\nversion = "8.0.0"\nlicenses = "MIT"\n'),
+  M('apdf', '9.0.0', 'name = "apdf"\nversion = "9.0.0"\nlicenses = "MIT"\n[[depends-on]]\ngid = ">=13.0.1"\n'),
+  M('gid', '13.0.1', 'name = "gid"\nversion = "13.0.1"\nlicenses = "MIT"\n'),
+  M('gid', '14.0.0', 'name = "gid"\nversion = "14.0.0"\nlicenses = "MIT"\n'),
+  M('ashell', '3.0.0', 'name = "ashell"\nversion = "3.0.0"\nlicenses = "ISC"\n[[depends-on]]\nflorist_blady = ">=6.1.0"\ngnat = ">=12.1.0"\n'),
+  M('florist_blady', '6.1.0', 'name = "florist_blady"\nversion = "6.1.0"\nlicenses = "GPL-3.0-only"\n'),
+  M('gnat_native', '14.2.1', 'name = "gnat_native"\nversion = "14.2.1"\nlicenses = "GPL-3.0-or-later"\nprovides = ["gnat=14.2.1"]\n'),
+  M('hangman', '1.0.0', 'name = "hangman"\nversion = "1.0.0"\n'),
+  M('termicap', '1.0.1', 'name = "termicap"\nversion = "1.0.1"\nlicenses = "MIT"\n[[depends-on]]\nsparklib = "*"\n[[depends-on]]\n[depends-on."case(os)".windows]\nwin32ada = "*"\n'),
+  M('sparklib', '15.1.0', 'name = "sparklib"\nversion = "15.1.0"\nlicenses = "Apache-2.0 WITH LLVM-exception"\n'),
+  M('win32ada', '26.0.0', 'name = "win32ada"\nversion = "26.0.0"\n'),
+];
 let graph: ReturnType<typeof buildLicenseGraph> | undefined;
-const frozen = () => (graph ??= buildLicenseGraph(real().manifests));
+const frozen = () => (graph ??= buildLicenseGraph(STUDY));
 
 // Lot T2: the README line names the dependencies' licenses only (the root release's own contribution taken out of the tally).
 test('dependencyLicenses: the tally without the root release (study 1: MIT x2 left; study 2: ISC gone; study 3: no dependency, nothing)', () => {
@@ -269,7 +288,7 @@ test('study 3: hangman 1.0.0, no dependency and no license: the root alone, to v
   assert.deepEqual([t.toVerify, t.nodes, t.depth], [1, 1, 0]);
 });
 
-test('frozen index: the contract reference crate termicap 1.0.1 has a case() branch and one node to verify (win32ada, no license)', () => {
+test('study copy: the contract reference crate termicap 1.0.1 has a case() branch and one node to verify (win32ada, no license)', () => {
   const t = licenseTree(frozen(), 'termicap', '1.0.1');
   assert.deepEqual(t.root.children.map((c) => [c.crate, c.version, c.condition, c.status]), [
     ['sparklib', '15.1.0', null, 'declared'], ['win32ada', '26.0.0', 'os = windows', 'to-verify'],
@@ -277,6 +296,21 @@ test('frozen index: the contract reference crate termicap 1.0.1 has a case() bra
   assert.equal(t.toVerify, 1);
 });
 
-test('frozen index: the graph is deterministic (two builds, same JSON)', () => {
-  assert.equal(JSON.stringify(buildLicenseGraph(real().manifests)), JSON.stringify(frozen()));
+// ---- the live index: properties over every crate of the index FILES (no crate or count pinned)
+let liveGraph: ReturnType<typeof buildLicenseGraph> | undefined;
+const live = () => (liveGraph ??= buildLicenseGraph(real().manifests));
+
+test('live index: the graph is deterministic (two builds, same JSON)', () => {
+  assert.equal(JSON.stringify(buildLicenseGraph(real().manifests)), JSON.stringify(live()));
+});
+
+test('live index: every latest release of the index files has a tree rooted at it, with its own declared licence', () => {
+  for (const r of rawCrates(real().manifests)) {
+    if (r.versions.length === 0) continue; // external-only: no release, no tree
+    const t = licenseTree(live(), r.name, r.versions[0]!);
+    assert.equal(`${t.root.crate}@${t.root.version}`, `${r.name}@${r.versions[0]}`);
+    const lic = (Array.isArray(r.data.licenses) ? r.data.licenses : [r.data.licenses]).filter((x) => typeof x === 'string' && x.trim() !== '');
+    if (lic.length > 0) assert.ok(t.root.licenses.length > 0, `${r.name}: its ${JSON.stringify(lic)} is on the root`);
+    else assert.equal(t.root.status, 'to-verify', `${r.name}: no licence in its manifest, so the root is to verify`);
+  }
 });

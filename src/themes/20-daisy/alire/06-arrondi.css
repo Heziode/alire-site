@@ -114,16 +114,16 @@ html[data-skin="arrondi"] .dz-navbar [data-slot="search-field"] { height: 2.75re
   html[data-skin="arrondi"] .dz-navbar nav[aria-label="Main"] .menu li > a { padding-inline: 0.25rem; }
 }
 
-/* ---- Search (the socle's island, header and hero): one ruled 10 px frame on the card with a 4 px inset, the Search button INSIDE it,
-   blue, 5 px inner corners on the outer side (concentric) -------------------------------------------------------------------------------- */
+/* ---- Search (the socle's island, header and hero): one ruled 10 px frame on the card, the Search button as its blue end segment, flush
+   with the frame and clipped by its 10 px corners (the reference's joined button: no inset, no corner of its own) ------------------------- */
 html[data-skin="arrondi"] [data-slot="search-field"] {
-  background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); padding: 0.25rem;
+  background: var(--color-base-200); border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); padding: 0;
   align-items: center; font-weight: 500; --query-px: 0.875rem; box-shadow: none;
 }
 html[data-skin="arrondi"] [data-slot="search-field"] input { border-radius: var(--radius-field); }
 html[data-skin="arrondi"] [data-slot="search-field"] [data-slot="search-field-button"] {
   align-self: stretch; height: auto; display: inline-flex; align-items: center; line-height: 1.2;
-  background: var(--color-primary); color: var(--color-primary-content); border: 0; border-radius: var(--radius-selector);
+  background: var(--color-primary); color: var(--color-primary-content); border: 0; border-radius: 0;
   padding-inline: 1.25rem; font-weight: 700; box-shadow: none; translate: none;
 }
 html[data-skin="arrondi"] [data-slot="search-field"] [data-slot="search-field-button"]:hover {
@@ -144,7 +144,7 @@ html[data-skin="arrondi"] .dz-hero-search { margin-top: 0.5rem; }
 html[data-skin="arrondi"] .dz-hero-search form { max-width: none; }
 html[data-skin="arrondi"] .dz-hero-search [data-slot="search-field"] { height: 3rem; font-size: var(--font-size-lead); --query-px: 1rem; }
 html[data-skin="arrondi"] .dz-hero-search [data-slot="search-field"] input { height: 100%; }
-html[data-skin="arrondi"] .dz-hero-search [data-slot="search-field-button"] { padding-inline: 1.75rem; font-size: var(--font-size-lead); border-radius: var(--radius-selector); }
+html[data-skin="arrondi"] .dz-hero-search [data-slot="search-field-button"] { padding-inline: 1.75rem; font-size: var(--font-size-lead); border-radius: 0; }
 html[data-skin="arrondi"] .dz-hero-tags { margin-top: 1rem; font-size: var(--font-size-small); color: var(--muted-foreground); }
 
 /* The index plate (HeroAside): the blue plate, 15 px corners, four holes the colour of the page on the centres of the corner fillets; the

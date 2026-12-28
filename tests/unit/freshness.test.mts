@@ -243,7 +243,11 @@ test('real index: dates only inside the window, null elsewhere; withdrawn flag f
     const releaseless = crates.filter((c) => c.versions.length === 0);
     assert.deepEqual(undated, releaseless.map((c) => c.name));
     assert.ok(releaseless.every((c) => c.external), 'every release-less crate is external-only');
-    assert.ok(releaseless.length > 0 && releaseless.length < crates.length);
+    // which crates are release-less is read from the index files (only an external manifest), not assumed to be non-empty
+    const files = real().manifests;
+    assert.deepEqual(releaseless.map((c) => c.name), [...new Set(files.map((m) => m.crate))].filter((n) => files.every((m) => m.crate !== n || m.external)).sort());
   }
-  assert.ok(all.some((v) => !v.available), 'the index contains withdrawn releases');
+  // withdrawn releases: exactly the manifests the index files mark `available = false` (none is a valid index too)
+  assert.deepEqual(crates.flatMap((c) => c.versions.filter((v) => !v.available).map((v) => `${c.name}@${v.version}`)).sort(),
+    real().manifests.filter((m) => !m.external && m.data.available === false).map((m) => `${m.crate}@${m.version}`).sort(), 'withdrawn releases = available = false in the files');
 });

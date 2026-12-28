@@ -26,7 +26,10 @@ import {
 import { computeFacets, facetTerm, hasTerm, toggleTerm } from '../../src/lib/search/facets.ts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 import { buildOutputs } from '../../scripts/lib/emit.mts';
-import { real, root } from './helpers.mts';
+import { readIndexGit } from '../../scripts/lib/git.mts';
+import { readHistory } from '../../scripts/lib/history.mts';
+import { checkLiveTags, rawCrates } from '../support/live-index.mts';
+import { cloneDir, real, root } from './helpers.mts';
 
 const read = (f: string) => readFileSync(resolve(root, 'public/api/v1', f), 'utf8');
 const indexText = read('search-minisearch.json');
@@ -44,15 +47,11 @@ const syn = (name: string, tags: string[]): CrateDoc => ({ ...docs[0]!, id: name
 const synSet = [syn('both', ['spark', 'embedded']), syn('spark_only', ['spark']), syn('emb_only', ['embedded']), syn('other', ['other'])];
 const synMs = createIndex(synSet);
 const synNames = (q: string) => search(synMs, synSet, q).map((d) => d.name).sort();
-/** A pair of the most common live tags that share a crate (chosen at test time), or undefined when the index has none. */
-const liveTagPair = (): [string, string] | undefined => {
-  const lower = (d: CrateDoc) => d.tags.map((y) => y.toLowerCase());
-  const count = new Map<string, number>();
-  for (const d of docs) for (const x of new Set(lower(d))) count.set(x, (count.get(x) ?? 0) + 1);
-  const top = [...count].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 25).map(([x]) => x);
-  for (const a of top) for (const b of top) if (a !== b && docs.some((d) => lower(d).includes(a) && lower(d).includes(b))) return [a, b];
-  return undefined;
-};
+// Independent view of the index FILES (tests/support/live-index.mts). Live eligibility (is there a tag pair to query?) comes
+// from it, never from the docs under test; checkLiveTags also FAILS when the docs lost tags the files carry.
+const files = rawCrates(real().manifests);
+/** A common tag pair sharing a crate, from the index files (undefined only when the FILES have none), after the docs-vs-files check. */
+const liveTagPair = (): [string, string] | undefined => checkLiveTags(docs, (q) => names(q), files).pair;
 
 test('prebuilt index holds every live crate, with the extended attributes', () => {
   assert.equal(docs.length, crates.length);
@@ -173,7 +172,10 @@ test('sort: name / name-desc / new / relevance, query beats the argument', () =>
   const byNew = search(ms, docs, 'sort:new');
   assert.equal(byNew.length, docs.length);
   const dated = byNew.filter((d) => d.updated);
-  assert.ok(dated.length > 0, 'non-vacuity: some crate has a date');
+  // which docs are dated is not assumed: it is exactly the crates whose latest release has a first-add commit in the clone's
+  // git history (read straight from git, independently of the emitted docs); an all-undated index makes this check []=[]
+  const adds = readHistory(cloneDir, readIndexGit(cloneDir).shallow).adds;
+  assert.deepEqual(Object.fromEntries(docs.map((d) => [d.name, d.updated])), Object.fromEntries(files.map((r) => [r.name, r.versions[0] ? adds.get(`${r.name}@${r.versions[0]}`) ?? null : null])), 'doc.updated = first-add date of the latest release');
   assert.equal(byNew.slice(0, dated.length).every((d) => d.updated), true);
   for (let i = 1; i < dated.length; i++) assert.ok(dated[i - 1]!.updated! >= dated[i]!.updated!, 'newest first');
   assert.ok(byNew.slice(dated.length).every((d) => d.updated === null), 'undated crates last');
@@ -289,6 +291,10 @@ test('facets over all docs equal the emitted facets.json and an oracle', () => {
   assert.equal(count(f.target, 'arm'), oracle((c) => hasTag(c, 'arm') || hasDep(c, 'gnat_arm_elf')).length);
   assert.equal(count(f.state, 'unreleased'), oracle((c) => c.versions.length === 0).length);
   for (const t of f.tags) assert.equal(t.count, oracle((c) => hasTag(c, t.value)).length, t.value);
+  // the tag facet list itself is checked against the index FILES (an emptied list would satisfy the loop above vacuously)
+  const fileCount = new Map<string, number>();
+  for (const r of files) for (const t of r.tags) fileCount.set(t, (fileCount.get(t) ?? 0) + 1);
+  assert.deepEqual(Object.fromEntries(f.tags.map((x) => [x.value, x.count])), Object.fromEntries([...fileCount].sort()), 'tag facets = tag counts of the latest manifests');
   assert.ok(f.tags.every((x, i, a) => i === 0 || a[i - 1]!.count >= x.count), 'most frequent first');
 });
 
@@ -313,7 +319,8 @@ test('facets follow the query: counts are over the current result set', (t) => {
   assert.equal(computeFacets(docs).is.find((x) => x.value === 'spark'), undefined, 'spark is a tag facet only (live)');
   assert.deepEqual(computeFacets([]), { tags: [], is: [], target: [], state: [], os: [] });
   const pair = liveTagPair();
-  if (!pair) { t.diagnostic('live: no two common tags share a crate; synthetic case only'); return; }
+  // decided by the index FILES (after checking the docs carry their tags), never by the docs under test
+  if (!pair) { t.diagnostic('live: in the index files no two common tags share a crate; synthetic case only'); return; }
   facetsFollow(search(ms, docs, `#${pair[0]} #${pair[1]}`), pair[0], pair[1], `live #${pair[0]} #${pair[1]}`);
 });
 
@@ -334,7 +341,7 @@ test('clicking a facet = editing the query (grammar is the source of truth)', ()
   assert.equal(sf.count, 1);
   assert.deepEqual(synNames(toggleTerm('#embedded', facetTerm('tags', 'spark'))), ['both']);
   assert.ok(sf.count < synNames('#embedded').length);
-  const pair = liveTagPair();
+  const pair = liveTagPair(); // from the index files (see liveTagPair); undefined only when the files have no such pair
   if (pair) {
     const [a, b] = pair;
     const f = computeFacets(search(ms, docs, `#${a}`)).tags.find((x) => x.value === b)!;

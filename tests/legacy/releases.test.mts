@@ -9,6 +9,10 @@ import { decodeEmail } from '../../scripts/lib/obfuscate.mts';
 import { FEED_LIMIT } from '../../scripts/lib/releases.mts';
 import { sortVersionsDesc } from '../../scripts/lib/semver.mts';
 import { parseXml } from '../support/xml.mts';
+import { rawCrates } from '../support/live-index.mts';
+import { readIndex } from '../../scripts/lib/manifest.mts';
+import { readIndexGit } from '../../scripts/lib/git.mts';
+import { cloneDir } from '../unit/helpers.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -16,6 +20,14 @@ const read = (p: string) => readFileSync(join(dist, p), 'utf8');
 const rel = JSON.parse(read('api/v1/releases.json')) as { count: number; releases: { crate: string; version: string; date: string | null; cacheKey: string; url: string }[] };
 const meta = JSON.parse(read('api/v1/meta.json')) as { counts: { releases: number } };
 const index = JSON.parse(read('api/v1/index.json')) as { crates: { name: string }[] };
+// The index FILES the site was built from: every loop below runs over releases.json, which must list exactly their releases,
+// so no loop can become vacuous because the output lost releases, and no size of the live index is assumed.
+const files = rawCrates(readIndex(join(cloneDir, 'index')));
+test('releases.json lists exactly the releases of the index files the site was built from; index.json their crates', () => {
+  assert.equal((JSON.parse(read('api/v1/meta.json')) as { index_commit: string }).index_commit, readIndexGit(cloneDir).commit, `dist was built from ${cloneDir}`);
+  assert.deepEqual(rel.releases.map((r) => `${r.crate}@${r.version}`).sort(), files.flatMap((f) => f.versions.map((v) => `${f.name}@${v}`)).sort());
+  assert.deepEqual(index.crates.map((c) => c.name).sort(), files.map((f) => f.name));
+});
 
 test('releases.json lists every release once, newest first, and matches meta/stats counts', () => {
   assert.equal(rel.count, rel.releases.length);
@@ -70,8 +82,8 @@ const multi = [...byCrate].filter(([, rs]) => rs.length >= 2);
 const relHref = (html: string, kind: 'prev' | 'next') => /href="([^"]+)"/.exec(html.match(new RegExp(`<a\\b[^>]*\\brel="${kind}"[^>]*>`))?.[0] ?? '')?.[1];
 
 test('release version order: semver order, equal to a naive numeric sort wherever every version is plain dotted numbers', () => {
-  // Non-vacuity guard (generous): the ordering checks below need at least one crate with two releases.
-  assert.ok(multi.length >= 1, 'some crate has two releases');
+  // No size guard: the multi-release crates are those of the index files (releases.json = files, test above).
+  assert.equal(multi.length, files.filter((f) => f.versions.length >= 2).length, 'multi-release crates = those of the index files');
   const plain = (v: string) => /^\d+(\.\d+)*$/.test(v);
   const naive = (a: string, b: string) => {
     const x = a.split('.').map(Number), y = b.split('.').map(Number);
@@ -142,7 +154,7 @@ test('state badges: <crate>/state.json for every crate; legacy <crate>.json unto
     assert.equal(legacy.label, c.name);
     assert.equal(legacy.message, (JSON.parse(read(`api/v1/crates/${c.name}.json`)) as { version: string | null }).version ?? '', c.name);
   }
-  assert.ok(index.crates.length > 0, 'non-vacuity: the built site lists crates');
+  assert.equal(index.crates.length, files.length, 'every crate of the index files was checked');
 });
 
 // GitHub Pages sends no custom header (no _headers, no per-path rule): what a page gets is its <meta> CSP, and the cache policy is
@@ -166,7 +178,7 @@ test('release pages: the same meta CSP as /crates/<name>.html, no per-path rule,
       checked++;
     }
   }
-  assert.ok(checked > 0, 'non-vacuity: some release page was checked');
+  assert.equal(checked, files.reduce((n, f) => n + f.versions.length, 0), 'every release of the index files was checked');
 });
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -191,5 +203,6 @@ test('release pages: "Not the latest version" banner with the exact latest link 
     }
   }
   assert.deepEqual(wrong.slice(0, 20), []);
-  assert.equal(banners > 0, multi.length > 0, 'non-vacuity: an older release exists exactly when some crate has two releases');
+  // every non-latest release of the index files carries the banner (the latest = the crate's own version, see the loop)
+  assert.equal(banners, files.reduce((n, f) => n + f.versions.filter((v) => v !== f.versions[0]).length, 0), 'banner count = older releases of the index files');
 });

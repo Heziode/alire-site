@@ -12,6 +12,8 @@ import {
   writeQueryParam,
   type CrateDoc,
 } from '../../src/lib/search/grammar.ts';
+import { checkLiveLogins, checkLiveTags, rawCrates } from '../support/live-index.mts';
+import { real } from './helpers.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const raw = JSON.parse(readFileSync(resolve(root, 'public/api/v1/search-index.json'), 'utf8'));
@@ -20,8 +22,12 @@ const ms = createIndex(docs);
 const names = (q: string, sort?: 'relevance' | 'name-asc' | 'name-desc') =>
   search(ms, docs, q, sort).map((d) => d.name);
 
-test('real index is non-trivial', () => {
-  assert.ok(docs.length > 100);
+// Independent view of the index files (tests/support/live-index.mts): what the docs under test must carry.
+const files = rawCrates(real().manifests);
+
+test('real index: one search doc per crate of the index files (no size pinned)', () => {
+  assert.deepEqual(docs.map((d) => d.name).sort(), files.map((r) => r.name));
+  assert.ok(files.length > 0, 'the index files hold crates');
 });
 
 test('parseQuery splits terms', () => {
@@ -41,23 +47,11 @@ test('tags AND: #a #b keeps exactly the crates that carry both tags (synthetic d
   assert.deepEqual(q('#spark -#embedded'), ['spark-only']);
 });
 
-// The same AND semantics on the live index, for a tag pair it carries now (the pair is chosen at test time; the
-// test skips only when no two of the most common tags share a crate, which the index is not expected to do).
-test('tags AND on the live index: for a tag pair present in it, the result is exactly the intersection', (t) => {
-  const count = new Map<string, number>();
-  for (const d of docs) for (const x of new Set(d.tags.map((y) => y.toLowerCase()))) count.set(x, (count.get(x) ?? 0) + 1);
-  const top = [...count].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 25).map(([x]) => x);
-  let pair: [string, string] | undefined;
-  for (const a of top) for (const b of top) {
-    if (pair || a >= b) continue;
-    const B = new Set(names(`#${b}`));
-    if (names(`#${a}`).some((x) => B.has(x))) pair = [a, b];
-  }
-  if (!pair) { t.skip('no two of the most common live tags share a crate'); return; }
-  const [a, b] = pair;
-  const A = new Set(names(`#${a}`));
-  const B = new Set(names(`#${b}`));
-  assert.deepEqual(names(`#${a} #${b}`).sort(), [...A].filter((x) => B.has(x)).sort(), `${a} ${b}`);
+// The same semantics on the live index. Eligibility comes from the index FILES, not from these docs: every doc must carry
+// exactly its manifest's tags, and #a / #a #b are checked for tags the files carry. Skipped only when no manifest has a tag.
+test('tags on the live index: docs carry the manifests\' tags; #a and #a #b are exact', (t) => {
+  const r = checkLiveTags(docs, (q) => names(q), files);
+  if (r.status === 'index-has-no-tags') t.skip('the index files carry no tag (docs checked to carry none)');
 });
 
 test('#SPARK equals #spark', () => {
@@ -83,19 +77,11 @@ test('logins OR = union (synthetic docs, exact sets; non-nested, so the union is
   assert.deepEqual(loginNames('@carol @zed'), ['c1'], 'an unknown login adds nothing');
 });
 
-test('live index: @login finds every crate listing that login; @a @b is the union of @a and @b', (t) => {
-  // only logins a query can name as ONE @term (manifest text may hold anything, e.g. "H. ROMANO" with a space)
-  const logins = [...new Set(docs.flatMap((d) => d.logins))].filter((l) => /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(l)).sort().slice(0, 40);
-  if (logins.length === 0) { t.diagnostic('live index has no query-shaped maintainer login: synthetic cases only'); return; }
-  const byLogin = new Map(logins.map((l) => [l, new Set(names(`@${l}`))] as const));
-  for (const l of logins) {
-    const owners = docs.filter((d) => d.logins.some((x) => x.toLowerCase() === l.toLowerCase())).map((d) => d.name);
-    for (const n of owners) assert.ok(byLogin.get(l)!.has(n), `@${l} finds ${n}`);
-  }
-  for (let i = 0; i + 1 < logins.length; i++) {
-    const [a, b] = [logins[i]!, logins[i + 1]!];
-    assert.deepEqual(new Set(names(`@${a} @${b}`)), new Set([...byLogin.get(a)!, ...byLogin.get(b)!]), `@${a} @${b}`);
-  }
+// Eligibility from the index FILES: every doc must carry exactly its manifest's maintainers-logins, and @login / @a @b are exact
+// (oracle over the files) for query-safe logins. Skipped only when no manifest lists a login.
+test('live index: docs carry the manifests\' logins; @login and @a @b are exact', (t) => {
+  const r = checkLiveLogins(docs, (q) => names(q), files);
+  if (r.status === 'index-has-no-logins') t.skip('the index files list no login (docs checked to carry none)');
 });
 
 test('filterDocs direct', () => {
@@ -106,8 +92,12 @@ test('name boost: an exact crate name ranks first', () => {
   for (const d of docs.slice(0, 40)) assert.equal(names(d.name)[0], d.name, d.name);
 });
 
-test('fuzzy: a one-letter typo still finds the crate', () => {
-  const d = docs.find((x) => x.name.length >= 4)!;
+test('fuzzy: a one-letter typo still finds the crate', (t) => {
+  // eligibility from the index files: a crate name long enough for fuzzy matching (the docs must then hold it)
+  const want = files.find((r) => r.name.length >= 4);
+  if (!want) { t.skip('the index files hold no crate name of 4+ characters'); return; }
+  const d = docs.find((x) => x.name === want.name)!;
+  assert.ok(d, want.name);
   assert.ok(names(d.name + d.name.slice(-1)).includes(d.name));
 });
 

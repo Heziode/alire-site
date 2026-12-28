@@ -8,6 +8,11 @@ import { STATUS_PAGE, UNKNOWN_SYNC, normalizeVolatile } from '../support/volatil
 import { emailHits } from '../support/emails.mts';
 import { computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
 import { licenseTokens } from '../../src/lib/license.ts';
+import { readIndex } from '../../scripts/lib/manifest.mts';
+import { readIndexGit } from '../../scripts/lib/git.mts';
+import { rawCrates } from '../support/live-index.mts';
+import { systemPackages } from '../../scripts/lib/variants.mts';
+import { cloneDir } from '../unit/helpers.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -36,7 +41,16 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-test('index lists crates', () => assert.ok(names.length > 100, `only ${names.length} crates`));
+// The index FILES the site was built from (ALIRE_INDEX_DIR, as for the build): the independent source every guard below is
+// derived from, so no check depends on the size or contents of the live index, and none stands down because of the output.
+const files = rawCrates(readIndex(join(cloneDir, 'index')));
+const fileOf = new Map(files.map((r) => [r.name, r] as const));
+
+test('index lists exactly the crates of the index files it was built from (no size pinned)', () => {
+  const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8')) as { index_commit: string };
+  assert.equal(meta.index_commit, readIndexGit(cloneDir).commit, `dist was built from ${cloneDir} (set ALIRE_INDEX_DIR as for the build)`);
+  assert.deepEqual([...names].sort(), files.map((r) => r.name));
+});
 
 test('every crate has /crates/<name>.html and /badges/<name>.json', () => {
   const missing = names.filter((n) => !existsSync(join(dist, 'crates', `${n}.html`)) || !existsSync(join(dist, 'badges', `${n}.json`)));
@@ -79,7 +93,7 @@ test('no plaintext email address in any text file of dist (html, md, txt, xml, j
     scanned++;
     for (const m of emailHits(buf.toString('utf8'))) hits.push(`${f.slice(dist.length + 1)}: ${m}`);
   }
-  assert.ok(scanned > 1000, `${scanned} text files scanned`);
+  assert.ok(scanned >= files.length, `${scanned} text files scanned (at least one page per crate of the index files)`);
   // Reported, never exempted silently: any hit fails the gate.
   assert.deepEqual(hits.slice(0, 50), []);
 });
@@ -116,7 +130,7 @@ test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <
 test('crate pages ship zero framework JS (only assets/theme-init.js + assets/site.js, no inline script)', () => {
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html') && !/^page-\d+\.html$/.test(f)) // the old page-N stubs are not Astro pages;
-  assert.ok(pages.length > 100);
+  assert.deepEqual(names.filter((n) => !pages.includes(`${n}.html`)), [], 'every crate of the index has its page here');
   const bad: string[] = [];
   for (const p of pages) {
     const html = readFileSync(join(dir, p), 'utf8');
@@ -154,7 +168,7 @@ test('user-supplied links: http(s) only, rel nofollow ugc noopener noreferrer, n
       if ((marked || !trusted.test(h)) && !hasRel) bad.push(`${p}: external link without full rel: ${h}`);
     }
   }
-  assert.ok(userLinks > 50, `only ${userLinks} data-user-link anchors`);
+  assert.ok(userLinks > 0 || !files.some((r) => r.variant === 'source'), `${userLinks} data-user-link anchors (a source crate links its origin)`);
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
@@ -178,7 +192,7 @@ test('CSP: every HTML page carries the generated meta policy exactly once, first
     if (html.split(expectedMetaCsp).length - 1 !== 1) bad.push(`${where}: the generated meta CSP is not there exactly once`);
     if ((html.match(/http-equiv=["']?Content-Security-Policy/gi) ?? []).length !== 1) bad.push(`${where}: another CSP meta tag`);
   }
-  assert.ok(pages > 1000, `${pages} pages`);
+  assert.ok(pages >= files.length, `${pages} pages (at least one per crate of the index files)`);
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
@@ -281,7 +295,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
   const named = pages.filter((n) => /^[a-z0-9_]+$/.test(n));
-  assert.ok(named.length > 100, `${named.length} crate pages (non-vacuity guard, not a count of the live index)`);
+  assert.deepEqual(names.filter((n) => !named.includes(n)), [], 'every crate of the index files has a named crate page');
   const bad: string[] = [];
   for (const n of named) {
     const f = join(dir, n, 'index.html');
@@ -397,10 +411,10 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   assert.ok(statusSeen, `no ${STATUS_PAGE}`);
 });
 
-// The crate-page checks below run on EVERY live crate of the kind they test, chosen from api/v1/crates/<name>.json (no crate
-// name is pinned: the cron build runs this suite's sibling on whatever the live index holds). The templates themselves are
-// exercised on synthetic manifests in tests/unit (variants, crate-tabs, license, page-emails). The ">= 1" counts are
-// non-vacuity guards only: an index without any crate of a kind would leave that check with nothing to look at.
+// The crate-page checks below run on EVERY crate of the kind they test, the kind and the expectations coming from the index
+// FILES (no crate name is pinned, no kind is required to exist: an index without one leaves that loop empty, and an output that
+// lost one fails the variant check). The templates themselves are exercised on synthetic manifests in tests/unit (variants,
+// crate-tabs, license, page-emails).
 interface ApiCrate {
   name: string; version: string | null; variant: string; licenses: unknown; executables: string[]; tags: string[]; maintainer_count: number;
   system_packages: { on: string; branch: string; packages: string[] }[]; provided_to: string[]; versions: { origin: { readme_href?: string | null } | null }[];
@@ -411,17 +425,27 @@ const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const NEW_TAB = '<span class="sr-only" data-new-tab-hint> (opens in a new tab)</span>';
 
+// Which crates are system / toolchain / source pages is decided by the index FILES (rule re-derived in
+// tests/support/live-index.mts), not by the emitted api: every built crate must carry the variant of its files, so a kind the
+// files hold can never be "absent" because the output lost it, and a kind the files do not hold leaves its loop empty.
+test('every built crate carries the variant its index files give it', () => {
+  assert.deepEqual(Object.fromEntries(apiCrates.map((c) => [c.name, c.variant])), Object.fromEntries(files.map((r) => [r.name, r.variant])));
+});
+const ofVariant = (v: string) => apiCrates.filter((c) => fileOf.get(c.name)!.variant === v);
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : []);
+
 test('system package pages: SYSTEM PACKAGE text + every distro and package name, never an alr with/get block; toolchains offer alr toolchain', () => {
-  const systems = apiCrates.filter((c) => c.variant === 'system');
-  const toolchains = apiCrates.filter((c) => c.variant === 'toolchain');
-  assert.ok(systems.length >= 1, 'non-vacuity: a system package crate');
-  assert.ok(toolchains.length >= 1, 'non-vacuity: a toolchain crate');
+  const systems = ofVariant('system');
+  const toolchains = ofVariant('toolchain');
   for (const c of systems) {
     const h = cratePage(c.name);
     assert.ok(h.includes("SYSTEM PACKAGE:</strong> provided by your operating system's package manager"), c.name);
     assert.ok(!new RegExp(`alr (with|get|install) ${c.name}\\b`).test(h), c.name);
     assert.ok(!h.includes('id="install"'), c.name);
-    for (const p of c.system_packages) {
+    // the package list shown is the one of the index files' external records (an emptied list fails, it cannot make the loop vacuous)
+    const fromFiles = systemPackages(Array.isArray(fileOf.get(c.name)!.data.external) ? fileOf.get(c.name)!.data.external as unknown[] : []);
+    assert.deepEqual(c.system_packages, fromFiles, `${c.name}: system packages of its external manifest`);
+    for (const p of fromFiles) {
       if (`${p.branch} ${p.packages.join(' ')}`.includes('@')) continue; // shown masked (Parts), covered by the e-mail gate
       const dd = `<dd class="font-mono">${html(p.packages.join(' '))}</dd>`;
       assert.ok(h.includes(dd), `${c.name}: ${dd}`);
@@ -437,44 +461,45 @@ test('system package pages: SYSTEM PACKAGE text + every distro and package name,
 });
 
 test('source pages: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
-  const sources = apiCrates.filter((c) => c.variant === 'source' && c.version !== null);
-  assert.ok(sources.length >= 1, 'non-vacuity: a released source crate');
-  let spdx = 0, readmes = 0;
+  const sources = ofVariant('source');
   for (const c of sources) {
     const h = cratePage(c.name);
+    const f = fileOf.get(c.name)!;
+    assert.equal(c.version, f.versions[0], `${c.name}: the latest version of its files`);
     // install flavour, read from the Install card's commands (a README may quote any alr command in its own code blocks):
     // executables -> alr install + alr get, no alr with; a library -> alr with, no alr install
     const cmds = [...h.matchAll(/<div data-install-command>.*?<code[^>]*>([^<]*)<\/code>/gs)].map((m) => m[1]!);
-    const want = c.executables.length > 0 ? [`alr install ${c.name}`, `alr get ${c.name}`] : [`alr with ${c.name}`];
+    const exe = list(f.data.executables).length > 0; // executables of the latest manifest (index files)
+    const want = exe ? [`alr install ${c.name}`, `alr get ${c.name}`] : [`alr with ${c.name}`];
     for (const w of want) assert.ok(cmds.includes(w), `${c.name}: ${w} in ${JSON.stringify(cmds)}`);
-    assert.ok(!cmds.includes(c.executables.length > 0 ? `alr with ${c.name}` : `alr install ${c.name}`), `${c.name}: ${JSON.stringify(cmds)}`);
+    assert.ok(!cmds.includes(exe ? `alr with ${c.name}` : `alr install ${c.name}`), `${c.name}: ${JSON.stringify(cmds)}`);
     // SPDX unsplit: a license that is ONE valid SPDX id (licenseTokens: the parser decides, no crate pinned) is ONE linked id,
     // opening in a new tab (owner feedback #2); its hyphens never split it
-    const tokens = typeof c.licenses === 'string' ? licenseTokens(c.licenses) : null;
+    // (the license string is the one of the index files, not of the emitted api)
+    const tokens = typeof f.data.licenses === 'string' ? licenseTokens(f.data.licenses) : null;
     const one = tokens?.length === 1 && tokens[0]!.kind === 'license' && tokens[0]!.href ? tokens[0]! as { text: string; href: string } : null;
-    if (one) {
-      spdx++;
-      assert.match(h, new RegExp(`data-spdx><a href="${reEsc(one.href)}" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">${reEsc(one.text)}${reEsc(NEW_TAB)}</a></span>`), c.name);
-    }
-    // README link at the pinned commit of the latest release (a URL holding an address is masked instead: e-mail tests)
+    if (one) assert.match(h, new RegExp(`data-spdx><a href="${reEsc(one.href)}" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">${reEsc(one.text)}${reEsc(NEW_TAB)}</a></span>`), c.name);
+    // README link at the pinned commit of the latest release (a URL holding an address is masked instead: e-mail tests).
+    // A latest origin on github.com / gitlab.com with a commit (index files) MUST have one: an emptied readme_href fails.
+    const origin = f.data.origin as { url?: unknown; commit?: unknown } | undefined;
+    const pinnedForge = typeof origin?.url === 'string' && typeof origin.commit === 'string' && /^(git\+)?https:\/\/(github\.com|gitlab\.com)\/[^@\s]+$/.test(origin.url);
     const readme = c.versions[0]?.origin?.readme_href;
+    if (pinnedForge) assert.ok(readme, `${c.name}: a ${origin!.url} origin pinned at a commit has a README link`);
     if (readme && !readme.includes('@')) {
-      readmes++;
       assert.match(h, new RegExp(`<a href="${reEsc(html(readme))}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗</span>${reEsc(NEW_TAB)}</a>`), c.name);
     }
-    assert.match(h, new RegExp(`data-maintainer-count>${c.maintainer_count}<`), c.name);
+    // maintainer count = max(#maintainers, #maintainers-logins) of the latest manifest (index files)
+    assert.match(h, new RegExp(`data-maintainer-count>${Math.max(list(f.data.maintainers).length, f.logins.length)}<`), c.name);
     // Used-by and the dated release list are tabs of their own (D-UX1)
     assert.ok(cratePage(c.name, 'dependents').includes('Direct dependents of the latest release'), c.name);
     const versions = cratePage(c.name, 'versions');
     assert.ok(versions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(versions), c.name);
   }
-  assert.ok(spdx >= 1, 'non-vacuity: a source crate with a single SPDX id');
-  assert.ok(readmes >= 1, 'non-vacuity: a source crate with a README link');
-  // SPARK is just the #spark tag: no special chip on any crate page, the ordinary tag link wherever a crate carries it
+  // SPARK is just the #spark tag: no special chip on any crate page, the ordinary tag link wherever its index files carry it
   for (const c of apiCrates) {
     const h = cratePage(c.name);
     assert.ok(!h.includes('Uses SPARK'), c.name);
-    if (c.tags.some((t) => t.toLowerCase() === 'spark')) assert.match(h, />#spark<\/a>/, c.name);
+    if (fileOf.get(c.name)!.tags.includes('spark')) assert.match(h, />#spark<\/a>/, c.name);
   }
 });
 

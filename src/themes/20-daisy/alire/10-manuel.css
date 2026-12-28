@@ -483,6 +483,8 @@ html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) 
   transition: background-color 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 html[data-skin="manuel"] .crate-results .crate-rows > li:hover { background: var(--dz-wash); translate: none; box-shadow: none; }
+/* the card view's own rule (transparent, above) is more specific: its hover fill is repeated with that same selector */
+html[data-skin="manuel"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li:hover { background: var(--dz-wash); }
 html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(1) { grid-column: 1; grid-row: 1; min-width: 0; }
 html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(2) { grid-column: 2; grid-row: 1; text-align: right; font-family: var(--dz-font-mono); font-size: 1rem; color: var(--muted-foreground); }
 html[data-skin="manuel"] .crate-results .crate-rows > li > div:nth-child(2) > a { color: var(--color-primary); text-decoration: none; }

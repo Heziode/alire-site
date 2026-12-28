@@ -15,6 +15,8 @@ import { diffManifests } from '../../scripts/lib/manifest-diff.mts';
 import { forgeCompare, isEmptyView, isSourceOnlyView, originSummary, toView, type DiffView } from '../../scripts/lib/diff-view.mts';
 import { normalizeOrigin } from '../../scripts/lib/deps.mts';
 import { createContainer } from '../support/container.mts';
+import { rawCrates } from '../support/live-index.mts';
+import { real } from './helpers.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const A = 'a'.repeat(40), B = 'b'.repeat(40);
@@ -204,10 +206,17 @@ test('F5 page (review r1 F1): an archive origin whose URL, hash and archive-name
   assert.match(text(s), /Pinned source Changed Before archive https:\/\/h\.example\/x-23\.tgz After archive https:\/\/h\.example\/x-24\.tgz archive-name Before x-23\.tgz After none hashes Before sha512:aa After sha512:bb No other manifest changes/);
 });
 
+// The dependency that links to its crate page must be a crate of THIS build and the others must not be: both are chosen from the
+// index FILES at test time (no live crate name pinned; gnatcoll was, and a valid index without it broke the test).
+const liveNames = new Set(rawCrates(real().manifests).map((r) => r.name));
+const sortedLive = [...liveNames].sort();
+const LIVE = sortedLive.find((n) => !n.includes('_')) ?? sortedLive[0]!; // a name without "_" (a <wbr> break point) when there is one
+const absent = (n: string) => { while (liveNames.has(n)) n += '_x'; return n; };
+const LIBFOO = absent('libfoo'), LIBUDEV = absent('libudev');
 test('F5 page: every category, marks are icon + word, licence boxed first, previous withdrawn pre-release said', async () => {
   const s = await page([
-    `version = "1.0.0-rc1"\navailable = false\nlicenses = "MIT"\ntags = ["a", "b"]\ndescription = "Old"\nnotes = "gone"\n${ORIGIN(A)}[[depends-on]]\ngnatcoll = "^24"\nlibfoo = "^1"\n`,
-    `version = "1.0.0"\nlicenses = "Apache-2.0"\ntags = ["b", "c"]\ndescription = "New"\nwebsite = "https://w.example"\n${ORIGIN(B)}[[depends-on]]\ngnatcoll = "^25"\n[[depends-on]]\n[depends-on.'case(os)'.linux]\nlibudev = "^2"\n`,
+    `version = "1.0.0-rc1"\navailable = false\nlicenses = "MIT"\ntags = ["a", "b"]\ndescription = "Old"\nnotes = "gone"\n${ORIGIN(A)}[[depends-on]]\n${LIVE} = "^24"\n${LIBFOO} = "^1"\n`,
+    `version = "1.0.0"\nlicenses = "Apache-2.0"\ntags = ["b", "c"]\ndescription = "New"\nwebsite = "https://w.example"\n${ORIGIN(B)}[[depends-on]]\n${LIVE} = "^25"\n[[depends-on]]\n[depends-on.'case(os)'.linux]\n${LIBUDEV} = "^2"\n`,
   ], '1.0.0');
   assert.match(s, /data-diff-state="changes"/);
   assert.match(s, /<span data-diff-against-prerelease="">, a pre-release<\/span><span data-diff-against-withdrawn="">, withdrawn \(available = false\)<\/span>/);
@@ -215,9 +224,9 @@ test('F5 page: every category, marks are icon + word, licence boxed first, previ
   assert.match(text(s), /License changed MIT → Apache-2\.0 Pinned source/);
   // dependencies: icon (svg) + word, constraint before -> after, condition, link to a crate of the build only
   assert.match(s, /<li class="release-diff-row" data-change="changed" data-dep-changed=""><span class="release-diff-mark" data-change-mark="changed"><svg aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Changed<\/span>/);
-  assert.match(text(s), /Dependencies Added libudev \^2 \(when os = linux\) Removed libfoo \^1 Changed gnatcoll \^24 → \^25 Changed values/);
-  assert.match(s, /<a class="link" href="\.\.\/\.\.\/crates\/gnatcoll\.html">gnatcoll<\/a>/);
-  assert.doesNotMatch(s, /href="[^"]*libfoo/);
+  assert.ok(text(s).includes(`Dependencies Added ${LIBUDEV} ^2 (when os = linux) Removed ${LIBFOO} ^1 Changed ${LIVE} ^24 → ^25 Changed values`), text(s));
+  assert.ok(s.includes(`<a class="link" href="../../crates/${LIVE}.html">${LIVE}</a>`), `${LIVE}: a crate of the build is linked`);
+  assert.ok(!new RegExp(`href="[^"]*${LIBFOO}`).test(s) && !new RegExp(`href="[^"]*${LIBUDEV}`).test(s), 'a crate absent from the build is not linked');
   assert.match(text(s), /Changed values Changed tags Added c Removed a Changed description Before Old After New Manifest keys Added website https:\/\/w\.example Removed available false Removed notes gone$/);
   assert.equal((s.match(/class="release-diff-mark"/g) ?? []).length, (s.match(/<svg aria-hidden="true"/g) ?? []).length, 'every mark has its icon');
 });

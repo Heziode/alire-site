@@ -9,6 +9,7 @@ import { parseManifest } from '../../scripts/lib/manifest.mts';
 import { buildCrates } from '../../scripts/lib/model.mts';
 import { buildDependents, buildViaProvides } from '../../scripts/lib/dependents.mts';
 import { real } from './helpers.mts';
+import { rawCrates } from '../support/live-index.mts';
 
 const live = () => real().crates;
 const latestManifest = (c: { name: string; version: string | null }) =>
@@ -147,23 +148,19 @@ test('provided_to of every live toolchain = its dependents plus consumers of wha
 });
 
 // Lot F6 (one source of truth): provided_to is the disjoint union of the Dependents data: direct + via provides + unmet constraint.
-// Exact values on the frozen index a690a2d.
-test('toolchain: provided_to = direct + via provides + unmet of dependents.mts, exact split per toolchain', () => {
+// The split is checked for EVERY toolchain of the index files (which crates are toolchains comes from the files, so a lost
+// toolchain fails), with no count of the live index pinned (the old literal split was the frozen index a690a2d's).
+test('toolchain: provided_to = direct + via provides + unmet of dependents.mts, a disjoint split, for every toolchain', () => {
   const crates = real().crates;
   const direct = buildDependents(crates);
   const via = buildViaProvides(crates, direct);
-  const split = Object.fromEntries(crates.filter((c) => c.toolchain).map((c) => {
+  assert.deepEqual(crates.filter((c) => c.toolchain).map((c) => c.name), rawCrates(real().manifests).filter((r) => r.variant === 'toolchain').map((r) => r.name), 'toolchains = those of the index files');
+  for (const c of crates.filter((x) => x.toolchain)) {
     const gs = via.get(c.name)?.groups ?? [];
     const parts = [direct.get(c.name)!.direct, gs.flatMap((g) => g.dependents), gs.flatMap((g) => g.unmet.map((u) => u.name))];
     assert.deepEqual(c.provided_to, [...new Set(parts.flat())].sort(), `${c.name}: provided_to is the union`);
     assert.equal(parts.flat().length, c.provided_to.length, `${c.name}: the three parts are disjoint`);
-    return [c.name, [c.provided_to.length, ...parts.map((p) => p.length)]];
-  }));
-  assert.deepEqual(split, {
-    gnat_aarch64_elf: [117, 1, 111, 5], gnat_arm_elf: [154, 38, 115, 1], gnat_avr_elf: [119, 3, 113, 3], gnat_external: [116, 0, 116, 0],
-    gnat_native: [117, 1, 115, 1], gnat_riscv64_elf: [116, 0, 115, 1], gnat_x86_64_elf: [116, 0, 111, 5], gnat_xtensa_esp32_elf: [116, 0, 112, 4],
-    gprbuild: [1, 1, 0, 0],
-  });
+  }
 });
 
 test('toolchain targets derive from the gnat_<target> convention only', () => {

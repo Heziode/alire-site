@@ -15,7 +15,11 @@ import { exploreData, topicQuery, COTAG_LIMIT, type ExploreData as ExploreJson }
 import type { CrateRecord } from '../../scripts/lib/model.mts';
 import { EMBEDDED_TARGETS, EXPLORE_TOPICS, type ExploreTopicConfig } from '../../src/lib/explore-config.ts';
 import { parseQueryFull, serializeQuery } from '../../src/lib/search/grammar.ts';
-import { root } from './helpers.mts';
+import { cloneDir, real, root } from './helpers.mts';
+import { rawCrates } from '../support/live-index.mts';
+import { readHistory } from '../../scripts/lib/history.mts';
+import { readIndexGit } from '../../scripts/lib/git.mts';
+import { parseMaintainer } from '../../scripts/lib/obfuscate.mts';
 import { createContainer } from '../support/container.mts';
 
 // ---- (1) rules, synthetic index ----
@@ -305,24 +309,36 @@ const card = async (id: string, name: string) => {
   return found[0]!;
 };
 
-test('Explore card: licence is the licence string of the index (sparrow_core, adacl, embedded_rp2040)', async () => {
-  assert.equal((await card('spark', 'sparrow_core')).license, 'MIT');
-  assert.equal((await card('spark', 'adacl')).license, 'GPL-3.0-or-later');
-  assert.equal((await card('embedded', 'embedded_rp2040')).license, 'GPL-3.0-or-later WITH GCC-exception-3.1');
-});
+// Every card of every topic is compared with an oracle from the index FILES (the parsed manifests of ALIRE_INDEX_DIR and the
+// first-add dates of its git history), never with literal crate values: the cards are whatever the index holds today. Whether a
+// topic must have cards is decided by the files too (a crate carrying the topic tag with a dated latest release), so a lost card
+// list fails instead of making the loop vacuous.
+const files = rawCrates(real().manifests);
+const fileOf = new Map(files.map((r) => [r.name, r] as const));
+const adds = readHistory(cloneDir, readIndexGit(cloneDir).shallow).adds;
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : []);
+/** Tags in manifest order, trimmed, case-folded, de-duplicated, empty ones dropped (the documented normalisation). */
+const orderedTags = (v: unknown) => [...new Set(list(v).map((t) => t.trim().toLowerCase()).filter((t) => t !== ''))];
+const licenceOf = (v: unknown) => (typeof v === 'string' && v !== '' ? v : Array.isArray(v) && v.length > 0 ? v.join(', ') : null);
+const publishedOf = (name: string, version: string | undefined) => {
+  const iso = version ? adds.get(`${name}@${version}`) : undefined;
+  return iso ? { iso, text: iso.slice(0, 10) } : null;
+};
 
-test('Explore card: published is versions[0].added_on, its day as text and the full timestamp as iso (sparrow_core)', async () => {
-  assert.deepEqual((await card('spark', 'sparrow_core')).published, { iso: '2026-11-23T21:00:37+01:00', text: '2026-11-23' });
-});
-
-test('Explore card: authors are the names of the index, in order (embedded_rp2040), and [] when there are none (hal)', async () => {
-  assert.deepEqual((await card('embedded', 'embedded_rp2040')).authors, ['AdaCore', 'Daniel King']);
-  assert.deepEqual((await card('embedded', 'hal')).authors, []);
-  for (const c of await exploreCards('spark')) assert.ok(c.authors.every((n) => typeof n === 'string' && n !== ''), c.name);
-});
-
-test('Explore card: tags are the index tags, the topic tag included (sparrow_core carries spark)', async () => {
-  const c = await card('spark', 'sparrow_core');
-  assert.deepEqual(c.tags, ['buffer', 'base64', 'utf8', 'spark']);
-  assert.deepEqual(c.logins, ['michael-hardeman']);
-});
+for (const topic of EXPLORE_TOPICS) {
+  test(`Explore cards of ${topic.id}: licence, published, authors, tags and logins are those of the index files, for every card`, async () => {
+    const cards = await exploreCards(topic.id);
+    const expectCards = files.some((r) => r.tags.includes(topic.tag) && publishedOf(r.name, r.versions[0]) !== null);
+    if (expectCards) assert.ok(cards.length > 0, `${topic.id}: the files hold a dated crate tagged #${topic.tag}, so the topic has cards`);
+    for (const c of cards) {
+      const f = fileOf.get(c.name);
+      assert.ok(f, `${c.name}: a crate of the index files`);
+      assert.ok(f!.tags.includes(topic.tag), `${c.name}: carries #${topic.tag} in its latest manifest`);
+      assert.equal(c.license, licenceOf(f!.data.licenses), `${c.name}: licence`);
+      assert.deepEqual(c.published, publishedOf(c.name, f!.versions[0]), `${c.name}: published = first-add date of the latest release`);
+      assert.deepEqual(c.authors, list(f!.data.authors).map((a) => parseMaintainer(a, () => {}).name).filter((n): n is string => !!n), `${c.name}: authors, in order`);
+      assert.deepEqual(c.tags, orderedTags(f!.data.tags), `${c.name}: tags, the topic tag included`);
+      assert.deepEqual(c.logins, f!.logins, `${c.name}: logins`);
+    }
+  });
+}

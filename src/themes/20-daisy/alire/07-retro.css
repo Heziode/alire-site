@@ -51,7 +51,10 @@ html[data-skin="retro"] .dz-navbar input::placeholder { color: var(--dz-plate-mu
 html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) { --focus-ring-color: var(--dz-sun); }
 html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) :focus-visible { outline-color: var(--focus-ring-color); }
 /* the menu links: daisy's .menu drops the outline; the reference's 3 px yellow ring, kept off the link (review F2 F07-2) */
-html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:focus-visible { outline: var(--focus-ring-width) solid var(--dz-sun); outline-offset: 2px; }
+html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
+/* the lab's floating navbar sits on its card (base-200: cream in light, where the band's yellow is 1.42:1): its ring is the page ink, which
+   contrasts with the card in both modes (dark card: the ink is cream, 14:1). The band variants keep the yellow (9:1 on the band). */
+html[data-skin="retro"][data-l-navbar="floating"] .dz-navbar { --focus-ring-color: var(--color-base-content); }
 /* the plate and the vbox take their own ink as the ring: the band's yellow would sit at ~1.3:1 on the light plate */
 html[data-skin="retro"] .dz-r80-vbox { --focus-ring-color: var(--dz-on-sun); }
 html[data-skin="retro"] .dz-r80-start { --focus-ring-color: var(--dz-on-plate); }

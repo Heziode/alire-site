@@ -8,13 +8,19 @@ import { real, root } from './helpers.mts';
 
 const git = { commit: 'a'.repeat(40), committed_at: '2026-12-04T01:13:55Z', branch: 'stable-1.4.0' };
 
+// The fixtures are captured live badges: each one pins the byte format AND the version it was captured with.
+// The index moves on upstream (e.g. aunit 27.0.0 in alire-index 12f7439), so the fixture is checked against its own
+// captured version, and the pipeline is checked against badgeJson of every crate's current version. Neither depends
+// on the live index contents, so an upstream release cannot break the build.
 test('badges are byte-identical to captured live fixtures', () => {
-  const out = buildOutputs(real().crates, git);
   for (const n of ['hal', 'aunit', 'gnatcoll', 'libhello', 'curl']) {
     const fx = readFileSync(join(root, 'tests/fixtures/badges', `${n}.json`));
-    assert.ok(Buffer.from(out.badges.get(`${n}.json`)!).equals(fx), n);
+    const captured = JSON.parse(fx.toString()).message as string;
+    assert.ok(Buffer.from(badgeJson(n, captured)).equals(fx), n);
   }
   assert.ok(Buffer.from(badgeJson('hal', '1.0.0')).equals(readFileSync(join(root, 'tests/fixtures/badges/hal.json'))));
+  const out = buildOutputs(real().crates, git);
+  for (const c of real().crates) assert.equal(out.badges.get(`${c.name}.json`), badgeJson(c.name, c.version), c.name);
 });
 test('index.json: deterministic, minified, trailing newline, stable shape', () => {
   const a = buildOutputs(real().crates, git).api.get('index.json')!;

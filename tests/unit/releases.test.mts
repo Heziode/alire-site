@@ -193,10 +193,11 @@ test('emit: state badge for every live crate (active) and every tombstone (remov
   const git = { commit: 'a'.repeat(40), committed_at: '2026-12-04T01:13:55Z', branch: 'stable-1.4.0' };
   const tomb = { name: 'gone_crate', removed_on: '2025-01-01T00:00:00Z', reason: null, incident_url: null, removed_versions: [] } as never;
   const o = buildOutputs(real().crates, git, { tombstones: [tomb] });
-  assert.equal(JSON.parse(o.stateBadges.get('hal/state.json')!).message, 'active');
   assert.equal(JSON.parse(o.stateBadges.get('gone_crate/state.json')!).message, 'removed');
-  assert.equal(o.badges.get('hal.json'), badgeJson('hal', real().crates.find((c) => c.name === 'hal')!.version));
-  for (const c of real().crates) assert.ok(o.stateBadges.has(`${c.name}/state.json`), c.name);
+  for (const c of real().crates) {
+    assert.equal(JSON.parse(o.stateBadges.get(`${c.name}/state.json`)!).message, 'active', c.name);
+    assert.equal(o.badges.get(`${c.name}.json`), badgeJson(c.name, c.version), c.name);
+  }
   assert.equal([...o.badges.keys()].some((k) => k.includes('/')), false, 'legacy badge map holds <crate>.json only');
 });
 

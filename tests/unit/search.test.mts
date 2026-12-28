@@ -29,16 +29,35 @@ test('parseQuery splits terms', () => {
   assert.deepEqual(parseQuery(''), { text: '', tags: [], logins: [] });
 });
 
-test('tags AND: #spark #embedded', () => {
-  const both = search(ms, docs, '#spark #embedded');
-  const a = names('#spark');
-  const b = names('#embedded');
-  assert.ok(both.length > 0);
-  assert.ok(both.length < a.length && both.length < b.length);
-  for (const d of both) {
-    const t = d.tags.map((x) => x.toLowerCase());
-    assert.ok(t.includes('spark') && t.includes('embedded'));
+// AND semantics: exact sets on synthetic docs (no dependence on which tags the live index carries today).
+const withTags = (name: string, tags: string[]): CrateDoc => ({ ...docs[0]!, id: name, name, description: name, tags, logins: [] } as CrateDoc);
+test('tags AND: #a #b keeps exactly the crates that carry both tags (synthetic docs)', () => {
+  const set = [withTags('both', ['spark', 'embedded']), withTags('spark-only', ['spark']), withTags('emb-only', ['embedded']), withTags('other', ['other'])];
+  const sms = createIndex(set);
+  const q = (x: string) => search(sms, set, x).map((d) => d.name).sort();
+  assert.deepEqual(q('#spark'), ['both', 'spark-only']);
+  assert.deepEqual(q('#embedded'), ['both', 'emb-only']);
+  assert.deepEqual(q('#spark #embedded'), ['both']);
+  assert.deepEqual(q('#spark -#embedded'), ['spark-only']);
+});
+
+// The same AND semantics on the live index, for a tag pair it carries now (the pair is chosen at test time; the
+// test skips only when no two of the most common tags share a crate, which the index is not expected to do).
+test('tags AND on the live index: for a tag pair present in it, the result is exactly the intersection', (t) => {
+  const count = new Map<string, number>();
+  for (const d of docs) for (const x of new Set(d.tags.map((y) => y.toLowerCase()))) count.set(x, (count.get(x) ?? 0) + 1);
+  const top = [...count].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 25).map(([x]) => x);
+  let pair: [string, string] | undefined;
+  for (const a of top) for (const b of top) {
+    if (pair || a >= b) continue;
+    const B = new Set(names(`#${b}`));
+    if (names(`#${a}`).some((x) => B.has(x))) pair = [a, b];
   }
+  if (!pair) { t.skip('no two of the most common live tags share a crate'); return; }
+  const [a, b] = pair;
+  const A = new Set(names(`#${a}`));
+  const B = new Set(names(`#${b}`));
+  assert.deepEqual(names(`#${a} #${b}`).sort(), [...A].filter((x) => B.has(x)).sort(), `${a} ${b}`);
 });
 
 test('#SPARK equals #spark', () => {

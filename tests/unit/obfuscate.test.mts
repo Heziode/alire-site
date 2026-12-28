@@ -33,9 +33,11 @@ test('parseMaintainer', () => {
 });
 test('no plaintext e-mail in any emitted JSON (maintainers, authors, everything)', () => {
   const o = buildOutputs(real().crates, { commit: 'x', committed_at: 'y', branch: 'z' });
-  const hal = o.api.get('crates/hal.json')!;
-  assert.ok(!hal.includes('chouteau@adacore.com'));
-  assert.ok(hal.includes('"maintainers":[{"name":null,"email_obf":"'));
+  // The emitted form of a maintainer that is only an address (synthetic manifest; the live index is scanned below).
+  const syn = buildOutputs(buildCrates([parseManifest('m-1.0.0.toml', 'm', '1.0.0', 'name = "m"\nversion = "1.0.0"\nmaintainers = ["a@x.org"]\n')]), { commit: 'x', committed_at: 'y', branch: 'z' });
+  const m = syn.api.get('crates/m.json')!;
+  assert.ok(!m.includes('a@x.org'));
+  assert.ok(m.includes('"maintainers":[{"name":null,"email_obf":"'));
   const re = /[A-Za-z0-9._+-]+@[A-Za-z0-9-]+\.[A-Za-z]/;
   for (const [k, v] of o.api) assert.ok(!re.test(v), k);
   assert.ok(!re.test(JSON.stringify(real().crates)));

@@ -48,13 +48,19 @@ test('badge fixtures are byte-identical to dist output (format; the version mess
   const dir = join(root, 'tests/fixtures/badges');
   const fixtures = readdirSync(dir).filter((f) => f.endsWith('.json'));
   assert.ok(fixtures.length >= 5);
+  // A fixture is compared with the built badge of the same crate; a crate the index no longer lists has no badge
+  // here (its tombstone, if any, is covered by the tombstone tests), so it is skipped. At least one must be compared.
+  let compared = 0;
   for (const f of fixtures) {
+    if (!existsSync(join(dist, 'badges', f))) continue;
+    compared++;
     const fx = readFileSync(join(dir, f), 'utf8');
     const live = readFileSync(join(dist, 'badges', f), 'utf8');
     const captured = JSON.parse(fx).message as string;
     const liveMessage = JSON.parse(live).message as string;
     assert.equal(fx.replace(`"message": ${JSON.stringify(captured)}`, `"message": ${JSON.stringify(liveMessage)}`), live, `${f} differs`);
   }
+  assert.ok(compared >= 1, 'at least one fixture crate is still in the built site');
 });
 
 test('no plaintext email address in any text file of dist (html, md, txt, xml, json, svg, js, css, ...; Unicode/IDN; raw + per-block text, entity- and percent-decoded; shared detector)', () => {
@@ -76,14 +82,17 @@ test('no plaintext email address in any text file of dist (html, md, txt, xml, j
 // screen-reader text is proven here on a REAL built release page with an address planted in each of those places. The
 // templates themselves are exercised with synthetic manifests in tests/unit/page-emails.test.mts.
 test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <meta> content, an attribute and sr-only text of a built page', () => {
-  // Any built release page has the shape the planted checks need, so the first one in dist/crates is used (no crate name is pinned).
+  // The planted checks need the elements they plant into, so the first release page that HAS all of them is used
+  // (no crate name is pinned). If no built release page has them, the gate is not vacuous and the test fails loudly.
+  const needs = ['<title>', '<meta name="description" content="', '<article ', '<span class="sr-only">'];
   const releasePage = (() => {
-    for (const d of readdirSync(join(dist, 'crates'))) {
+    for (const d of readdirSync(join(dist, 'crates')).sort()) {
       if (!statSync(join(dist, 'crates', d)).isDirectory()) continue;
-      const f = readdirSync(join(dist, 'crates', d)).filter((x) => /^\d[^/]*\.html$/.test(x)).sort()[0];
-      if (f) return join('crates', d, f);
+      for (const f of readdirSync(join(dist, 'crates', d)).filter((x) => /^\d[^/]*\.html$/.test(x)).sort()) {
+        if (needs.every((n) => readFileSync(join(dist, 'crates', d, f), 'utf8').includes(n))) return join('crates', d, f);
+      }
     }
-    throw new Error('no release page in dist/crates');
+    throw new Error(`no built release page has all of: ${needs.join(', ')}`);
   })();
   const page = readFileSync(join(dist, releasePage), 'utf8');
   assert.deepEqual(emailHits(page), []);

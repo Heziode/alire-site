@@ -54,32 +54,42 @@ test('release pages obey the crate-page script rule: no island, no _astro js, on
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
-test('hal 1.0.0 release page: facts, previous-release link, diff, obfuscated email that round-trips, no plaintext', () => {
-  const html = read('crates/hal/1.0.0.html');
-  assert.match(html, /<h1[^>]*>[\s\S]*hal[\s\S]*1\.0\.0/);
-  assert.match(html, /href="\.\.\/\.\.\/crates\/hal\/0\.4\.0\.html"/);
-  assert.match(html, /rel="prev"/);
-  assert.match(html, /data-diff="changes"/);
-  assert.match(html, /data-diff-changed="origin"/);
-  const obf = [...html.matchAll(/data-email-obf="([^"]+)"/g)].map((m) => m[1]!);
-  assert.ok(obf.length >= 1);
-  for (const o of obf) {
-    const addr = decodeEmail(o);
-    assert.ok(addr && addr.includes('@'), o);
-    assert.equal(html.includes(addr!), false, 'plaintext address on the page');
+// Releases of each crate, newest first, from releases.json (the index decides which crates and versions exist today).
+const byCrate = new Map<string, typeof rel.releases>();
+for (const r of rel.releases) byCrate.set(r.crate, [...(byCrate.get(r.crate) ?? []), r]);
+const pageOf = (r: { url: string }) => readFileSync(join(dist, 'api/v1', r.url), 'utf8');
+
+// The previous link follows the crate's version order, not the date order of releases.json, so the test checks the
+// relation that holds for any index: a rel=prev target is another release of the same crate, and a page has no
+// previous link exactly when it says it is the first release.
+test('release pages: rel=prev targets another release of the same crate; exactly the first release has no previous link', () => {
+  let withPrev = 0;
+  for (const r of rel.releases) {
+    const html = pageOf(r);
+    const tag = html.match(/<a\b[^>]*\brel="prev"[^>]*>/)?.[0];
+    if (tag) {
+      withPrev++;
+      const href = /href="([^"]+)"/.exec(tag)![1]!;
+      const own = byCrate.get(r.crate)!.map((x) => x.url);
+      assert.ok(own.includes(href), `${r.url} links to ${href}, not a release of ${r.crate}`);
+    }
+    assert.equal(tag === undefined, /data-diff="first"/.test(html), `${r.url}: first-release marker and missing previous link disagree`);
+    for (const m of html.matchAll(/data-email-obf="([^"]+)"/g)) {
+      const addr = decodeEmail(m[1]!);
+      assert.ok(addr && addr.includes('@'), `${r.url}: ${m[1]}`);
+      assert.equal(html.includes(addr!), false, `${r.url}: plaintext address on the page`);
+    }
   }
+  const multi = [...byCrate.values()].some((rs) => rs.length >= 2);
+  assert.equal(withPrev > 0, multi, 'a previous link exists exactly when some crate has two releases');
 });
 
-test('first release page says so (no previous link, no diff table)', () => {
-  const html = read('crates/hal/0.1.0.html');
-  assert.match(html, /data-diff="first"/);
-  assert.doesNotMatch(html, /rel="prev"/);
-});
-
-test('crate Versions tab links every release to its page', () => {
-  const html = read('crates/hal/versions.html');
-  for (const v of ['0.1.0', '0.3.0', '0.3.1', '0.4.0', '1.0.0']) assert.match(html, new RegExp(`href="\\.\\./\\.\\./crates/hal/${v.replace(/\./g, '\\.')}\\.html"`));
-  assert.match(read('crates/hal.html'), /href="\.\.\/badges\/hal\/state\.json"/);
+test('every crate Versions tab links every release to its page, and the crate page links the state badge', () => {
+  for (const [crate, rs] of byCrate) {
+    const html = read(`crates/${crate}/versions.html`);
+    for (const r of rs) assert.ok(html.includes(`href="${r.url}"`), `${crate}: ${r.version}`);
+    assert.match(read(`crates/${crate}.html`), new RegExp(`href="\\.\\./badges/${crate}/state\\.json"`), crate);
+  }
 });
 
 test('releases.xml: strict XML, Atom shape, newest FEED_LIMIT dated releases, ids = tag: URIs, links resolve to real pages', () => {

@@ -45,37 +45,54 @@ test('#SPARK equals #spark', () => {
   assert.deepEqual(names('#SPARK'), names('#spark'));
 });
 
-test('login substring finds hal', () => {
-  assert.ok(names('@fabien-chouteau').includes('hal'));
+// Properties of the real index (the logins and names are whatever the index holds today, nothing is pinned).
+test('login substring finds the crates a login maintains', () => {
+  const d = docs.find((x) => x.logins.length > 0)!;
+  assert.ok(names(`@${d.logins[0]}`).includes(d.name));
 });
 
 test('logins OR = union', () => {
-  const a = names('@fabien-chouteau');
-  const b = names('@godunko');
-  const both = names('@fabien-chouteau @godunko');
-  assert.deepEqual(new Set(both), new Set([...a, ...b]));
-  assert.ok(both.length > a.length && both.length > b.length);
+  const logins = [...new Set(docs.flatMap((d) => d.logins))].slice(0, 150);
+  const byLogin = new Map(logins.map((l) => [l, new Set(names(`@${l}`))] as const));
+  // two logins whose crate sets differ and are not nested, so the union is strictly larger than each
+  let pair: [string, string] | undefined;
+  for (const a of logins) for (const b of logins) {
+    if (pair || a === b) continue;
+    const A = byLogin.get(a)!, B = byLogin.get(b)!;
+    if ([...A].some((x) => !B.has(x)) && [...B].some((x) => !A.has(x))) pair = [a, b];
+  }
+  assert.ok(pair, 'two logins with different, non-nested crate sets');
+  const [a, b] = pair!;
+  const both = new Set(names(`@${a} @${b}`));
+  assert.deepEqual(both, new Set([...byLogin.get(a)!, ...byLogin.get(b)!]));
+  assert.ok(both.size > byLogin.get(a)!.size && both.size > byLogin.get(b)!.size);
 });
 
 test('filterDocs direct', () => {
   assert.equal(filterDocs(docs, { tags: [], logins: [] }).length, docs.length);
 });
 
-test('name boost: "hal" first', () => {
-  assert.equal(names('hal')[0], 'hal');
+test('name boost: an exact crate name ranks first', () => {
+  for (const d of docs.slice(0, 40)) assert.equal(names(d.name)[0], d.name, d.name);
 });
 
-test('fuzzy: "hall" still finds hal', () => {
-  assert.ok(names('hall').includes('hal'));
+test('fuzzy: a one-letter typo still finds the crate', () => {
+  const d = docs.find((x) => x.name.length >= 4)!;
+  assert.ok(names(d.name + d.name.slice(-1)).includes(d.name));
 });
 
+// Synthetic docs (copies of a real doc with other names and descriptions): the order of a text query is checked on them.
+const synDoc = (name: string, description: string): CrateDoc => ({ ...docs[0]!, id: name, name, description, tags: [], logins: [] } as CrateDoc);
 test('text query order is relevance order (dropdown == page)', () => {
-  const a = names('gnat');
-  const b = names('gnat', 'relevance');
+  const syn = [synDoc('zeta-gnat-tool', 'tools for gnat'), synDoc('alpha-gnat', 'a library'), synDoc('gnat', 'the compiler front'), synDoc('beta', 'other')];
+  const sms = createIndex(syn);
+  const q = (sort?: 'relevance' | 'name-asc' | 'name-desc') => search(sms, syn, 'gnat', sort).map((d) => d.name);
+  const a = q();
+  const b = q('relevance');
   assert.deepEqual(a, b);
   assert.ok(a.length > 1);
   assert.notDeepEqual(a, [...a].sort()); // not silently alphabetical
-  assert.deepEqual(names('gnat', 'name-asc'), [...a].sort());
+  assert.deepEqual(q('name-asc'), [...a].sort());
 });
 
 test('filter-only and empty default to name ascending', () => {

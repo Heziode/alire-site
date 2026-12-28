@@ -11,8 +11,36 @@ import { real, cloneDir } from './helpers.mts';
 
 const crate = (n: string) => real().crates.find((c) => c.name === n)!;
 
-test('depends-on with case(os) block (real manifest ada_caser)', () => {
-  assert.deepEqual(crate('ada_caser').dependencies, [
+// Synthetic copy of the external-only manifest shape (no release), as the curl entry has it.
+const CURL_EXTERNAL = `name = "curl"
+description = "Command-line tool for transferring data with URL syntax"
+
+[[external]]
+kind = "system"
+[external.origin."case(distribution)"]
+"..." = ["curl"]
+
+[[external]]
+kind = "version-output"
+version-command = ["curl", "--version"]
+version-regexp  = '^curl ([\\d\\.?]+).*'
+`;
+// Synthetic copy of the shape of a real manifest with a case(os) dependency block (the live index moves on).
+const CASE_OS_DEPENDS = `name = "ada_caser"
+version = "0.1.0"
+
+[[depends-on]]
+gnatcoll = "^25.0.0"
+libadalang = "^25.0.0"
+langkit_support = "^25.0.0"
+vss = "^25.0.0"
+
+[depends-on.'case(os)'.macos]
+exsytrawo = "^1.2.0"
+`;
+test('depends-on with case(os) block (manifest shape of ada_caser)', () => {
+  const [c] = buildCrates([parseManifest('ada_caser-0.1.0.toml', 'ada_caser', '0.1.0', CASE_OS_DEPENDS)]);
+  assert.deepEqual(c!.dependencies, [
     { name: 'gnatcoll', version: '^25.0.0' },
     { name: 'libadalang', version: '^25.0.0' },
     { name: 'langkit_support', version: '^25.0.0' },
@@ -32,8 +60,14 @@ test('case-only depends-on table and nested case', () => {
   assert.deepEqual(normalizeDependencies({ x: { odd: 1 } }), [{ name: 'x', version: null, raw: { odd: 1 } }]);
 });
 test('dependents reverse index over latest releases', () => {
-  assert.ok(crate('gnatcoll').dependents.includes('ada_caser'));
-  assert.deepEqual(crate('ada_caser').dependents.filter((d) => d === 'ada_caser'), []);
+  const byName = new Map(real().crates.map((c) => [c.name, c] as const));
+  for (const c of real().crates) {
+    assert.ok(!c.dependents.includes(c.name), `${c.name} is not its own dependent`);
+    for (const d of c.dependencies) {
+      const dep = byName.get(d.name);
+      if (dep && d.name !== c.name) assert.ok(dep.dependents.includes(c.name), `${c.name} -> ${d.name}`);
+    }
+  }
   const syn = buildCrates([
     parseManifest('a', 'a', '1.0.0', 'name="a"\nversion="1.0.0"\n[[depends-on]]\nb="*"\n'),
     parseManifest('a2', 'a', '0.9.0', 'name="a"\nversion="0.9.0"\n[[depends-on]]\nc="*"\n'),
@@ -42,10 +76,17 @@ test('dependents reverse index over latest releases', () => {
   ]);
   assert.deepEqual(syn.map((c) => [c.name, c.dependents]), [['a', []], ['b', ['a']], ['c', []]]);
 });
-test('latest version and prerelease order on real data', () => {
-  assert.equal(crate('gnat_native').version, '16.2.0-pre0');
-  assert.equal(crate('ada_gui').version, '20240224.0.1');
-  assert.equal(crate('hal').versions[0]!.version, '1.0.0');
+test('latest version is the first of versions, prerelease ordered below its release (synthetic)', () => {
+  const [c] = buildCrates([
+    parseManifest('v-16.1.0.toml', 'v', '16.1.0', 'name = "v"\nversion = "16.1.0"\n'),
+    parseManifest('v-16.2.0-pre0.toml', 'v', '16.2.0-pre0', 'name = "v"\nversion = "16.2.0-pre0"\n'),
+    parseManifest('v-9.0.0.toml', 'v', '9.0.0', 'name = "v"\nversion = "9.0.0"\n'),
+  ]);
+  assert.deepEqual(c!.versions.map((v) => v.version), ['16.2.0-pre0', '16.1.0', '9.0.0']);
+  assert.equal(c!.version, '16.2.0-pre0');
+});
+test('latest version is versions[0] for every live crate', () => {
+  for (const c of real().crates) assert.equal(c.version, c.versions[0]?.version ?? null, c.name);
 });
 test('origins: git/github pin, git elsewhere, archive, platform-specific', () => {
   const gh = normalizeOrigin({ url: 'git+https://github.com/o/r.git', commit: 'abc' })!;
@@ -58,10 +99,13 @@ test('origins: git/github pin, git elsewhere, archive, platform-specific', () =>
   assert.equal(ps.kind, 'platform-specific'); assert.ok(ps.raw);
   assert.equal(normalizeOrigin(undefined), null);
 });
-test('externals: curl is external-only, no version, no release', () => {
-  const c = crate('curl');
-  assert.equal(c.external, true); assert.equal(c.version, null); assert.deepEqual(c.versions, []);
-  assert.ok(c.externals.length >= 1); assert.equal(c.description, 'Command-line tool for transferring data with URL syntax');
+test('externals: an external-only crate has no version and no release (synthetic curl shape)', () => {
+  const [c] = buildCrates([parseManifest('curl-external.toml', 'curl', null, CURL_EXTERNAL)]);
+  assert.equal(c!.external, true); assert.equal(c!.version, null); assert.deepEqual(c!.versions, []);
+  assert.ok(c!.externals.length >= 1); assert.equal(c!.description, 'Command-line tool for transferring data with URL syntax');
+});
+test('every live external-only crate has no version and no release', () => {
+  for (const c of real().crates.filter((x) => x.external && x.versions.length === 0)) assert.equal(c.version, null, c.name);
 });
 test('missing fields do not crash; unknown fields preserved raw', () => {
   const [c] = buildCrates([parseManifest('f', 'z', '1.0.0', 'name="z"\nversion="1.0.0"\nfuture-key = {a=[1,2]}\n')]);
@@ -91,20 +135,16 @@ test('malformed manifest fails with the file path (temp dir, clone untouched)', 
 test('long-description byte-identical between TOML and API JSON', async () => {
   const { buildOutputs } = await import('../../scripts/lib/emit.mts');
   const out = buildOutputs(real().crates, { commit: 'x', committed_at: 'y', branch: 'z' });
-  let n = 0;
-  for (const name of ['hal', 'aunit', 'gnatcoll']) {
-    const m = real().manifests.filter((x) => x.crate === name && !x.external).sort((a, b) => 0)[0]!;
-    const latest = crate(name);
-    const mm = real().manifests.find((x) => x.crate === name && x.version === latest.version)!;
-    const tomlText = readFileSync(mm.file, 'utf8');
-    const api = JSON.parse(out.api.get(`crates/${name}.json`)!);
-    assert.equal(api.long_description, mm.data['long-description'] ?? null);
-    if (api.long_description !== null) { n++; assert.ok(m); }
+  for (const c of real().crates) {
+    if (c.version === null) continue;
+    const mm = real().manifests.find((x) => x.crate === c.name && x.version === c.version && !x.external)!;
+    const api = JSON.parse(out.api.get(`crates/${c.name}.json`)!);
+    assert.equal(api.long_description, mm.data['long-description'] ?? null, c.name);
   }
-  // hal's literal text, including trailing blank line, round-trips unchanged
-  const hal = JSON.parse(out.api.get('crates/hal.json')!);
-  assert.ok(hal.long_description.startsWith('# hal\n\nHardware Abstraction Layer') && hal.long_description.endsWith('repo.\n\n'));
-  assert.ok(n >= 1);
+  // A literal text, including its trailing blank line, round-trips unchanged (synthetic manifest).
+  const text = '# lib\n\nLibrary long text.\n\nSecond paragraph.\n\n';
+  const syn = buildOutputs(buildCrates([parseManifest('lib-1.0.0.toml', 'lib', '1.0.0', `name = "lib"\nversion = "1.0.0"\nlong-description = """${text}"""\n`)]), { commit: 'x', committed_at: 'y', branch: 'z' });
+  assert.equal(JSON.parse(syn.api.get('crates/lib.json')!).long_description, text);
   void cloneDir;
 });
 
@@ -145,5 +185,6 @@ test('data layer: *_href companions are safe while raw fields are kept', () => {
     assert.ok(c.website_href === null || /^https?:\/\//.test(c.website_href), c.name);
     for (const v of c.versions) assert.ok(!v.origin?.source_href || /^https?:\/\//.test(v.origin.source_href), c.name);
   }
-  assert.equal(real().crates.find((c) => c.website === 'adabots.net')?.website_href, 'https://adabots.net/');
+  const [w] = buildCrates([parseManifest('w-1.0.0.toml', 'w', '1.0.0', 'name = "w"\nversion = "1.0.0"\nwebsite = "adabots.net"\n')]);
+  assert.equal(w!.website_href, 'https://adabots.net/');
 });

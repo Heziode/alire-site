@@ -76,7 +76,16 @@ test('no plaintext email address in any text file of dist (html, md, txt, xml, j
 // screen-reader text is proven here on a REAL built release page with an address planted in each of those places. The
 // templates themselves are exercised with synthetic manifests in tests/unit/page-emails.test.mts.
 test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <meta> content, an attribute and sr-only text of a built page', () => {
-  const page = readFileSync(join(dist, 'crates/hal/1.0.0.html'), 'utf8');
+  // Any built release page has the shape the planted checks need, so the first one in dist/crates is used (no crate name is pinned).
+  const releasePage = (() => {
+    for (const d of readdirSync(join(dist, 'crates'))) {
+      if (!statSync(join(dist, 'crates', d)).isDirectory()) continue;
+      const f = readdirSync(join(dist, 'crates', d)).filter((x) => /^\d[^/]*\.html$/.test(x)).sort()[0];
+      if (f) return join('crates', d, f);
+    }
+    throw new Error('no release page in dist/crates');
+  })();
+  const page = readFileSync(join(dist, releasePage), 'utf8');
   assert.deepEqual(emailHits(page), []);
   const plant = (re: RegExp, by: string) => { assert.match(page, re); return page.replace(re, by); };
   const cases = {

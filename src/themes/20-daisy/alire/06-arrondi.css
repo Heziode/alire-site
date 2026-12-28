@@ -38,6 +38,9 @@ html[data-skin="arrondi"] :is(h1, h2, h3) { line-height: 1.1; text-wrap: balance
 html[data-skin="arrondi"] .dz-footer { color: var(--dz-muted); }
 html[data-skin="arrondi"] body :is(.text-muted-foreground, .dz-hero-tags, [data-breadcrumb]) a.link { color: inherit !important; }
 html[data-skin="arrondi"] body .dz-footer a { color: var(--dz-muted) !important; }
+/* a footer link that wraps over two lines has its box centre in the gap between them, where the pointer cannot reach it (the "Site status"
+   link at 390 px, hover check h): the link stays on one line, the line break falls before it */
+html[data-skin="arrondi"] .dz-footer a.link { white-space: nowrap; }
 html[data-skin="arrondi"] body .dz-main a.underline:not(.link) { color: inherit !important; text-decoration-thickness: auto; text-underline-offset: auto; }
 html[data-skin="arrondi"] body .dz-main a.underline:not(.link):hover { text-decoration-thickness: auto !important; }
 html[data-skin="arrondi"] body :is(.dz-facts-grid a.text-primary, .dz-a6-vbox [data-spdx] a) { color: var(--color-primary) !important; }

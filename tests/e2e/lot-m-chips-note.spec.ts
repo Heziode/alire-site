@@ -34,19 +34,72 @@ async function chipColours(page: Page, selector: string): Promise<Chip> {
   return { text: rest.text, rawBg: rest.rawBg, under: rest.under, hoverBg: hovered.bg, hoverText: hovered.text, icon: rest.icon };
 }
 
-/** WCAG contrast ratio of two `rgb()` strings (the chips' fills and the surfaces are opaque). */
+/**
+ * WCAG contrast ratio of two CSS colours, each resolved to sRGB in the page: the browser's own 1×1 canvas reads rgb(), color(srgb),
+ * oklab(), oklch(), color-mix() alike (no hand-parsed syntax). A translucent colour is composited over what is under it (white at the root).
+ */
 async function ratio(page: Page, a: string, b: string): Promise<number> {
   return page.evaluate(([x, y]) => {
-    // rgb(r, g, b) in 0..255; a colour-mix comes back as color(srgb r g b) in 0..1
-    const parse = (c: string) => c.startsWith('color(') ? c.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) * 255) : c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
-    const lum = (c: number[]) => {
-      const [r, g, b] = c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+    type Px = [number, number, number, number];
+    const resolve = (c: string): Px => {
+      const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const sentinel = '#fe01fd';
+      cx.fillStyle = sentinel;
+      cx.fillStyle = c; // an invalid value leaves the sentinel in place
+      if (cx.fillStyle === sentinel) throw new Error(`not a CSS colour: ${c}`);
+      cx.fillRect(0, 0, 1, 1);
+      const d = cx.getImageData(0, 0, 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!, d[3]!];
+    };
+    const over = (f: Px, under: Px): Px => {
+      const k = f[3] / 255;
+      return [f[0] * k + under[0] * (1 - k), f[1] * k + under[1] * (1 - k), f[2] * k + under[2] * (1 - k), 255];
+    };
+    const bgS = over(resolve(y!), [255, 255, 255, 255]);
+    const fgS = over(resolve(x!), bgS);
+    const lum = (c: Px) => {
+      const [r, g, b] = [c[0], c[1], c[2]].map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
-    const [p, q] = [lum(parse(x!)), lum(parse(y!))].sort((m, n) => n - m);
+    const [p, q] = [lum(fgS), lum(bgS)].sort((m, n) => n - m);
     return (p! + 0.05) / (q! + 0.05);
   }, [a, b]);
 }
+
+// Unit check of the resolver the contrast numbers rest on: each syntax the themes emit must resolve to the sRGB it denotes.
+test('lot M: the colour resolver reads rgb, color(srgb), oklab, oklch and color-mix as sRGB (contrast cannot pass for the wrong reason)', async ({ page }) => {
+  await page.setContent('<html><body></body></html>');
+  const cases: [string, [number, number, number]][] = [
+    ['rgb(255, 0, 0)', [255, 0, 0]],
+    ['color(srgb 0 0 1)', [0, 0, 255]],
+    ['oklab(1 0 0)', [255, 255, 255]],
+    ['oklab(0 0 0)', [0, 0, 0]],
+    ['oklch(1 0 0)', [255, 255, 255]],
+    ['oklch(0 0 0)', [0, 0, 0]],
+    ['color-mix(in srgb, rgb(255, 0, 0) 50%, rgb(0, 0, 255))', [128, 0, 128]],
+    ['color-mix(in oklab, white, black)', [99, 99, 99]], // L 0.5 in oklab is sRGB ≈ 99
+  ];
+  for (const [css, want] of cases) {
+    const got = await page.evaluate((c) => {
+      const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      cx.fillStyle = '#fe01fd';
+      cx.fillStyle = c;
+      cx.fillRect(0, 0, 1, 1);
+      const d = cx.getImageData(0, 0, 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!, d[3]!];
+    }, css);
+    console.log(`[lot M resolver] ${css} -> ${got.join(',')}`);
+    for (let i = 0; i < 3; i++) expect(Math.abs(got[i]! - want[i]!), `${css} channel ${i}: got ${got[i]}, want ${want[i]}`).toBeLessThanOrEqual(1);
+    expect(got[3], `${css} alpha`).toBe(255);
+  }
+  const bad = await page.evaluate(() => {
+    const cx = document.createElement('canvas').getContext('2d')!;
+    cx.fillStyle = '#fe01fd';
+    cx.fillStyle = 'not-a-colour';
+    return cx.fillStyle;
+  });
+  expect(bad, 'an invalid colour must be detectable, not read as black').toBe('#fe01fd');
+});
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`lot M: the tag chip is outlined and the login chip is filled, AA contrast at rest and on hover (${scheme})`, async ({ browser }) => {

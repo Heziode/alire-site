@@ -311,7 +311,7 @@ html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked
 html[data-skin="catalogue"] .crate-results:not(:has(input[value="table"]:checked)) .crate-rows > li > div:nth-child(2) a { position: relative; z-index: 1; }
 /* a login chip of the list is FILLED (the socle's rule, kept): the ink with the yellow of the order slip, as the reference */
 html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"] { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
-html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"]:hover { background: color-mix(in oklab, var(--color-primary) 85%, var(--color-base-100)); color: var(--color-primary-content); }
+html[data-skin="catalogue"] .crate-rows .chips a[href*="%40"]:hover { background: color-mix(in srgb, var(--color-primary) 85%, var(--color-base-100)); color: var(--color-primary-content); }
 html[data-skin="catalogue"] .crate-results .crate-rows > li:hover { background: var(--dz-wash); }
 html[data-skin="catalogue"] .crate-rows .crate-name { font-family: var(--dz-font-mono); font-size: 1.1875rem; font-weight: 600; color: var(--dz-link); text-decoration: none; }
 html[data-skin="catalogue"] .crate-rows .crate-name:hover { color: var(--dz-link-hover); text-decoration: underline; text-decoration-thickness: var(--state-link-underline-hover); }

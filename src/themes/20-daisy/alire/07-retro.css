@@ -46,11 +46,16 @@ html[data-skin="retro"] .dz-navbar [data-theme-trigger]:hover { background: var(
 html[data-skin="retro"] .dz-navbar [data-slot="search-field"] { border: var(--border) solid var(--dz-sun); border-radius: 0; min-height: 2.75rem; }
 html[data-skin="retro"] .dz-navbar input { color: var(--color-base-content); }
 html[data-skin="retro"] .dz-navbar input::placeholder { color: var(--dz-plate-muted); opacity: 1; }
-/* focus in the band zones: the yellow ring (9:1 on the band) */
-html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) :focus-visible { outline-color: var(--dz-sun); }
+/* focus in the band zones: the yellow ring (9:1 on the band). The zone sets the ring's token, so every focus ring in it is the token (a control
+   on another ground sets its own token: the plate, the yellow search button) */
+html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) { --focus-ring-color: var(--dz-sun); }
+html[data-skin="retro"] :is(.dz-navbar, .dz-hero, .dz-crate-head) :focus-visible { outline-color: var(--focus-ring-color); }
 /* the menu links: daisy's .menu drops the outline; the reference's 3 px yellow ring, kept off the link (review F2 F07-2) */
 html[data-skin="retro"][data-skin] body header.dz-navbar nav ul.menu li > a[href]:focus-visible { outline: var(--focus-ring-width) solid var(--dz-sun); outline-offset: 2px; }
-html[data-skin="retro"] :is(.dz-r80-start, .dz-r80-vbox) :focus-visible { outline-color: var(--dz-on-sun); }
+/* the plate and the vbox take their own ink as the ring: the band's yellow would sit at ~1.3:1 on the light plate */
+html[data-skin="retro"] .dz-r80-vbox { --focus-ring-color: var(--dz-on-sun); }
+html[data-skin="retro"] .dz-r80-start { --focus-ring-color: var(--dz-on-plate); }
+html[data-skin="retro"] :is(.dz-r80-start, .dz-r80-vbox) :focus-visible { outline-color: var(--focus-ring-color); }
 
 /* the wordmark (alire/07-retro/Brand.astro): the yellow tab and its violet "a", "alire" in the band's yellow; on a navbar that is not a
    band (a lab choice: plain, bordered, floating) the word takes the page ink, so it reads on any navbar (review G3) */
@@ -86,6 +91,9 @@ html[data-skin="retro"] body .dz-hero .dz-hero-tags a.link:hover { color: var(--
 html[data-skin="retro"] .dz-hero [data-slot="search-field"] { border: var(--border) solid var(--dz-sun); border-radius: 0; min-height: 2.75rem; font-weight: 500; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"] { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-sun); font-weight: 700; border-radius: 0; }
 html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"]:hover { background: var(--dz-sun-hover); border-color: var(--dz-sun-hover); color: var(--dz-on-sun); }
+/* a focused button takes no ring of its own (on the yellow button a yellow ring sits at 1.4:1 on the cream field): the field's frame rings the
+   group, in the zone's token, against the band (the global :has(:focus-visible) rule) */
+html[data-skin="retro"] :is(.dz-hero, .dz-navbar) [data-slot="search-field-button"]:focus-visible { outline: 0; }
 
 /* "Start a project" (alire/07-retro/HeroAside.astro): a light plate on the violet, its head the ink band, ruled steps */
 html[data-skin="retro"] .dz-r80-start { background: var(--dz-plate); color: var(--dz-on-plate); border: var(--border) solid var(--dz-on-plate); }
@@ -103,6 +111,10 @@ html[data-skin="retro"] .dz-r80-cmd { font-family: var(--dz-font-mono); font-wei
 html[data-skin="retro"] .dz-r80-start-cta { margin: 0; padding: 0.5rem 1.375rem 1.25rem; }
 html[data-skin="retro"] .dz-r80-btn { min-height: 2.75rem; height: auto; padding: 0 1.125rem; border-radius: 0; font-size: 1.0625rem; font-weight: 700; background: var(--dz-on-sun); color: var(--dz-sun); border: var(--border) solid var(--dz-on-sun); box-shadow: none; }
 html[data-skin="retro"] .dz-r80-btn:hover { background: var(--dz-band); color: var(--dz-on-band); border-color: var(--dz-band); }
+/* the copy buttons of the plate's commands: bare on the plate (no ground of their own, which would be the page's under the plate's ink), the
+   plate's ink as text and frame, the yellow wash on hover (the ink on it: AA) */
+html[data-skin="retro"] .dz-r80-cmdline [data-slot="copy-button"] { background: transparent; color: var(--dz-on-plate); border-color: var(--dz-on-plate); }
+html[data-skin="retro"] .dz-r80-cmdline [data-slot="copy-button"]:hover:not(:disabled) { background: var(--dz-sun); color: var(--dz-on-sun); border-color: var(--dz-on-sun); }
 
 /* ---- the home blocks: 3 rem between rows, 2 rem between the columns ---- */
 html[data-skin="retro"] .dz-grid { gap: 3rem 2rem; }

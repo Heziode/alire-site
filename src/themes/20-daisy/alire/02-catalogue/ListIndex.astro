@@ -12,7 +12,7 @@ const name = (x: { key: string; label: string }, n: number) => `Crates starting 
   <p id="dz-c2-az-h" class="dz-c2-az-h">Crates by first letter</p>
   <ul class="dz-az-list">
     {keys.map((x) => (
-      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.key === '0-9' ? 'a digit' : x.label} aria-label={name(x, x.n)} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l" aria-hidden="true">{x.label}</span><span class="dz-az-n" aria-hidden="true" data-az-count>{x.n}</span></button></li>
+      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.label} aria-label={name(x, x.n)} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l" aria-hidden="true">{x.label}</span>{' '}<span class="dz-az-n" aria-hidden="true" data-az-count>{x.n}</span></button></li>
     ))}
   </ul>
 </nav>

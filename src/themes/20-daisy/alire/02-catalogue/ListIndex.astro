@@ -6,7 +6,8 @@
 interface Props { letters: { key: string; label: string; n: number }[]; position?: string }
 const { letters } = Astro.props;
 const keys = [...letters.filter((x) => x.key === '0-9'), ...letters.filter((x) => x.key !== '0-9')];
-const name = (x: { key: string; label: string }, n: number) => `Crates starting with ${x.key === '0-9' ? 'a digit' : x.label}, ${n}`;
+// The same string the runtime script writes (parts/ListIndexScript.astro: data-az-label), so the server name is already final.
+const name = (x: { key: string; label: string }, n: number) => `Crates starting with ${x.label}, ${n}`;
 ---
 <nav class="dz-az dz-c2-az" aria-labelledby="dz-c2-az-h" data-az-index data-needs-js>
   <p id="dz-c2-az-h" class="dz-c2-az-h">Crates by first letter</p>

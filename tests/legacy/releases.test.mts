@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 import { decodeEmail } from '../../scripts/lib/obfuscate.mts';
 import { FEED_LIMIT } from '../../scripts/lib/releases.mts';
+import { sortVersionsDesc } from '../../scripts/lib/semver.mts';
 import { parseXml } from '../support/xml.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -54,34 +55,52 @@ test('release pages obey the crate-page script rule: no island, no _astro js, on
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
-// Releases of each crate, newest first, from releases.json (the index decides which crates and versions exist today).
+// Releases of each crate in ASCENDING version order. Nothing is pinned: the crates and versions are whatever releases.json
+// lists today. The order is computed here, independently of the release pages and of the date order of releases.json, by
+// sortVersionsDesc (semver.mts, unit-tested on its own in tests/unit/semver.test.mts) and, for crates whose versions are all
+// plain dotted numbers, cross-checked against a naive numeric sort written in this file.
 const byCrate = new Map<string, typeof rel.releases>();
 for (const r of rel.releases) byCrate.set(r.crate, [...(byCrate.get(r.crate) ?? []), r]);
+for (const [c, rs] of byCrate) {
+  const asc = sortVersionsDesc(rs.map((r) => r.version)).reverse();
+  byCrate.set(c, asc.map((v) => rs.find((r) => r.version === v)!));
+}
 const pageOf = (r: { url: string }) => readFileSync(join(dist, 'api/v1', r.url), 'utf8');
+const multi = [...byCrate].filter(([, rs]) => rs.length >= 2);
+const relHref = (html: string, kind: 'prev' | 'next') => /href="([^"]+)"/.exec(html.match(new RegExp(`<a\\b[^>]*\\brel="${kind}"[^>]*>`))?.[0] ?? '')?.[1];
 
-// The previous link follows the crate's version order, not the date order of releases.json, so the test checks the
-// relation that holds for any index: a rel=prev target is another release of the same crate, and a page has no
-// previous link exactly when it says it is the first release.
-test('release pages: rel=prev targets another release of the same crate; exactly the first release has no previous link', () => {
-  let withPrev = 0;
-  for (const r of rel.releases) {
-    const html = pageOf(r);
-    const tag = html.match(/<a\b[^>]*\brel="prev"[^>]*>/)?.[0];
-    if (tag) {
-      withPrev++;
-      const href = /href="([^"]+)"/.exec(tag)![1]!;
-      const own = byCrate.get(r.crate)!.map((x) => x.url);
-      assert.ok(own.includes(href), `${r.url} links to ${href}, not a release of ${r.crate}`);
-    }
-    assert.equal(tag === undefined, /data-diff="first"/.test(html), `${r.url}: first-release marker and missing previous link disagree`);
-    for (const m of html.matchAll(/data-email-obf="([^"]+)"/g)) {
-      const addr = decodeEmail(m[1]!);
-      assert.ok(addr && addr.includes('@'), `${r.url}: ${m[1]}`);
-      assert.equal(html.includes(addr!), false, `${r.url}: plaintext address on the page`);
-    }
+test('release version order: semver order, equal to a naive numeric sort wherever every version is plain dotted numbers', () => {
+  // Non-vacuity guard (generous): the ordering checks below need at least one crate with two releases.
+  assert.ok(multi.length >= 1, 'some crate has two releases');
+  const plain = (v: string) => /^\d+(\.\d+)*$/.test(v);
+  const naive = (a: string, b: string) => {
+    const x = a.split('.').map(Number), y = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+    return 0;
+  };
+  for (const [c, rs] of multi) {
+    const vs = rs.map((r) => r.version);
+    if (vs.every(plain)) assert.deepEqual(vs, [...vs].sort(naive), c);
   }
-  const multi = [...byCrate.values()].some((rs) => rs.length >= 2);
-  assert.equal(withPrev > 0, multi, 'a previous link exists exactly when some crate has two releases');
+});
+
+// Each release page links its ADJACENT neighbours in that order: rel=prev = the next lower version, rel=next = the next higher
+// one; the lowest version has no previous link and says so (data-diff="first"); the highest has no next link (data-no-next).
+test('release pages: rel=prev / rel=next are the adjacent versions; first and last releases are marked', () => {
+  for (const rs of byCrate.values()) {
+    rs.forEach((r, i) => {
+      const html = pageOf(r);
+      assert.equal(relHref(html, 'prev'), i > 0 ? rs[i - 1]!.url : undefined, `${r.url}: previous release`);
+      assert.equal(relHref(html, 'next'), i + 1 < rs.length ? rs[i + 1]!.url : undefined, `${r.url}: next release`);
+      assert.equal(/data-diff="first"/.test(html), i === 0, `${r.url}: first-release marker`);
+      assert.equal(/data-no-next/.test(html), i === rs.length - 1, `${r.url}: no-next marker`);
+      for (const m of html.matchAll(/data-email-obf="([^"]+)"/g)) {
+        const addr = decodeEmail(m[1]!);
+        assert.ok(addr && addr.includes('@'), `${r.url}: ${m[1]}`);
+        assert.equal(html.includes(addr!), false, `${r.url}: plaintext address on the page`);
+      }
+    });
+  }
 });
 
 test('every crate Versions tab links every release to its page, and the crate page links the state badge', () => {
@@ -118,8 +137,12 @@ test('state badges: <crate>/state.json for every crate; legacy <crate>.json unto
     assert.equal(j.message, 'active');
     assert.equal(j.label, c.name);
     assert.equal(j.schemaVersion, 1);
+    // the legacy badge of every live crate keeps carrying its current version (whatever crates the index holds)
+    const legacy = JSON.parse(read(`badges/${c.name}.json`));
+    assert.equal(legacy.label, c.name);
+    assert.equal(legacy.message, (JSON.parse(read(`api/v1/crates/${c.name}.json`)) as { version: string | null }).version ?? '', c.name);
   }
-  assert.equal(JSON.parse(read('badges/hal.json')).message, JSON.parse(read('api/v1/crates/hal.json')).version);
+  assert.ok(index.crates.length > 0, 'non-vacuity: the built site lists crates');
 });
 
 // GitHub Pages sends no custom header (no _headers, no per-path rule): what a page gets is its <meta> CSP, and the cache policy is
@@ -131,37 +154,42 @@ test('release pages: the same meta CSP as /crates/<name>.html, no per-path rule,
     assert.equal(tags.length, 1);
     return tags[0];
   };
-  const crate = cspTag(read('crates/hal.html'));
-  assert.match(crate, /content="default-src 'self'; /);
-  for (const p of ['crates/hal/0.4.0.html', `crates/hal/${(JSON.parse(read('api/v1/crates/hal.json')) as { version: string }).version}.html`]) {
-    const html = read(p);
-    assert.equal(cspTag(html), crate, p);
-    assert.doesNotMatch(html, /http-equiv="(Cache-Control|Expires|Pragma)"/i, p);
+  // every release page of every crate (none is pinned) carries exactly the CSP tag of its crate page, and that tag is the policy
+  let checked = 0;
+  for (const [crate, rs] of byCrate) {
+    const page = cspTag(read(`crates/${crate}.html`));
+    assert.match(page, /content="default-src 'self'; /, crate);
+    for (const r of rs) {
+      const html = pageOf(r);
+      assert.equal(cspTag(html), page, r.url);
+      assert.doesNotMatch(html, /http-equiv="(Cache-Control|Expires|Pragma)"/i, r.url);
+      checked++;
+    }
   }
+  assert.ok(checked > 0, 'non-vacuity: some release page was checked');
 });
 
-test('release pages: "Not the latest version" banner with the exact latest link; next link; none on the latest', () => {
-  const latest = (JSON.parse(read('api/v1/crates/hal.json')) as { version: string }).version;
-  const old = read('crates/hal/0.4.0.html');
-  assert.match(old, /data-latest-banner/);
-  assert.match(old, /role="note"/);
-  assert.match(old, /Not the latest version\./);
-  assert.match(old, new RegExp(`<a [^>]*href="\\.\\./\\.\\./crates/hal/${latest.replace(/\./g, '\\.')}\\.html"[^>]*data-latest-link[^>]*>hal ${latest.replace(/\./g, '\\.')}</a>`));
-  assert.match(old, /rel="next" href="\.\.\/\.\.\/crates\/hal\/1\.0\.0\.html"/);
-  const cur = read(`crates/hal/${latest}.html`);
-  assert.doesNotMatch(cur, /data-latest-banner|Not the latest/);
-  assert.doesNotMatch(cur, /rel="next"/);
-  assert.match(cur, /data-no-next/);
-  // every release: banner iff not the newest of its crate
-  const byCrate = new Map<string, string>();
-  for (const r of rel.releases) {
-    const c = JSON.parse(read(`api/v1/crates/${r.crate}.json`)) as { version: string };
-    byCrate.set(r.crate, c.version);
-  }
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+test('release pages: "Not the latest version" banner with the exact latest link on every older release; none on the latest', () => {
+  // The latest version is the crate's own (api/v1/crates/<crate>.json), for every crate of this build.
   const wrong: string[] = [];
-  for (const r of rel.releases) {
-    const html = readFileSync(join(dist, 'api/v1', r.url), 'utf8');
-    if (html.includes('data-latest-banner') !== (byCrate.get(r.crate) !== r.version)) wrong.push(r.url);
+  let banners = 0;
+  for (const [crate, rs] of byCrate) {
+    const latest = (JSON.parse(read(`api/v1/crates/${crate}.json`)) as { version: string | null }).version;
+    for (const r of rs) {
+      const html = pageOf(r);
+      const has = html.includes('data-latest-banner');
+      if (has !== (latest !== r.version)) { wrong.push(r.url); continue; }
+      if (!has) {
+        assert.doesNotMatch(html, /Not the latest/, r.url);
+        continue;
+      }
+      banners++;
+      assert.match(html, /role="note"/, r.url);
+      assert.match(html, /Not the latest version\./, r.url);
+      assert.match(html, new RegExp(`<a [^>]*href="\\.\\./\\.\\./crates/${esc(crate)}/${esc(latest!)}\\.html"[^>]*data-latest-link[^>]*>${esc(crate)} ${esc(latest!)}</a>`), r.url);
+    }
   }
   assert.deepEqual(wrong.slice(0, 20), []);
+  assert.equal(banners > 0, multi.length > 0, 'non-vacuity: an older release exists exactly when some crate has two releases');
 });

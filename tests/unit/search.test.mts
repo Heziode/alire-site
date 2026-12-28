@@ -64,27 +64,38 @@ test('#SPARK equals #spark', () => {
   assert.deepEqual(names('#SPARK'), names('#spark'));
 });
 
-// Properties of the real index (the logins and names are whatever the index holds today, nothing is pinned).
-test('login substring finds the crates a login maintains', () => {
-  const d = docs.find((x) => x.logins.length > 0)!;
-  assert.ok(names(`@${d.logins[0]}`).includes(d.name));
+// Login semantics: exact sets on synthetic docs (substring, case-insensitive, several @ = OR). The live checks below assert the
+// same relations on whatever logins the index holds (none, one shared by every crate, or nested sets are all valid indexes):
+// they never require a particular distribution of logins, and they are vacuous only when the index has no login at all.
+const withLogins = (name: string, logins: string[]): CrateDoc => ({ ...docs[0]!, id: name, name, description: name, tags: [], logins } as CrateDoc);
+const loginSet = [withLogins('a1', ['Alice-Dev']), withLogins('a2', ['alice-dev', 'bob']), withLogins('b1', ['bob']), withLogins('c1', ['carol']), withLogins('n1', [])];
+const loginNames = (q: string) => { const sms = createIndex(loginSet); return search(sms, loginSet, q).map((d) => d.name).sort(); };
+test('login substring finds the crates a login maintains (synthetic docs, exact sets)', () => {
+  assert.deepEqual(loginNames('@alice-dev'), ['a1', 'a2']);
+  assert.deepEqual(loginNames('@ALICE'), ['a1', 'a2'], 'case-insensitive substring');
+  assert.deepEqual(loginNames('@bob'), ['a2', 'b1']);
+  assert.deepEqual(loginNames('@zed'), []);
 });
 
-test('logins OR = union', () => {
-  const logins = [...new Set(docs.flatMap((d) => d.logins))].slice(0, 150);
+test('logins OR = union (synthetic docs, exact sets; non-nested, so the union is strictly larger than each)', () => {
+  assert.deepEqual(loginNames('@alice @bob'), ['a1', 'a2', 'b1']);
+  assert.deepEqual(loginNames('@bob @carol'), ['a2', 'b1', 'c1']);
+  assert.deepEqual(loginNames('@carol @zed'), ['c1'], 'an unknown login adds nothing');
+});
+
+test('live index: @login finds every crate listing that login; @a @b is the union of @a and @b', (t) => {
+  // only logins a query can name as ONE @term (manifest text may hold anything, e.g. "H. ROMANO" with a space)
+  const logins = [...new Set(docs.flatMap((d) => d.logins))].filter((l) => /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(l)).sort().slice(0, 40);
+  if (logins.length === 0) { t.diagnostic('live index has no query-shaped maintainer login: synthetic cases only'); return; }
   const byLogin = new Map(logins.map((l) => [l, new Set(names(`@${l}`))] as const));
-  // two logins whose crate sets differ and are not nested, so the union is strictly larger than each
-  let pair: [string, string] | undefined;
-  for (const a of logins) for (const b of logins) {
-    if (pair || a === b) continue;
-    const A = byLogin.get(a)!, B = byLogin.get(b)!;
-    if ([...A].some((x) => !B.has(x)) && [...B].some((x) => !A.has(x))) pair = [a, b];
+  for (const l of logins) {
+    const owners = docs.filter((d) => d.logins.some((x) => x.toLowerCase() === l.toLowerCase())).map((d) => d.name);
+    for (const n of owners) assert.ok(byLogin.get(l)!.has(n), `@${l} finds ${n}`);
   }
-  assert.ok(pair, 'two logins with different, non-nested crate sets');
-  const [a, b] = pair!;
-  const both = new Set(names(`@${a} @${b}`));
-  assert.deepEqual(both, new Set([...byLogin.get(a)!, ...byLogin.get(b)!]));
-  assert.ok(both.size > byLogin.get(a)!.size && both.size > byLogin.get(b)!.size);
+  for (let i = 0; i + 1 < logins.length; i++) {
+    const [a, b] = [logins[i]!, logins[i + 1]!];
+    assert.deepEqual(new Set(names(`@${a} @${b}`)), new Set([...byLogin.get(a)!, ...byLogin.get(b)!]), `@${a} @${b}`);
+  }
 });
 
 test('filterDocs direct', () => {

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { STATUS_PAGE, UNKNOWN_SYNC, normalizeVolatile } from '../support/volatile.mjs';
 import { emailHits } from '../support/emails.mts';
 import { computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
+import { licenseTokens } from '../../src/lib/license.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -42,25 +43,31 @@ test('every crate has /crates/<name>.html and /badges/<name>.json', () => {
   assert.deepEqual(missing, []);
 });
 
-// Fixtures are captured live badges; the version they carry moves with upstream releases (aunit 26.0.0 -> 27.0.0),
-// so the check is: the dist badge equals the fixture byte for byte once its own "message" (the version) is swapped in.
-test('badge fixtures are byte-identical to dist output (format; the version message is the live one)', () => {
+// Fixtures are badges captured from the legacy site: they pin the FORMAT (key order, indentation, logo, colour), while their
+// "label" (the crate name) and "message" (its version) are data. Each fixture is compared byte for byte with the built badge of
+// a LIVE crate once that crate's label and message are swapped in: its own crate when the index still lists it, else the first
+// live crate of the build (never a tombstone badge, whose message is "removed"). So every fixture is always compared, whatever
+// crates the index holds.
+test('badge fixtures are byte-identical to dist output (format; label and version message are the live crate\'s)', () => {
   const dir = join(root, 'tests/fixtures/badges');
   const fixtures = readdirSync(dir).filter((f) => f.endsWith('.json'));
   assert.ok(fixtures.length >= 5);
-  // A fixture is compared with the built badge of the same crate; a crate the index no longer lists has no badge
-  // here (its tombstone, if any, is covered by the tombstone tests), so it is skipped. At least one must be compared.
-  let compared = 0;
+  const live = new Set(names);
+  assert.ok(names.length > 0, 'the built site lists crates');
+  const swap = (text: string, key: string, from: string, to: string) => {
+    const a = `"${key}": ${JSON.stringify(from)}`;
+    assert.equal(text.split(a).length - 1, 1, `${key} appears once`);
+    return text.replace(a, () => `"${key}": ${JSON.stringify(to)}`);
+  };
   for (const f of fixtures) {
-    if (!existsSync(join(dist, 'badges', f))) continue;
-    compared++;
+    const crate = live.has(f.slice(0, -5)) ? f.slice(0, -5) : [...names].sort()[0]!;
     const fx = readFileSync(join(dir, f), 'utf8');
-    const live = readFileSync(join(dist, 'badges', f), 'utf8');
-    const captured = JSON.parse(fx).message as string;
-    const liveMessage = JSON.parse(live).message as string;
-    assert.equal(fx.replace(`"message": ${JSON.stringify(captured)}`, `"message": ${JSON.stringify(liveMessage)}`), live, `${f} differs`);
+    const built = readFileSync(join(dist, 'badges', `${crate}.json`), 'utf8');
+    const want = JSON.parse(built) as { label: string; message: string };
+    assert.equal(want.label, crate, `${crate}.json is a live badge`);
+    const captured = JSON.parse(fx) as { label: string; message: string };
+    assert.equal(swap(swap(fx, 'label', captured.label, want.label), 'message', captured.message, want.message), built, `${f} vs badges/${crate}.json`);
   }
-  assert.ok(compared >= 1, 'at least one fixture crate is still in the built site');
 });
 
 test('no plaintext email address in any text file of dist (html, md, txt, xml, json, svg, js, css, ...; Unicode/IDN; raw + per-block text, entity- and percent-decoded; shared detector)', () => {
@@ -274,7 +281,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
   const named = pages.filter((n) => /^[a-z0-9_]+$/.test(n));
-  assert.ok(named.length > 800);
+  assert.ok(named.length > 100, `${named.length} crate pages (non-vacuity guard, not a count of the live index)`);
   const bad: string[] = [];
   for (const n of named) {
     const f = join(dir, n, 'index.html');
@@ -390,41 +397,85 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   assert.ok(statusSeen, `no ${STATUS_PAGE}`);
 });
 
-test('system package page: SYSTEM PACKAGE text + distro names, never an alr with/get block; toolchain offers alr toolchain', () => {
-  const curl = readFileSync(join(dist, 'crates/curl.html'), 'utf8');
-  assert.ok(curl.includes("SYSTEM PACKAGE:</strong> provided by your operating system's package manager"));
-  assert.ok(!/alr (with|get|install) curl/.test(curl));
-  assert.ok(!curl.includes('id="install"'));
-  const gmp = readFileSync(join(dist, 'crates/libgmp.html'), 'utf8');
-  assert.ok(gmp.includes('debian, ubuntu') && gmp.includes('libgmp-dev') && gmp.includes('gmp-devel'));
-  for (const n of ['gnat_native', 'gnat_arm_elf', 'gprbuild']) {
-    const h = readFileSync(join(dist, `crates/${n}.html`), 'utf8');
-    assert.match(h, /provided to <strong data-provided-to>\d+<\/strong> crates?/, n);
-    assert.ok(h.includes(`alr toolchain --select ${n}`), n);
-    assert.ok(!new RegExp(`alr (with|get|install) ${n}\\b`).test(h), n);
+// The crate-page checks below run on EVERY live crate of the kind they test, chosen from api/v1/crates/<name>.json (no crate
+// name is pinned: the cron build runs this suite's sibling on whatever the live index holds). The templates themselves are
+// exercised on synthetic manifests in tests/unit (variants, crate-tabs, license, page-emails). The ">= 1" counts are
+// non-vacuity guards only: an index without any crate of a kind would leave that check with nothing to look at.
+interface ApiCrate {
+  name: string; version: string | null; variant: string; licenses: unknown; executables: string[]; tags: string[]; maintainer_count: number;
+  system_packages: { on: string; branch: string; packages: string[] }[]; provided_to: string[]; versions: { origin: { readme_href?: string | null } | null }[];
+}
+const apiCrates = names.map((n) => JSON.parse(readFileSync(join(dist, 'api/v1/crates', `${n}.json`), 'utf8')) as ApiCrate);
+const cratePage = (n: string, tab = '') => readFileSync(join(dist, 'crates', tab ? `${n}/${tab}.html` : `${n}.html`), 'utf8');
+const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NEW_TAB = '<span class="sr-only" data-new-tab-hint> (opens in a new tab)</span>';
+
+test('system package pages: SYSTEM PACKAGE text + every distro and package name, never an alr with/get block; toolchains offer alr toolchain', () => {
+  const systems = apiCrates.filter((c) => c.variant === 'system');
+  const toolchains = apiCrates.filter((c) => c.variant === 'toolchain');
+  assert.ok(systems.length >= 1, 'non-vacuity: a system package crate');
+  assert.ok(toolchains.length >= 1, 'non-vacuity: a toolchain crate');
+  for (const c of systems) {
+    const h = cratePage(c.name);
+    assert.ok(h.includes("SYSTEM PACKAGE:</strong> provided by your operating system's package manager"), c.name);
+    assert.ok(!new RegExp(`alr (with|get|install) ${c.name}\\b`).test(h), c.name);
+    assert.ok(!h.includes('id="install"'), c.name);
+    for (const p of c.system_packages) {
+      if (`${p.branch} ${p.packages.join(' ')}`.includes('@')) continue; // shown masked (Parts), covered by the e-mail gate
+      const dd = `<dd class="font-mono">${html(p.packages.join(' '))}</dd>`;
+      assert.ok(h.includes(dd), `${c.name}: ${dd}`);
+      if (p.branch !== '...') assert.ok(h.includes(`<dt class="text-muted-foreground">${html(p.branch.split('|').join(', '))}</dt>${dd}`), `${c.name}: ${p.branch}`);
+    }
+  }
+  for (const c of toolchains) {
+    const h = cratePage(c.name);
+    assert.match(h, new RegExp(`provided to <strong data-provided-to>${c.provided_to.length}</strong> crates?`), c.name);
+    assert.ok(h.includes(`alr toolchain --select ${c.name}`), c.name);
+    assert.ok(!new RegExp(`alr (with|get|install) ${c.name}\\b`).test(h), c.name);
   }
 });
 
-test('source page: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
-  const hal = readFileSync(join(dist, 'crates/hal.html'), 'utf8');
-  assert.ok(hal.includes('alr with hal') && !hal.includes('alr install hal'));
-  assert.match(hal, /data-spdx><a href="https:\/\/choosealicense\.com\/licenses\/bsd-3-clause" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">BSD-3-Clause<span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a><\/span>/); // SPDX unsplit, one linked id (new tab: owner feedback #2)
-  assert.match(hal, /<a href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗<\/span><span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a>/);
-  // Used-by and the dated release list are tabs of their own (D-UX1)
-  assert.ok(readFileSync(join(dist, 'crates/hal/dependents.html'), 'utf8').includes('Direct dependents of the latest release'));
-  assert.match(hal, /data-maintainer-count>\d+</);
-  const halVersions = readFileSync(join(dist, 'crates/hal/versions.html'), 'utf8');
-  assert.ok(halVersions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(halVersions));
-  // a crate with executables: alr install + alr get, no alr with
-  const exe = JSON.parse(readFileSync(join(dist, 'api/v1/crates/gnatprove.json'), 'utf8'));
-  const withExe = readdirSync(join(dist, 'api/v1/crates')).map((f) => JSON.parse(readFileSync(join(dist, 'api/v1/crates', f), 'utf8'))).find((c) => c.variant === 'source' && c.executables.length > 0);
-  assert.ok(withExe && exe);
-  const eh = readFileSync(join(dist, `crates/${withExe.name}.html`), 'utf8');
-  assert.ok(eh.includes(`alr install ${withExe.name}`) && eh.includes(`alr get ${withExe.name}`) && !eh.includes(`alr with ${withExe.name}`), withExe.name);
-  // SPARK is just the #spark tag: no special chip, the ordinary tag link
-  const spark = readFileSync(join(dist, 'crates/sparknacl.html'), 'utf8');
-  assert.ok(/>#spark<\/a>/.test(spark) && !spark.includes('Uses SPARK'));
-  assert.ok(!hal.includes('Uses SPARK'));
+test('source pages: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
+  const sources = apiCrates.filter((c) => c.variant === 'source' && c.version !== null);
+  assert.ok(sources.length >= 1, 'non-vacuity: a released source crate');
+  let spdx = 0, readmes = 0;
+  for (const c of sources) {
+    const h = cratePage(c.name);
+    // install flavour, read from the Install card's commands (a README may quote any alr command in its own code blocks):
+    // executables -> alr install + alr get, no alr with; a library -> alr with, no alr install
+    const cmds = [...h.matchAll(/<div data-install-command>.*?<code[^>]*>([^<]*)<\/code>/gs)].map((m) => m[1]!);
+    const want = c.executables.length > 0 ? [`alr install ${c.name}`, `alr get ${c.name}`] : [`alr with ${c.name}`];
+    for (const w of want) assert.ok(cmds.includes(w), `${c.name}: ${w} in ${JSON.stringify(cmds)}`);
+    assert.ok(!cmds.includes(c.executables.length > 0 ? `alr with ${c.name}` : `alr install ${c.name}`), `${c.name}: ${JSON.stringify(cmds)}`);
+    // SPDX unsplit: a license that is ONE valid SPDX id (licenseTokens: the parser decides, no crate pinned) is ONE linked id,
+    // opening in a new tab (owner feedback #2); its hyphens never split it
+    const tokens = typeof c.licenses === 'string' ? licenseTokens(c.licenses) : null;
+    const one = tokens?.length === 1 && tokens[0]!.kind === 'license' && tokens[0]!.href ? tokens[0]! as { text: string; href: string } : null;
+    if (one) {
+      spdx++;
+      assert.match(h, new RegExp(`data-spdx><a href="${reEsc(one.href)}" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">${reEsc(one.text)}${reEsc(NEW_TAB)}</a></span>`), c.name);
+    }
+    // README link at the pinned commit of the latest release (a URL holding an address is masked instead: e-mail tests)
+    const readme = c.versions[0]?.origin?.readme_href;
+    if (readme && !readme.includes('@')) {
+      readmes++;
+      assert.match(h, new RegExp(`<a href="${reEsc(html(readme))}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗</span>${reEsc(NEW_TAB)}</a>`), c.name);
+    }
+    assert.match(h, new RegExp(`data-maintainer-count>${c.maintainer_count}<`), c.name);
+    // Used-by and the dated release list are tabs of their own (D-UX1)
+    assert.ok(cratePage(c.name, 'dependents').includes('Direct dependents of the latest release'), c.name);
+    const versions = cratePage(c.name, 'versions');
+    assert.ok(versions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(versions), c.name);
+  }
+  assert.ok(spdx >= 1, 'non-vacuity: a source crate with a single SPDX id');
+  assert.ok(readmes >= 1, 'non-vacuity: a source crate with a README link');
+  // SPARK is just the #spark tag: no special chip on any crate page, the ordinary tag link wherever a crate carries it
+  for (const c of apiCrates) {
+    const h = cratePage(c.name);
+    assert.ok(!h.includes('Uses SPARK'), c.name);
+    if (c.tags.some((t) => t.toLowerCase() === 'spark')) assert.match(h, />#spark<\/a>/, c.name);
+  }
 });
 
 test('/docs/: legacy single page at docs/index.html with kramdown anchors, one page per doc, no unlisted raw copies', () => {

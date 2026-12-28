@@ -164,7 +164,9 @@ test('crate page: chips link to existing tag pages only; an address-bearing tag 
   // Without injection the page uses this build's own set: whatever the live index holds, each chip follows chipHref on it.
   const dflt = chipsOf(await container.renderToString(page, { props: { crate: synthetic, tombstone: null }, request: request() }));
   assert.equal(dflt.length, 5);
-  assert.deepEqual([0, 1, 2, 4].map((i) => /href="([^"]+)"/.exec(dflt[i]!)?.[1]), ['Embedded', 'bad tag', 'zz-no-page', fresh].map((t) => chipHref('../', t, livePages)));
+  // the chips show the crate's tags as the model normalised them ("Embedded" -> "embedded"), so the oracle uses those
+  assert.deepEqual(synthetic.tags, ['embedded', 'bad tag', 'zz-no-page', MAIL, fresh]);
+  assert.deepEqual([0, 1, 2, 4].map((i) => /href="([^"]+)"/.exec(dflt[i]!)?.[1]), [0, 1, 2, 4].map((i) => chipHref('../', synthetic.tags[i]!, livePages)));
   assert.equal(/href="([^"]+)"/.exec(dflt[4]!)?.[1], `../crates.html?q=%23${fresh}`, 'default: a slug absent from the live set has no page');
   assert.equal(dflt[3], chips[3]);
 });

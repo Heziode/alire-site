@@ -89,10 +89,10 @@ test('release page: address in description (meta/title/body), people names (diff
 
 test('crate page: address in description (meta/title/body), people names (visible + sr-only), other strings: none in plaintext anywhere', async () => {
   const crates = JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as any[];
-  const hal = crates.find((c) => c.name === 'hal');
-  assert.ok(hal, 'src/generated/crates.json has hal (run npm run build first)');
+  const sample = crates[0];
+  assert.ok(sample, 'src/generated/crates.json has crates (run npm run build first)');
   const crate = {
-    ...hal,
+    ...sample,
     description: `Mail ${MAIL} for help`,
     maintainers: [parseMaintainer(`Contact ${MAIL}`), parseMaintainer(`Team ${MAIL} <ann@acme-mail.io>`)],
     authors: [parseMaintainer(`Written by ${ENC}`)],
@@ -101,7 +101,7 @@ test('crate page: address in description (meta/title/body), people names (visibl
     tags: [MAIL], maintainers_logins: [MAIL], executables: [MAIL],
     dependencies: [{ name: MAIL, version: `^1 ${MAIL}`, condition: [] }],
   };
-  const html = await render('/src/pages/crates/[name].astro', '/crates/hal.html', { crate, tombstone: null });
+  const html = await render('/src/pages/crates/[name].astro', `/crates/${sample.name}.html`, { crate, tombstone: null });
 
   assert.deepEqual(emailHits(head(html)), [], 'N2: <head> (<title>, <meta name="description">)');
   assert.deepEqual(emailHits(html), [], 'no plaintext address in the full HTML (head, attributes, text)');

@@ -9,6 +9,13 @@ import { emailHits } from '../support/emails.mts';
 import { CODE_PAGE, computeCsp, injectMetaCsp } from '../../scripts/write-headers.mjs';
 import { codeSourceOf } from '../../src/lib/code-browser/source.ts';
 import { peopleOf, type PersonRecord } from '../../src/lib/people.ts';
+import { parseMaintainer } from '../../scripts/lib/obfuscate.mts';
+import { licenseTokens } from '../../src/lib/license.ts';
+import { readIndex } from '../../scripts/lib/manifest.mts';
+import { readIndexGit } from '../../scripts/lib/git.mts';
+import { rawCrates } from '../support/live-index.mts';
+import { systemPackages } from '../../scripts/lib/variants.mts';
+import { cloneDir } from '../unit/helpers.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
@@ -42,19 +49,46 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-test('index lists crates', () => assert.ok(names.length > 100, `only ${names.length} crates`));
+// The index FILES the site was built from (ALIRE_INDEX_DIR, as for the build): the independent source every guard below is
+// derived from, so no check depends on the size or contents of the live index, and none stands down because of the output.
+const files = rawCrates(readIndex(join(cloneDir, 'index')));
+const fileOf = new Map(files.map((r) => [r.name, r] as const));
+
+test('index lists exactly the crates of the index files it was built from (no size pinned)', () => {
+  const meta = JSON.parse(readFileSync(join(dist, 'api/v1/meta.json'), 'utf8')) as { index_commit: string };
+  assert.equal(meta.index_commit, readIndexGit(cloneDir).commit, `dist was built from ${cloneDir} (set ALIRE_INDEX_DIR as for the build)`);
+  assert.deepEqual([...names].sort(), files.map((r) => r.name));
+});
 
 test('every crate has /crates/<name>.html and /badges/<name>.json', () => {
   const missing = names.filter((n) => !existsSync(join(dist, 'crates', `${n}.html`)) || !existsSync(join(dist, 'badges', `${n}.json`)));
   assert.deepEqual(missing, []);
 });
 
-test('badge fixtures are byte-identical to dist output', () => {
+// Fixtures are badges captured from the legacy site: they pin the FORMAT (key order, indentation, logo, colour), while their
+// "label" (the crate name) and "message" (its version) are data. Each fixture is compared byte for byte with the built badge of
+// a LIVE crate once that crate's label and message are swapped in: its own crate when the index still lists it, else the first
+// live crate of the build (never a tombstone badge, whose message is "removed"). So every fixture is always compared, whatever
+// crates the index holds.
+test('badge fixtures are byte-identical to dist output (format; label and version message are the live crate\'s)', () => {
   const dir = join(root, 'tests/fixtures/badges');
   const fixtures = readdirSync(dir).filter((f) => f.endsWith('.json'));
   assert.ok(fixtures.length >= 5);
+  const live = new Set(names);
+  assert.ok(names.length > 0, 'the built site lists crates');
+  const swap = (text: string, key: string, from: string, to: string) => {
+    const a = `"${key}": ${JSON.stringify(from)}`;
+    assert.equal(text.split(a).length - 1, 1, `${key} appears once`);
+    return text.replace(a, () => `"${key}": ${JSON.stringify(to)}`);
+  };
   for (const f of fixtures) {
-    assert.ok(readFileSync(join(dir, f)).equals(readFileSync(join(dist, 'badges', f))), `${f} differs`);
+    const crate = live.has(f.slice(0, -5)) ? f.slice(0, -5) : [...names].sort()[0]!;
+    const fx = readFileSync(join(dir, f), 'utf8');
+    const built = readFileSync(join(dist, 'badges', `${crate}.json`), 'utf8');
+    const want = JSON.parse(built) as { label: string; message: string };
+    assert.equal(want.label, crate, `${crate}.json is a live badge`);
+    const captured = JSON.parse(fx) as { label: string; message: string };
+    assert.equal(swap(swap(fx, 'label', captured.label, want.label), 'message', captured.message, want.message), built, `${f} vs badges/${crate}.json`);
   }
 });
 
@@ -67,7 +101,7 @@ test('no plaintext email address in any text file of dist (html, md, txt, xml, j
     scanned++;
     for (const m of emailHits(buf.toString('utf8'))) hits.push(`${f.slice(dist.length + 1)}: ${m}`);
   }
-  assert.ok(scanned > 1000, `${scanned} text files scanned`);
+  assert.ok(scanned >= files.length, `${scanned} text files scanned (at least one page per crate of the index files)`);
   // Reported, never exempted silently: any hit fails the gate.
   assert.deepEqual(hits.slice(0, 50), []);
 });
@@ -77,7 +111,19 @@ test('no plaintext email address in any text file of dist (html, md, txt, xml, j
 // screen-reader text is proven here on a REAL built release page with an address planted in each of those places. The
 // templates themselves are exercised with synthetic manifests in tests/unit/page-emails.test.mts.
 test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <meta> content, an attribute and sr-only text of a built page', () => {
-  const page = readFileSync(join(dist, 'crates/hal/1.0.0.html'), 'utf8');
+  // The planted checks need the elements they plant into, so the first release page that HAS all of them is used
+  // (no crate name is pinned). If no built release page has them, the gate is not vacuous and the test fails loudly.
+  const needs = ['<title>', '<meta name="description" content="', '<article ', '<span class="sr-only">'];
+  const releasePage = (() => {
+    for (const d of readdirSync(join(dist, 'crates')).sort()) {
+      if (!statSync(join(dist, 'crates', d)).isDirectory()) continue;
+      for (const f of readdirSync(join(dist, 'crates', d)).filter((x) => /^\d[^/]*\.html$/.test(x)).sort()) {
+        if (needs.every((n) => readFileSync(join(dist, 'crates', d, f), 'utf8').includes(n))) return join('crates', d, f);
+      }
+    }
+    throw new Error(`no built release page has all of: ${needs.join(', ')}`);
+  })();
+  const page = readFileSync(join(dist, releasePage), 'utf8');
   assert.deepEqual(emailHits(page), []);
   const plant = (re: RegExp, by: string) => { assert.match(page, re); return page.replace(re, by); };
   const cases = {
@@ -92,7 +138,7 @@ test('dist e-mail gate is not vacuous: it finds an address planted in <title>, <
 test('crate pages ship zero framework JS (only assets/theme-init.js + assets/site.js, no inline script)', () => {
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html') && !/^page-\d+\.html$/.test(f)) // the old page-N stubs are not Astro pages;
-  assert.ok(pages.length > 100);
+  assert.deepEqual(names.filter((n) => !pages.includes(`${n}.html`)), [], 'every crate of the index has its page here');
   const bad: string[] = [];
   for (const p of pages) {
     const html = readFileSync(join(dir, p), 'utf8');
@@ -130,7 +176,7 @@ test('user-supplied links: http(s) only, rel nofollow ugc noopener noreferrer, n
       if ((marked || !trusted.test(h)) && !hasRel) bad.push(`${p}: external link without full rel: ${h}`);
     }
   }
-  assert.ok(userLinks > 50, `only ${userLinks} data-user-link anchors`);
+  assert.ok(userLinks > 0 || !files.some((r) => r.variant === 'source'), `${userLinks} data-user-link anchors (a source crate links its origin)`);
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
@@ -157,7 +203,7 @@ test('CSP: every HTML page carries the generated meta policy exactly once, first
     if (html.split(tag).length - 1 !== 1) bad.push(`${where}: the generated meta CSP is not there exactly once`);
     if ((html.match(/http-equiv=["']?Content-Security-Policy/gi) ?? []).length !== 1) bad.push(`${where}: another CSP meta tag`);
   }
-  assert.ok(pages > 1000, `${pages} pages`);
+  assert.ok(pages >= files.length, `${pages} pages (at least one per crate of the index files)`);
   assert.deepEqual(bad.slice(0, 20), []);
 });
 
@@ -260,7 +306,7 @@ test('extension-less /crates/<name>: relative meta-refresh stub + canonical for 
   const dir = join(dist, 'crates');
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
   const named = pages.filter((n) => /^[a-z0-9_]+$/.test(n));
-  assert.ok(named.length > 800);
+  assert.deepEqual(names.filter((n) => !named.includes(n)), [], 'every crate of the index files has a named crate page');
   const bad: string[] = [];
   for (const n of named) {
     const f = join(dir, n, 'index.html');
@@ -378,56 +424,108 @@ test('meta.json (doc 11:228-232) / tombstones.json exist; wall-clock values appe
   assert.ok(statusSeen, `no ${STATUS_PAGE}`);
 });
 
-test('system package page: SYSTEM PACKAGE text + distro names, never an alr with/get block; toolchain offers alr toolchain', () => {
-  const curl = readFileSync(join(dist, 'crates/curl.html'), 'utf8');
-  assert.ok(curl.includes("SYSTEM PACKAGE:</strong> provided by your operating system's package manager"));
-  assert.ok(!/alr (with|get|install) curl/.test(curl));
-  assert.ok(!curl.includes('id="install"'));
-  const gmp = readFileSync(join(dist, 'crates/libgmp.html'), 'utf8');
-  assert.ok(gmp.includes('debian, ubuntu') && gmp.includes('libgmp-dev') && gmp.includes('gmp-devel'));
-  for (const n of ['gnat_native', 'gnat_arm_elf', 'gprbuild']) {
-    const h = readFileSync(join(dist, `crates/${n}.html`), 'utf8');
+// The crate-page checks below run on EVERY crate of the kind they test, the kind and the expectations coming from the index
+// FILES (no crate name is pinned, no kind is required to exist: an index without one leaves that loop empty, and an output that
+// lost one fails the variant check). The templates themselves are exercised on synthetic manifests in tests/unit (variants,
+// crate-tabs, license, page-emails).
+interface ApiCrate {
+  name: string; version: string | null; variant: string; licenses: unknown; executables: string[]; tags: string[]; maintainer_count: number;
+  system_packages: { on: string; branch: string; packages: string[] }[]; provided_to: string[]; versions: { origin: { readme_href?: string | null } | null }[];
+}
+const apiCrates = names.map((n) => JSON.parse(readFileSync(join(dist, 'api/v1/crates', `${n}.json`), 'utf8')) as ApiCrate);
+const cratePage = (n: string, tab = '') => readFileSync(join(dist, 'crates', tab ? `${n}/${tab}.html` : `${n}.html`), 'utf8');
+const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NEW_TAB = '<span class="sr-only" data-new-tab-hint> (opens in a new tab)</span>';
+
+// Which crates are system / toolchain / source pages is decided by the index FILES (rule re-derived in
+// tests/support/live-index.mts), not by the emitted api: every built crate must carry the variant of its files, so a kind the
+// files hold can never be "absent" because the output lost it, and a kind the files do not hold leaves its loop empty.
+test('every built crate carries the variant its index files give it', () => {
+  assert.deepEqual(Object.fromEntries(apiCrates.map((c) => [c.name, c.variant])), Object.fromEntries(files.map((r) => [r.name, r.variant])));
+});
+const ofVariant = (v: string) => apiCrates.filter((c) => fileOf.get(c.name)!.variant === v);
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : []);
+
+test('system package pages: SYSTEM PACKAGE text + every distro and package name, never an alr with/get block; toolchains offer alr toolchain', () => {
+  const systems = ofVariant('system');
+  const toolchains = ofVariant('toolchain');
+  for (const c of systems) {
+    const h = cratePage(c.name);
+    assert.ok(h.includes("SYSTEM PACKAGE:</strong> provided by your operating system's package manager"), c.name);
+    assert.ok(!new RegExp(`alr (with|get|install) ${c.name}\\b`).test(h), c.name);
+    assert.ok(!h.includes('id="install"'), c.name);
+    // the package list shown is the one of the index files' external records (an emptied list fails, it cannot make the loop vacuous)
+    const fromFiles = systemPackages(Array.isArray(fileOf.get(c.name)!.data.external) ? fileOf.get(c.name)!.data.external as unknown[] : []);
+    assert.deepEqual(c.system_packages, fromFiles, `${c.name}: system packages of its external manifest`);
+    for (const p of fromFiles) {
+      if (`${p.branch} ${p.packages.join(' ')}`.includes('@')) continue; // shown masked (Parts), covered by the e-mail gate
+      const dd = `<dd class="font-mono">${html(p.packages.join(' '))}</dd>`;
+      assert.ok(h.includes(dd), `${c.name}: ${dd}`);
+      if (p.branch !== '...') assert.ok(h.includes(`<dt class="text-muted-foreground">${html(p.branch.split('|').join(', '))}</dt>${dd}`), `${c.name}: ${p.branch}`);
+    }
+  }
+  for (const c of toolchains) {
+    const h = cratePage(c.name);
     // lot F6 (one number per page): the toolchain sentence names no count and links to the Dependents page, where the crates are counted
-    assert.match(h, new RegExp(`<strong>TOOLCHAIN:</strong> the crates whose latest release depends on ${n}\\b[^<]*`), n);
-    assert.match(h, new RegExp(`<a class="link" href="[^"]*crates/${n}/dependents\\.html" data-provided-to-link>Dependents page</a>`), n);
-    assert.ok(!h.includes('data-provided-to>'), `${n}: no count in the toolchain sentence`);
-    assert.ok(h.includes(`alr toolchain --select ${n}`), n);
-    assert.ok(!new RegExp(`alr (with|get|install) ${n}\\b`).test(h), n);
+    assert.match(h, new RegExp(`<strong>TOOLCHAIN:</strong> the crates whose latest release depends on ${c.name}\\b[^<]*`), c.name);
+    assert.match(h, new RegExp(`<a class="link" href="[^"]*crates/${c.name}/dependents\\.html" data-provided-to-link>Dependents page</a>`), c.name);
+    assert.ok(!h.includes('data-provided-to>'), `${c.name}: no count in the toolchain sentence`);
+    assert.ok(h.includes(`alr toolchain --select ${c.name}`), c.name);
+    assert.ok(!new RegExp(`alr (with|get|install) ${c.name}\\b`).test(h), c.name);
   }
 });
 
-test('source page: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
-  const hal = readFileSync(join(dist, 'crates/hal.html'), 'utf8');
-  assert.ok(hal.includes('alr with hal') && !hal.includes('alr install hal'));
-  // SPDX unsplit, one linked id (new tab: owner feedback #2), in one of the two intended structures: the socle's (the data-spdx span wraps the
-  // link) or theme 20 family 06's (a "licence" label, then the link in a font-mono span, inside the data-spdx span). Each is matched whole.
-  const spdxLink = '<a href="https:\\/\\/choosealicense\\.com\\/licenses\\/bsd-3-clause" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">BSD-3-Clause<span class="sr-only" data-new-tab-hint> \\(opens in a new tab\\)<\\/span><\\/a>';
-  const socle = new RegExp(`data-spdx>${spdxLink}<\\/span>`);
-  const family06 = new RegExp(`data-spdx>licence <span class="font-mono">${spdxLink}<\\/span><\\/span>`);
-  assert.ok(socle.test(hal) || family06.test(hal), 'SPDX: neither the socle structure nor the family 06 structure holds');
-  assert.match(hal, /<a href="https:\/\/github\.com\/Fabien-Chouteau\/hal\/tree\/[0-9a-f]{40}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗<\/span><span class="sr-only" data-new-tab-hint> \(opens in a new tab\)<\/span><\/a>/);
-  // Used-by and the dated release list are tabs of their own (D-UX1)
-  assert.ok(readFileSync(join(dist, 'crates/hal/dependents.html'), 'utf8').includes('Direct dependents of the latest release'));
-  // the People count: the text of <span data-people-count>, or the value of data-people-count on the People block (a theme without a visible count);
-  // it must be the exact number of people of the crate's data
-  const halRecord = (JSON.parse(readFileSync(join(root, 'src/generated/crates.json'), 'utf8')) as { name: string; maintainers?: PersonRecord[] | null; authors?: PersonRecord[] | null }[]).find((c) => c.name === 'hal');
-  assert.ok(halRecord, 'hal is in crates.json');
-  const halPeople = peopleOf(halRecord);
-  assert.ok(halPeople.length > 0, 'hal has people in the data');
-  const shownPeople = /<span data-people-count>(\d+)<\/span>/.exec(hal)?.[1] ?? /\bdata-people\b[^>]*\sdata-people-count="(\d+)"/.exec(hal)?.[1];
-  assert.equal(shownPeople, String(halPeople.length), 'hal: the People count is the number of people in the data');
-  const halVersions = readFileSync(join(dist, 'crates/hal/versions.html'), 'utf8');
-  assert.ok(halVersions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(halVersions));
-  // a crate with executables: alr install + alr get, no alr with
-  const exe = JSON.parse(readFileSync(join(dist, 'api/v1/crates/gnatprove.json'), 'utf8'));
-  const withExe = readdirSync(join(dist, 'api/v1/crates')).map((f) => JSON.parse(readFileSync(join(dist, 'api/v1/crates', f), 'utf8'))).find((c) => c.variant === 'source' && c.executables.length > 0);
-  assert.ok(withExe && exe);
-  const eh = readFileSync(join(dist, `crates/${withExe.name}.html`), 'utf8');
-  assert.ok(eh.includes(`alr install ${withExe.name}`) && eh.includes(`alr get ${withExe.name}`) && !eh.includes(`alr with ${withExe.name}`), withExe.name);
-  // SPARK is just the #spark tag: no special chip, the ordinary tag link
-  const spark = readFileSync(join(dist, 'crates/sparknacl.html'), 'utf8');
-  assert.ok(/>#spark<\/a>/.test(spark) && !spark.includes('Uses SPARK'));
-  assert.ok(!hal.includes('Uses SPARK'));
+test('source pages: install flavour, SPDX unsplit, README link, Used-by label, maintainer count, versions with dates', () => {
+  const sources = ofVariant('source');
+  for (const c of sources) {
+    const h = cratePage(c.name);
+    const f = fileOf.get(c.name)!;
+    assert.equal(c.version, f.versions[0], `${c.name}: the latest version of its files`);
+    // install flavour, read from the Install card's commands (a README may quote any alr command in its own code blocks):
+    // executables -> alr install + alr get, no alr with; a library -> alr with, no alr install
+    const cmds = [...h.matchAll(/<div data-install-command>.*?<code[^>]*>([^<]*)<\/code>/gs)].map((m) => m[1]!);
+    const exe = list(f.data.executables).length > 0; // executables of the latest manifest (index files)
+    const want = exe ? [`alr install ${c.name}`, `alr get ${c.name}`] : [`alr with ${c.name}`];
+    for (const w of want) assert.ok(cmds.includes(w), `${c.name}: ${w} in ${JSON.stringify(cmds)}`);
+    assert.ok(!cmds.includes(exe ? `alr with ${c.name}` : `alr install ${c.name}`), `${c.name}: ${JSON.stringify(cmds)}`);
+    // SPDX unsplit: a license that is ONE valid SPDX id (licenseTokens: the parser decides, no crate pinned) is ONE linked id,
+    // opening in a new tab (owner feedback #2); its hyphens never split it
+    // (the license string is the one of the index files, not of the emitted api)
+    const tokens = typeof f.data.licenses === 'string' ? licenseTokens(f.data.licenses) : null;
+    const one = tokens?.length === 1 && tokens[0]!.kind === 'license' && tokens[0]!.href ? tokens[0]! as { text: string; href: string } : null;
+    // one of the two intended structures, each matched whole: the socle's (the data-spdx span wraps the link) or theme 20
+    // family 06's (a "licence" label, then the link in a font-mono span, inside the data-spdx span)
+    if (one) {
+      const link = `<a href="${reEsc(one.href)}" class="[^"]*" target="_blank" rel="nofollow ugc noopener noreferrer" data-spdx-id="true">${reEsc(one.text)}${reEsc(NEW_TAB)}</a>`;
+      assert.ok(new RegExp(`data-spdx>${link}</span>`).test(h) || new RegExp(`data-spdx>licence <span class="font-mono">${link}</span></span>`).test(h), `${c.name}: SPDX, neither the socle nor the family 06 structure`);
+    }
+    // README link at the pinned commit of the latest release (a URL holding an address is masked instead: e-mail tests).
+    // A latest origin on github.com / gitlab.com with a commit (index files) MUST have one: an emptied readme_href fails.
+    const origin = f.data.origin as { url?: unknown; commit?: unknown } | undefined;
+    const pinnedForge = typeof origin?.url === 'string' && typeof origin.commit === 'string' && /^(git\+)?https:\/\/(github\.com|gitlab\.com)\/[^@\s]+$/.test(origin.url);
+    const readme = c.versions[0]?.origin?.readme_href;
+    if (pinnedForge) assert.ok(readme, `${c.name}: a ${origin!.url} origin pinned at a commit has a README link`);
+    if (readme && !readme.includes('@')) {
+      assert.match(h, new RegExp(`<a href="${reEsc(html(readme))}" [^>]*target="_blank" rel="nofollow ugc noopener noreferrer" data-user-link="true">README at pinned commit <span aria-hidden="true">↗</span>${reEsc(NEW_TAB)}</a>`), c.name);
+    }
+    // the People count: the text of <span data-people-count>, or the value of data-people-count on the People block (a theme
+    // without a visible count); it is the number of people of the latest manifest's maintainers + authors (index files)
+    const people = peopleOf({ maintainers: list(f.data.maintainers).map((m) => parseMaintainer(m, () => {}) as PersonRecord), authors: list(f.data.authors).map((m) => parseMaintainer(m, () => {}) as PersonRecord) });
+    const shownPeople = /<span data-people-count>(\d+)<\/span>/.exec(h)?.[1] ?? /\bdata-people\b[^>]*\sdata-people-count="(\d+)"/.exec(h)?.[1];
+    if (people.length > 0) assert.equal(shownPeople, String(people.length), `${c.name}: the People count is the number of people in its files`);
+    else assert.ok(shownPeople === undefined || shownPeople === '0', `${c.name}: no people in its files`);
+    // Used-by and the dated release list are tabs of their own (D-UX1)
+    assert.ok(cratePage(c.name, 'dependents').includes('Direct dependents of the latest release'), c.name);
+    const versions = cratePage(c.name, 'versions');
+    assert.ok(versions.includes('date unknown (before indexed history)') || /<time datetime="20\d\d-/.test(versions), c.name);
+  }
+  // SPARK is just the #spark tag: no special chip on any crate page, the ordinary tag link wherever its index files carry it
+  for (const c of apiCrates) {
+    const h = cratePage(c.name);
+    assert.ok(!h.includes('Uses SPARK'), c.name);
+    if (fileOf.get(c.name)!.tags.includes('spark')) assert.match(h, />#spark<\/a>/, c.name);
+  }
 });
 
 test('/docs/: legacy single page at docs/index.html with kramdown anchors, one page per doc, no unlisted raw copies', () => {

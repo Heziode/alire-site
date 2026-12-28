@@ -26,7 +26,10 @@ import {
 import { computeFacets, facetTerm, hasTerm, toggleTerm } from '../../src/lib/search/facets.ts';
 import { deriveSearchDoc } from '../../src/lib/search/derive.ts';
 import { buildOutputs } from '../../scripts/lib/emit.mts';
-import { real, root } from './helpers.mts';
+import { readIndexGit } from '../../scripts/lib/git.mts';
+import { readHistory } from '../../scripts/lib/history.mts';
+import { checkLiveTags, rawCrates } from '../support/live-index.mts';
+import { cloneDir, real, root } from './helpers.mts';
 
 const read = (f: string) => readFileSync(resolve(root, 'public/api/v1', f), 'utf8');
 const indexText = read('search-minisearch.json');
@@ -39,18 +42,29 @@ const oracle = (pred: (c: (typeof crates)[number]) => boolean) => crates.filter(
 const hasDep = (c: (typeof crates)[number], n: string) => c.dependencies.some((d) => d.name === n);
 const hasTag = (c: (typeof crates)[number], t: string) => c.tags.map((x) => x.toLowerCase()).includes(t);
 
+// Synthetic docs: copies of a real doc (so every extended attribute has the emitted shape) with their own name and tags.
+const syn = (name: string, tags: string[]): CrateDoc => ({ ...docs[0]!, id: name, name, description: name, tags, logins: [] } as CrateDoc);
+const synSet = [syn('both', ['spark', 'embedded']), syn('spark_only', ['spark']), syn('emb_only', ['embedded']), syn('other', ['other'])];
+const synMs = createIndex(synSet);
+const synNames = (q: string) => search(synMs, synSet, q).map((d) => d.name).sort();
+// Independent view of the index FILES (tests/support/live-index.mts). Live eligibility (is there a tag pair to query?) comes
+// from it, never from the docs under test; checkLiveTags also FAILS when the docs lost tags the files carry.
+const files = rawCrates(real().manifests);
+/** A common tag pair sharing a crate, from the index files (undefined only when the FILES have none), after the docs-vs-files check. */
+const liveTagPair = (): [string, string] | undefined => checkLiveTags(docs, (q) => names(q), files).pair;
+
 test('prebuilt index holds every live crate, with the extended attributes', () => {
   assert.equal(docs.length, crates.length);
   assert.deepEqual(docs.map((d) => d.name), crates.map((c) => c.name).sort());
-  const hal = docs.find((d) => d.name === 'hal')!;
-  assert.deepEqual(Object.keys(hal).sort(), ['depends', 'description', 'flags', 'id', 'logins', 'name', 'os', 'state', 'tags', 'targets', 'updated', 'used', 'version']);
+  assert.deepEqual(docs.map((d) => d.name), files.map((r) => r.name), 'docs = crates of the index files');
+  for (const d of docs) assert.deepEqual(Object.keys(d).sort(), ['depends', 'description', 'flags', 'id', 'logins', 'name', 'os', 'state', 'tags', 'targets', 'updated', 'used', 'version'], d.name);
 });
 
-// Lot F1-3: `used` = direct dependents of the latest release, recomputed here from the records (not through dependents.mts).
+// Lot F1-3: `used` = direct dependents of the latest release, recomputed here from the records (not through dependents.mts),
+// exact for EVERY document (no count of the live index is assumed: an index where nothing depends on anything gives all 0).
 const directOf = (n: string) => crates.filter((c) => c.name !== n && c.dependencies.some((d) => d.name === n)).length;
 test('F1-3 every document carries `used`, its number of direct dependents (oracle from the records)', () => {
   for (const d of docs) assert.equal(d.used, directOf(d.name), d.name);
-  assert.ok(docs.some((d) => (d.used ?? 0) > 10), 'some crate has many dependents (the data is real)');
 });
 
 // ---- S2: loadJSON == freshly built index ----
@@ -165,7 +179,10 @@ test('sort: name / name-desc / new / relevance, query beats the argument', () =>
   const byNew = search(ms, docs, 'sort:new');
   assert.equal(byNew.length, docs.length);
   const dated = byNew.filter((d) => d.updated);
-  assert.ok(dated.length > 0 && dated.length < byNew.length, 'dated crates first, undated after (the index has both)');
+  // which docs are dated is not assumed: it is exactly the crates whose latest release has a first-add commit in the clone's
+  // git history (read straight from git, independently of the emitted docs); an all-undated index makes this check []=[]
+  const adds = readHistory(cloneDir, readIndexGit(cloneDir).shallow).adds;
+  assert.deepEqual(Object.fromEntries(docs.map((d) => [d.name, d.updated])), Object.fromEntries(files.map((r) => [r.name, r.versions[0] ? adds.get(`${r.name}@${r.versions[0]}`) ?? null : null])), 'doc.updated = first-add date of the latest release');
   assert.equal(byNew.slice(0, dated.length).every((d) => d.updated), true);
   for (let i = 1; i < dated.length; i++) assert.ok(dated[i - 1]!.updated! >= dated[i]!.updated!, 'newest first');
   assert.ok(byNew.slice(dated.length).every((d) => d.updated === null), 'undated crates last');
@@ -175,6 +192,13 @@ test('sort: name / name-desc / new / relevance, query beats the argument', () =>
   assert.deepEqual(names('sort:relevance'), docs.map((d) => d.name));
   // text + sort:name re-orders the same set
   assert.deepEqual(names('gnat sort:name'), [...names('gnat')].sort());
+});
+
+test('sort:new on synthetic docs: dated newest first, then the undated ones', () => {
+  const set = [{ ...syn('old', []), updated: '2020-01-01T00:00:00Z' }, { ...syn('undated_b', []), updated: null }, { ...syn('new', []), updated: '2026-01-01T00:00:00Z' }, { ...syn('undated_a', []), updated: null }] as CrateDoc[];
+  const got = search(createIndex(set), set, 'sort:new').map((d) => d.name);
+  assert.deepEqual(got.slice(0, 2), ['new', 'old']);
+  assert.deepEqual(got.slice(2).sort(), ['undated_a', 'undated_b']);
 });
 
 test('invalid sort value degrades to free text; last valid sort: wins', () => {
@@ -268,25 +292,43 @@ test('facets over all docs equal the emitted facets.json and an oracle', () => {
   const file = JSON.parse(read('facets.json'));
   assert.deepEqual({ tags: f.tags, is: f.is, target: f.target, state: f.state }, { tags: file.tags, is: file.is, target: file.target, state: file.state });
   assert.equal(file.total, docs.length);
-  const count = (arr: { value: string; count: number }[], v: string) => arr.find((x) => x.value === v)?.count;
+  // a value no crate has is absent from the facet list: its count is 0
+  const count = (arr: { value: string; count: number }[], v: string) => arr.find((x) => x.value === v)?.count ?? 0;
   assert.equal(count(f.is, 'library'), oracle((c) => c.variant === 'source' && c.executables.length === 0).length);
   assert.equal(count(f.target, 'arm'), oracle((c) => hasTag(c, 'arm') || hasDep(c, 'gnat_arm_elf')).length);
   assert.equal(count(f.state, 'unreleased'), oracle((c) => c.versions.length === 0).length);
   for (const t of f.tags) assert.equal(t.count, oracle((c) => hasTag(c, t.value)).length, t.value);
+  // the tag facet list itself is checked against the index FILES (an emptied list would satisfy the loop above vacuously)
+  const fileCount = new Map<string, number>();
+  for (const r of files) for (const t of r.tags) fileCount.set(t, (fileCount.get(t) ?? 0) + 1);
+  assert.deepEqual(Object.fromEntries(f.tags.map((x) => [x.value, x.count])), Object.fromEntries([...fileCount].sort()), 'tag facets = tag counts of the latest manifests');
   assert.ok(f.tags.every((x, i, a) => i === 0 || a[i - 1]!.count >= x.count), 'most frequent first');
 });
 
-test('facets follow the query: counts are over the current result set', () => {
-  const r = search(ms, docs, '#spark #embedded');
+// Facets over a result set: exact counts on synthetic docs; on the live index, the same relation for a tag pair chosen at
+// test time (skipped only when no two common live tags share a crate; the synthetic case keeps the coverage).
+const facetsFollow = (r: CrateDoc[], a: string, b: string, where: string) => {
   const n = r.length;
-  assert.ok(n > 0);
+  assert.ok(n > 0, where);
   const f = computeFacets(r);
-  assert.equal(f.tags.find((x) => x.value === 'spark')!.count, n);
-  assert.equal(f.tags.find((x) => x.value === 'embedded')!.count, n);
-  assert.ok(f.tags.every((x) => x.count <= n));
-  assert.equal(f.is.find((x) => x.value === 'spark'), undefined, 'spark is a tag facet only');
-  assert.equal(f.state.reduce((m, x) => m + x.count, 0), n);
+  assert.equal(f.tags.find((x) => x.value === a)?.count, n, `${where}: ${a}`);
+  assert.equal(f.tags.find((x) => x.value === b)?.count, n, `${where}: ${b}`);
+  assert.ok(f.tags.every((x) => x.count <= n), where);
+  assert.equal(f.state.reduce((m, x) => m + x.count, 0), n, where);
+};
+test('facets follow the query: counts are over the current result set', (t) => {
+  const r = search(synMs, synSet, '#spark #embedded');
+  assert.deepEqual(r.map((d) => d.name), ['both']);
+  facetsFollow(r, 'spark', 'embedded', 'synthetic');
+  assert.deepEqual(computeFacets(synSet).tags.map((x) => [x.value, x.count]).sort(), [['embedded', 2], ['other', 1], ['spark', 2]]);
+  // spark is a tag facet only, whatever the docs
+  assert.equal(computeFacets(synSet).is.find((x) => x.value === 'spark'), undefined, 'spark is a tag facet only');
+  assert.equal(computeFacets(docs).is.find((x) => x.value === 'spark'), undefined, 'spark is a tag facet only (live)');
   assert.deepEqual(computeFacets([]), { tags: [], is: [], target: [], state: [], os: [] });
+  const pair = liveTagPair();
+  // decided by the index FILES (after checking the docs carry their tags), never by the docs under test
+  if (!pair) { t.diagnostic('live: in the index files no two common tags share a crate; synthetic case only'); return; }
+  facetsFollow(search(ms, docs, `#${pair[0]} #${pair[1]}`), pair[0], pair[1], `live #${pair[0]} #${pair[1]}`);
 });
 
 test('clicking a facet = editing the query (grammar is the source of truth)', () => {
@@ -301,11 +343,18 @@ test('clicking a facet = editing the query (grammar is the source of truth)', ()
   assert.equal(toggleTerm('#spark', '#spark'), '');
   assert.equal(hasTerm('a  #spark', '#spark'), true);
   assert.equal(hasTerm('a #sparkle', '#spark'), false);
-  // the edited query yields exactly the facet's count
-  const base = names('#embedded');
-  const f = computeFacets(search(ms, docs, '#embedded')).tags.find((x) => x.value === 'spark')!;
-  assert.equal(names(toggleTerm('#embedded', facetTerm('tags', 'spark'))).length, f.count);
-  assert.ok(f.count < base.length);
+  // the edited query yields exactly the facet's count: synthetic (exact, and strictly narrower), then a live tag pair
+  const sf = computeFacets(search(synMs, synSet, '#embedded')).tags.find((x) => x.value === 'spark')!;
+  assert.equal(sf.count, 1);
+  assert.deepEqual(synNames(toggleTerm('#embedded', facetTerm('tags', 'spark'))), ['both']);
+  assert.ok(sf.count < synNames('#embedded').length);
+  const pair = liveTagPair(); // from the index files (see liveTagPair); undefined only when the files have no such pair
+  if (pair) {
+    const [a, b] = pair;
+    const f = computeFacets(search(ms, docs, `#${a}`)).tags.find((x) => x.value === b)!;
+    assert.equal(names(toggleTerm(`#${a}`, facetTerm('tags', b))).length, f.count, `${a} ${b}`);
+    assert.ok(f.count <= names(`#${a}`).length);
+  }
 });
 
 // ---- inherited Object.prototype members must never be vocabulary ----

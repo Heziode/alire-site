@@ -1,19 +1,19 @@
 ---
 // 02 · Catalogue, family slot ListIndex: the reference's letter index of the crates list (../site-theme-02 pages/CratesIndex.astro,
 // .c2-letters): its caption, then 0–9 FIRST and A to Z, each key a framed tab = the key on the band, the count under it (02-catalogue.css,
-// .dz-az-*). Same hooks as parts/ListIndex.astro, driven by parts/ListIndexScript.astro: [data-az-index], button[data-az] (+ data-az-label)
-// and its [data-az-count]; hidden without JS ([data-needs-js]: no jump target in the static list).
+// .dz-az-*). Same hooks and accessible-name pattern as parts/ListIndex.astro, driven by parts/ListIndexScript.astro: [data-az-index],
+// button[data-az] and its [data-az-count]. The name is the visible letter and count, then a visually-hidden suffix; the script only
+// updates the visible count, so no aria-label is written. Hidden without JS ([data-needs-js]: no jump target in the static list).
 interface Props { letters: { key: string; label: string; n: number }[]; position?: string }
 const { letters } = Astro.props;
 const keys = [...letters.filter((x) => x.key === '0-9'), ...letters.filter((x) => x.key !== '0-9')];
-// The same string the runtime script writes (parts/ListIndexScript.astro: data-az-label), so the server name is already final.
-const name = (x: { key: string; label: string }, n: number) => `Crates starting with ${x.label}, ${n}`;
+const srSuffix = (x: { key: string; label: string }) => ` crates starting with ${x.key === '0-9' ? 'a digit' : x.label}`;
 ---
 <nav class="dz-az dz-c2-az" aria-labelledby="dz-c2-az-h" data-az-index data-needs-js>
   <p id="dz-c2-az-h" class="dz-c2-az-h">Crates by first letter</p>
   <ul class="dz-az-list">
     {keys.map((x) => (
-      <li><button type="button" class="dz-az-btn" data-az={x.key} data-az-label={x.label} aria-label={name(x, x.n)} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l" aria-hidden="true">{x.label}</span>{' '}<span class="dz-az-n" aria-hidden="true" data-az-count>{x.n}</span></button></li>
+      <li><button type="button" class="dz-az-btn" data-az={x.key} aria-disabled={x.n === 0 ? 'true' : 'false'}><span class="dz-az-l">{x.label}</span>{' '}<span class="dz-az-n" data-az-count>{x.n}</span><span class="sr-only">{srSuffix(x)}</span></button></li>
     ))}
   </ul>
 </nav>

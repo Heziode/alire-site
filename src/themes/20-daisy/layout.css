@@ -406,7 +406,7 @@ html[data-l-list-az-index="off"] .dz-az { display: none; }
   border-bottom: 1px solid color-mix(in oklab, var(--dz-rule) 45%, transparent); }
 .dz-az-list { display: flex; gap: 0.25rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 @media (min-width: 48rem) { .dz-az-list { flex-wrap: wrap; overflow-x: visible; } }
-.dz-az-btn { display: inline-flex; flex-direction: column; align-items: center; min-width: 2.1rem; padding: 0.2rem 0.3rem; line-height: 1.1;
+.dz-az-btn { position: relative; display: inline-flex; flex-direction: column; align-items: center; min-width: 2.1rem; padding: 0.2rem 0.3rem; line-height: 1.1;
   border: var(--border) solid var(--dz-rule); border-radius: var(--radius-field); background: var(--color-base-200); color: var(--color-base-content); cursor: pointer; }
 .dz-az-btn:hover:not([aria-disabled="true"]) { background: var(--color-base-300); }
 .dz-az-btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }

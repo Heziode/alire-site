@@ -26,7 +26,7 @@ const rows: { label: string; n: number; href: string }[] = [
   { label: 'Crates no other crate uses yet', n: list.filter((c) => direct(c.name) === 0).length, href: `${base}crates.html` },
 ];
 ---
-<section class="dz-survey09" data-testid="survey-figures" data-as-of={f.as_of} aria-labelledby="survey09-h" data-req="A4">
+<section class="dz-survey09" data-testid="survey-figures" data-as-of={f.as_of} aria-label="Index figures" data-req="A4">
   <div class="dz-survey09-head">
     <h2 id="survey09-h">Index survey</h2>
     <Time class="dz-survey09-date" iso={f.as_of} text={f.as_of} />

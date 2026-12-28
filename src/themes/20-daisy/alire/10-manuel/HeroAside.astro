@@ -15,7 +15,7 @@ const rows = tiles.map((t) => ({
   title: t.stat === 'spark' || t.stat === 'embedded' ? 'share of the crates of the index' : t.title,
 }));
 ---
-<section class="dz-m10-fig" aria-labelledby="hero-stats-h10" data-testid="home-stats-hero">
+<section class="dz-m10-fig" aria-label="Index figures" data-testid="home-stats-hero">
   <h2 id="hero-stats-h10">The index in numbers</h2>
   <ul class="dz-m10-leaders">
     {rows.map((t) => (

@@ -245,6 +245,11 @@ html[data-skin="halftone"] :is(.dz-install-cmd, .dz-code) [data-slot="copy-butto
 html[data-skin="halftone"] .dz-facts-grid { border-radius: 0; }
 html[data-skin="halftone"] :is(.tag-chip, .chip-tag) { font-family: var(--dz-font-mono); font-size: 0.75rem; line-height: 1rem; padding: 0.125rem 0.5rem; border: var(--border) solid var(--dz-rule); border-radius: 0; background: var(--color-base-300); color: var(--color-primary); text-decoration: none; }
 html[data-skin="halftone"] :is(.tag-chip, .chip-tag):hover { border-color: var(--color-primary); }
+/* R11-03: a hovered tag takes the family's wash (ink 8 % on its ground), opaque so the plum text keeps AA (light: 6.4:1 at worst); the login
+   chip (an e-mail link) keeps its own fill. Every tag link of a crate page (rest transparent) gets the same wash. */
+html[data-skin="halftone"] :is(.tag-chip, .chip-tag, .crate-rows .chips a:not([href*="%40"])):hover { background: color-mix(in srgb, var(--color-base-content) 8%, var(--color-base-300)); }
+/* R11-03: a hovered copy button takes the wash too (its rest fill is the card ground; text stays the ink) */
+html[data-skin="halftone"] [data-slot="copy-button"]:hover:not(:disabled) { background: color-mix(in srgb, var(--color-base-content) 8%, var(--color-base-200)); }
 
 /* Tabs (Tabs.astro): equal cells on a rule, bold 14 px, the current one framed on the card ground with a 2 px plum bar; the panel under
    them (the README and the other tabs) is framed on the card ground without a top rule (crate.tabsJoin on: no gap). */

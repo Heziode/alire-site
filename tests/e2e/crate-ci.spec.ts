@@ -166,7 +166,8 @@ test('no results at all: "No recent CI data", no table, the existing chips (date
 
 test('JSON endpoints: ci.json (snapshot, threshold, notice), a crate file with stale flags, no file for a crate without results', async ({ request }) => {
   const meta = await (await request.get(`${FIX}api/v1/ci.json`)).json();
-  expect(meta).toMatchObject({ schema_version: '1.0', source: 'sync', snapshot_at: fx.snapshotAt, stale_after_days: 90, crates_with_results: 3, releases_with_results: 3, results: 10 });
+  // the synthetic tree of tests/fixtures/crates-ci/make.mjs: recent 8 + staleOnly 1 + untestedOnly 1 + grouped 3 (latest) + 1 (older)
+  expect(meta).toMatchObject({ schema_version: '1.0', source: 'sync', snapshot_at: fx.snapshotAt, stale_after_days: 90, crates_with_results: 4, releases_with_results: 5, results: 14 });
   expect(meta.notice).toContain('unsigned, published by crate-CI');
   const c = await (await request.get(`${FIX}api/v1/ci/${fx.recent.name}.json`)).json();
   expect(c.releases.map((r: { version: string }) => r.version)).toEqual([fx.recent.version]);

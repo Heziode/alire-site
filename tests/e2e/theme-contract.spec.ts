@@ -15,7 +15,7 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from './base';
 import type { Locator } from '@playwright/test';
-import { SUB } from './helpers';
+import { FIX, SUB } from './helpers';
 import { THEME } from './theme';
 import { stubGithub } from './code-forge';
 import { factPlaces, factQuery } from './fact-places';
@@ -852,15 +852,15 @@ test.describe('crate page, README tab (CDC §4)', () => {
   });
 
   // H-B (owner decision, option a): each crate-CI result of a Builds page links to its result file AND its build log on the `results`
-  // branch of alire-crates-ci (a `run_url` in the data, when there is one, replaces the log link). The crate is taken from the data.
+  // branch of alire-crates-ci (a `run_url` in the data, when there is one, replaces the log link). These two tests run on the FIXTURE
+  // site, whose crate-CI results are the committed synthetic tree (tests/fixtures/crates-ci/make.mjs via scripts/build-fixture.mjs):
+  // the live build only has the crate-CI data its environment synced (none in ci.yml). The crates are the fixture's (ci-fixture.json).
+  const fx = JSON.parse(readFileSync(new URL('../../.fixture-build/ci-fixture.json', import.meta.url), 'utf8')) as Record<'recent' | 'grouped', { name: string; version: string }>;
   test('H-B builds: each result links to its result file and its build log', async ({ page }) => {
-    const ci = JSON.parse(readFileSync(new URL('../../src/generated/ci.json', import.meta.url), 'utf8')) as { crates: Record<string, Record<string, unknown[][]>> };
-    const name = Object.keys(ci.crates).find((n) => {
-      const v = byName(n)?.versions?.[0]?.version;
-      return v !== undefined && (ci.crates[n][v]?.length ?? 0) > 0;
-    });
-    expect(name, 'H-B reference data: a crate has results for its latest release').toBeTruthy();
-    await page.goto(SUB + `crates/${name}/builds.html`);
+    const ci = JSON.parse(readFileSync(new URL('../../.fixture-build/src/generated/ci.json', import.meta.url), 'utf8')) as { crates: Record<string, Record<string, unknown[][]>> };
+    const name = fx.recent.name;
+    expect(ci.crates[name]?.[fx.recent.version]?.length ?? 0, 'H-B reference data: the fixture crate has results for its latest release').toBeGreaterThan(0);
+    await page.goto(FIX + `crates/${name}/builds.html`);
     const logs = page.locator('[data-builds-latest] a[data-build-log]');
     expect(await logs.count(), 'H-B: the Builds page links the build log of its results').toBeGreaterThan(0);
     await expect(page.locator('[data-builds-latest] a[data-result-file]'), 'H-B: one result-file link per build-log link').toHaveCount(await logs.count());
@@ -873,10 +873,10 @@ test.describe('crate page, README tab (CDC §4)', () => {
   });
 
   // review F1 (Codex terra): a matrix cell groups every result of one distribution and GNAT major; its OTHER results keep their own
-  // links (folded in the cell's <details>, no JS), since the wide matrix hides the list that holds them all. Reference crate:
-  // audio_base 1.0.0 (a recent cell with 2 results in the latest release, scan of src/generated/ci.json, stale results excluded).
+  // links (folded in the cell's <details>, no JS), since the wide matrix hides the list that holds them all. Reference crate: the
+  // fixture's `grouped` release (two recent results on ubuntu-24.04 with GNAT 14.x; was audio_base of the live crate-CI data).
   test('H-B builds, review F1: every other result of a grouped cell links to its build log and its result file', async ({ page }) => {
-    await page.goto(SUB + 'crates/audio_base/builds.html');
+    await page.goto(FIX + `crates/${fx.grouped.name}/builds.html`);
     const cells = page.locator('[data-builds-matrix] td:has(details.builds-cell-more)');
     expect(await cells.count(), 'H-B reference data: audio_base has a grouped recent cell').toBeGreaterThan(0);
     const cell = cells.first();

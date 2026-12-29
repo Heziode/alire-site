@@ -31,7 +31,7 @@ for (const d of ['public/api', 'public/badges', 'public/docs', 'src/generated'])
 // node_modules is resolved from the parent directory (site/node_modules).
 // External data comes from the fixture route table (hostile PR fields, look-alike download URLs), never the network.
 // Crate-CI results: a synthetic tree (tests/fixtures/crates-ci/make.mjs) for three releases picked from whatever the live index holds
-// (the first four crates, in name order, that have a release): no live crate is named anywhere. The picks are written to
+// (the first four crates, in name order, that have a release, then the next one with two releases): no live crate is named anywhere. The picks are written to
 // .fixture-build/ci-fixture.json for tests/e2e/crate-ci.spec.ts.
 const indexDir = resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index');
 const withRelease = buildCrates(readIndex(join(indexDir, 'index'))).filter((c) => c.versions.length > 0);
@@ -44,9 +44,13 @@ const th = readFileSync(thresholds, 'utf8');
 if (!/^readme_link_only = \[\]$/m.test(th)) throw new Error('README fixture: config/thresholds.toml has no empty readme_link_only line to replace');
 writeFileSync(thresholds, th.replace(/^readme_link_only = \[\]$/m, `readme_link_only = [${JSON.stringify(linkOnlyPick)}]`));
 const [recent, staleOnly, none, untestedOnly] = withRelease.slice(0, 4).map((c) => ({ name: c.name, version: c.versions[0].version }));
+// grouped: the next crate with at least two releases (its previous release gets a result too: an earlier release with results)
+const g2 = withRelease.slice(4).find((c) => c.versions.length >= 2);
+if (!g2) throw new Error('crate-CI fixture: the index needs a fifth crate with at least two releases');
+const grouped = { name: g2.name, version: g2.versions[0].version, older: g2.versions[1].version };
 const ciDir = join(out, 'crates-ci');
-const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none, untestedOnly });
-writeFileSync(join(out, 'ci-fixture.json'), JSON.stringify({ recent, staleOnly, none, untestedOnly, snapshotAt }) + '\n');
+const { snapshotAt } = writeCiFixture(ciDir, { recent, staleOnly, none, untestedOnly, grouped });
+writeFileSync(join(out, 'ci-fixture.json'), JSON.stringify({ recent, staleOnly, none, untestedOnly, grouped, snapshotAt }) + '\n');
 // CRATE_CI_SYNC=success: the synthetic tree stands for a tree this build synced (the fixture writes it whole, marker last).
 const env = { ...process.env, ALIRE_CRATES_CI_DIR: ciDir, CRATE_CI_SYNC: 'success', SITE_URL: FIXTURE_SITE_URL, ALIRE_FETCH_FIXTURE: 'tests/fixtures/external/routes.mts', ALIRE_INDEX_DIR: resolve(root, process.env.ALIRE_INDEX_DIR ?? '../.cache/alire-index'), ALIRE_DOCS_DIR: resolve(root, process.env.ALIRE_DOCS_DIR ?? '../.cache/alire-docs') };
 execFileSync('npm', ['run', 'build'], { cwd: out, env, stdio: ['ignore', 'ignore', 'inherit'] });

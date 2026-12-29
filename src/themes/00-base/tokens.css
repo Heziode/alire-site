@@ -1,11 +1,7 @@
 /* Theme 00-base: the tokens of the site before themes existed (BRAND-TOKENS.md, owner-sealed). Imported by src/styles/global.css
    through the $theme alias (astro.config.mjs); a theme overrides THESE names only (docs/themes.md). Terminal Light is the DEFAULT. */
-@import "@fontsource/schibsted-grotesk/400.css";
-@import "@fontsource/schibsted-grotesk/500.css";
-@import "@fontsource/schibsted-grotesk/700.css";
-@import "@fontsource/schibsted-grotesk/800.css";
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/600.css";
+/* the @fontsource faces (Schibsted Grotesk 400/500/700/800, JetBrains Mono 400/600) with font-display: optional (fonts.css) */
+@import "./fonts.css";
 
 /* Shape and type tokens (same in light and dark). Consumed by the socle (src/styles/global.css): --radius (every `rounded-md`),
    --radius-pill (tag pills), --font-sans (body), --font-mono (code, `font-mono`), --measure (README text), --font-heading (h1–h3),

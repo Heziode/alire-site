@@ -1436,6 +1436,10 @@ for (const [key, p] of Object.entries(PAGES)) {
 
   for (const scheme of SCHEMES) {
     test(`${p.name}: axe has no serious or critical violation (${scheme})`, async ({ page }) => {
+      // The crates list holds EVERY crate of the index (888 rows and their facets): one full-page scan measured 9.8-10.0 s on a fast
+      // laptop, and hit the 30 s default on a GitHub runner (about 6x slower on this suite: e2e 13.7 min there, 2.3 min here). It gets
+      // a budget to match, as crates-page.spec.ts already gives its whole-list scan (757ce0b); the check itself is unchanged.
+      if (key === 'list') test.setTimeout(120_000);
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(url);
       const res = await new AxeBuilder({ page }).analyze();

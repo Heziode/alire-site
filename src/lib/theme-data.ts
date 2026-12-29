@@ -595,9 +595,11 @@ export function buildsPart(c: any, r: string): BuildsPart {
   const jsonHref = mine ? `${r}api/v1/ci/${encodeURIComponent(c.name)}.json` : `${r}api/v1/ci.json`;
   const snap = ci.snapshot_at;
   const versions: string[] = (c.versions ?? []).map((v: any) => v.version);
-  if (versions.length === 0 || snap === null) {
-    return { snapshotAt: snap, jsonHref, latest: null, older: [] };
-  }
+  // `latest` is null ONLY for a crate without a release (BuildsView then says so). A build without crate-CI data (no snapshot: the sync
+  // did not run or failed with no earlier copy) still has the crate's latest release, with no results: "No recent CI data for <crate>
+  // <version>." (it used to say "<crate> has no release in the index", which was false).
+  if (versions.length === 0) return { snapshotAt: snap, jsonHref, latest: null, older: [] };
+  if (snap === null) return { snapshotAt: null, jsonHref, latest: buildRelease(c, r, versions[0]!, [], ''), older: [] };
   const latest = buildRelease(c, r, versions[0]!, mine?.[versions[0]!] ?? [], snap);
   const older = versions.slice(1).filter((v) => (mine?.[v] ?? []).length > 0).map((v) => buildRelease(c, r, v, mine![v]!, snap));
   return { snapshotAt: snap, jsonHref, latest, older };

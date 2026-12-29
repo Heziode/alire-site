@@ -229,6 +229,12 @@ html:not(.js) [data-needs-js], html.js [data-no-js] { display: none !important; 
    (data-js-hides-button on its SearchField): the button is hidden from the first paint, not removed after the island mounts (no flash).
    Without JS the button stays: it is the form's own submit (GET crates.html?q=). */
 html.js [data-js-hides-button] [data-slot="search-field-button"] { display: none; }
+/* The crate header's release date: the build prints the day ("2025-12-19", 8 ch); assets/site.js (deferred) then writes the relative phrase
+   and keeps the day, "1 year ago (2025-12-19)". When the script runs after the first paint (a slow CPU or a busy CI runner) the longer text
+   re-laid the header row: at 390 px the licence wrapped to a new line and moved the whole page (CLS 0.13, lot M). With JS the date gets
+   the room of its longest phrase from the first paint ("59 minutes ago (…)" measures 21.3 ch in the socle font; years, months, days and
+   hours at most 19.9 ch), so the rewrite changes no box. Without JS the day stays alone, and nothing reserves room for it. */
+html.js [data-meta-date] { display: inline-block; min-inline-size: 21.5ch; }
 /* B7-2 a: the Filters column of /crates.html is server-rendered (no layout shift when the island mounts), inside the JS-only search form.
    Without JS it is hidden, and the page grid (`group/crates`, which opens its filters column when it holds [data-facets]) keeps one column. */
 html:not(.js) .group\/crates { grid-template-columns: minmax(0, 1fr) !important; }

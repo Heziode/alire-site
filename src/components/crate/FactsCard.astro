@@ -108,7 +108,7 @@ const DT = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground
                 <div class="grid min-w-0 gap-1" data-copy-scope data-badge={b.kind}>
                   <pre class="max-w-full overflow-x-auto rounded-sm border border-border bg-code px-2 py-1 text-xs" tabindex="0" aria-label={b.kind === 'version' ? 'Badge Markdown' : 'State badge Markdown'} data-badge-markdown={b.kind}><code>{b.markdown}</code></pre>
                   <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" hidden class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs state-control" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
+                    <button type="button" data-needs-js class="focus-ring min-h-7 rounded-md border border-border px-2 py-1 text-xs state-control" data-copy={b.markdown}>{b.kind === 'version' ? 'Copy badge Markdown' : 'Copy state badge Markdown'}</button>
                     <span role="status" aria-live="polite" class="text-xs text-muted-foreground" data-copy-status></span>
                   </div>
                 </div>

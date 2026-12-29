@@ -3,10 +3,9 @@
 // Socle templates (scope row in tests/e2e/theme-scope.ts); the contract's part (G4 suggestions) is in theme-contract.spec.ts.
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from './base';
-import { SUB, hydrated, watch } from './helpers';
+import { FIX, SUB, hydrated, watch } from './helpers';
 
 const crates: any[] = JSON.parse(readFileSync(new URL('../../src/generated/crates.json', import.meta.url), 'utf8'));
-const ci: { snapshot_at: string; crates: Record<string, Record<string, unknown[]>> } = JSON.parse(readFileSync(new URL('../../src/generated/ci.json', import.meta.url), 'utf8'));
 const install: { releases: { assets: { name: string }[] }[] } = JSON.parse(readFileSync(new URL('../../src/generated/install.json', import.meta.url), 'utf8'));
 const byName = (n: string) => crates.find((c) => c.name === n)!;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -124,12 +123,14 @@ test('B7-2 b: each filter group is a disclosure with a bounded, scrolling list; 
 });
 
 test('B7-2 c: a card shows the date of the latest release, so the sort "Recently released" has a visible key', async ({ page }) => {
-  // server rows (the page as served): hal's version cell holds the release link then its date
+  // server rows (the page as served): a crate's version cell holds the release link then its date. The crate is the first of the data
+  // whose latest release has a date (was hal; no live crate is named)
   await page.goto(SUB + 'crates.html');
-  const hal = byName('hal');
-  const cell = page.locator('li[data-name="hal"] > [role="cell"]').nth(1);
-  await expect(cell.getByRole('link', { name: hal.version })).toBeVisible();
-  await expect(cell.locator('time')).toHaveText(hal.versions[0].added_on.slice(0, 10));
+  const dated = crates.find((c) => c.versions[0]?.added_on);
+  expect(dated, 'a crate of the build has a dated latest release').toBeTruthy();
+  const cell = page.locator(`li[data-name="${dated.name}"] > [role="cell"]`).nth(1);
+  await expect(cell.getByRole('link', { name: dated.version, exact: true })).toBeVisible();
+  await expect(cell.locator('time')).toHaveText(dated.versions[0].added_on.slice(0, 10));
   // sorted by date: the first eight rows show dates, newest first
   await hydrated(page);
   await page.getByRole('combobox', { name: 'Sort' }).selectOption('updated');
@@ -256,17 +257,24 @@ test('B7-3 Copy without JS: no button, the command selects whole in one click (u
 
 // ---- B7-4 versions ---------------------------------------------------------------------------------------------------------------------
 
-// the crate with the most releases in the data (more than ten: grouped by major version)
-const many = [...crates].sort((a, b) => b.versions.length - a.versions.length || (a.name < b.name ? -1 : 1))[0];
+// The expected groups are computed here, from the documented rule (src/lib/versions.ts, unit-tested in b7-pure): beyond ten releases one
+// group per major version, below 1.0 the minor ("0.6"). The crate is the one of the data with the most groups that rule gives (then the
+// most releases): no crate, count or number of majors of the live index is assumed (the old check wanted several majors for the crate
+// with the most releases, adalang_analyzer, whose 33 releases are now all 1.x).
+const GROUP_AT = 10;
+const majorOracle = (v: string) => { const [maj, min] = v.split(/[.+-]/); return maj === '0' && min !== undefined && /^\d+$/.test(min) ? `0.${min}` : maj || v; };
+const groupsOf = (c: any): string[] => (c.versions.length > GROUP_AT ? [...new Set<string>(c.versions.map((v: any) => majorOracle(v.version)))] : []);
+const many = [...crates].sort((a, b) => groupsOf(b).length - groupsOf(a).length || b.versions.length - a.versions.length || (a.name < b.name ? -1 : 1))[0];
 
-test(`B7-4 Versions: newest first, grouped by major version beyond ten releases (${many.name}, ${many.versions.length})`, async ({ page }) => {
+test(`B7-4 Versions: newest first, grouped by major version beyond ten releases (${many.name}, ${many.versions.length}, ${groupsOf(many).length} groups)`, async ({ page }) => {
   const w = watch(page, SUB);
   await page.goto(SUB + `crates/${many.name}/versions.html`);
   const entries = page.locator('[data-release]');
   await expect(entries).toHaveCount(many.versions.length);
   expect(await entries.evaluateAll((es) => es.map((e) => e.getAttribute('data-release')))).toEqual(many.versions.map((v: any) => v.version));
   const groups = page.locator('[data-version-group]');
-  expect(await groups.count()).toBeGreaterThan(1);
+  // exactly the groups of the rule, in order of the newest release of each (none when the crate has ten releases or fewer)
+  expect(await groups.evaluateAll((gs) => gs.map((g) => g.getAttribute('data-version-group')))).toEqual(groupsOf(many));
   for (const g of await groups.all()) {
     const major = (await g.getAttribute('data-version-group'))!;
     await expect(g.getByRole('heading', { level: 3 })).toContainText(`${major}.x`);
@@ -284,13 +292,28 @@ test(`B7-4 Versions: newest first, grouped by major version beyond ten releases 
 });
 
 test('B7-4 Versions: a withdrawn release is an icon and a word; the dependencies of a release fold in a closed disclosure', async ({ page }) => {
-  const withdrawn = crates.find((c) => c.versions.some((v: any) => !v.available))!;
-  await page.goto(SUB + `crates/${withdrawn.name}/versions.html`);
-  const wd = page.locator('[data-release][data-state="withdrawn"]').first();
-  await expect(wd.locator('[data-withdrawn]')).toContainText('withdrawn');
-  await expect(wd.locator('[data-withdrawn] svg')).toHaveCount(1);
-  await page.goto(SUB + `crates/${many.name}/versions.html`);
-  const d = page.locator('[data-release] details[data-slot="disclosure"]').first();
+  // a crate of the data with a withdrawn release; an index without one shows no withdrawn mark (checked on `many`, not skipped)
+  const withdrawn = crates.find((c) => c.versions.some((v: any) => !v.available));
+  if (withdrawn) {
+    await page.goto(SUB + `crates/${withdrawn.name}/versions.html`);
+    const wd = page.locator('[data-release][data-state="withdrawn"]').first();
+    await expect(wd.locator('[data-withdrawn]')).toContainText('withdrawn');
+    await expect(wd.locator('[data-withdrawn] svg')).toHaveCount(1);
+  } else {
+    await page.goto(SUB + `crates/${many.name}/versions.html`);
+    await expect(page.locator('[data-release][data-state="withdrawn"]')).toHaveCount(0);
+  }
+  // the dependencies disclosure: on the Versions page of a crate whose latest release (the first entry) has dependencies, chosen from
+  // the data; an index where no crate depends on another shows "No dependencies" instead (checked, not skipped)
+  const withDeps = crates.find((c) => c.dependencies.length > 0);
+  if (!withDeps) {
+    await page.goto(SUB + `crates/${many.name}/versions.html`);
+    await expect(page.locator('[data-release] details[data-slot="disclosure"]')).toHaveCount(0);
+    await expect(page.locator('[data-release]').first()).toContainText('No dependencies');
+    return;
+  }
+  await page.goto(SUB + `crates/${withDeps.name}/versions.html`);
+  const d = page.locator('[data-release]').first().locator('details[data-slot="disclosure"]');
   await expect(d).toHaveJSProperty('open', false);
   await expect(d.locator('summary')).toHaveText(/^Dependencies \(\d+\)$/);
   await d.locator('summary').click();
@@ -299,19 +322,31 @@ test('B7-4 Versions: a withdrawn release is an icon and a word; the dependencies
 
 // ---- B7-5 builds -----------------------------------------------------------------------------------------------------------------------
 
+// B7-5 runs on the FIXTURE site: its crate-CI results are the committed synthetic tree (tests/fixtures/crates-ci/make.mjs, written by
+// scripts/build-fixture.mjs for crates picked from whatever the index holds), so the Builds pages always have results to check. The live
+// build has whatever crate-CI data its environment synced: none in ci.yml (these tests used to skip there, "no CI results in the data").
+const fixGen = (f: string) => JSON.parse(readFileSync(new URL(`../../.fixture-build/src/generated/${f}`, import.meta.url), 'utf8'));
+const fxCrates: any[] = fixGen('crates.json');
+const fxCi: { crates: Record<string, Record<string, unknown[]>> } = fixGen('ci.json');
+const fxByName = (n: string) => fxCrates.find((c) => c.name === n);
 // the crate with the most CI results on its latest release, and the one with the most results overall
-const latestCells = (n: string) => ((ci.crates[n] ?? {})[byName(n)?.versions[0]?.version] ?? []).length;
-const withCrate = Object.keys(ci.crates).filter((n) => byName(n));
+const latestCells = (n: string) => ((fxCi.crates[n] ?? {})[fxByName(n)?.versions[0]?.version] ?? []).length;
+const withCrate = Object.keys(fxCi.crates).filter((n) => fxByName(n));
 const mostLatest = [...withCrate].sort((a, b) => latestCells(b) - latestCells(a) || (a < b ? -1 : 1))[0]!;
-const total = (n: string) => Object.values(ci.crates[n]!).reduce((s, a) => s + a.length, 0);
-const mostTotal = [...withCrate].sort((a, b) => total(b) - total(a) || (a < b ? -1 : 1))[0]!;
+const total = (n: string) => Object.values(fxCi.crates[n]!).reduce((s, a) => s + a.length, 0);
+// the crate with the most results on its EARLIER releases (what the folding test is about; the fixture's `grouped` crate has one)
+const olderCells = (n: string) => total(n) - latestCells(n);
+const mostTotal = [...withCrate].sort((a, b) => olderCells(b) - olderCells(a) || total(b) - total(a) || (a < b ? -1 : 1))[0]!;
+test('B7-5 reference data: the fixture build has crate-CI results on a latest release', () => {
+  expect(mostLatest, 'a fixture crate with results').toBeTruthy();
+  expect(latestCells(mostLatest)).toBeGreaterThan(0);
+});
 
 for (const width of [1440, 390]) {
   test(`B7-5 Builds of the crate with the most results on its latest release, at ${width}px: no horizontal scroll, every result an icon, a word and a state colour`, async ({ page }) => {
-    test.skip(!mostLatest, 'no CI results in the data');
     console.log(`[B7-5] most results on a latest release: ${mostLatest} (${latestCells(mostLatest)}); most results in all: ${mostTotal} (${total(mostTotal)})`);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(SUB + `crates/${mostLatest}/builds.html`);
+    await page.goto(FIX + `crates/${mostLatest}/builds.html`);
     const results = page.locator('[data-builds-latest] [data-ci-result]');
     await expect(results).toHaveCount(latestCells(mostLatest));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no horizontal scroll').toBe(true);
@@ -360,10 +395,10 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('B7-5 Builds of the crate with the most results in all: the latest release open, the earlier ones folded', async ({ page }) => {
-  test.skip(!mostTotal, 'no CI results in the data');
-  await page.goto(SUB + `crates/${mostTotal}/builds.html`);
-  const withResults = byName(mostTotal).versions.slice(1).filter((v: any) => (ci.crates[mostTotal]![v.version] ?? []).length > 0);
+test('B7-5 Builds of the crate with the most results on earlier releases: the latest release open, the earlier ones folded', async ({ page }) => {
+  expect(olderCells(mostTotal), 'reference data: a fixture crate has results on an earlier release').toBeGreaterThan(0);
+  await page.goto(FIX + `crates/${mostTotal}/builds.html`);
+  const withResults = fxByName(mostTotal).versions.slice(1).filter((v: any) => (fxCi.crates[mostTotal]![v.version] ?? []).length > 0);
   const older = page.locator('.builds-older > details');
   await expect(older).toHaveCount(withResults.length);
   for (const d of await older.all()) await expect(d).toHaveJSProperty('open', false);
@@ -373,9 +408,11 @@ test('B7-5 Builds of the crate with the most results in all: the latest release 
 
 // P0c: at 390px the list by state put its log links (5th child of each row, no grid placement) in an auto column, which squeezed the distro
 // column to 0 px ("ubuntu-24.04" one character per line). Each cell keeps at least its longest word; the links take the whole row.
-test('B7-5 Builds of ada_sqlite3 at 390px: the list by state keeps each cell as wide as its longest word, and the log links take the whole row', async ({ page }) => {
+// The crate is the fixture's one with the most results on its latest release (several distributions, "mingw64_nt-10.0-26100" among
+// them); it was ada_sqlite3 of the live crate-CI data, which a build without that data (ci.yml) does not have.
+test('B7-5 Builds at 390px (the fixture crate with the most results): the list by state keeps each cell as wide as its longest word, and the log links take the whole row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto(SUB + 'crates/ada_sqlite3/builds.html');
+  await page.goto(FIX + `crates/${mostLatest}/builds.html`);
   const rows = page.locator('[data-builds-bystate] li');
   await expect(rows.first()).toBeVisible();
   const report = await rows.evaluateAll((lis) => lis.map((li) => {

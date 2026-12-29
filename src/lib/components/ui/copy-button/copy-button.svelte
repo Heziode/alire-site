@@ -1,6 +1,7 @@
 <!-- Kit B7-3 `CopyButton`: copies `text` to the clipboard. An icon and a visible label ("Copy"); the accessible name is completed by `name`
      (default: the text itself, so every button of a page has its own name). Static markup driven by public/assets/site.js (no island):
-     - hidden without JS (CDC C4); the text next to it stays selectable (give its element `select-all`: one click selects it whole,
+     - hidden without JS (CDC C4: `data-needs-js`, html:not(.js) in global.css; with JS it is laid out from the first paint, so the
+       command next to it never narrows when assets/site.js runs late: no layout shift); the text next to it stays selectable (give its element `select-all`: one click selects it whole,
        without JS). Without the Clipboard API (an http origin) it is shown and copies through document.execCommand('copy') (lot SB-4);
      - a click copies: the label reads "Copied" and the icon becomes a check for 2 s (at least 1.5 s), and the status region (`aria-live`)
        announces it. The region is the button's own (rendered right after it) unless `status={false}`: then the `[data-copy-status]` of its
@@ -35,7 +36,7 @@
 
 <button
   type="button"
-  hidden
+  data-needs-js
   data-slot="copy-button"
   data-copy={text}
   data-copy-target={target}

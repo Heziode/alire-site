@@ -28,6 +28,8 @@ export function writeResult(dir, o) {
  *  - staleOnly: one result, far older than 90 days: "No recent CI data" with a stale matrix
  *  - untestedOnly: a single `untested` entry (never run): "No recent CI data", but NOT "older than 90 days"
  *  - none:      no entry at all
+ *  - grouped (optional): two recent results in one distribution and GNAT major (one grouped matrix cell) + one in another cell, and
+ *               one result for its previous release `grouped.older` when given (an earlier release with results)
  * plus one result for a release the index does not have (dropped, counted) and a stray non-result file (skipped, warned).
  */
 export function writeCiFixture(dir, crates) {
@@ -48,6 +50,16 @@ export function writeCiFixture(dir, crates) {
   writeResult(dir, base({ distro: 'arch', lastAttempt: '2026-02-30 00:00:00.000000+00:00' }));
   writeResult(dir, { ...base({}), crate: crates.staleOnly.name, version: crates.staleOnly.version, status: 'failing', lastAttempt: at('2025-01-01T00:00:00Z') });
   if (crates.untestedOnly) writeResult(dir, { ...base({}), crate: crates.untestedOnly.name, version: crates.untestedOnly.version, status: 'untested', lastAttempt: 'never' });
+  // grouped: two recent results of ONE distribution and GNAT major (14.2.1 and 14.1.3 on ubuntu-24.04): the matrix groups them in one
+  // cell whose second result is folded with its own links (the H-B review F1 case), plus a recent result in another cell
+  if (crates.grouped) {
+    const g = (o) => ({ ...base({}), crate: crates.grouped.name, version: crates.grouped.version, ...o });
+    writeResult(dir, g({ gnat: '14.2.1', lastAttempt: at('2026-01-04T09:00:00Z') }));
+    writeResult(dir, g({ gnat: '14.1.3', status: 'failing', lastAttempt: at('2026-01-03T09:00:00Z') }));
+    writeResult(dir, g({ distro: 'debian-12', gnat: '13.2.2', lastAttempt: at('2026-01-02T09:00:00Z') }));
+    // and one result for its previous release (`older`): the Builds page folds the earlier releases with results
+    if (crates.grouped.older) writeResult(dir, g({ version: crates.grouped.older, lastAttempt: at('2025-12-20T09:00:00Z') }));
+  }
   writeResult(dir, { ...base({}), version: '0.0.0-not-in-index', lastAttempt: at('2026-01-01T00:00:00Z') });
   const stray = join(dir, 'status', 'README.txt');
   mkdirSync(dirname(stray), { recursive: true });

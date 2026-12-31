@@ -53,6 +53,8 @@ adacl_regexp
 adacl_sar
 adacl_serial
 adagl_gtk3
+adalabs_awsi
+adalabs_gpr_explorer
 adalang_analyzer
 adamodbus
 adare_dilithium5
@@ -78,6 +80,7 @@ akt
 ali_parse
 alr2appimage
 amqp
+amv
 anagram
 ansiada
 anteforth
@@ -153,6 +156,7 @@ canberra_ada
 cards
 cashe
 cbor_ada
+cbound_gmp
 cbsg
 ccsds_ada
 cgk
@@ -276,6 +280,7 @@ getada
 getopt
 gettext
 gettext_runtime
+gfx_1bit
 gfx_core
 gfx_rasteriser
 gid
@@ -350,9 +355,11 @@ hungarian
 hybrid_app_ada
 hybrid_lib_ada
 iblt
+icm20948
 ieee_ethernet
 image_io
 image_random
+indexed_records
 ini_files
 inotify
 intl
@@ -438,6 +445,7 @@ libiconv
 libkeccak
 liblal_refactor
 liblapack
+libllhttp
 liblua
 liblzma
 libmagic
@@ -445,8 +453,12 @@ libmariadb
 libmesa
 libmpfr
 libmysqlclient
+libnghttp2
+libnghttp3
+libngtcp2
 libopus
 libpcap
+libpcre2
 libpixman
 libpq
 libpulse
@@ -475,6 +487,7 @@ libusb
 libwayland
 libx11
 libzmq
+libzstd
 light_arduino_due
 light_blackpill_stm32f401
 light_fk723m1_zgt6
@@ -651,6 +664,7 @@ pico_ada_c06_neopixel
 pico_ada_c07_buzzer
 pico_ada_c08_serial_communication
 pico_ada_c09_ad_converter
+pico_ada_c10_potentiometer_led
 pico_bsp
 pico_examples
 pico_st7789
@@ -734,6 +748,7 @@ sh1107
 sha1
 sha2
 sha3
+shall
 shoot_n_loot
 si_units
 simcpucli
@@ -779,6 +794,7 @@ ssh_protocol
 ssl
 st7735
 st7789
+stablecoin_hot_submit
 standard_atomic_ops
 startup_gen
 stephes_ada_library
@@ -788,7 +804,11 @@ strategy
 suika_programing
 svd2ada
 swan
+swig4ada
+swig4ada_gui
+swig4ada_support
 swiss_micros_tools
+sysinfo
 system_random
 tash
 task_coroutines

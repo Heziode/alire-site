@@ -745,6 +745,7 @@ servletada_aws
 servletada_ews
 servletada_unit
 sh1107
+sh1107_driver
 sha1
 sha2
 sha3
